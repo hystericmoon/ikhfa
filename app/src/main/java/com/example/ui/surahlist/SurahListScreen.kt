@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FormatSize
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,8 +81,7 @@ fun SurahListScreen(
     bookmark: ReadingBookmark?,
     onOpenSurah: (surahNumber: Int, initialAyah: Int) -> Unit,
     onOpenUnifiedSearch: () -> Unit,
-    onOpenAppearance: () -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenAppearance: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val language = LocalAppLanguage.current
@@ -137,18 +135,6 @@ fun SurahListScreen(
                         Icon(
                             imageVector = Icons.Outlined.FormatSize,
                             contentDescription = lString(R.string.cd_appearance),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenAbout,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("about_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = lString(R.string.cd_about),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }

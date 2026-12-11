@@ -21,6 +21,7 @@ import com.example.data.RecognitionEngineMode
 import com.example.data.TafsirRepository
 import com.example.memorization.MemorizationDatabase
 import com.example.memorization.MemorizationRepository
+import com.example.recognition.GeminiBackend
 import com.example.recognition.GeminiRecognitionEngine
 import com.example.recognition.GeminiTajweedCoachEngine
 import com.example.recognition.OnDeviceRecognitionEngine
@@ -73,7 +74,7 @@ class MainActivity : ComponentActivity() {
         mutashabihatRepository = MutashabihatRepository(quranRepository)
         preferencesRepository = DataStoreUserPreferencesRepository(applicationContext)
         audioPlayer = EveryAyahAudioPlayer(applicationContext, sharedHttpClient)
-        tajweedCoachEngine = GeminiTajweedCoachEngine(applicationContext)
+        tajweedCoachEngine = GeminiTajweedCoachEngine(applicationContext, sharedHttpClient)
         appUpdateController = AppUpdateController(applicationContext, httpClient = sharedHttpClient)
 
         if (intent?.getBooleanExtra(IkhfaWidgetProvider.EXTRA_OPEN_REVIEW, false) == true) {
@@ -95,7 +96,13 @@ class MainActivity : ComponentActivity() {
                 appUpdateController = appUpdateController,
                 recognitionEngineFactory = { mode ->
                     when (mode) {
-                        RecognitionEngineMode.GEMINI_CLOUD -> GeminiRecognitionEngine(applicationContext)
+                        RecognitionEngineMode.GEMINI_CLOUD -> {
+                            if (GeminiBackend.isGeminiAvailable(applicationContext)) {
+                                GeminiRecognitionEngine(applicationContext, sharedHttpClient)
+                            } else {
+                                OnDeviceRecognitionEngine(applicationContext)
+                            }
+                        }
                         RecognitionEngineMode.ON_DEVICE_OFFLINE -> OnDeviceRecognitionEngine(applicationContext)
                     }
                 },

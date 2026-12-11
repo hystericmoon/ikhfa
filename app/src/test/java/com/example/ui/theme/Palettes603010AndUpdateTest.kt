@@ -33,11 +33,10 @@ class Palettes603010AndUpdateTest {
     }
 
     @Test
-    fun paletteCategoriesContainExactlyFiveClassicFiveMasculineFiveFeminine() {
-        assertEquals(5, AppColorPalette.byCategory(PaletteCategory.CLASSIC).size)
+    fun paletteCategoriesContainExactlyFiveMasculineAndFiveFeminine() {
         assertEquals(5, AppColorPalette.byCategory(PaletteCategory.MASCULINE).size)
         assertEquals(5, AppColorPalette.byCategory(PaletteCategory.FEMININE).size)
-        assertEquals(15, AppColorPalette.entries.size)
+        assertEquals(10, AppColorPalette.entries.size)
     }
 
     @Test
@@ -45,7 +44,7 @@ class Palettes603010AndUpdateTest {
         AppColorPalette.entries.forEach { palette ->
             assertEquals(palette, AppColorPalette.fromKey(palette.key))
         }
-        assertEquals(AppColorPalette.PAPER, AppColorPalette.fromKey("unknown_key"))
+        assertEquals(AppColorPalette.CEDAR_FOREST, AppColorPalette.fromKey("unknown_key"))
     }
 
     @Test

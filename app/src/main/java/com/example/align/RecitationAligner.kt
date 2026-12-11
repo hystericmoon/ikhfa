@@ -80,11 +80,16 @@ class RecitationAligner(
     private val normalizedExpected: List<String> = expectedWords
         .map { ArabicNormalizer.normalize(it.matchWord).replace(" ", "") }
 
+    private val canonicalExpected: List<String> = expectedWords
+        .map { ArabicNormalizer.canonicalUthmani(it.matchWord).replace(" ", "") }
+
     private var cursor: Int = 0
     private var consecutiveMissCount: Int = 0
-    private var bufferedMissedSpoken: String? = null
-    private var lastMatchedSpokenNorm: String? = null
+    private var bufferedMissedSpoken: SpokenForm? = null
+    private var lastMatchedSpoken: SpokenForm? = null
     private var hintsUsed: Int = 0
+    private var openingBismillahStep: Int = 0
+    private var openingTaawwudhStep: Int = 0
 
     fun snapshot(): AlignmentSnapshot {
         var correct = 0
@@ -124,8 +129,10 @@ class RecitationAligner(
         cursor = 0
         consecutiveMissCount = 0
         bufferedMissedSpoken = null
-        lastMatchedSpokenNorm = null
+        lastMatchedSpoken = null
         hintsUsed = 0
+        openingBismillahStep = 0
+        openingTaawwudhStep = 0
         return snapshot()
     }
 
@@ -133,9 +140,10 @@ class RecitationAligner(
      * Feeds a single recognized Arabic word (or whitespace-separated phrase) into the aligner.
      */
     fun processSpokenText(rawText: String): AlignmentSnapshot {
-        val tokens = rawText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        for (token in tokens) {
-            processWord(token)
+        val rawTokens = rawText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val startOffset = if (cursor == 0) leadingClippedRitualCount(rawTokens) else 0
+        for (i in startOffset until rawTokens.size) {
+            processWord(rawTokens[i])
         }
         return snapshot()
     }
@@ -145,19 +153,31 @@ class RecitationAligner(
 
         val spokenNorm = ArabicNormalizer.normalize(rawWord).replace(" ", "")
         if (spokenNorm.isEmpty()) return snapshot()
+        val spokenCanon = ArabicNormalizer.canonicalUthmani(rawWord).replace(" ", "")
+        val spoken = SpokenForm(norm = spokenNorm, canon = spokenCanon)
+
+        if (consumeOpeningRitualWord(spokenNorm)) {
+            return snapshot()
+        }
 
         val windowEnd = minOf(cursor + WINDOW_SIZE, items.size)
 
         // 1. Check 2-spoken -> 1-expected split merge (previous unmatched spoken chunk + current spoken chunk)
         val prevMissed = bufferedMissedSpoken
         if (prevMissed != null) {
-            val combinedSpoken = prevMissed + spokenNorm
-            val splitMatch = findBestSingleMatch(combinedSpoken, cursor, windowEnd)
+            val combined = SpokenForm(
+                norm = prevMissed.norm + spoken.norm,
+                canon = prevMissed.canon + spoken.canon
+            )
+            val splitMatch = findBestSingleMatch(combined, cursor, windowEnd)
             if (splitMatch != null && splitMatch.similarity >= matchThreshold) {
                 markSkippedBefore(splitMatch.startIndex)
                 items[splitMatch.startIndex] = items[splitMatch.startIndex].copy(status = WordStatus.CORRECT)
                 cursor = splitMatch.startIndex + 1
-                lastMatchedSpokenNorm = normalizedExpected[splitMatch.startIndex]
+                lastMatchedSpoken = SpokenForm(
+                    norm = normalizedExpected[splitMatch.startIndex],
+                    canon = canonicalExpected[splitMatch.startIndex]
+                )
                 consecutiveMissCount = 0
                 bufferedMissedSpoken = null
                 return snapshot()
@@ -165,8 +185,8 @@ class RecitationAligner(
         }
 
         // 2. Find best single-word match and best 1-spoken -> 2-expected merge match in window [cursor, windowEnd)
-        val singleMatch = findBestSingleMatch(spokenNorm, cursor, windowEnd)
-        val mergeMatch = findBestTwoExpectedMerge(spokenNorm, cursor, windowEnd)
+        val singleMatch = findBestSingleMatch(spoken, cursor, windowEnd)
+        val mergeMatch = findBestTwoExpectedMerge(spoken, cursor, windowEnd)
 
         val chosenMatch = chooseBestMatch(singleMatch, mergeMatch)
 
@@ -176,21 +196,21 @@ class RecitationAligner(
                 items[idx] = items[idx].copy(status = WordStatus.CORRECT)
             }
             cursor = chosenMatch.startIndex + chosenMatch.span
-            lastMatchedSpokenNorm = spokenNorm
+            lastMatchedSpoken = spoken
             consecutiveMissCount = 0
             bufferedMissedSpoken = null
             return snapshot()
         }
 
-        // 3. Check if user repeated the immediately preceding matched word (ignore without regressing or penalizing)
+        // 3. Check if user repeated recently recited words (e.g. end of previous ayah)
         val bestAnySim = maxOf(singleMatch?.similarity ?: 0.0, mergeMatch?.similarity ?: 0.0)
-        if (bestAnySim < MISS_THRESHOLD && isImmediateRepeat(spokenNorm)) {
+        if (bestAnySim < MISS_THRESHOLD && isRecentCorrectRepeat(spoken)) {
             return snapshot()
         }
 
         // 4. Partial / ambiguous match [0.5, 0.8): keep waiting without penalizing immediately
         if (bestAnySim >= MISS_THRESHOLD) {
-            bufferedMissedSpoken = spokenNorm
+            bufferedMissedSpoken = spoken
             return snapshot()
         }
 
@@ -202,22 +222,81 @@ class RecitationAligner(
             consecutiveMissCount = 0
             bufferedMissedSpoken = null
         } else {
-            bufferedMissedSpoken = spokenNorm
+            bufferedMissedSpoken = spoken
         }
 
         return snapshot()
     }
 
-    private fun isImmediateRepeat(spokenNorm: String): Boolean {
-        val last = lastMatchedSpokenNorm
-        if (last != null && similarityRaw(spokenNorm, last) >= matchThreshold) {
+    private fun isRecentCorrectRepeat(spoken: SpokenForm): Boolean {
+        val last = lastMatchedSpoken
+        if (last != null && similarityForms(spoken, last) >= matchThreshold) {
             return true
         }
-        if (cursor > 0 && items[cursor - 1].status == WordStatus.CORRECT) {
-            if (similarityRaw(spokenNorm, normalizedExpected[cursor - 1]) >= matchThreshold) {
+        val trailStart = maxOf(0, cursor - RECENT_REPEAT_WINDOW)
+        for (i in (cursor - 1) downTo trailStart) {
+            if (items[i].status == WordStatus.CORRECT &&
+                similarityExpectedAt(spoken, i) >= matchThreshold
+            ) {
                 return true
             }
         }
+        return false
+    }
+
+    private fun leadingClippedRitualCount(rawTokens: List<String>): Int {
+        val normTokens = rawTokens.map { ArabicNormalizer.normalize(it).replace(" ", "") }
+        var offset = 0
+        repeat(2) {
+            val remaining = normTokens.size - offset
+            val matchedLen = CLIPPED_RITUAL_PREFIXES.firstOrNull { (requiresNotBismillahStart, prefix) ->
+                remaining >= prefix.size &&
+                    (!requiresNotBismillahStart || normalizedExpected.firstOrNull() != BISMILLAH_SEQUENCE.first()) &&
+                    !expectedStartsWith(prefix) &&
+                    prefix.indices.all { j -> similarityRaw(normTokens[offset + j], prefix[j]) >= matchThreshold }
+            }?.second?.size ?: 0
+            if (matchedLen == 0) return offset
+            offset += matchedLen
+        }
+        return offset
+    }
+
+    private fun expectedStartsWith(prefix: List<String>): Boolean {
+        if (normalizedExpected.size < prefix.size) return false
+        return prefix.indices.all { i -> similarityRaw(normalizedExpected[i], prefix[i]) >= matchThreshold }
+    }
+
+    private fun consumeOpeningRitualWord(spokenNorm: String): Boolean {
+        if (cursor != 0) return false
+        val firstExpected = normalizedExpected.firstOrNull()
+        if (firstExpected != BISMILLAH_SEQUENCE.first() &&
+            openingBismillahStep in BISMILLAH_SEQUENCE.indices &&
+            similarityRaw(spokenNorm, BISMILLAH_SEQUENCE[openingBismillahStep]) >= matchThreshold
+        ) {
+            openingBismillahStep++
+            if (openingBismillahStep >= BISMILLAH_SEQUENCE.size) openingBismillahStep = 0
+            return true
+        }
+        openingBismillahStep = 0
+
+        if (firstExpected != TAAWWUDH_SEQUENCE.first() &&
+            firstExpected != TAAWWUDH_SEQUENCE[1] &&
+            firstExpected != BISMILLAH_SEQUENCE[1]
+        ) {
+            val step = if (openingTaawwudhStep == 0 && spokenNorm == TAAWWUDH_SEQUENCE[1]) {
+                1
+            } else {
+                openingTaawwudhStep
+            }
+            if (step in TAAWWUDH_SEQUENCE.indices &&
+                similarityRaw(spokenNorm, TAAWWUDH_SEQUENCE[step]) >= matchThreshold
+            ) {
+                openingTaawwudhStep = step + 1
+                if (openingTaawwudhStep >= TAAWWUDH_SEQUENCE.size) openingTaawwudhStep = 0
+                return true
+            }
+        }
+        openingTaawwudhStep = 0
         return false
     }
 
@@ -230,13 +309,13 @@ class RecitationAligner(
     }
 
     private fun findBestSingleMatch(
-        spokenNorm: String,
+        spoken: SpokenForm,
         start: Int,
         endExclusive: Int
     ): MatchCandidate? {
         var best: MatchCandidate? = null
         for (i in start until endExclusive) {
-            val sim = similarityRaw(spokenNorm, normalizedExpected[i])
+            val sim = similarityExpectedAt(spoken, i)
             if (best == null || sim > best.similarity + 1e-6) {
                 best = MatchCandidate(startIndex = i, span = 1, similarity = sim)
             }
@@ -245,20 +324,35 @@ class RecitationAligner(
     }
 
     private fun findBestTwoExpectedMerge(
-        spokenNorm: String,
+        spoken: SpokenForm,
         start: Int,
         endExclusive: Int
     ): MatchCandidate? {
         var best: MatchCandidate? = null
         for (i in start until endExclusive - 1) {
-            val merged = normalizedExpected[i] + normalizedExpected[i + 1]
-            val sim = similarityRaw(spokenNorm, merged)
+            val merged = SpokenForm(
+                norm = normalizedExpected[i] + normalizedExpected[i + 1],
+                canon = canonicalExpected[i] + canonicalExpected[i + 1]
+            )
+            val sim = similarityForms(spoken, merged)
             if (best == null || sim > best.similarity + 1e-6) {
                 best = MatchCandidate(startIndex = i, span = 2, similarity = sim)
             }
         }
         return best
     }
+
+    private fun similarityExpectedAt(spoken: SpokenForm, index: Int): Double =
+        maxOf(
+            similarityRaw(spoken.norm, normalizedExpected[index]),
+            similarityRaw(spoken.canon, canonicalExpected[index])
+        )
+
+    private fun similarityForms(a: SpokenForm, b: SpokenForm): Double =
+        maxOf(
+            similarityRaw(a.norm, b.norm),
+            similarityRaw(a.canon, b.canon)
+        )
 
     private fun chooseBestMatch(
         single: MatchCandidate?,
@@ -289,6 +383,11 @@ class RecitationAligner(
         return (1.0 - dist.toDouble() / maxLen.toDouble()).coerceIn(0.0, 1.0)
     }
 
+    private data class SpokenForm(
+        val norm: String,
+        val canon: String
+    )
+
     private data class MatchCandidate(
         val startIndex: Int,
         val span: Int,
@@ -297,8 +396,25 @@ class RecitationAligner(
 
     companion object {
         const val WINDOW_SIZE = 6
+        const val RECENT_REPEAT_WINDOW = 4
         const val MATCH_THRESHOLD = 0.8
         const val MISS_THRESHOLD = 0.5
         const val CONSECUTIVE_MISSES_FOR_WRONG = 2
+
+        private val TAAWWUDH_SEQUENCE = listOf(
+            "اعوذ", "بالله", "من", "الشيطان", "الرجيم"
+        )
+        private val BISMILLAH_SEQUENCE = listOf(
+            "بسم", "الله", "الرحمن", "الرحيم"
+        )
+        private val CLIPPED_RITUAL_PREFIXES = listOf(
+            false to TAAWWUDH_SEQUENCE,
+            false to listOf("بالله", "من", "الشيطان", "الرجيم"),
+            false to listOf("من", "الشيطان", "الرجيم"),
+            false to listOf("الشيطان", "الرجيم"),
+            true to BISMILLAH_SEQUENCE,
+            true to listOf("الله", "الرحمن", "الرحيم"),
+            true to listOf("الرحمن", "الرحيم")
+        )
     }
 }

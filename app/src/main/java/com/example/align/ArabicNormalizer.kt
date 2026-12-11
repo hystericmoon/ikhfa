@@ -10,7 +10,22 @@ package com.example.align
  */
 object ArabicNormalizer {
 
-    fun normalize(input: String): String {
+    fun normalize(input: String): String = normalizeCore(input, unifyHamzaSeats = false)
+
+    /**
+     * Canonical Uthmani/Imla'i form for tolerant recitation matching
+     * (unifies hamza carriers ؤ/ئ/ء -> ء and standardizes common dagger-alef / waw-alef spellings).
+     */
+    fun canonicalUthmani(input: String): String {
+        var result = normalizeCore(input, unifyHamzaSeats = true)
+        if (result.isEmpty()) return ""
+        for ((uthmani, standard) in UTHMANI_VARIANT_PAIRS) {
+            result = result.replace(uthmani, standard)
+        }
+        return result
+    }
+
+    private fun normalizeCore(input: String, unifyHamzaSeats: Boolean): String {
         if (input.isEmpty()) return ""
         val sb = StringBuilder(input.length)
         for (ch in input) {
@@ -29,8 +44,8 @@ object ArabicNormalizer {
                 '\u0623', '\u0625', '\u0622', '\u0671' -> '\u0627' // أ إ آ ٱ → ا
                 '\u0649' -> '\u064A'                               // ى → ي
                 '\u0629' -> '\u0647'                               // ة → ه
-                '\u0624' -> '\u0648'                               // ؤ → و
-                '\u0626' -> '\u064A'                               // ئ → ي
+                '\u0624' -> if (unifyHamzaSeats) '\u0621' else '\u0648' // ؤ → و (or ء)
+                '\u0626' -> if (unifyHamzaSeats) '\u0621' else '\u064A' // ئ → ي (or ء)
                 else -> ch
             }
             // Keep Arabic letters and spaces only
@@ -40,6 +55,16 @@ object ArabicNormalizer {
         }
         return sb.toString().trim().replace(Regex("\\s+"), " ")
     }
+
+    private val UTHMANI_VARIANT_PAIRS = listOf(
+        "سموات" to "سماوات",
+        "رحمان" to "رحمن",
+        "الاه" to "اله",
+        "الصلوه" to "الصلاه",
+        "الزكوه" to "الزكاه",
+        "الحيوه" to "الحياه",
+        "ملءكه" to "ملاءكه"
+    )
 
     /**
      * Extracts the first visible Arabic base letter of a display word for "First letter only" hide mode.

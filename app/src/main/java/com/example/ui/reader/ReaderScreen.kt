@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,14 +27,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.StickyNote2
@@ -45,18 +48,15 @@ import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Pending
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -68,8 +68,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -91,7 +89,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -139,6 +140,11 @@ import com.example.ui.localization.lString
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.recitationStatusColors
 import com.example.ui.theme.tajweedColors
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -158,7 +164,7 @@ fun ReaderScreen(
     onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenCommuteMode: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenAppearance: () -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val mutashabihatState by viewModel.mutashabihatSheetState.collectAsStateWithLifecycle()
@@ -196,9 +202,38 @@ fun ReaderScreen(
 
     val successState = uiState as? ReaderUiState.Success
 
+    val isAudioActive = audioState.surah != null
+    val isMushafMode = preferences.readerLayoutMode == ReaderLayoutMode.MUSHAF_PAGE
+
     LaunchedEffect(successState?.surah?.number, successState?.initialAyah) {
         if (successState != null && successState.initialAyah > 1) {
             listState.scrollToItem(index = successState.initialAyah)
+        }
+    }
+
+    LaunchedEffect(
+        audioState.surah,
+        audioState.currentAyah,
+        isMushafMode,
+        successState?.surah?.number
+    ) {
+        val state = successState ?: return@LaunchedEffect
+        val playingSurah = audioState.surah ?: return@LaunchedEffect
+        val playingAyah = audioState.currentAyah ?: return@LaunchedEffect
+        if (isMushafMode || playingSurah != state.surah.number) return@LaunchedEffect
+
+        val ayahIdx = state.ayat.indexOfFirst { it.ayah == playingAyah }
+        if (ayahIdx < 0) return@LaunchedEffect
+        val targetIndex = ayahIdx + 1 // +1 accounts for SurahOpeningHeader at index 0
+
+        val layoutInfo = listState.layoutInfo
+        val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+        val viewportBottom = layoutInfo.viewportEndOffset
+        val needsScroll = itemInfo == null ||
+            itemInfo.offset < 0 ||
+            (itemInfo.offset > 80 && itemInfo.offset + itemInfo.size > viewportBottom - 160)
+        if (needsScroll) {
+            listState.animateScrollToItem(index = targetIndex)
         }
     }
 
@@ -211,8 +246,9 @@ fun ReaderScreen(
         }
     }
 
-    val isAudioActive = audioState.surah != null
-    val isMushafMode = preferences.readerLayoutMode == ReaderLayoutMode.MUSHAF_PAGE
+    val showTopBarTitle by remember(isMushafMode) {
+        derivedStateOf { isMushafMode || listState.firstVisibleItemIndex > 0 }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -240,40 +276,45 @@ fun ReaderScreen(
                 },
                 title = {
                     if (successState != null) {
-                        Column {
-                            Text(
-                                text = if (isMushafMode && successState.activeMushafPage != null) {
-                                    lString(R.string.mushaf_page_title, successState.activeMushafPage.pageNumber)
-                                } else {
-                                    successState.surah.transliteration
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val meaning = successState.surah.localizedMeaning(language)
-                            val showMeaning = meaning.isNotBlank() &&
-                                !meaning.equals(successState.surah.transliteration, ignoreCase = true)
-                            val juzLabel = currentVisibleJuz?.let { lString(R.string.reader_juz_badge, it) }
-                            val subtitleText = listOfNotNull(
-                                meaning.takeIf { showMeaning },
-                                juzLabel
-                            ).joinToString(" · ")
-                            if (subtitleText.isNotEmpty()) {
+                        AnimatedVisibility(
+                            visible = showTopBarTitle,
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        ) {
+                            Column {
                                 Text(
-                                    text = subtitleText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = if (isMushafMode && successState.activeMushafPage != null) {
+                                        lString(R.string.mushaf_page_title, successState.activeMushafPage.pageNumber)
+                                    } else {
+                                        successState.surah.transliteration
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                val meaning = successState.surah.localizedMeaning(language)
+                                val showMeaning = meaning.isNotBlank() &&
+                                    !meaning.equals(successState.surah.transliteration, ignoreCase = true)
+                                val juzLabel = currentVisibleJuz?.let { lString(R.string.reader_juz_badge, it) }
+                                val subtitleText = listOfNotNull(
+                                    meaning.takeIf { showMeaning },
+                                    juzLabel
+                                ).joinToString(" · ")
+                                if (subtitleText.isNotEmpty()) {
+                                    Text(
+                                        text = subtitleText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
                 },
                 actions = {
-                    // Toggle between Ayah-by-Ayah View and 604-Page Madani Mushaf View
                     IconButton(
                         onClick = {
                             onToggleLayoutMode(
@@ -290,27 +331,6 @@ fun ReaderScreen(
                             tint = if (isMushafMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                     }
-
-                    if (successState != null) {
-                        IconButton(
-                            onClick = {
-                                onOpenRecite(
-                                    successState.surah.number,
-                                    1,
-                                    minOf(7, successState.surah.ayahCount)
-                                )
-                            },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("reader_recite_icon_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Mic,
-                                contentDescription = lString(R.string.cd_recite_surah),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
                     IconButton(
                         onClick = onOpenAppearance,
                         modifier = Modifier
@@ -324,14 +344,14 @@ fun ReaderScreen(
                         )
                     }
                     IconButton(
-                        onClick = onOpenAbout,
+                        onClick = onOpenSettings,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .testTag("about_button")
+                            .testTag("reader_settings_btn")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = lString(R.string.cd_about),
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = lString(R.string.settings_title),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -408,13 +428,21 @@ fun ReaderScreen(
                 }
 
                 is ReaderUiState.Success -> {
+                    val hazeState = rememberHazeState()
                     val navBarBottom = if (isAudioActive) {
                         16.dp
                     } else {
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
                     }
 
-                    if (isMushafMode && state.activeMushafPage != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .hazeSource(hazeState),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        if (isMushafMode && state.activeMushafPage != null) {
                         MushafPageView(
                             page = state.activeMushafPage,
                             surahMap = state.surahMap,
@@ -463,28 +491,6 @@ fun ReaderScreen(
                                     preferences = preferences,
                                     cachedAudioCount = cachedCount,
                                     downloadProgress = audioState.downloadProgress,
-                                    onReciteClick = {
-                                        onOpenRecite(
-                                            state.surah.number,
-                                            1,
-                                            minOf(7, state.surah.ayahCount)
-                                        )
-                                    },
-                                    onCommuteClick = {
-                                        audioPlayer.stop()
-                                        onOpenCommuteMode(
-                                            state.surah.number,
-                                            1,
-                                            minOf(7, state.surah.ayahCount)
-                                        )
-                                    },
-                                    onListenClick = {
-                                        audioPlayer.playRange(
-                                            surah = state.surah.number,
-                                            startAyah = 1,
-                                            endAyah = state.surah.ayahCount
-                                        )
-                                    },
                                     onDownloadClick = {
                                         audioPlayer.downloadSurahForOffline(
                                             surah = state.surah.number,
@@ -591,23 +597,76 @@ fun ReaderScreen(
                             }
                         }
                     }
+                    }
 
-                    // Material 3 Expressive HorizontalFloatingToolbar when Listen bar is collapsed
+                    // Liquid-glass HorizontalFloatingToolbar when Listen bar is collapsed
                     if (!isAudioActive) {
                         val toolbarNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        val toolbarShape = FloatingToolbarDefaults.ContainerShape
+                        val surfaceColor = MaterialTheme.colorScheme.surface
+                        val bgColor = MaterialTheme.colorScheme.background
+                        val isLightSurface = bgColor.luminance() > 0.5f
+                        val glassStyle = remember(surfaceColor, bgColor, isLightSurface) {
+                            HazeStyle(
+                                backgroundColor = bgColor,
+                                tint = HazeTint(
+                                    color = if (isLightSurface) {
+                                        surfaceColor.copy(alpha = 0.42f)
+                                    } else {
+                                        surfaceColor.copy(alpha = 0.48f)
+                                    }
+                                ),
+                                blurRadius = 22.dp,
+                                noiseFactor = 0.04f
+                            )
+                        }
+                        val specularBorder = remember(isLightSurface) {
+                            Brush.verticalGradient(
+                                colors = if (isLightSurface) {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.85f),
+                                        Color.White.copy(alpha = 0.30f),
+                                        Color.White.copy(alpha = 0.55f)
+                                    )
+                                } else {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.32f),
+                                        Color.White.copy(alpha = 0.08f),
+                                        Color.White.copy(alpha = 0.18f)
+                                    )
+                                }
+                            )
+                        }
                         HorizontalFloatingToolbar(
                             expanded = true,
                             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                                toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                toolbarContainerColor = Color.Transparent,
                                 toolbarContentColor = MaterialTheme.colorScheme.onSurface
                             ),
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = toolbarNavPadding + 16.dp)
-                                .shadow(6.dp, FloatingToolbarDefaults.ContainerShape)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = toolbarShape,
+                                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                                    spotColor = Color.Black.copy(alpha = 0.18f)
+                                )
+                                .clip(toolbarShape)
+                                .hazeEffect(
+                                    state = hazeState,
+                                    style = glassStyle
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = specularBorder,
+                                    shape = toolbarShape
+                                )
                                 .testTag("reader_floating_toolbar"),
                             content = {
-                                IconButton(
+                                DockActionItem(
+                                    icon = Icons.Filled.PlayArrow,
+                                    label = lString(R.string.reader_listen_btn),
                                     onClick = {
                                         audioPlayer.playRange(
                                             surah = state.surah.number,
@@ -615,14 +674,12 @@ fun ReaderScreen(
                                             endAyah = state.surah.ayahCount
                                         )
                                     },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.PlayArrow,
-                                        contentDescription = lString(R.string.reader_listen_btn)
-                                    )
-                                }
-                                IconButton(
+                                    modifier = Modifier.testTag("toolbar_listen_btn")
+                                )
+                                DockActionItem(
+                                    icon = Icons.Filled.Mic,
+                                    label = lString(R.string.reader_recite_btn),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     onClick = {
                                         onOpenRecite(
                                             state.surah.number,
@@ -630,14 +687,11 @@ fun ReaderScreen(
                                             minOf(7, state.surah.ayahCount)
                                         )
                                     },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Mic,
-                                        contentDescription = lString(R.string.reader_recite_btn)
-                                    )
-                                }
-                                IconButton(
+                                    modifier = Modifier.testTag("toolbar_recite_btn")
+                                )
+                                DockActionItem(
+                                    icon = Icons.Filled.Headphones,
+                                    label = lString(R.string.reader_dock_commute),
                                     onClick = {
                                         audioPlayer.stop()
                                         onOpenCommuteMode(
@@ -646,37 +700,8 @@ fun ReaderScreen(
                                             minOf(7, state.surah.ayahCount)
                                         )
                                     },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("toolbar_commute_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Headphones,
-                                        contentDescription = lString(R.string.commute_mode_short)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        onToggleLayoutMode(
-                                            if (isMushafMode) ReaderLayoutMode.AYAH_BY_AYAH else ReaderLayoutMode.MUSHAF_PAGE
-                                        )
-                                    },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        imageVector = if (isMushafMode) Icons.Outlined.ViewAgenda else Icons.Outlined.AutoStories,
-                                        contentDescription = lString(R.string.cd_toggle_mushaf_view)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = onOpenAppearance,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.FormatSize,
-                                        contentDescription = lString(R.string.cd_appearance)
-                                    )
-                                }
+                                    modifier = Modifier.testTag("toolbar_commute_btn")
+                                )
                             }
                         )
                     }
@@ -790,16 +815,13 @@ fun ReaderScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SurahOpeningHeader(
     surah: SurahInfo,
     preferences: ReaderPreferences,
     cachedAudioCount: Int,
     downloadProgress: Pair<Int, Int>?,
-    onReciteClick: () -> Unit,
-    onCommuteClick: () -> Unit,
-    onListenClick: () -> Unit,
     onDownloadClick: () -> Unit,
     onMarkSurahClick: () -> Unit
 ) {
@@ -862,80 +884,6 @@ private fun SurahOpeningHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            var reciteSplitMenuExpanded by remember { mutableStateOf(false) }
-            Box {
-                SplitButtonLayout(
-                    leadingButton = {
-                        SplitButtonDefaults.LeadingButton(
-                            onClick = onReciteClick,
-                            modifier = Modifier.testTag("header_recite_btn")
-                        ) {
-                            Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(lString(R.string.reader_recite_btn))
-                        }
-                    },
-                    trailingButton = {
-                        val chevronRotation by animateFloatAsState(
-                            targetValue = if (reciteSplitMenuExpanded) 180f else 0f,
-                            label = "split_chevron_rot"
-                        )
-                        SplitButtonDefaults.TrailingButton(
-                            checked = reciteSplitMenuExpanded,
-                            onCheckedChange = { reciteSplitMenuExpanded = it },
-                            modifier = Modifier.testTag("header_recite_split_toggle")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = lString(R.string.cd_recite_options),
-                                modifier = Modifier
-                                    .size(SplitButtonDefaults.TrailingIconSize)
-                                    .graphicsLayer { rotationZ = chevronRotation }
-                            )
-                        }
-                    }
-                )
-                DropdownMenu(
-                    expanded = reciteSplitMenuExpanded,
-                    onDismissRequest = { reciteSplitMenuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(lString(R.string.reader_recite_btn)) },
-                        leadingIcon = { Icon(Icons.Filled.Mic, contentDescription = null) },
-                        onClick = {
-                            reciteSplitMenuExpanded = false
-                            onReciteClick()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(lString(R.string.commute_mode_title)) },
-                        leadingIcon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
-                        onClick = {
-                            reciteSplitMenuExpanded = false
-                            onCommuteClick()
-                        }
-                    )
-                }
-            }
-
-            FilledTonalButton(
-                onClick = onListenClick,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                modifier = Modifier.testTag("header_listen_btn")
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(lString(R.string.reader_listen_btn))
-            }
-        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -1521,5 +1469,39 @@ private fun SurahFooterNavigation(
         } else {
             Spacer(modifier = Modifier.weight(1f))
         }
+    }
+}
+
+@Composable
+private fun DockActionItem(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

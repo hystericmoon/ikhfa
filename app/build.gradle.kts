@@ -19,6 +19,24 @@ android {
     versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 1
     versionName = System.getenv("CI_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0"
 
+    val envFile = rootProject.file(".env")
+    val envGeminiKey = if (envFile.exists()) {
+      envFile.readLines()
+        .firstOrNull { it.trimStart().startsWith("GEMINI_API_KEY=") }
+        ?.substringAfter("=")
+        ?.trim()
+        ?.removeSurrounding("\"")
+        ?.removeSurrounding("'")
+        .orEmpty()
+    } else {
+      ""
+    }
+    val geminiApiKey = (System.getenv("GEMINI_API_KEY") ?: envGeminiKey)
+      .trim()
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+    buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -77,6 +95,7 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("GEMINI_API_KEY")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -127,6 +146,7 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.play.app.update)
   implementation(libs.play.app.update.ktx)
+  implementation(libs.haze)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

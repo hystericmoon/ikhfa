@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,12 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -48,12 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
@@ -62,12 +52,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.AppColorPalette
-import com.example.data.AppLanguage
-import com.example.data.AppThemeMode
 import com.example.data.ArabicFontOption
 import com.example.data.AyahNumberStyle
-import com.example.data.ReaderLayoutMode
 import com.example.data.ReaderPreferences
 import com.example.ui.localization.lString
 import com.example.ui.theme.LocalTajweedColors
@@ -78,18 +64,14 @@ import kotlin.math.roundToInt
 fun DisplaySettingsSheet(
     preferences: ReaderPreferences,
     onFontSizeChange: (Float) -> Unit,
-    onThemeModeChange: (AppThemeMode) -> Unit,
-    onColorPaletteChange: (AppColorPalette) -> Unit,
     onArabicFontOptionChange: (ArabicFontOption) -> Unit,
     onLineHeightChange: (Float) -> Unit,
     onTranslationFontSizeChange: (Float) -> Unit,
     onWordSpacingChange: (Float) -> Unit,
-    onReaderLayoutModeChange: (ReaderLayoutMode) -> Unit,
     onAyahNumberStyleChange: (AyahNumberStyle) -> Unit,
     onTajweedColorsChange: (Boolean) -> Unit,
     onMutashabihatAlertsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
-    onLanguageChange: (AppLanguage) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -172,61 +154,7 @@ fun DisplaySettingsSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 1. 60:30:10 Color Palettes (Masculine, Feminine, Classic — Light & Dark)
-            Text(
-                text = lString(R.string.setting_color_palette),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ColorPalettePickerSection(
-                selectedPalette = preferences.colorPalette,
-                themeMode = preferences.themeMode,
-                onSelectPalette = onColorPaletteChange
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 2. Theme Mode
-            Text(
-                text = lString(R.string.setting_theme),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                SelectableOptionPill(
-                    label = lString(R.string.theme_system),
-                    icon = Icons.Filled.BrightnessAuto,
-                    selected = preferences.themeMode == AppThemeMode.SYSTEM,
-                    onClick = { onThemeModeChange(AppThemeMode.SYSTEM) },
-                    testTag = "theme_option_system"
-                )
-                SelectableOptionPill(
-                    label = lString(R.string.theme_light),
-                    icon = Icons.Filled.LightMode,
-                    selected = preferences.themeMode == AppThemeMode.LIGHT,
-                    onClick = { onThemeModeChange(AppThemeMode.LIGHT) },
-                    testTag = "theme_option_light"
-                )
-                SelectableOptionPill(
-                    label = lString(R.string.theme_dark),
-                    icon = Icons.Filled.DarkMode,
-                    selected = preferences.themeMode == AppThemeMode.DARK,
-                    onClick = { onThemeModeChange(AppThemeMode.DARK) },
-                    testTag = "theme_option_dark"
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 3. Arabic Font Size
+            // 1. Arabic Font Size
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -352,31 +280,7 @@ fun DisplaySettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Reader Layout & Ayah Numeral Style
-            Text(
-                text = lString(R.string.setting_reader_layout),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = preferences.readerLayoutMode == ReaderLayoutMode.AYAH_BY_AYAH,
-                    onClick = { onReaderLayoutModeChange(ReaderLayoutMode.AYAH_BY_AYAH) },
-                    label = { Text(lString(R.string.layout_ayah_by_ayah)) },
-                    colors = chipColors,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                )
-                FilterChip(
-                    selected = preferences.readerLayoutMode == ReaderLayoutMode.MUSHAF_PAGE,
-                    onClick = { onReaderLayoutModeChange(ReaderLayoutMode.MUSHAF_PAGE) },
-                    label = { Text(lString(R.string.layout_mushaf_page)) },
-                    colors = chipColors,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
+            // Ayah Numeral Style
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = preferences.ayahNumberStyle == AyahNumberStyle.ARABIC_INDIC,
@@ -418,39 +322,6 @@ fun DisplaySettingsSheet(
                 onCheckedChange = onKeepScreenOnChange,
                 testTag = "sheet_keep_screen_switch"
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // App Language Section (EN / ID)
-            Text(
-                text = lString(R.string.setting_language),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                SelectableOptionPill(
-                    label = lString(R.string.language_en),
-                    icon = Icons.Outlined.Language,
-                    selected = preferences.language == AppLanguage.ENGLISH,
-                    onClick = { onLanguageChange(AppLanguage.ENGLISH) },
-                    testTag = "language_option_en"
-                )
-                SelectableOptionPill(
-                    label = lString(R.string.language_id),
-                    icon = Icons.Outlined.Language,
-                    selected = preferences.language == AppLanguage.INDONESIAN,
-                    onClick = { onLanguageChange(AppLanguage.INDONESIAN) },
-                    testTag = "language_option_id"
-                )
-            }
         }
     }
 }
@@ -489,56 +360,6 @@ private fun LegendDotLabel(color: Color, label: String) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-fun PaletteSwatchPill(
-    palette: AppColorPalette,
-    label: String,
-    swatchColor: Color,
-    accentColor: Color,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .testTag("palette_opt_${palette.key}")
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(swatchColor)
-                    .border(2.dp, accentColor, CircleShape)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-        }
     }
 }
 
@@ -603,64 +424,5 @@ private fun SheetToggleRow(
                 .minimumInteractiveComponentSize()
                 .testTag(testTag)
         )
-    }
-}
-
-@Composable
-private fun SelectableOptionPill(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
-
-    Box(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(containerColor)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .semantics { this.selected = selected }
-            .minimumInteractiveComponentSize()
-            .testTag(testTag)
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = containerColor,
-            border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = if (selected) Icons.Filled.Check else icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = contentColor
-                )
-            }
-        }
     }
 }

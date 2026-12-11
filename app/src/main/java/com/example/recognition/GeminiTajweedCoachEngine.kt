@@ -22,6 +22,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -50,7 +52,8 @@ private val COACH_TRANSIENT_PHRASES = listOf(
  * and returns structured, gentle Tajweed & pronunciation coaching feedback.
  */
 class GeminiTajweedCoachEngine(
-    private val context: Context
+    private val context: Context,
+    private val httpClient: OkHttpClient? = null
 ) : TajweedCoachEngine {
 
     private val feedbackSchema: Schema by lazy {
@@ -89,16 +92,7 @@ class GeminiTajweedCoachEngine(
                 }
             },
             systemInstruction = content {
-                text(
-                    "You are a respectful, knowledgeable, and encouraging Quran Tajweed teacher. " +
-                        "Listen carefully to the student's audio recitation of the given ayah and compare it " +
-                        "against the exact expected Arabic text. Focus on Madd lengths, Ghunnah nasalization, " +
-                        "Qalqalah bounce, Makharij letter articulation, Ikhfa/Idgham transitions, and word accuracy. " +
-                        "If the recording is mostly silence or unintelligible, reflect that honestly with a low score " +
-                        "and a gentle suggestion to re-record closer to the microphone. " +
-                        "Always respond strictly in the requested feedback language (English or Indonesian) while " +
-                        "keeping arabicWord in authentic Arabic script."
-                )
+                text(COACH_SYSTEM_PROMPT)
             }
         )
 
@@ -129,18 +123,53 @@ class GeminiTajweedCoachEngine(
         }
 
         val targetLanguageName = if (languageCode == "id") "Indonesian (Bahasa Indonesia)" else "English"
-        val promptContent = content {
-            inlineData(wavBytes, "audio/wav")
-            text(
-                "Evaluate this recitation of Quran Surah $surahNumber, Ayah $ayahNumber.\n" +
-                    "Expected Arabic ayah: $expectedArabicText\n" +
-                    "Write summary, strengths, and tip guidance in $targetLanguageName. " +
-                    "Keep arabicWord in exact Arabic script from the ayah."
-            )
-        }
+        val userPrompt = "Evaluate this recitation of Quran Surah $surahNumber, Ayah $ayahNumber.\n" +
+            "Expected Arabic ayah: $expectedArabicText\n" +
+            "Write summary, strengths, and tip guidance in $targetLanguageName. " +
+            "Keep arabicWord in exact Arabic script from the ayah."
 
         try {
-            val rawJson = callModelWithFallback(promptContent)
+            val rawJson = when {
+                GeminiBackend.isFirebaseInitialized(context) -> {
+                    val promptContent = content {
+                        inlineData(wavBytes, "audio/wav")
+                        text(userPrompt)
+                    }
+                    callModelWithFallback(promptContent)
+                }
+                GeminiBackend.configuredApiKey().isNotBlank() -> {
+                    withTimeout(COACH_FALLBACK_TIMEOUT_MS) {
+                        val restSchema = buildRestFeedbackSchema()
+                        if (httpClient != null) {
+                            GeminiBackend.generateAudioPromptWithRest(
+                                httpClient = httpClient,
+                                systemInstruction = COACH_SYSTEM_PROMPT,
+                                wavBytes = wavBytes,
+                                userPrompt = userPrompt,
+                                temperature = 0.2,
+                                maxOutputTokens = 4096,
+                                responseMimeType = "application/json",
+                                responseSchema = restSchema
+                            )
+                        } else {
+                            GeminiBackend.generateAudioPromptWithRest(
+                                systemInstruction = COACH_SYSTEM_PROMPT,
+                                wavBytes = wavBytes,
+                                userPrompt = userPrompt,
+                                temperature = 0.2,
+                                maxOutputTokens = 4096,
+                                responseMimeType = "application/json",
+                                responseSchema = restSchema
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    return@withContext TajweedCoachResult.Error(
+                        "AI Tajweed Coach requires a Gemini API key in local builds (add GEMINI_API_KEY in .env, or build via Google AI Studio)."
+                    )
+                }
+            }
             val parsed = parseFeedbackJson(rawJson)
             TajweedCoachResult.Success(parsed)
         } catch (e: CancellationException) {
@@ -251,5 +280,49 @@ class GeminiTajweedCoachEngine(
         val net = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun buildRestFeedbackSchema(): JSONObject {
+        val tipProps = JSONObject()
+            .put("arabicWord", JSONObject().put("type", "STRING"))
+            .put("ruleCategory", JSONObject().put("type", "STRING"))
+            .put("guidance", JSONObject().put("type", "STRING"))
+        val tipItem = JSONObject()
+            .put("type", "OBJECT")
+            .put("properties", tipProps)
+            .put("required", JSONArray().put("arabicWord").put("ruleCategory").put("guidance"))
+
+        val props = JSONObject()
+            .put("overallScore", JSONObject().put("type", "INTEGER"))
+            .put("summary", JSONObject().put("type", "STRING"))
+            .put(
+                "strengths",
+                JSONObject()
+                    .put("type", "ARRAY")
+                    .put("items", JSONObject().put("type", "STRING"))
+            )
+            .put(
+                "tips",
+                JSONObject()
+                    .put("type", "ARRAY")
+                    .put("items", tipItem)
+            )
+
+        return JSONObject()
+            .put("type", "OBJECT")
+            .put("properties", props)
+            .put("required", JSONArray().put("overallScore").put("summary").put("strengths").put("tips"))
+    }
+
+    private companion object {
+        const val COACH_SYSTEM_PROMPT =
+            "You are a respectful, knowledgeable, and encouraging Quran Tajweed teacher. " +
+                "Listen carefully to the student's audio recitation of the given ayah and compare it " +
+                "against the exact expected Arabic text. Focus on Madd lengths, Ghunnah nasalization, " +
+                "Qalqalah bounce, Makharij letter articulation, Ikhfa/Idgham transitions, and word accuracy. " +
+                "If the recording is mostly silence or unintelligible, reflect that honestly with a low score " +
+                "and a gentle suggestion to re-record closer to the microphone. " +
+                "Always respond strictly in the requested feedback language (English or Indonesian) while " +
+                "keeping arabicWord in authentic Arabic script."
     }
 }

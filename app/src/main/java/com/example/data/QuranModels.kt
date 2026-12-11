@@ -89,7 +89,6 @@ enum class AppThemeMode(val key: String) {
 }
 
 enum class PaletteCategory {
-    CLASSIC,
     MASCULINE,
     FEMININE
 }
@@ -98,13 +97,6 @@ enum class AppColorPalette(
     val key: String,
     val category: PaletteCategory
 ) {
-    // 5 Classic Editorial themes
-    PAPER("paper", PaletteCategory.CLASSIC),
-    SEPIA("sepia", PaletteCategory.CLASSIC),
-    SAGE("sage", PaletteCategory.CLASSIC),
-    PURE("pure", PaletteCategory.CLASSIC),
-    MIDNIGHT("midnight", PaletteCategory.CLASSIC),
-
     // 5 Masculine 60:30:10 themes (Light + Dark)
     OBSIDIAN_GOLD("obsidian_gold", PaletteCategory.MASCULINE),
     CEDAR_FOREST("cedar_forest", PaletteCategory.MASCULINE),
@@ -121,7 +113,7 @@ enum class AppColorPalette(
 
     companion object {
         fun fromKey(key: String?): AppColorPalette =
-            entries.firstOrNull { it.key == key } ?: PAPER
+            entries.firstOrNull { it.key == key } ?: CEDAR_FOREST
 
         fun byCategory(category: PaletteCategory): List<AppColorPalette> =
             entries.filter { it.category == category }
@@ -280,7 +272,7 @@ object TranslationKeys {
 data class ReaderPreferences(
     val arabicFontSizeSp: Float = DEFAULT_ARABIC_FONT_SP,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val colorPalette: AppColorPalette = AppColorPalette.PAPER,
+    val colorPalette: AppColorPalette = AppColorPalette.CEDAR_FOREST,
     val arabicFontOption: ArabicFontOption = ArabicFontOption.AMIRI_QURAN,
     val arabicLineHeightMultiplier: Float = DEFAULT_LINE_HEIGHT,
     val translationFontSizeSp: Float = DEFAULT_TRANSLATION_FONT_SP,

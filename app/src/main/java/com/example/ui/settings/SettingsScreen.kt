@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,24 +25,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -60,12 +63,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,11 +80,8 @@ import com.example.data.AlignerStrictness
 import com.example.data.AppColorPalette
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
-import com.example.data.ArabicFontOption
-import com.example.data.AyahNumberStyle
 import com.example.data.ConcealmentStyle
 import com.example.data.HideMode
-import com.example.data.ReaderLayoutMode
 import com.example.data.ReaderPreferences
 import com.example.data.ReciterOption
 import com.example.data.RecognitionEngineMode
@@ -91,12 +92,10 @@ import com.example.ui.BackupOperationState
 import com.example.ui.components.AboutTranslationSheet
 import com.example.ui.components.ColorPalettePickerSection
 import com.example.ui.components.ExpressiveWavyLinearProgress
-import com.example.ui.components.TajweedLegendRow
-import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
-import com.example.ui.theme.LocalTajweedColors
+import com.example.ui.theme.recitationStatusColors
 import com.example.update.AppUpdateUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -124,18 +123,8 @@ fun SettingsScreen(
     lastUpdateResult: TranslationUpdateResult?,
     appUpdateState: AppUpdateUiState,
     backupState: BackupOperationState,
-    onFontSizeChange: (Float) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onColorPaletteChange: (AppColorPalette) -> Unit,
-    onArabicFontOptionChange: (ArabicFontOption) -> Unit,
-    onLineHeightChange: (Float) -> Unit,
-    onTranslationFontSizeChange: (Float) -> Unit,
-    onWordSpacingChange: (Float) -> Unit,
-    onReaderLayoutModeChange: (ReaderLayoutMode) -> Unit,
-    onAyahNumberStyleChange: (AyahNumberStyle) -> Unit,
-    onTajweedColorsChange: (Boolean) -> Unit,
-    onMutashabihatAlertsChange: (Boolean) -> Unit,
-    onKeepScreenOnChange: (Boolean) -> Unit,
     onConcealmentStyleChange: (ConcealmentStyle) -> Unit,
     onAlignerStrictnessChange: (AlignerStrictness) -> Unit,
     onHesitationThresholdChange: (Int) -> Unit,
@@ -158,7 +147,8 @@ fun SettingsScreen(
     onDailyReminderChange: (Boolean, Int, Int) -> Unit,
     onExportBackup: (suspend (String) -> Unit) -> Unit,
     onImportBackup: (suspend () -> String) -> Unit,
-    onOpenAboutApp: () -> Unit
+    onOpenAboutApp: () -> Unit,
+    onNavigateBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var aboutTranslationMeta by remember { mutableStateOf<TranslationMeta?>(null) }
@@ -215,8 +205,6 @@ fun SettingsScreen(
     }
 
     val activeMeta = availableTranslations.firstOrNull { it.key == preferences.selectedTranslationKey }
-    val tajweedColors = LocalTajweedColors.current
-    val arabicFontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -226,6 +214,22 @@ fun SettingsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
+                navigationIcon = {
+                    if (onNavigateBack != null) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = lString(R.string.cd_back),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                },
                 title = {
                     Text(
                         text = lString(R.string.settings_title),
@@ -323,286 +327,106 @@ fun SettingsScreen(
                     }
                 }
 
-                // 2. Deep Typography & Mushaf Reading Customization
-                item(key = "settings_typography") {
-                    SettingsSectionCard(title = lString(R.string.setting_typography_section)) {
-                        val sampleText = lString(R.string.setting_font_sample)
-                        val previewAnnotated = remember(sampleText, preferences.tajweedColorsEnabled, tajweedColors) {
-                            buildTajweedAnnotatedString(
-                                text = sampleText,
-                                enabled = preferences.tajweedColorsEnabled,
-                                colors = tajweedColors
-                            )
-                        }
-
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.background,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                Text(
-                                    text = previewAnnotated,
-                                    fontFamily = arabicFontFamily,
-                                    fontSize = preferences.arabicFontSizeSp.sp,
-                                    lineHeight = (preferences.arabicFontSizeSp * preferences.arabicLineHeightMultiplier).sp,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = FontWeight.Normal,
-                                        letterSpacing = 0.sp,
-                                        localeList = LocaleList("ar")
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Font family
-                        Text(
-                            text = lString(R.string.setting_arabic_font_family),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                ArabicFontOption.AMIRI_QURAN to R.string.font_amiri_quran,
-                                ArabicFontOption.AMIRI_CLASSIC to R.string.font_amiri_classic
-                            ).forEach { (opt, res) ->
-                                FilterChip(
-                                    selected = preferences.arabicFontOption == opt,
-                                    onClick = { onArabicFontOptionChange(opt) },
-                                    label = { Text(lString(res)) },
-                                    colors = chipColors,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Arabic Font Size
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(lString(R.string.setting_arabic_font_size), style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                lString(R.string.setting_font_size_value, preferences.arabicFontSizeSp.roundToInt()),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            FilledTonalIconButton(
-                                onClick = { onFontSizeChange(preferences.arabicFontSizeSp - 2f) },
-                                enabled = preferences.arabicFontSizeSp > ReaderPreferences.MIN_ARABIC_FONT_SP,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(Icons.Filled.Remove, contentDescription = lString(R.string.cd_decrease_font))
-                            }
-                            Slider(
-                                value = preferences.arabicFontSizeSp,
-                                onValueChange = { onFontSizeChange((it / 2f).roundToInt() * 2f) },
-                                valueRange = ReaderPreferences.MIN_ARABIC_FONT_SP..ReaderPreferences.MAX_ARABIC_FONT_SP,
-                                modifier = Modifier.weight(1f)
-                            )
-                            FilledTonalIconButton(
-                                onClick = { onFontSizeChange(preferences.arabicFontSizeSp + 2f) },
-                                enabled = preferences.arabicFontSizeSp < ReaderPreferences.MAX_ARABIC_FONT_SP,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = lString(R.string.cd_increase_font))
-                            }
-                        }
-
-                        SettingsSliderItem(
-                            label = lString(R.string.setting_line_height),
-                            valueLabel = String.format("%.2f×", preferences.arabicLineHeightMultiplier),
-                            value = preferences.arabicLineHeightMultiplier,
-                            range = ReaderPreferences.MIN_LINE_HEIGHT..ReaderPreferences.MAX_LINE_HEIGHT,
-                            onValueChange = { onLineHeightChange((it * 20f).roundToInt() / 20f) }
-                        )
-
-                        SettingsSliderItem(
-                            label = lString(R.string.setting_word_spacing),
-                            valueLabel = "${preferences.wordSpacingDp.roundToInt()} dp",
-                            value = preferences.wordSpacingDp,
-                            range = ReaderPreferences.MIN_WORD_SPACING_DP..ReaderPreferences.MAX_WORD_SPACING_DP,
-                            onValueChange = { onWordSpacingChange(it.roundToInt().toFloat()) }
-                        )
-
-                        SettingsSliderItem(
-                            label = lString(R.string.setting_translation_font_size),
-                            valueLabel = "${preferences.translationFontSizeSp.roundToInt()} sp",
-                            value = preferences.translationFontSizeSp,
-                            range = ReaderPreferences.MIN_TRANSLATION_FONT_SP..ReaderPreferences.MAX_TRANSLATION_FONT_SP,
-                            onValueChange = { onTranslationFontSizeChange(it.roundToInt().toFloat()) }
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Reader Layout & Ayah Numeral Style
-                        Text(
-                            text = lString(R.string.setting_reader_layout),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = preferences.readerLayoutMode == ReaderLayoutMode.AYAH_BY_AYAH,
-                                onClick = { onReaderLayoutModeChange(ReaderLayoutMode.AYAH_BY_AYAH) },
-                                label = { Text(lString(R.string.layout_ayah_by_ayah)) },
-                                colors = chipColors,
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            )
-                            FilterChip(
-                                selected = preferences.readerLayoutMode == ReaderLayoutMode.MUSHAF_PAGE,
-                                onClick = { onReaderLayoutModeChange(ReaderLayoutMode.MUSHAF_PAGE) },
-                                label = { Text(lString(R.string.layout_mushaf_page)) },
-                                colors = chipColors,
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = preferences.ayahNumberStyle == AyahNumberStyle.ARABIC_INDIC,
-                                onClick = { onAyahNumberStyleChange(AyahNumberStyle.ARABIC_INDIC) },
-                                label = { Text(lString(R.string.ayah_num_arabic_indic)) },
-                                colors = chipColors,
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            )
-                            FilterChip(
-                                selected = preferences.ayahNumberStyle == AyahNumberStyle.WESTERN,
-                                onClick = { onAyahNumberStyleChange(AyahNumberStyle.WESTERN) },
-                                label = { Text(lString(R.string.ayah_num_western)) },
-                                colors = chipColors,
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        SettingsSwitchRow(
-                            title = lString(R.string.setting_tajweed_colors),
-                            subtitle = lString(R.string.setting_tajweed_colors_desc),
-                            checked = preferences.tajweedColorsEnabled,
-                            onCheckedChange = onTajweedColorsChange,
-                            testTag = "settings_tajweed_switch"
-                        )
-                        if (preferences.tajweedColorsEnabled) {
-                            TajweedLegendRow(modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-                        }
-
-                        SettingsSwitchRow(
-                            title = lString(R.string.setting_mutashabihat_alerts),
-                            subtitle = lString(R.string.setting_mutashabihat_alerts_desc),
-                            checked = preferences.mutashabihatAlertsEnabled,
-                            onCheckedChange = onMutashabihatAlertsChange,
-                            testTag = "settings_mutashabihat_switch"
-                        )
-
-                        SettingsSwitchRow(
-                            title = lString(R.string.setting_keep_screen_on),
-                            subtitle = lString(R.string.setting_keep_screen_on_desc),
-                            checked = preferences.keepScreenOn,
-                            onCheckedChange = onKeepScreenOnChange,
-                            testTag = "settings_keep_screen_switch"
-                        )
-                    }
-                }
-
-                // 3. Recitation, Hide Mode & Aligner Customization
+                // 2. Recitation, Hide Mode & Aligner Customization
                 item(key = "settings_recitation") {
                     SettingsSectionCard(title = lString(R.string.setting_recitation_studio)) {
                         Text(
                             text = lString(R.string.setting_default_hide_mode),
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lString(R.string.setting_default_hide_mode_desc),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
-                                HideMode.SHOW_ALL to R.string.hide_mode_show_all,
-                                HideMode.HIDE_UPCOMING to R.string.hide_mode_upcoming,
-                                HideMode.HIDE_WHOLE_AYAH to R.string.hide_mode_whole_ayah,
-                                HideMode.FIRST_LETTER_ONLY to R.string.hide_mode_first_letter,
-                                HideMode.SMART_FADE to R.string.hide_mode_smart_fade,
-                                HideMode.TRANSITION_DRILL to R.string.hide_mode_transitions
-                            ).forEach { (mode, res) ->
-                                val selected = preferences.defaultHideMode == mode
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onDefaultHideModeChange(mode) },
-                                    label = { Text(lString(res)) },
-                                    leadingIcon = if (selected) {
-                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                    } else null,
-                                    colors = chipColors,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                Triple(HideMode.SHOW_ALL, R.string.hide_mode_show_all, R.string.hide_mode_show_all_desc),
+                                Triple(HideMode.HIDE_UPCOMING, R.string.hide_mode_upcoming, R.string.hide_mode_upcoming_desc),
+                                Triple(HideMode.HIDE_WHOLE_AYAH, R.string.hide_mode_whole_ayah, R.string.hide_mode_whole_ayah_desc),
+                                Triple(HideMode.FIRST_LETTER_ONLY, R.string.hide_mode_first_letter, R.string.hide_mode_first_letter_desc),
+                                Triple(HideMode.SMART_FADE, R.string.hide_mode_smart_fade, R.string.hide_mode_smart_fade_desc),
+                                Triple(HideMode.TRANSITION_DRILL, R.string.hide_mode_transitions, R.string.hide_mode_transitions_desc)
+                            ).forEach { (mode, titleRes, descRes) ->
+                                HideModeVisualOptionCard(
+                                    mode = mode,
+                                    concealmentStyle = preferences.concealmentStyle,
+                                    arabicFontFamily = arabicFont,
+                                    title = lString(titleRes),
+                                    description = lString(descRes),
+                                    selected = preferences.defaultHideMode == mode,
+                                    onClick = { onDefaultHideModeChange(mode) }
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(14.dp))
+
                         Text(
                             text = lString(R.string.setting_concealment_style),
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lString(R.string.setting_concealment_style_desc),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             listOf(
-                                ConcealmentStyle.PILL to R.string.conceal_pill,
-                                ConcealmentStyle.UNDERLINE to R.string.conceal_underline,
-                                ConcealmentStyle.GHOST to R.string.conceal_ghost
-                            ).forEach { (style, res) ->
-                                FilterChip(
+                                Triple(ConcealmentStyle.PILL, R.string.conceal_pill, R.string.conceal_pill_desc),
+                                Triple(ConcealmentStyle.UNDERLINE, R.string.conceal_underline, R.string.conceal_underline_desc),
+                                Triple(ConcealmentStyle.GHOST, R.string.conceal_ghost, R.string.conceal_ghost_desc)
+                            ).forEach { (style, titleRes, descRes) ->
+                                ConcealmentStyleVisualCard(
+                                    style = style,
+                                    arabicFontFamily = arabicFont,
+                                    title = lString(titleRes),
+                                    description = lString(descRes),
                                     selected = preferences.concealmentStyle == style,
                                     onClick = { onConcealmentStyleChange(style) },
-                                    label = { Text(lString(res)) },
-                                    colors = chipColors,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(14.dp))
+
                         Text(
                             text = lString(R.string.setting_aligner_strictness),
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lString(R.string.setting_aligner_strictness_desc),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(
-                                AlignerStrictness.LENIENT to R.string.strictness_lenient,
-                                AlignerStrictness.BALANCED to R.string.strictness_balanced,
-                                AlignerStrictness.STRICT to R.string.strictness_strict
-                            ).forEach { (strictness, res) ->
-                                FilterChip(
+                                Triple(AlignerStrictness.LENIENT, R.string.strictness_lenient, R.string.strictness_lenient_desc),
+                                Triple(AlignerStrictness.BALANCED, R.string.strictness_balanced, R.string.strictness_balanced_desc),
+                                Triple(AlignerStrictness.STRICT, R.string.strictness_strict, R.string.strictness_strict_desc)
+                            ).forEach { (strictness, titleRes, descRes) ->
+                                TranslationRadioRow(
+                                    title = lString(titleRes),
+                                    subtitle = lString(descRes),
                                     selected = preferences.alignerStrictness == strictness,
-                                    onClick = { onAlignerStrictnessChange(strictness) },
-                                    label = { Text(lString(res)) },
-                                    colors = chipColors,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                    onSelect = { onAlignerStrictnessChange(strictness) },
+                                    testTag = "strictness_opt_${strictness.key}"
                                 )
                             }
                         }
@@ -610,6 +434,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         SettingsSliderItem(
                             label = lString(R.string.setting_hesitation_threshold),
+                            caption = lString(R.string.setting_hesitation_threshold_desc),
                             valueLabel = "${preferences.hesitationThresholdSeconds}s",
                             value = preferences.hesitationThresholdSeconds.toFloat(),
                             range = 2f..6f,
@@ -680,44 +505,64 @@ fun SettingsScreen(
                         Text(
                             text = lString(R.string.setting_playback_speed),
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lString(R.string.setting_playback_speed_desc),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             SPEED_PRESETS.forEach { spd ->
                                 val selected = kotlin.math.abs(preferences.playbackSpeed - spd) < 0.03f
-                                FilterChip(
+                                CompactOptionTile(
+                                    title = "${spd}×",
                                     selected = selected,
                                     onClick = { onPlaybackSpeedChange(spd) },
-                                    label = { Text("${spd}×") },
-                                    colors = chipColors,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = lString(R.string.setting_pause_to_repeat),
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lString(R.string.setting_pause_to_repeat_desc),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PAUSE_PRESETS.forEach { factor ->
-                                val selected = kotlin.math.abs(preferences.pauseToRepeatFactor - factor) < 0.05f
-                                val label = if (factor <= 0f) {
-                                    lString(R.string.listen_pause_off)
-                                } else {
-                                    "${factor}×"
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val pauseOptions = listOf(
+                            0f to (lString(R.string.listen_pause_off) to lString(R.string.pause_gap_off_desc)),
+                            0.5f to ("0.5×" to lString(R.string.pause_gap_short_desc)),
+                            1.0f to ("1.0×" to lString(R.string.pause_gap_full_desc)),
+                            1.5f to ("1.5×" to lString(R.string.pause_gap_long_desc))
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pauseOptions.chunked(2).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowItems.forEach { (factor, titleAndDesc) ->
+                                        val selected = kotlin.math.abs(preferences.pauseToRepeatFactor - factor) < 0.05f
+                                        CompactOptionTile(
+                                            title = titleAndDesc.first,
+                                            subtitle = titleAndDesc.second,
+                                            selected = selected,
+                                            onClick = { onPauseToRepeatFactorChange(factor) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onPauseToRepeatFactorChange(factor) },
-                                    label = { Text(label) },
-                                    colors = chipColors,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                )
                             }
                         }
                     }
@@ -1082,7 +927,7 @@ fun SettingsScreen(
                                             .testTag("settings_open_play_store_btn")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.OpenInNew,
+                                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -1226,7 +1071,8 @@ private fun SettingsSliderItem(
     valueLabel: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
-    onValueChange: (Float) -> Unit
+    onValueChange: (Float) -> Unit,
+    caption: String? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1245,12 +1091,379 @@ private fun SettingsSliderItem(
                 color = MaterialTheme.colorScheme.primary
             )
         }
+        if (!caption.isNullOrBlank()) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Slider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onValueChange,
             valueRange = range,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+private enum class MiniTokenVisual {
+    VISIBLE,
+    CORRECT,
+    HIDDEN,
+    FIRST_LETTER,
+    DIMMED
+}
+
+@Composable
+private fun HideModeVisualOptionCard(
+    mode: HideMode,
+    concealmentStyle: ConcealmentStyle,
+    arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
+    title: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val sampleWords = listOf(
+        "بِسْمِ" to "ب…",
+        "ٱللَّهِ" to "ا…",
+        "ٱلرَّحْمَٰنِ" to "ا…",
+        "ٱلرَّحِيمِ" to "ا…"
+    )
+    val states = when (mode) {
+        HideMode.SHOW_ALL -> listOf(
+            MiniTokenVisual.VISIBLE,
+            MiniTokenVisual.VISIBLE,
+            MiniTokenVisual.VISIBLE,
+            MiniTokenVisual.VISIBLE
+        )
+        HideMode.HIDE_UPCOMING -> listOf(
+            MiniTokenVisual.CORRECT,
+            MiniTokenVisual.HIDDEN,
+            MiniTokenVisual.HIDDEN,
+            MiniTokenVisual.HIDDEN
+        )
+        HideMode.HIDE_WHOLE_AYAH -> listOf(
+            MiniTokenVisual.HIDDEN,
+            MiniTokenVisual.HIDDEN,
+            MiniTokenVisual.HIDDEN,
+            MiniTokenVisual.HIDDEN
+        )
+        HideMode.FIRST_LETTER_ONLY -> listOf(
+            MiniTokenVisual.FIRST_LETTER,
+            MiniTokenVisual.FIRST_LETTER,
+            MiniTokenVisual.FIRST_LETTER,
+            MiniTokenVisual.FIRST_LETTER
+        )
+        HideMode.SMART_FADE -> listOf(
+            MiniTokenVisual.VISIBLE,
+            MiniTokenVisual.HIDDEN,
+            MiniTokenVisual.VISIBLE,
+            MiniTokenVisual.HIDDEN
+        )
+        HideMode.TRANSITION_DRILL -> listOf(
+            MiniTokenVisual.DIMMED,
+            MiniTokenVisual.DIMMED,
+            MiniTokenVisual.HIDDEN,
+            MiniTokenVisual.HIDDEN
+        )
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("hide_mode_opt_${mode.key}")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SelectionIndicatorDot(selected = selected)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Live mini RTL preview of how the ayah looks during recitation
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        sampleWords.forEachIndexed { idx, (word, firstLetter) ->
+                            MiniArabicPreviewToken(
+                                word = word,
+                                firstLetter = firstLetter,
+                                state = states[idx],
+                                concealmentStyle = concealmentStyle,
+                                arabicFontFamily = arabicFontFamily
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniArabicPreviewToken(
+    word: String,
+    firstLetter: String,
+    state: MiniTokenVisual,
+    concealmentStyle: ConcealmentStyle,
+    arabicFontFamily: androidx.compose.ui.text.font.FontFamily
+) {
+    val statusColors = recitationStatusColors
+    when (state) {
+        MiniTokenVisual.HIDDEN -> {
+            val label = when (concealmentStyle) {
+                ConcealmentStyle.PILL -> "━━"
+                ConcealmentStyle.UNDERLINE -> "____"
+                ConcealmentStyle.GHOST -> word
+            }
+            val bg = when (concealmentStyle) {
+                ConcealmentStyle.PILL -> statusColors.hiddenPillContainer
+                ConcealmentStyle.UNDERLINE -> MaterialTheme.colorScheme.background
+                ConcealmentStyle.GHOST -> statusColors.hiddenPillContainer.copy(alpha = 0.4f)
+            }
+            val borderColor = if (concealmentStyle == ConcealmentStyle.UNDERLINE) {
+                MaterialTheme.colorScheme.outlineVariant
+            } else {
+                statusColors.hiddenPillBorder
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(bg)
+                    .border(0.75.dp, borderColor, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = arabicFontFamily,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = if (concealmentStyle == ConcealmentStyle.GHOST) Modifier.alpha(0.18f) else Modifier
+                )
+            }
+        }
+        MiniTokenVisual.FIRST_LETTER -> {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(statusColors.hiddenPillContainer)
+                    .border(0.75.dp, statusColors.hiddenPillBorder, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = firstLetter,
+                    fontFamily = arabicFontFamily,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        MiniTokenVisual.CORRECT -> {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(statusColors.correctContainer)
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = word,
+                    fontFamily = arabicFontFamily,
+                    fontSize = 14.sp,
+                    color = statusColors.correctText
+                )
+            }
+        }
+        MiniTokenVisual.VISIBLE,
+        MiniTokenVisual.DIMMED -> {
+            Text(
+                text = word,
+                fontFamily = arabicFontFamily,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .alpha(if (state == MiniTokenVisual.DIMMED) 0.42f else 1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConcealmentStyleVisualCard(
+    style: ConcealmentStyle,
+    arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
+    title: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = modifier.testTag("conceal_opt_${style.key}")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            MiniArabicPreviewToken(
+                word = "ٱللَّهِ",
+                firstLetter = "ا…",
+                state = MiniTokenVisual.HIDDEN,
+                concealmentStyle = style,
+                arabicFontFamily = arabicFontFamily
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactOptionTile(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = modifier.minimumInteractiveComponentSize()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 1
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionIndicatorDot(selected: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(18.dp)
+            .clip(CircleShape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+            )
+            .border(
+                width = 1.5.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(12.dp)
+            )
+        }
     }
 }
 

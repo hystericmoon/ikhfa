@@ -5,6 +5,7 @@ object IkhfaRoutes {
     const val ROUTE_HADITH = "hadith"
     const val ROUTE_REVIEW = "review"
     const val ROUTE_SETTINGS = "settings"
+    const val ROUTE_READER_SETTINGS = "reader_settings"
     const val ROUTE_IMAM_TEST = "imam_test"
     const val ROUTE_MASTERY_MAP = "mastery_map"
     const val ROUTE_SEARCH = "unified_search"

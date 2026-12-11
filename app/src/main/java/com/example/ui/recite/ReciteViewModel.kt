@@ -132,6 +132,10 @@ class ReciteViewModel(
             viewModelScope.launch {
                 recognitionEngine.status.collect { status ->
                     _uiState.update { it.copy(recognitionStatus = status) }
+                    if (status is RecognitionStatus.Error) {
+                        timerJob?.cancel()
+                        timerJob = null
+                    }
                 }
             }
             viewModelScope.launch {
@@ -158,12 +162,12 @@ class ReciteViewModel(
 
                 _uiState.update {
                     it.copy(
-                        isLoading = false,
                         surah = surah,
                         allSurahAyat = ayat
                     )
                 }
                 configureRange(safeStart, defaultEnd)
+                _uiState.update { it.copy(isLoading = false) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(isLoading = false, errorMessage = e.localizedMessage ?: "Load failed")

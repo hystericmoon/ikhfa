@@ -1,7 +1,16 @@
 package com.example.ui.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +21,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -31,6 +43,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -38,13 +51,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +93,7 @@ fun ListenPlayerBar(
     onApplyRange: (startAyah: Int, endAyah: Int) -> Unit
 ) {
     var showRangeDialog by rememberSaveable { mutableStateOf(false) }
+    var isSettingsExpanded by rememberSaveable { mutableStateOf(false) }
 
     val nextRepeat = {
         val idx = REPEAT_OPTIONS.indexOf(audioState.repeatPerAyah)
@@ -101,21 +120,64 @@ fun ListenPlayerBar(
         String.format(Locale.US, "%.1g×", audioState.pauseToRepeatFactor)
     }
 
+    val sheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    val handleCd = lString(
+        if (isSettingsExpanded) R.string.cd_collapse_player_settings else R.string.cd_expand_player_settings
+    )
+
     Surface(
+        shape = sheetShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 3.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
+            .pointerInput(Unit) {
+                var dragDeltaY = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragDeltaY = 0f },
+                    onVerticalDrag = { _, dragAmount ->
+                        dragDeltaY += dragAmount
+                        if (dragDeltaY < -32f && !isSettingsExpanded) {
+                            isSettingsExpanded = true
+                            dragDeltaY = 0f
+                        } else if (dragDeltaY > 32f && isSettingsExpanded) {
+                            isSettingsExpanded = false
+                            dragDeltaY = 0f
+                        }
+                    }
+                )
+            }
             .testTag("listen_player_bar")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // Drag handle — swipe up anywhere on sheet or tap handle to reveal playback settings
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { isSettingsExpanded = !isSettingsExpanded }
+                    .semantics { contentDescription = handleCd }
+                    .padding(vertical = 4.dp)
+                    .testTag("listen_sheet_handle")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(36.dp)
+                        .height(4.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f),
+                            shape = CircleShape
+                        )
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -232,95 +294,94 @@ fun ListenPlayerBar(
                 )
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            AnimatedVisibility(
+                visible = isSettingsExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
-                val chipColors = ikhfaFilterChipColors()
-                FilterChip(
-                    selected = audioState.repeatPerAyah != 1,
-                    onClick = { onCycleRepeat(nextRepeat()) },
-                    label = { Text("${lString(R.string.audio_repeat_label)}: $repeatLabel") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.RepeatOne,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 36.dp) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        val chipColors = ikhfaFilterChipColors()
+                        FilterChip(
+                            selected = audioState.repeatPerAyah != 1,
+                            onClick = { onCycleRepeat(nextRepeat()) },
+                            label = { Text("${lString(R.string.audio_repeat_label)}: $repeatLabel") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.RepeatOne,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("audio_repeat_chip")
                         )
-                    },
-                    colors = chipColors,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_repeat_chip")
-                )
 
-                FilterChip(
-                    selected = audioState.loopRange,
-                    onClick = { onToggleLoopRange(!audioState.loopRange) },
-                    label = { Text(lString(R.string.audio_loop_range)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.Repeat,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                        FilterChip(
+                            selected = audioState.loopRange,
+                            onClick = { onToggleLoopRange(!audioState.loopRange) },
+                            label = { Text(lString(R.string.audio_loop_range)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Repeat,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("audio_loop_range_chip")
                         )
-                    },
-                    colors = chipColors,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_loop_range_chip")
-                )
 
-                FilterChip(
-                    selected = kotlin.math.abs(audioState.playbackSpeed - 1.0f) > 0.04f,
-                    onClick = { onCycleSpeed(nextSpeed()) },
-                    label = { Text(speedLabel) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Speed,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                        FilterChip(
+                            selected = kotlin.math.abs(audioState.playbackSpeed - 1.0f) > 0.04f,
+                            onClick = { onCycleSpeed(nextSpeed()) },
+                            label = { Text(speedLabel) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Speed,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("audio_speed_chip")
                         )
-                    },
-                    colors = chipColors,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_speed_chip")
-                )
 
-                FilterChip(
-                    selected = audioState.pauseToRepeatFactor > 0f,
-                    onClick = { onCyclePauseGap(nextPauseGap()) },
-                    label = { Text("${lString(R.string.audio_pause_gap_label)}: $gapLabel") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.HourglassTop,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                        FilterChip(
+                            selected = audioState.pauseToRepeatFactor > 0f,
+                            onClick = { onCyclePauseGap(nextPauseGap()) },
+                            label = { Text("${lString(R.string.audio_pause_gap_label)}: $gapLabel") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.HourglassTop,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("audio_pause_gap_chip")
                         )
-                    },
-                    colors = chipColors,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_pause_gap_chip")
-                )
 
-                FilterChip(
-                    selected = false,
-                    onClick = { showRangeDialog = true },
-                    label = { Text("${audioState.rangeStartAyah}–${audioState.rangeEndAyah}") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Tune,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                        FilterChip(
+                            selected = false,
+                            onClick = { showRangeDialog = true },
+                            label = { Text("${audioState.rangeStartAyah}–${audioState.rangeEndAyah}") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("audio_range_picker_chip")
                         )
-                    },
-                    colors = chipColors,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_range_picker_chip")
-                )
+                    }
+                }
             }
         }
     }

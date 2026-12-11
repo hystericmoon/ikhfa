@@ -25,6 +25,8 @@
     <string name="cd_stop_audio">Stop audio</string>
     <string name="cd_prev_ayah">Previous ayah</string>
     <string name="cd_next_ayah">Next ayah</string>
+    <string name="cd_expand_player_settings">Show playback settings</string>
+    <string name="cd_collapse_player_settings">Hide playback settings</string>
     <string name="cd_recite_surah">Start recite-along for this surah</string>
     <string name="cd_open_footnote">Open footnote %1$s</string>
     <string name="cd_memorization_status">Change memorization status for ayah %1$d</string>
@@ -269,21 +271,37 @@
 
     <!-- Recitation Studio Customization -->
     <string name="setting_recitation_studio">Recitation &amp; Hide-Mode Studio</string>
+    <string name="setting_default_hide_mode_desc">Choose how words are masked when you start a Recite session</string>
+    <string name="hide_mode_show_all_desc">Every word stays visible — follow along as you read</string>
+    <string name="hide_mode_upcoming_desc">Upcoming words stay hidden and reveal as you recite</string>
+    <string name="hide_mode_whole_ayah_desc">All words stay hidden from start to finish for pure recall</string>
+    <string name="hide_mode_first_letter_desc">Shows only the first Arabic letter as a gentle cue</string>
     <string name="hide_mode_smart_fade">Smart Fade</string>
+    <string name="hide_mode_smart_fade_desc">Hides easier words first while keeping tricky spots visible</string>
     <string name="hide_mode_transitions">Transitions</string>
     <string name="hide_mode_transition_drill">Transitions</string>
+    <string name="hide_mode_transitions_desc">Dims middle words and hides ayah-to-ayah bridges</string>
     <string name="smart_fade_ladder_title">Smart Fade · Level %1$d/5 (%2$d fragile words kept visible)</string>
     <string name="smart_fade_next_pass_btn">Next Smart Fade Pass (Level %1$d)</string>
     <string name="transition_drill_hint">Ayah-Transition Bridge: recite the last 2 words of each ayah straight into the opening 2 words of the next.</string>
     <string name="setting_concealment_style">Hidden Word Style</string>
+    <string name="setting_concealment_style_desc">How masked words look before you recite or tap to peek</string>
     <string name="conceal_pill">Pill</string>
+    <string name="conceal_pill_desc">Solid mask</string>
     <string name="conceal_underline">Underline</string>
+    <string name="conceal_underline_desc">Blank line</string>
     <string name="conceal_ghost">Ghost Blur</string>
+    <string name="conceal_ghost_desc">Faint outline</string>
     <string name="setting_aligner_strictness">Aligner Strictness</string>
+    <string name="setting_aligner_strictness_desc">How closely spoken words must match the Quran text</string>
     <string name="strictness_lenient">Lenient</string>
+    <string name="strictness_lenient_desc">Forgiving of accent or speech-clip variations (72%)</string>
     <string name="strictness_balanced">Balanced</string>
+    <string name="strictness_balanced_desc">Recommended accuracy for everyday memorization (80%)</string>
     <string name="strictness_strict">Strict</string>
+    <string name="strictness_strict_desc">Close letter-by-letter precision check (88%)</string>
     <string name="setting_hesitation_threshold">Hesitation Threshold</string>
+    <string name="setting_hesitation_threshold_desc">Pause length before playing a gentle audio hint (when Hands-Free Whisper is on)</string>
     <string name="setting_haptic_feedback">Haptic Mistake Cue</string>
     <string name="setting_haptic_feedback_desc">Subtle vibration when a word is missed so you can recite eyes-closed</string>
     <string name="setting_hands_free_whisper">Hands-Free Audio Whisper</string>
@@ -298,7 +316,13 @@
 
     <!-- Listen & Shadow-Recite Upgrades -->
     <string name="setting_playback_speed">Default Playback Speed</string>
+    <string name="setting_playback_speed_desc">Adjusts how fast the reciter reads during Listen playback</string>
     <string name="setting_pause_to_repeat">Shadow-Recite Pause Gap</string>
+    <string name="setting_pause_to_repeat_desc">Silent pause after each ayah so you can repeat aloud from memory</string>
+    <string name="pause_gap_off_desc">Next ayah plays right away</string>
+    <string name="pause_gap_short_desc">Brief breath pause (0.5×)</string>
+    <string name="pause_gap_full_desc">Same length as ayah (1.0×)</string>
+    <string name="pause_gap_long_desc">Extra time to recall (1.5×)</string>
     <string name="listen_pause_off">Off</string>
     <string name="audio_gap_off">Off</string>
     <string name="audio_pause_gap_label">Pause</string>
@@ -420,6 +444,7 @@
     <!-- Eyes-Closed Commute / Audio-Only Muraja'ah Mode -->
     <string name="commute_mode_title">Eyes-Closed Commute</string>
     <string name="commute_mode_short">Commute Mode</string>
+    <string name="reader_dock_commute">Commute</string>
     <string name="commute_tap_or_shake_peek">Tap here or shake phone to whisper next word</string>
     <string name="commute_tap_to_peek">Tap here to peek &amp; whisper next word</string>
     <string name="commute_progress_caption">Ayah %1$d · %2$d / %3$d words</string>
@@ -496,8 +521,7 @@
     <!-- 60:30:10 Masculine & Feminine Color Palettes -->
     <string name="palette_cat_masculine">Masculine</string>
     <string name="palette_cat_feminine">Feminine</string>
-    <string name="palette_cat_classic">Classic</string>
-    <string name="palette_rule_603010_caption" formatted="false">Balanced 60% surface · 30% primary · 10% accent (Light &amp; Dark)</string>
+    <string name="palette_swipe_caption">Swipe or tap a card to preview how it looks in Ikhfa</string>
     <string name="palette_obsidian_gold">Obsidian Gold</string>
     <string name="palette_cedar_forest">Cedar Forest</string>
     <string name="palette_atlas_navy">Atlas Navy</string>

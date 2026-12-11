@@ -65,7 +65,10 @@ class EveryAyahAudioPlayer(
     val state: StateFlow<AudioPlaybackState> = _state.asStateFlow()
 
     private var mediaPlayer: MediaPlayer? = null
+    private var nextMediaPlayer: MediaPlayer? = null
+    private var nextPreparedAyah: Int? = null
     private var playJob: Job? = null
+    private var preloadJob: Job? = null
     private var shadowPauseJob: Job? = null
     private var downloadJob: Job? = null
     private var lastAyahDurationMs: Long = 3_500L
@@ -97,14 +100,17 @@ class EveryAyahAudioPlayer(
 
     fun setPauseToRepeatFactor(factor: Float) {
         _state.update { it.copy(pauseToRepeatFactor = factor.coerceIn(0f, 1.5f)) }
+        refreshNextPreload()
     }
 
     fun setRepeatPerAyah(repeatCount: Int) {
         _state.update { it.copy(repeatPerAyah = repeatCount, currentRepeatIteration = 1) }
+        refreshNextPreload()
     }
 
     fun setLoopRange(loop: Boolean) {
         _state.update { it.copy(loopRange = loop) }
+        refreshNextPreload()
     }
 
     fun playSingleAyah(surah: Int, ayah: Int, totalAyatInSurah: Int) {
@@ -363,42 +369,19 @@ class EveryAyahAudioPlayer(
                 cachedFile = file
                 if (!isActive) return@launch
 
-                val mp = withContext(Dispatchers.IO) {
-                    MediaPlayer().apply {
-                        setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .build()
-                        )
-                        setDataSource(file.absolutePath)
-                        prepare()
-                    }
-                }
+                val mp = createPreparedPlayer(file)
                 if (!isActive) {
                     runCatching { mp.release() }
                     return@launch
                 }
                 preparedMp = mp
-                mp.setOnCompletionListener {
-                    handleAyahCompleted()
-                }
-                mp.setOnErrorListener { _, what, extra ->
-                    Log.e(TAG, "MediaPlayer error what=$what extra=$extra")
-                    _state.update {
-                        it.copy(
-                            isPlaying = false,
-                            isLoading = false,
-                            errorMessage = "Audio playback error ($what)"
-                        )
-                    }
-                    true
-                }
+                attachActiveListeners(mp)
                 lastAyahDurationMs = mp.duration.toLong().coerceIn(1_500L, 45_000L)
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
                 _state.update { it.copy(isLoading = false, isPlaying = true, errorMessage = null) }
+                scheduleNextAyahPreload()
             } catch (e: Exception) {
                 if (preparedMp == null && cachedFile != null) {
                     runCatching { cachedFile.delete() }
@@ -415,7 +398,121 @@ class EveryAyahAudioPlayer(
         }
     }
 
-    private fun handleAyahCompleted() {
+    private suspend fun createPreparedPlayer(file: File): MediaPlayer = withContext(Dispatchers.IO) {
+        MediaPlayer().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .build()
+            )
+            setDataSource(file.absolutePath)
+            prepare()
+        }
+    }
+
+    private fun attachActiveListeners(mp: MediaPlayer) {
+        mp.setOnCompletionListener { completed ->
+            handleAyahCompleted(completed)
+        }
+        mp.setOnErrorListener { errored, what, extra ->
+            if (errored === nextMediaPlayer) {
+                Log.w(TAG, "Preloaded MediaPlayer error what=$what extra=$extra")
+                clearNextPreload()
+                return@setOnErrorListener true
+            }
+            if (errored !== mediaPlayer) return@setOnErrorListener true
+            Log.e(TAG, "MediaPlayer error what=$what extra=$extra")
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    isLoading = false,
+                    errorMessage = "Audio playback error ($what)"
+                )
+            }
+            true
+        }
+    }
+
+    private fun computeNextAyahStep(cur: AudioPlaybackState): Pair<Int, Int>? {
+        val ayah = cur.currentAyah ?: return null
+        if (cur.repeatPerAyah == 0 || cur.currentRepeatIteration < cur.repeatPerAyah) {
+            return ayah to (cur.currentRepeatIteration + 1)
+        }
+        if (ayah < cur.rangeEndAyah) {
+            return (ayah + 1) to 1
+        }
+        if (cur.loopRange) {
+            return cur.rangeStartAyah to 1
+        }
+        return null
+    }
+
+    private fun refreshNextPreload() {
+        if (mediaPlayer != null && _state.value.surah != null && _state.value.currentAyah != null) {
+            scheduleNextAyahPreload()
+        }
+    }
+
+    private fun scheduleNextAyahPreload() {
+        clearNextPreload()
+        val cur = _state.value
+        val surah = cur.surah ?: return
+        val currentAyah = cur.currentAyah ?: return
+        val nextStep = computeNextAyahStep(cur) ?: return
+        val targetAyah = nextStep.first
+        val reciter = cur.reciter
+
+        preloadJob = scope.launch {
+            try {
+                val file = ensureCachedAudioFile(reciter, surah, targetAyah)
+                if (!isActive || _state.value.pauseToRepeatFactor > 0f) return@launch
+
+                val nextMp = createPreparedPlayer(file)
+                val latest = _state.value
+                val activeMp = mediaPlayer
+                if (
+                    !isActive ||
+                    activeMp == null ||
+                    latest.surah != surah ||
+                    latest.currentAyah != currentAyah ||
+                    latest.reciter != reciter ||
+                    latest.pauseToRepeatFactor > 0f
+                ) {
+                    runCatching { nextMp.release() }
+                    return@launch
+                }
+                attachActiveListeners(nextMp)
+                val attached = runCatching { activeMp.setNextMediaPlayer(nextMp) }.isSuccess
+                if (attached) {
+                    nextMediaPlayer = nextMp
+                    nextPreparedAyah = targetAyah
+                } else {
+                    runCatching { nextMp.release() }
+                }
+            } catch (e: Exception) {
+                Log.d(TAG, "Next ayah preload skipped for $surah:$targetAyah: ${e.message}")
+            }
+        }
+    }
+
+    private fun clearNextPreload() {
+        preloadJob?.cancel()
+        preloadJob = null
+        nextPreparedAyah = null
+        mediaPlayer?.let { active ->
+            runCatching { active.setNextMediaPlayer(null) }
+        }
+        nextMediaPlayer?.let { nextMp ->
+            scope.launch(Dispatchers.IO) {
+                runCatching { nextMp.release() }
+            }
+        }
+        nextMediaPlayer = null
+    }
+
+    private fun handleAyahCompleted(completedMp: MediaPlayer) {
+        if (completedMp !== mediaPlayer) return
         val cur = _state.value
         val pauseFactor = cur.pauseToRepeatFactor
         if (pauseFactor > 0f) {
@@ -433,6 +530,14 @@ class EveryAyahAudioPlayer(
             }
             shadowPauseJob?.cancel()
             shadowPauseJob = scope.launch {
+                val nextStep = computeNextAyahStep(_state.value)
+                if (nextStep != null && _state.value.surah != null) {
+                    launch {
+                        runCatching {
+                            ensureCachedAudioFile(_state.value.reciter, _state.value.surah!!, nextStep.first)
+                        }
+                    }
+                }
                 var remaining = pauseMs
                 while (remaining > 0L && isActive) {
                     val step = minOf(100L, remaining)
@@ -442,39 +547,53 @@ class EveryAyahAudioPlayer(
                 }
                 if (isActive) {
                     _state.update { it.copy(shadowPauseRemainingMs = 0L, shadowPauseTotalMs = 0L) }
-                    advanceAfterCompletion()
+                    advanceAfterCompletion(completedMp = null)
                 }
             }
         } else {
-            advanceAfterCompletion()
+            advanceAfterCompletion(completedMp = completedMp)
         }
     }
 
-    private fun advanceAfterCompletion() {
+    private fun advanceAfterCompletion(completedMp: MediaPlayer?) {
         val cur = _state.value
         val surah = cur.surah ?: return
-        val ayah = cur.currentAyah ?: return
-
-        if (cur.repeatPerAyah == 0 || cur.currentRepeatIteration < cur.repeatPerAyah) {
-            _state.update { it.copy(currentRepeatIteration = it.currentRepeatIteration + 1) }
-            startAyahPlayback(surah, ayah)
-            return
-        }
-
-        if (ayah < cur.rangeEndAyah) {
-            val nextAyah = ayah + 1
-            _state.update { it.copy(currentAyah = nextAyah, currentRepeatIteration = 1) }
-            startAyahPlayback(surah, nextAyah)
-            return
-        }
-
-        if (cur.loopRange) {
-            _state.update { it.copy(currentAyah = cur.rangeStartAyah, currentRepeatIteration = 1) }
-            startAyahPlayback(surah, cur.rangeStartAyah)
-        } else {
+        val nextStep = computeNextAyahStep(cur)
+        if (nextStep == null) {
             releasePlayer()
             _state.update { it.copy(isPlaying = false, isLoading = false, currentRepeatIteration = 1) }
+            return
         }
+
+        val (nextAyah, nextRepeatIter) = nextStep
+        val preloaded = nextMediaPlayer
+        if (preloaded != null && nextPreparedAyah == nextAyah && completedMp != null) {
+            // Android already started `preloaded` seamlessly via setNextMediaPlayer
+            nextMediaPlayer = null
+            nextPreparedAyah = null
+            mediaPlayer = preloaded
+            scope.launch(Dispatchers.IO) {
+                runCatching { completedMp.release() }
+            }
+            if (kotlin.math.abs(cur.playbackSpeed - 1.0f) > 0.04f) {
+                runCatching { preloaded.playbackParams = preloaded.playbackParams.setSpeed(cur.playbackSpeed) }
+            }
+            lastAyahDurationMs = preloaded.duration.toLong().coerceIn(1_500L, 45_000L)
+            _state.update {
+                it.copy(
+                    currentAyah = nextAyah,
+                    currentRepeatIteration = nextRepeatIter,
+                    isPlaying = true,
+                    isLoading = false,
+                    errorMessage = null
+                )
+            }
+            scheduleNextAyahPreload()
+            return
+        }
+
+        _state.update { it.copy(currentAyah = nextAyah, currentRepeatIteration = nextRepeatIter) }
+        startAyahPlayback(surah, nextAyah)
     }
 
     private suspend fun ensureCachedAudioFile(
@@ -527,6 +646,7 @@ class EveryAyahAudioPlayer(
     }
 
     private fun releasePlayer() {
+        clearNextPreload()
         mediaPlayer?.let { mp ->
             runCatching {
                 if (mp.isPlaying) mp.stop()

@@ -59,7 +59,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           CI_VERSION_CODE: ${{ steps.version.outputs.version_code }}
           CI_VERSION_NAME: ${{ steps.version.outputs.version_name }}
-        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon --console=plain
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > .env
+          fi
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --console=plain
 
       - name: Prepare release artifacts
         id: artifacts

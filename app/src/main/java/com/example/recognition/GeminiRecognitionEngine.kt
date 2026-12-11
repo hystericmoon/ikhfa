@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -72,7 +73,8 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
  * plugged in later as a second [RecognitionEngine] implementation.
  */
 class GeminiRecognitionEngine(
-    private val context: Context
+    private val context: Context,
+    private val httpClient: OkHttpClient? = null
 ) : StatusAwareRecognitionEngine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -100,13 +102,7 @@ class GeminiRecognitionEngine(
                 }
             },
             systemInstruction = content {
-                text(
-                    "You are a verbatim Arabic Quran speech transcriber. " +
-                        "Transcribe ONLY the Arabic words actually spoken in the audio. " +
-                        "Output plain Arabic script words separated by single spaces, with NO English, " +
-                        "NO punctuation, NO explanations, and NO commentary. " +
-                        "If the audio contains only silence or noise with no Arabic speech, output an empty string."
-                )
+                text(SYSTEM_PROMPT)
             }
         )
 
@@ -179,18 +175,23 @@ class GeminiRecognitionEngine(
 
         transcribeJob = scope.launch {
             for (pcmChunk in channel) {
-                if (!isActive) break
+                if (!isActive || _status.value is RecognitionStatus.Error) break
                 transcribePcmChunk(pcmChunk)
+                if (_status.value is RecognitionStatus.Error) break
             }
         }
 
         captureJob = scope.launch {
             val readShorts = ShortArray(1600) // 100ms at 16kHz
             val pcmFrameBytes = ByteArray(readShorts.size * 2)
+            val preRollBytes = ByteArray(pcmFrameBytes.size)
+            var hasPreRoll = false
             val utteranceBuffer = ByteArrayOutputStream()
             var hasVoice = false
+            var voicedFrames = 0
             var silenceFrames = 0
             var totalFrames = 0
+            var peakRms = 0f
 
             try {
                 audioRecord.startRecording()
@@ -202,9 +203,16 @@ class GeminiRecognitionEngine(
                     _audioLevel.value = (rms / 6000f).coerceIn(0f, 1f)
 
                     val isSpeechFrame = rms >= SPEECH_RMS_THRESHOLD
+                    val frameByteLen = read * 2
                     if (isSpeechFrame) {
+                        if (!hasVoice && hasPreRoll) {
+                            utteranceBuffer.write(preRollBytes, 0, preRollBytes.size)
+                            totalFrames++
+                        }
                         hasVoice = true
+                        voicedFrames++
                         silenceFrames = 0
+                        if (rms > peakRms) peakRms = rms
                     } else if (hasVoice) {
                         silenceFrames++
                     }
@@ -212,19 +220,27 @@ class GeminiRecognitionEngine(
                     if (hasVoice) {
                         writeShortsLittleEndian(utteranceBuffer, readShorts, read, pcmFrameBytes)
                         totalFrames++
+                    } else if (frameByteLen == preRollBytes.size) {
+                        writeBytesOnly(readShorts, read, preRollBytes)
+                        hasPreRoll = true
                     }
 
-                    // Flush utterance on 600ms pause or max 2.8s chunk while reciting continuously
+                    // Flush on a natural pause (~600ms) or gentle dip after 4.5s (hard cap 6.5s)
                     val shouldFlush = hasVoice && (
-                        (silenceFrames >= 6 && totalFrames >= 5) ||
-                            totalFrames >= 28
+                        silenceFrames >= 6 ||
+                            (totalFrames >= SOFT_MAX_FRAMES && !isSpeechFrame && silenceFrames >= 2) ||
+                            totalFrames >= HARD_MAX_FRAMES
                         )
                     if (shouldFlush) {
-                        val bytes = utteranceBuffer.toByteArray()
+                        val validSpeech = voicedFrames >= MIN_VOICED_FRAMES && peakRms >= MIN_PEAK_RMS
+                        val bytes = if (validSpeech) utteranceBuffer.toByteArray() else ByteArray(0)
                         utteranceBuffer.reset()
                         hasVoice = false
+                        hasPreRoll = false
+                        voicedFrames = 0
                         silenceFrames = 0
                         totalFrames = 0
+                        peakRms = 0f
                         if (bytes.size >= MIN_PCM_CHUNK_BYTES) {
                             channel.trySend(bytes)
                         }
@@ -240,7 +256,12 @@ class GeminiRecognitionEngine(
                 )
             } finally {
                 // Flush trailing spoken audio if user tapped Stop right after speaking
-                if (hasVoice && utteranceBuffer.size() >= MIN_PCM_CHUNK_BYTES) {
+                if (_status.value !is RecognitionStatus.Error &&
+                    hasVoice &&
+                    voicedFrames >= MIN_VOICED_FRAMES &&
+                    peakRms >= MIN_PEAK_RMS &&
+                    utteranceBuffer.size() >= MIN_PCM_CHUNK_BYTES
+                ) {
                     channel.trySend(utteranceBuffer.toByteArray())
                 }
                 _audioLevel.value = 0f
@@ -275,9 +296,18 @@ class GeminiRecognitionEngine(
         }
     }
 
+    private fun failRecognition(errorType: RecognitionErrorType, detail: String? = null) {
+        _status.value = RecognitionStatus.Error(errorType, detail)
+        captureJob?.cancel()
+        captureJob = null
+        chunkChannel?.close()
+        chunkChannel = null
+        _audioLevel.value = 0f
+    }
+
     private suspend fun transcribePcmChunk(pcmBytes: ByteArray) {
         if (!isNetworkAvailable()) {
-            _status.value = RecognitionStatus.Error(RecognitionErrorType.NO_NETWORK)
+            failRecognition(RecognitionErrorType.NO_NETWORK)
             return
         }
 
@@ -285,43 +315,60 @@ class GeminiRecognitionEngine(
         _status.value = RecognitionStatus.Transcribing
 
         try {
-            val prompt = content {
-                inlineData(wavBytes, "audio/wav")
-                text("Transcribe the spoken Arabic Quran recitation verbatim.")
-            }
-
-            val transcript = runWithFallback { model ->
-                val sb = StringBuilder()
-                model.generateContentStream(prompt).collect { chunk ->
-                    val text = chunk.text
-                    if (!text.isNullOrEmpty()) {
-                        sb.append(text)
+            val transcript = if (GeminiBackend.isFirebaseInitialized(context)) {
+                val prompt = content {
+                    inlineData(wavBytes, "audio/wav")
+                    text(USER_PROMPT)
+                }
+                runWithFallback { model ->
+                    val sb = StringBuilder()
+                    model.generateContentStream(prompt).collect { chunk ->
+                        val text = chunk.text
+                        if (!text.isNullOrEmpty()) {
+                            sb.append(text)
+                        }
+                    }
+                    sb.toString()
+                }
+            } else {
+                withTimeout(FALLBACK_TIMEOUT_MS) {
+                    if (httpClient != null) {
+                        GeminiBackend.generateAudioPromptWithRest(
+                            httpClient = httpClient,
+                            systemInstruction = SYSTEM_PROMPT,
+                            wavBytes = wavBytes,
+                            userPrompt = USER_PROMPT,
+                            temperature = 0.0
+                        )
+                    } else {
+                        GeminiBackend.generateAudioPromptWithRest(
+                            systemInstruction = SYSTEM_PROMPT,
+                            wavBytes = wavBytes,
+                            userPrompt = USER_PROMPT,
+                            temperature = 0.0
+                        )
                     }
                 }
-                sb.toString()
             }
 
             val now = System.currentTimeMillis()
-            val cleanTokens = transcript
-                .trim()
-                .split(Regex("\\s+"))
-                .filter { tok -> tok.any { it.code in 0x0600..0x06FF } }
+            val cleanTokens = parseTranscriptTokens(transcript)
 
             for (token in cleanTokens) {
                 _words.tryEmit(RecognizedWord(text = token, timestampMs = now, isFinal = true))
             }
 
-            if (captureJob?.isActive == true) {
+            if (captureJob?.isActive == true && _status.value !is RecognitionStatus.Error) {
                 _status.value = RecognitionStatus.Listening
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Gemini audio transcription timed out", e)
-            _status.value = RecognitionStatus.Error(RecognitionErrorType.TIMEOUT)
+            failRecognition(RecognitionErrorType.TIMEOUT)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Gemini audio transcription failed", e)
-            _status.value = RecognitionStatus.Error(
+            failRecognition(
                 RecognitionErrorType.TRANSCRIPTION_FAILED,
                 e.localizedMessage
             )
@@ -378,6 +425,14 @@ class GeminiRecognitionEngine(
         return sqrt(sumSq / count).toFloat()
     }
 
+    private fun writeBytesOnly(data: ShortArray, count: Int, outBuf: ByteArray) {
+        for (i in 0 until count) {
+            val v = data[i].toInt()
+            outBuf[i * 2] = (v and 0xFF).toByte()
+            outBuf[i * 2 + 1] = ((v ushr 8) and 0xFF).toByte()
+        }
+    }
+
     private fun writeShortsLittleEndian(
         out: ByteArrayOutputStream,
         data: ShortArray,
@@ -385,11 +440,7 @@ class GeminiRecognitionEngine(
         scratch: ByteArray
     ) {
         val buf = if (scratch.size >= count * 2) scratch else ByteArray(count * 2)
-        for (i in 0 until count) {
-            val v = data[i].toInt()
-            buf[i * 2] = (v and 0xFF).toByte()
-            buf[i * 2 + 1] = ((v ushr 8) and 0xFF).toByte()
-        }
+        writeBytesOnly(data, count, buf)
         out.write(buf, 0, count * 2)
     }
 
@@ -424,8 +475,31 @@ class GeminiRecognitionEngine(
         }
     }
 
-    private companion object {
-        const val SPEECH_RMS_THRESHOLD = 450f
+    internal companion object {
+        const val SPEECH_RMS_THRESHOLD = 550f
+        const val MIN_PEAK_RMS = 750f
+        const val MIN_VOICED_FRAMES = 3 // >= 300ms of actual speech energy (blocks breath/click triggers)
+        const val SOFT_MAX_FRAMES = 45 // ~4.5s: flush on brief inter-word dip
+        const val HARD_MAX_FRAMES = 65 // ~6.5s max continuous chunk
         const val MIN_PCM_CHUNK_BYTES = 16_000 // >= 0.5 second of 16kHz mono 16-bit PCM
+        const val NO_SPEECH_SENTINEL = "NO_SPEECH"
+        const val SYSTEM_PROMPT =
+            "You are a verbatim Arabic Quran speech transcriber. " +
+                "If the audio contains NO intelligible spoken Arabic words (only silence, breathing, " +
+                "static, hiss, clicks, or background noise), output ONLY the exact token NO_SPEECH and nothing else. " +
+                "Otherwise output ONLY the plain Arabic script words clearly and actually spoken, " +
+                "separated by single spaces, with NO English, NO punctuation, NO explanations, and NO commentary. " +
+                "Never guess or invent words."
+        const val USER_PROMPT = "Transcribe the spoken Arabic Quran recitation verbatim."
+
+        internal fun parseTranscriptTokens(transcript: String): List<String> {
+            val trimmed = transcript.trim()
+            if (trimmed.isEmpty() || trimmed.contains(NO_SPEECH_SENTINEL, ignoreCase = true)) {
+                return emptyList()
+            }
+            return trimmed
+                .split(Regex("\\s+"))
+                .filter { tok -> tok.any { it.code in 0x0600..0x06FF } }
+        }
     }
 }

@@ -25,6 +25,8 @@
     <string name="cd_stop_audio">Hentikan audio</string>
     <string name="cd_prev_ayah">Ayat sebelumnya</string>
     <string name="cd_next_ayah">Ayat berikutnya</string>
+    <string name="cd_expand_player_settings">Tampilkan pengaturan pemutar</string>
+    <string name="cd_collapse_player_settings">Sembunyikan pengaturan pemutar</string>
     <string name="cd_recite_surah">Mulai simak hafalan surah ini</string>
     <string name="cd_open_footnote">Buka catatan kaki %1$s</string>
     <string name="cd_memorization_status">Ubah status hafalan ayat %1$d</string>
@@ -269,21 +271,37 @@
 
     <!-- Kustomisasi Studio Setoran -->
     <string name="setting_recitation_studio">Studio Setoran &amp; Mode Sembunyi</string>
+    <string name="setting_default_hide_mode_desc">Pilih cara kata disembunyikan saat memulai sesi Setor</string>
+    <string name="hide_mode_show_all_desc">Semua kata tetap terlihat — cocok untuk membaca sambil menyimak</string>
+    <string name="hide_mode_upcoming_desc">Kata berikutnya disembunyikan dan muncul saat Anda baca</string>
+    <string name="hide_mode_whole_ayah_desc">Seluruh ayat tersembunyi dari awal hingga akhir untuk uji hafalan</string>
+    <string name="hide_mode_first_letter_desc">Hanya menampilkan huruf Arab pertama sebagai pancingan ringan</string>
     <string name="hide_mode_smart_fade">Pudar Cerdas</string>
+    <string name="hide_mode_smart_fade_desc">Menyembunyikan kata mudah lebih dulu, kata rawan tetap tampak</string>
     <string name="hide_mode_transitions">Transisi Ayat</string>
     <string name="hide_mode_transition_drill">Transisi Ayat</string>
+    <string name="hide_mode_transitions_desc">Meremangkan tengah ayat untuk melatih sambungan antar-ayat</string>
     <string name="smart_fade_ladder_title">Pudar Cerdas · Level %1$d/5 (%2$d kata rawan tetap tampil)</string>
     <string name="smart_fade_next_pass_btn">Lanjut Pudar Cerdas (Level %1$d)</string>
     <string name="transition_drill_hint">Jembatan Transisi: baca 2 kata terakhir ayat langsung menyambung ke 2 kata awal ayat berikutnya.</string>
     <string name="setting_concealment_style">Gaya Kata Tersembunyi</string>
+    <string name="setting_concealment_style_desc">Tampilan kata yang tertutup sebelum Anda baca atau intip</string>
     <string name="conceal_pill">Kapsul</string>
+    <string name="conceal_pill_desc">Kotak tertutup</string>
     <string name="conceal_underline">Garis Bawah</string>
+    <string name="conceal_underline_desc">Garis kosong</string>
     <string name="conceal_ghost">Samar</string>
+    <string name="conceal_ghost_desc">Bayangan tipis</string>
     <string name="setting_aligner_strictness">Ketelitian Pencocokan</string>
+    <string name="setting_aligner_strictness_desc">Seberapa ketat kata yang diucapkan dicocokkan dengan teks Qur\'an</string>
     <string name="strictness_lenient">Longgar</string>
+    <string name="strictness_lenient_desc">Toleran terhadap logat atau potongan suara (72%)</string>
     <string name="strictness_balanced">Seimbang</string>
+    <string name="strictness_balanced_desc">Akurasi ideal untuk hafalan sehari-hari (80%)</string>
     <string name="strictness_strict">Ketat</string>
+    <string name="strictness_strict_desc">Pemeriksaan huruf per huruf lebih ketat (88%)</string>
     <string name="setting_hesitation_threshold">Batas Jeda Ragu</string>
+    <string name="setting_hesitation_threshold_desc">Lama jeda sebelum pancingan suara diputar (jika Bisikan Otomatis aktif)</string>
     <string name="setting_haptic_feedback">Getar Saat Keliru</string>
     <string name="setting_haptic_feedback_desc">Getaran halus saat kata keliru agar bisa menyetor sambil memejamkan mata</string>
     <string name="setting_hands_free_whisper">Bisikan Audio Otomatis</string>
@@ -298,7 +316,13 @@
 
     <!-- Pemutar Audio & Latihan Ulangi -->
     <string name="setting_playback_speed">Kecepatan Putar Default</string>
+    <string name="setting_playback_speed_desc">Mengatur seberapa cepat qari membaca saat memutar audio</string>
     <string name="setting_pause_to_repeat">Jeda Ulangi (Shadow Recite)</string>
+    <string name="setting_pause_to_repeat_desc">Jeda hening setelah tiap ayat agar Anda bisa mengulang dari ingatan</string>
+    <string name="pause_gap_off_desc">Langsung ke ayat berikut</string>
+    <string name="pause_gap_short_desc">Jeda napas singkat (0.5×)</string>
+    <string name="pause_gap_full_desc">Seukuran panjang ayat (1.0×)</string>
+    <string name="pause_gap_long_desc">Waktu ekstra mengingat (1.5×)</string>
     <string name="listen_pause_off">Mati</string>
     <string name="audio_gap_off">Mati</string>
     <string name="audio_pause_gap_label">Jeda</string>
@@ -420,6 +444,7 @@
     <!-- Mode Muraja'ah Tanpa Layar (Perjalanan) -->
     <string name="commute_mode_title">Muraja\'ah Tanpa Layar</string>
     <string name="commute_mode_short">Mode Perjalanan</string>
+    <string name="reader_dock_commute">Perjalanan</string>
     <string name="commute_tap_or_shake_peek">Ketuk di sini atau goyangkan ponsel untuk bisikan kata</string>
     <string name="commute_tap_to_peek">Ketuk di sini untuk intip &amp; bisikan kata berikutnya</string>
     <string name="commute_progress_caption">Ayat %1$d · %2$d / %3$d kata</string>
@@ -496,8 +521,7 @@
     <!-- Palet Warna 60:30:10 Maskulin & Feminin -->
     <string name="palette_cat_masculine">Maskulin</string>
     <string name="palette_cat_feminine">Feminin</string>
-    <string name="palette_cat_classic">Klasik</string>
-    <string name="palette_rule_603010_caption" formatted="false">Aturan 60% latar · 30% primer · 10% aksen (Terang &amp; Gelap)</string>
+    <string name="palette_swipe_caption">Geser atau ketuk kartu untuk pratinjau tampilan di Ikhfa</string>
     <string name="palette_obsidian_gold">Obsidian Emas</string>
     <string name="palette_cedar_forest">Hutan Cedar</string>
     <string name="palette_atlas_navy">Biru Atlas</string>

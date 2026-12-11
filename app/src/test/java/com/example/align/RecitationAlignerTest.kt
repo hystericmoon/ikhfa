@@ -158,4 +158,38 @@ class RecitationAlignerTest {
         assertEquals(1, snap.hintsUsed)
         assertTrue(snap.words[0].peeked)
     }
+
+    @Test
+    fun `repeating end of first ayah before second ayah does not mark second ayah wrong`() {
+        val aligner = RecitationAligner(buildFatihahAyah1And2())
+        aligner.processSpokenText("بسم الله الرحمن الرحيم")
+        // User repeats the last 3 words of ayah 1 before continuing to ayah 2
+        val afterRepeat = aligner.processSpokenText("الله الرحمن الرحيم")
+        assertEquals(4, afterRepeat.cursor)
+        assertEquals(0, afterRepeat.wrongCount)
+
+        val afterAyah2 = aligner.processSpokenText("الحمد لله رب العالمين")
+        assertTrue(afterAyah2.isComplete)
+        assertEquals(8, afterAyah2.correctCount)
+        assertEquals(0, afterAyah2.wrongCount)
+    }
+
+    @Test
+    fun `opening bismillah before surah 2+ ayah 1 does not penalize ayah 1`() {
+        val ikhlasAyah1 = listOf(
+            ExpectedWord(112, 1, 0, 0, "قُلْ", "قل"),
+            ExpectedWord(112, 1, 1, 1, "هُوَ", "هو"),
+            ExpectedWord(112, 1, 2, 2, "ٱللَّهُ", "الله"),
+            ExpectedWord(112, 1, 3, 3, "أَحَدٌ", "أحد")
+        )
+        val aligner = RecitationAligner(ikhlasAyah1)
+        val afterBismillah = aligner.processSpokenText("اعوذ بالله من الشيطان الرجيم بسم الله الرحمن الرحيم")
+        assertEquals(0, afterBismillah.cursor)
+        assertEquals(0, afterBismillah.wrongCount)
+
+        val afterAyah1 = aligner.processSpokenText("قل هو الله احد")
+        assertTrue(afterAyah1.isComplete)
+        assertEquals(4, afterAyah1.correctCount)
+        assertEquals(0, afterAyah1.wrongCount)
+    }
 }

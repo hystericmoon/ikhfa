@@ -369,8 +369,7 @@ fun IkhfaApp(
                                         onOpenUnifiedSearch = {
                                             navController.navigate(IkhfaRoutes.ROUTE_SEARCH)
                                         },
-                                        onOpenAppearance = { showAppearanceSheet = true },
-                                        onOpenAbout = { showAboutDialog = true }
+                                        onOpenAppearance = { showAppearanceSheet = true }
                                     )
                                 }
 
@@ -494,7 +493,7 @@ fun IkhfaApp(
                                     )
                                 }
 
-                                composable(route = IkhfaRoutes.ROUTE_SETTINGS) {
+                                val renderSettings: @Composable ((() -> Unit)?) -> Unit = { onBack ->
                                     SettingsScreen(
                                         preferences = preferences,
                                         availableTranslations = availableTranslations,
@@ -502,18 +501,8 @@ fun IkhfaApp(
                                         lastUpdateResult = lastUpdateResult,
                                         appUpdateState = appUpdateState,
                                         backupState = backupState,
-                                        onFontSizeChange = preferencesViewModel::setArabicFontSize,
                                         onThemeModeChange = preferencesViewModel::setThemeMode,
                                         onColorPaletteChange = preferencesViewModel::setColorPalette,
-                                        onArabicFontOptionChange = preferencesViewModel::setArabicFontOption,
-                                        onLineHeightChange = preferencesViewModel::setArabicLineHeightMultiplier,
-                                        onTranslationFontSizeChange = preferencesViewModel::setTranslationFontSize,
-                                        onWordSpacingChange = preferencesViewModel::setWordSpacingDp,
-                                        onReaderLayoutModeChange = preferencesViewModel::setReaderLayoutMode,
-                                        onAyahNumberStyleChange = preferencesViewModel::setAyahNumberStyle,
-                                        onTajweedColorsChange = preferencesViewModel::setTajweedColorsEnabled,
-                                        onMutashabihatAlertsChange = preferencesViewModel::setMutashabihatAlertsEnabled,
-                                        onKeepScreenOnChange = preferencesViewModel::setKeepScreenOn,
                                         onConcealmentStyleChange = preferencesViewModel::setConcealmentStyle,
                                         onAlignerStrictnessChange = preferencesViewModel::setAlignerStrictness,
                                         onHesitationThresholdChange = preferencesViewModel::setHesitationThresholdSeconds,
@@ -549,8 +538,17 @@ fun IkhfaApp(
                                         onDailyReminderChange = preferencesViewModel::setDailyReminder,
                                         onExportBackup = preferencesViewModel::exportBackupToWriter,
                                         onImportBackup = preferencesViewModel::importBackupFromReader,
-                                        onOpenAboutApp = { showAboutDialog = true }
+                                        onOpenAboutApp = { showAboutDialog = true },
+                                        onNavigateBack = onBack
                                     )
+                                }
+
+                                composable(route = IkhfaRoutes.ROUTE_SETTINGS) {
+                                    renderSettings(null)
+                                }
+
+                                composable(route = IkhfaRoutes.ROUTE_READER_SETTINGS) {
+                                    renderSettings { navController.popBackStack() }
                                 }
 
                                 composable(
@@ -618,7 +616,9 @@ fun IkhfaApp(
                                             navController.navigate(IkhfaRoutes.commuteRoute(surah, start, end))
                                         },
                                         onOpenAppearance = { showAppearanceSheet = true },
-                                        onOpenAbout = { showAboutDialog = true }
+                                        onOpenSettings = {
+                                            navController.navigate(IkhfaRoutes.ROUTE_READER_SETTINGS)
+                                        }
                                     )
                                 }
 
@@ -760,18 +760,14 @@ fun IkhfaApp(
                 DisplaySettingsSheet(
                     preferences = preferences,
                     onFontSizeChange = preferencesViewModel::setArabicFontSize,
-                    onThemeModeChange = preferencesViewModel::setThemeMode,
-                    onColorPaletteChange = preferencesViewModel::setColorPalette,
                     onArabicFontOptionChange = preferencesViewModel::setArabicFontOption,
                     onLineHeightChange = preferencesViewModel::setArabicLineHeightMultiplier,
                     onTranslationFontSizeChange = preferencesViewModel::setTranslationFontSize,
                     onWordSpacingChange = preferencesViewModel::setWordSpacingDp,
-                    onReaderLayoutModeChange = preferencesViewModel::setReaderLayoutMode,
                     onAyahNumberStyleChange = preferencesViewModel::setAyahNumberStyle,
                     onTajweedColorsChange = preferencesViewModel::setTajweedColorsEnabled,
                     onMutashabihatAlertsChange = preferencesViewModel::setMutashabihatAlertsEnabled,
                     onKeepScreenOnChange = preferencesViewModel::setKeepScreenOn,
-                    onLanguageChange = preferencesViewModel::setLanguage,
                     onDismiss = { showAppearanceSheet = false }
                 )
             }
