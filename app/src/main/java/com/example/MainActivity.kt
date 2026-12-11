@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         preferencesRepository = DataStoreUserPreferencesRepository(applicationContext)
         audioPlayer = EveryAyahAudioPlayer(applicationContext, sharedHttpClient)
         tajweedCoachEngine = GeminiTajweedCoachEngine(applicationContext)
-        appUpdateController = AppUpdateController(applicationContext)
+        appUpdateController = AppUpdateController(applicationContext, httpClient = sharedHttpClient)
 
         if (intent?.getBooleanExtra(IkhfaWidgetProvider.EXTRA_OPEN_REVIEW, false) == true) {
             openReviewRequestTick = 1

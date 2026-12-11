@@ -512,9 +512,9 @@
     <!-- Built-In Auto-Update -->
     <string name="setting_auto_update_title">Built-In Auto-Update</string>
     <string name="setting_app_version_info">Installed version: v%1$s (build %2$d)</string>
-    <string name="setting_auto_update_desc">Automatically checks Google Play for new Ikhfa releases and refreshes offline translations inside the app.</string>
+    <string name="setting_auto_update_desc">Automatically checks GitHub Releases for new Ikhfa builds and refreshes offline translations inside the app.</string>
     <string name="setting_auto_update_toggle">Auto-check on launch</string>
-    <string name="setting_auto_update_toggle_desc">Quietly checks for updates every 12 hours when opening Ikhfa</string>
+    <string name="setting_auto_update_toggle_desc">Quietly checks for new updates when opening Ikhfa</string>
     <string name="setting_auto_update_wifi_only">Wi-Fi only for auto-checks</string>
     <string name="setting_auto_update_wifi_only_desc">Save mobile data by running background update checks on Wi-Fi</string>
     <string name="setting_update_last_checked">Last checked: %1$s</string>
@@ -525,14 +525,14 @@
     <string name="update_status_error">Update check failed: %1$s</string>
     <string name="update_action_check_now">Check for Updates</string>
     <string name="update_action_download">Update</string>
-    <string name="update_action_restart_install">Restart &amp; Install</string>
+    <string name="update_action_restart_install">Install Update</string>
     <string name="update_action_open_store">Open Play Store</string>
     <string name="update_banner_available_title">Update available</string>
     <string name="update_banner_available_desc">Download the latest Ikhfa improvements in the background.</string>
     <string name="update_banner_downloading_title">Downloading update… %1$d%%</string>
     <string name="update_banner_downloading_desc">You can keep reading while the update downloads.</string>
     <string name="update_banner_ready_title">Update ready to install</string>
-    <string name="update_banner_ready_desc">Restart Ikhfa to apply the downloaded update.</string>
+    <string name="update_banner_ready_desc">Tap Install Update to apply the downloaded version.</string>
     <string name="update_banner_installing_title">Installing update…</string>
     <string name="update_banner_installing_desc">Applying the latest version of Ikhfa.</string>
     <string name="reader_action_tafsir">Tafsir</string>

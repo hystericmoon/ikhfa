@@ -6,8 +6,11 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
+import androidx.core.content.FileProvider
 import com.example.BuildConfig
 import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
@@ -19,9 +22,30 @@ import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.InstallErrorCode
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
+
+data class GithubReleaseInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val apkUrl: String,
+    val apkSizeBytes: Long,
+    val releasePageUrl: String
+)
 
 sealed interface AppUpdateUiState {
     data object Idle : AppUpdateUiState
@@ -36,7 +60,8 @@ sealed interface AppUpdateUiState {
     data class UpdateAvailable(
         val availableVersionCode: Int,
         val isFlexibleAllowed: Boolean,
-        val stalenessDays: Int?
+        val stalenessDays: Int?,
+        val availableVersionName: String? = null
     ) : AppUpdateUiState
 
     data class Downloading(
@@ -56,7 +81,6 @@ sealed interface AppUpdateUiState {
 
     /**
      * App is running outside Google Play (e.g. sideloaded/debug build or device without Play Store).
-     * Never fakes updates; informs the user accurately while allowing content updates & Play Store link.
      */
     data class StoreUnavailable(
         val versionName: String,
@@ -68,12 +92,17 @@ sealed interface AppUpdateUiState {
 }
 
 /**
- * Policy-compliant built-in Auto-Update controller powered by Google Play In-App Updates
- * (`com.google.android.play:app-update-ktx`). Never downloads or executes external APKs/DEX.
+ * Built-in Auto-Update controller supporting:
+ * 1. Google Play In-App Updates when installed from Google Play.
+ * 2. GitHub Releases APK updates (`hystericmoon/ikhfa`) for sideloaded / direct builds.
  */
 class AppUpdateController(
     private val appContext: Context,
-    private val appUpdateManager: AppUpdateManager = AppUpdateManagerFactory.create(appContext)
+    private val appUpdateManager: AppUpdateManager = AppUpdateManagerFactory.create(appContext),
+    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
 ) {
     private val _uiState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val uiState: StateFlow<AppUpdateUiState> = _uiState.asStateFlow()
@@ -81,7 +110,14 @@ class AppUpdateController(
     private val _bannerDismissed = MutableStateFlow(false)
     val bannerDismissed: StateFlow<Boolean> = _bannerDismissed.asStateFlow()
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var activeCheckJob: Job? = null
+    private var activeDownloadJob: Job? = null
+
     private var cachedUpdateInfo: AppUpdateInfo? = null
+    private var pendingGithubRelease: GithubReleaseInfo? = null
+    private var downloadedApkFile: File? = null
+    private var pendingInstallAfterPermission = false
     private var listenerRegistered = false
 
     private val installStateListener = InstallStateUpdatedListener { state ->
@@ -132,7 +168,9 @@ class AppUpdateController(
     }
 
     init {
-        registerListenerIfNeeded()
+        if (isInstalledFromPlayStore()) {
+            registerListenerIfNeeded()
+        }
     }
 
     private fun registerListenerIfNeeded() {
@@ -142,6 +180,20 @@ class AppUpdateController(
                 listenerRegistered = true
             }
         }
+    }
+
+    private fun isInstalledFromPlayStore(): Boolean {
+        return runCatching {
+            val pm = appContext.packageManager
+            val pkg = appContext.packageName
+            val installer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                pm.getInstallSourceInfo(pkg).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstallerPackageName(pkg)
+            }
+            installer == PLAY_STORE_PACKAGE
+        }.getOrDefault(false)
     }
 
     fun isOnUnmeteredWifi(): Boolean {
@@ -154,24 +206,32 @@ class AppUpdateController(
     }
 
     /**
-     * Checks Google Play for an available app update.
-     *
-     * @param silent If true (auto-check on launch), respects [wifiOnly] and keeps UI calm when up-to-date
-     *   or when running sideloaded outside Play Store.
+     * Checks Google Play (if Play-installed) or GitHub Releases (if sideloaded) for updates.
      */
     fun checkForUpdate(
         silent: Boolean,
         wifiOnly: Boolean,
         onChecked: (Long) -> Unit = {}
     ) {
-        if (silent && wifiOnly && !isOnUnmeteredWifi()) {
-            return
-        }
+        if (_uiState.value is AppUpdateUiState.Downloading) return
+        if (silent && wifiOnly && !isOnUnmeteredWifi()) return
+
         if (!silent) {
             _uiState.value = AppUpdateUiState.Checking
             _bannerDismissed.value = false
         }
 
+        if (isInstalledFromPlayStore()) {
+            checkPlayStoreUpdate(silent, onChecked)
+        } else {
+            checkGithubRelease(silent, onChecked)
+        }
+    }
+
+    private fun checkPlayStoreUpdate(
+        silent: Boolean,
+        onChecked: (Long) -> Unit
+    ) {
         val now = System.currentTimeMillis()
         appUpdateManager.appUpdateInfo
             .addOnSuccessListener { info ->
@@ -202,7 +262,6 @@ class AppUpdateController(
                 }
             }
             .addOnFailureListener { error ->
-                onChecked(now)
                 val installCode = (error as? InstallException)?.errorCode
                 val isStoreMissingOrSideloaded = installCode == InstallErrorCode.ERROR_APP_NOT_OWNED ||
                     installCode == InstallErrorCode.ERROR_PLAY_STORE_NOT_FOUND ||
@@ -210,39 +269,152 @@ class AppUpdateController(
                     installCode == InstallErrorCode.ERROR_INSTALL_UNAVAILABLE
 
                 if (isStoreMissingOrSideloaded) {
+                    checkGithubRelease(silent, onChecked)
+                } else {
+                    onChecked(now)
                     if (!silent) {
-                        _uiState.value = AppUpdateUiState.StoreUnavailable(
-                            versionName = BuildConfig.VERSION_NAME,
-                            versionCode = BuildConfig.VERSION_CODE,
-                            checkedAtMillis = now
+                        _uiState.value = AppUpdateUiState.Error(
+                            error.localizedMessage ?: "Unable to reach Google Play"
                         )
                     }
-                } else if (!silent) {
-                    _uiState.value = AppUpdateUiState.Error(
-                        error.localizedMessage ?: "Unable to reach Google Play"
-                    )
                 }
             }
     }
 
-    /**
-     * Re-checks whether a Flexible update finished downloading while the app was backgrounded.
-     */
-    fun onActivityResumed() {
-        registerListenerIfNeeded()
-        appUpdateManager.appUpdateInfo.addOnSuccessListener { info ->
-            cachedUpdateInfo = info
-            if (info.installStatus() == InstallStatus.DOWNLOADED) {
-                _bannerDismissed.value = false
-                _uiState.value = AppUpdateUiState.DownloadedReadyToInstall
+    private fun checkGithubRelease(
+        silent: Boolean,
+        onChecked: (Long) -> Unit
+    ) {
+        activeCheckJob?.cancel()
+        activeCheckJob = ioScope.launch {
+            val now = System.currentTimeMillis()
+            val result = runCatching {
+                val request = Request.Builder()
+                    .url(GITHUB_LATEST_RELEASE_URL)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("User-Agent", "Ikhfa-Android/${BuildConfig.VERSION_NAME}")
+                    .get()
+                    .build()
+
+                httpClient.newCall(request).execute().use { response ->
+                    when {
+                        response.code == 404 -> GithubCheckOutcome.NoReleasesYet
+                        !response.isSuccessful -> GithubCheckOutcome.HttpError(response.code)
+                        else -> {
+                            val body = response.body?.string().orEmpty()
+                            val parsed = parseGithubReleaseJson(body)
+                            if (parsed == null) {
+                                GithubCheckOutcome.NoReleasesYet
+                            } else {
+                                GithubCheckOutcome.Found(parsed)
+                            }
+                        }
+                    }
+                }
+            }
+
+            withContext(Dispatchers.Main) {
+                onChecked(now)
+                result.fold(
+                    onSuccess = { outcome ->
+                        when (outcome) {
+                            GithubCheckOutcome.NoReleasesYet -> {
+                                pendingGithubRelease = null
+                                _uiState.value = AppUpdateUiState.UpToDate(
+                                    versionName = BuildConfig.VERSION_NAME,
+                                    versionCode = BuildConfig.VERSION_CODE,
+                                    checkedAtMillis = now
+                                )
+                            }
+                            is GithubCheckOutcome.HttpError -> {
+                                if (!silent) {
+                                    _uiState.value = AppUpdateUiState.Error(
+                                        "GitHub check failed (HTTP ${outcome.code})"
+                                    )
+                                }
+                            }
+                            is GithubCheckOutcome.Found -> {
+                                val release = outcome.release
+                                if (release.versionCode > BuildConfig.VERSION_CODE) {
+                                    pendingGithubRelease = release
+                                    val cachedApk = cachedApkFileFor(release.versionCode)
+                                    val isAlreadyDownloaded = cachedApk.exists() &&
+                                        cachedApk.length() > 0L &&
+                                        (release.apkSizeBytes <= 0L || cachedApk.length() == release.apkSizeBytes)
+
+                                    _bannerDismissed.value = false
+                                    if (isAlreadyDownloaded) {
+                                        downloadedApkFile = cachedApk
+                                        _uiState.value = AppUpdateUiState.DownloadedReadyToInstall
+                                    } else {
+                                        _uiState.value = AppUpdateUiState.UpdateAvailable(
+                                            availableVersionCode = release.versionCode,
+                                            isFlexibleAllowed = true,
+                                            stalenessDays = null,
+                                            availableVersionName = release.versionName
+                                        )
+                                    }
+                                } else {
+                                    pendingGithubRelease = null
+                                    downloadedApkFile = null
+                                    cleanupUpdateCache()
+                                    _uiState.value = AppUpdateUiState.UpToDate(
+                                        versionName = BuildConfig.VERSION_NAME,
+                                        versionCode = BuildConfig.VERSION_CODE,
+                                        checkedAtMillis = now
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    onFailure = { err ->
+                        if (!silent) {
+                            _uiState.value = AppUpdateUiState.Error(
+                                err.localizedMessage ?: "Unable to reach GitHub"
+                            )
+                        }
+                    }
+                )
             }
         }
     }
 
     /**
-     * Starts Google Play's built-in Flexible in-app update flow inside the app.
+     * Re-checks pending installs when returning to the app (e.g. after granting "Install unknown apps").
+     */
+    fun onActivityResumed() {
+        if (pendingInstallAfterPermission) {
+            val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                appContext.packageManager.canRequestPackageInstalls()
+            if (canInstall) {
+                pendingInstallAfterPermission = false
+                installDownloadedApk()
+                return
+            }
+        }
+
+        if (isInstalledFromPlayStore()) {
+            registerListenerIfNeeded()
+            appUpdateManager.appUpdateInfo.addOnSuccessListener { info ->
+                cachedUpdateInfo = info
+                if (info.installStatus() == InstallStatus.DOWNLOADED) {
+                    _bannerDismissed.value = false
+                    _uiState.value = AppUpdateUiState.DownloadedReadyToInstall
+                }
+            }
+        }
+    }
+
+    /**
+     * Starts downloading/updating from GitHub Releases or Google Play.
      */
     fun startFlexibleUpdate(launcher: ActivityResultLauncher<IntentSenderRequest>): Boolean {
+        val release = pendingGithubRelease
+        if (release != null) {
+            downloadGithubApk(release)
+            return true
+        }
+
         val info = cachedUpdateInfo ?: return false
         val updateType = if (info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) {
             AppUpdateType.FLEXIBLE
@@ -264,12 +436,150 @@ class AppUpdateController(
         }
     }
 
+    private fun downloadGithubApk(release: GithubReleaseInfo) {
+        if (activeDownloadJob?.isActive == true) return
+        _bannerDismissed.value = false
+        _uiState.value = AppUpdateUiState.Downloading(0L, release.apkSizeBytes)
+
+        activeDownloadJob = ioScope.launch {
+            val result = runCatching {
+                val updatesDir = File(appContext.cacheDir, UPDATES_DIR).apply { mkdirs() }
+                val finalFile = cachedApkFileFor(release.versionCode)
+                val partFile = File(updatesDir, "${finalFile.name}.part")
+                if (partFile.exists()) partFile.delete()
+
+                val request = Request.Builder()
+                    .url(release.apkUrl)
+                    .header("User-Agent", "Ikhfa-Android/${BuildConfig.VERSION_NAME}")
+                    .get()
+                    .build()
+
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Download failed (HTTP ${response.code})")
+                    }
+                    val body = response.body ?: throw IllegalStateException("Empty download response")
+                    val totalBytes = body.contentLength().takeIf { it > 0L } ?: release.apkSizeBytes
+
+                    var downloaded = 0L
+                    var lastReportMillis = 0L
+                    val buffer = ByteArray(16 * 1024)
+
+                    body.byteStream().use { input ->
+                        FileOutputStream(partFile).use { output ->
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                val now = System.currentTimeMillis()
+                                if (now - lastReportMillis >= 120L) {
+                                    lastReportMillis = now
+                                    _uiState.value = AppUpdateUiState.Downloading(downloaded, totalBytes)
+                                }
+                            }
+                            output.flush()
+                        }
+                    }
+
+                    if (finalFile.exists()) finalFile.delete()
+                    if (!partFile.renameTo(finalFile)) {
+                        partFile.copyTo(finalFile, overwrite = true)
+                        partFile.delete()
+                    }
+
+                    updatesDir.listFiles()?.forEach { file ->
+                        if (file.name != finalFile.name) {
+                            file.delete()
+                        }
+                    }
+                    finalFile
+                }
+            }
+
+            withContext(Dispatchers.Main) {
+                result.fold(
+                    onSuccess = { apkFile ->
+                        downloadedApkFile = apkFile
+                        _bannerDismissed.value = false
+                        _uiState.value = AppUpdateUiState.DownloadedReadyToInstall
+                        installDownloadedApk()
+                    },
+                    onFailure = { err ->
+                        _uiState.value = AppUpdateUiState.Error(
+                            err.localizedMessage ?: "APK download failed"
+                        )
+                    }
+                )
+            }
+        }
+    }
+
     /**
-     * Completes a downloaded Flexible update and restarts the app cleanly.
+     * Completes a downloaded update (launches APK installer for GitHub updates, or Play restart).
      */
     fun completeDownloadedUpdate() {
-        _uiState.value = AppUpdateUiState.Installing
-        appUpdateManager.completeUpdate()
+        val apkFile = downloadedApkFile
+        if (apkFile != null && apkFile.exists()) {
+            installDownloadedApk()
+        } else {
+            _uiState.value = AppUpdateUiState.Installing
+            appUpdateManager.completeUpdate()
+        }
+    }
+
+    private fun installDownloadedApk() {
+        val apkFile = downloadedApkFile ?: return
+        if (!apkFile.exists()) {
+            _uiState.value = AppUpdateUiState.Error("Downloaded update file missing")
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !appContext.packageManager.canRequestPackageInstalls()
+        ) {
+            pendingInstallAfterPermission = true
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${appContext.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { appContext.startActivity(permIntent) }.onFailure { err ->
+                pendingInstallAfterPermission = false
+                _uiState.value = AppUpdateUiState.Error(
+                    err.localizedMessage ?: "Please allow app installs from unknown sources"
+                )
+            }
+            return
+        }
+
+        pendingInstallAfterPermission = false
+        runCatching {
+            val contentUri = FileProvider.getUriForFile(
+                appContext,
+                "${appContext.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            appContext.startActivity(installIntent)
+        }.onFailure { err ->
+            _uiState.value = AppUpdateUiState.Error(
+                err.localizedMessage ?: "Unable to launch package installer"
+            )
+        }
+    }
+
+    private fun cachedApkFileFor(versionCode: Int): File {
+        return File(File(appContext.cacheDir, UPDATES_DIR), "ikhfa-b$versionCode.apk")
+    }
+
+    private fun cleanupUpdateCache() {
+        runCatching {
+            File(appContext.cacheDir, UPDATES_DIR).listFiles()?.forEach { it.delete() }
+        }
     }
 
     fun dismissBanner() {
@@ -295,18 +605,84 @@ class AppUpdateController(
     }
 
     fun dispose() {
+        activeCheckJob?.cancel()
+        activeDownloadJob?.cancel()
+        ioScope.cancel()
         if (listenerRegistered) {
             runCatching { appUpdateManager.unregisterListener(installStateListener) }
             listenerRegistered = false
         }
     }
 
+    private sealed interface GithubCheckOutcome {
+        data object NoReleasesYet : GithubCheckOutcome
+        data class HttpError(val code: Int) : GithubCheckOutcome
+        data class Found(val release: GithubReleaseInfo) : GithubCheckOutcome
+    }
+
     companion object {
-        const val AUTO_CHECK_INTERVAL_MILLIS = 12L * 60L * 60L * 1000L // 12 hours
+        const val GITHUB_REPO = "hystericmoon/ikhfa"
+        const val GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
+        private const val PLAY_STORE_PACKAGE = "com.android.vending"
+        private const val UPDATES_DIR = "updates"
+
+        const val AUTO_CHECK_INTERVAL_MILLIS = 5L * 60L * 1000L // 5 minutes
+
+        private val TAG_BUILD_REGEX = Regex("""(?i)(?:-b|\+)(\d+)$""")
+        private val TITLE_BUILD_REGEX = Regex("""(?i)\bbuild\s+(\d+)\b""")
 
         fun isAutoCheckDue(lastCheckedMillis: Long, nowMillis: Long = System.currentTimeMillis()): Boolean {
             if (lastCheckedMillis <= 0L) return true
             return (nowMillis - lastCheckedMillis) >= AUTO_CHECK_INTERVAL_MILLIS
+        }
+
+        fun parseGithubReleaseJson(jsonText: String): GithubReleaseInfo? {
+            if (jsonText.isBlank()) return null
+            return runCatching {
+                val root = JSONObject(jsonText)
+                if (root.optBoolean("draft", false) || root.optBoolean("prerelease", false)) {
+                    return@runCatching null
+                }
+
+                val tagName = root.optString("tag_name", "").trim()
+                val releaseTitle = root.optString("name", "").trim()
+                val releaseUrl = root.optString("html_url", "").trim()
+
+                val versionCode = TAG_BUILD_REGEX.find(tagName)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    ?: TITLE_BUILD_REGEX.find(releaseTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    ?: return@runCatching null
+
+                if (versionCode <= 0) return@runCatching null
+
+                val versionName = tagName
+                    .removePrefix("v")
+                    .removePrefix("V")
+                    .replace(TAG_BUILD_REGEX, "")
+                    .ifBlank { releaseTitle.ifBlank { versionCode.toString() } }
+
+                val assets = root.optJSONArray("assets") ?: return@runCatching null
+                var apkUrl: String? = null
+                var apkSize = 0L
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val assetName = asset.optString("name", "")
+                    val downloadUrl = asset.optString("browser_download_url", "").trim()
+                    if (assetName.endsWith(".apk", ignoreCase = true) && downloadUrl.isNotBlank()) {
+                        apkUrl = downloadUrl
+                        apkSize = asset.optLong("size", 0L)
+                        break
+                    }
+                }
+
+                val finalApkUrl = apkUrl ?: return@runCatching null
+                GithubReleaseInfo(
+                    versionCode = versionCode,
+                    versionName = versionName,
+                    apkUrl = finalApkUrl,
+                    apkSizeBytes = apkSize,
+                    releasePageUrl = releaseUrl
+                )
+            }.getOrNull()
         }
     }
 }

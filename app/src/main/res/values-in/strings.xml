@@ -512,9 +512,9 @@
     <!-- Pembaruan Otomatis Bawaan -->
     <string name="setting_auto_update_title">Pembaruan Otomatis Bawaan</string>
     <string name="setting_app_version_info">Versi terpasang: v%1$s (build %2$d)</string>
-    <string name="setting_auto_update_desc">Otomatis memeriksa rilis Ikhfa terbaru melalui Google Play dan menyegarkan terjemahan luring di dalam aplikasi.</string>
+    <string name="setting_auto_update_desc">Otomatis memeriksa rilis Ikhfa terbaru melalui GitHub Releases dan menyegarkan terjemahan luring di dalam aplikasi.</string>
     <string name="setting_auto_update_toggle">Periksa otomatis saat dibuka</string>
-    <string name="setting_auto_update_toggle_desc">Memeriksa pembaruan secara senyap setiap 12 jam saat Ikhfa dibuka</string>
+    <string name="setting_auto_update_toggle_desc">Memeriksa pembaruan secara senyap saat Ikhfa dibuka</string>
     <string name="setting_auto_update_wifi_only">Hanya Wi-Fi untuk cek otomatis</string>
     <string name="setting_auto_update_wifi_only_desc">Hemat data seluler dengan mengecek pembaruan latar saat tersambung Wi-Fi</string>
     <string name="setting_update_last_checked">Terakhir diperiksa: %1$s</string>
@@ -525,14 +525,14 @@
     <string name="update_status_error">Gagal memeriksa pembaruan: %1$s</string>
     <string name="update_action_check_now">Periksa Pembaruan</string>
     <string name="update_action_download">Perbarui</string>
-    <string name="update_action_restart_install">Mulai Ulang &amp; Pasang</string>
+    <string name="update_action_restart_install">Pasang Pembaruan</string>
     <string name="update_action_open_store">Buka Play Store</string>
     <string name="update_banner_available_title">Pembaruan tersedia</string>
     <string name="update_banner_available_desc">Unduh peningkatan terbaru Ikhfa di latar belakang.</string>
     <string name="update_banner_downloading_title">Mengunduh pembaruan… %1$d%%</string>
     <string name="update_banner_downloading_desc">Anda tetap dapat membaca saat pembaruan diunduh.</string>
     <string name="update_banner_ready_title">Pembaruan siap dipasang</string>
-    <string name="update_banner_ready_desc">Mulai ulang Ikhfa untuk menerapkan pembaruan.</string>
+    <string name="update_banner_ready_desc">Ketuk Pasang Pembaruan untuk menerapkan versi terbaru.</string>
     <string name="update_banner_installing_title">Memasang pembaruan…</string>
     <string name="update_banner_installing_desc">Menerapkan versi terbaru Ikhfa.</string>
     <string name="reader_action_tafsir">Tafsir</string>

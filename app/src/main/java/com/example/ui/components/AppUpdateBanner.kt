@@ -94,7 +94,10 @@ fun AppUpdateBanner(
 
                     Column(modifier = Modifier.weight(1f)) {
                         val title = when (state) {
-                            is AppUpdateUiState.UpdateAvailable -> lString(R.string.update_banner_available_title)
+                            is AppUpdateUiState.UpdateAvailable -> {
+                                val base = lString(R.string.update_banner_available_title)
+                                state.availableVersionName?.let { "$base (v$it)" } ?: base
+                            }
                             is AppUpdateUiState.Downloading -> {
                                 val pct = (state.progressFraction * 100f).roundToInt()
                                 lString(R.string.update_banner_downloading_title, pct)

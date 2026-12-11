@@ -972,8 +972,12 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
                             is AppUpdateUiState.UpdateAvailable -> {
+                                val baseMsg = lString(R.string.update_status_available, appUpdateState.availableVersionCode)
+                                val displayMsg = appUpdateState.availableVersionName?.let { ver ->
+                                    "v$ver — $baseMsg"
+                                } ?: baseMsg
                                 Text(
-                                    text = lString(R.string.update_status_available, appUpdateState.availableVersionCode),
+                                    text = displayMsg,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
