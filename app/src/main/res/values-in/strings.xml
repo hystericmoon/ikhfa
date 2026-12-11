@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ikhfa</string>
+    <string name="app_tagline">إخفاء · Hafalan Al-Qur\'an</string>
+
+    <!-- Bottom Navigation / Rail -->
+    <string name="nav_read">Baca</string>
+    <string name="nav_review">Muraja\'ah</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- Navigation & Top Bar Content Descriptions -->
+    <string name="cd_back">Kembali</string>
+    <string name="cd_about">Tentang Ikhfa dan atribusi</string>
+    <string name="cd_appearance">Pengaturan tampilan baca</string>
+    <string name="cd_clear_search">Hapus pencarian</string>
+    <string name="cd_bookmark_ayah">Tandai ayat %1$d</string>
+    <string name="cd_bookmarked_ayah">Ayat %1$d ditandai</string>
+    <string name="cd_decrease_font">Perkecil ukuran huruf Arab</string>
+    <string name="cd_increase_font">Perbesar ukuran huruf Arab</string>
+    <string name="cd_previous_surah">Surah sebelumnya</string>
+    <string name="cd_next_surah">Surah berikutnya</string>
+    <string name="cd_play_ayah">Putar audio ayat %1$d</string>
+    <string name="cd_pause_audio">Jeda audio</string>
+    <string name="cd_play_audio">Putar audio</string>
+    <string name="cd_stop_audio">Hentikan audio</string>
+    <string name="cd_prev_ayah">Ayat sebelumnya</string>
+    <string name="cd_next_ayah">Ayat berikutnya</string>
+    <string name="cd_recite_surah">Mulai simak hafalan surah ini</string>
+    <string name="cd_open_footnote">Buka catatan kaki %1$s</string>
+    <string name="cd_memorization_status">Ubah status hafalan ayat %1$d</string>
+    <string name="cd_download_surah_audio">Unduh audio surah untuk diputar offline</string>
+
+    <!-- Surah List Screen -->
+    <string name="search_surah_hint">Cari surah, nomor, atau arti…</string>
+    <string name="filter_all_juz">Semua</string>
+    <string name="filter_juz_label">Juz %1$d</string>
+    <string name="continue_reading_label">Terakhir dibaca</string>
+    <string name="continue_reading_action">Lanjutkan</string>
+    <string name="surah_ayah_count">%1$d ayat</string>
+    <string name="surah_juz_starts_at">Juz %1$d · mulai ayat %2$d</string>
+    <string name="revelation_meccan">Makkiyah</string>
+    <string name="revelation_medinan">Madaniyah</string>
+    <string name="empty_search_title">Surah tidak ditemukan</string>
+    <string name="empty_search_subtitle">Coba cari dengan nama Arab, transliterasi, arti bahasa Indonesia atau Inggris, atau nomor surah.</string>
+    <string name="loading_quran">Memuat teks Al-Qur\'an…</string>
+    <string name="error_loading_quran">Gagal memuat data Al-Qur\'an. Silakan coba lagi.</string>
+    <string name="action_retry">Coba lagi</string>
+    <string name="action_close">Tutup</string>
+    <string name="action_done">Selesai</string>
+
+    <!-- Reader Screen -->
+    <string name="reader_ayah_label">Ayat %1$d</string>
+    <string name="reader_juz_badge">Juz %1$d</string>
+    <string name="reader_bookmarked_badge">Ditandai</string>
+    <string name="reader_bookmark_saved">Ditandai %1$s, Ayat %2$d</string>
+    <string name="reader_prev_surah_btn">Sebelumnya</string>
+    <string name="reader_next_surah_btn">Berikutnya</string>
+    <string name="reader_recite_btn">Setor</string>
+    <string name="reader_listen_btn">Dengar</string>
+    <string name="reader_mark_surah">Tandai surah</string>
+    <string name="reader_cached_count">%1$d/%2$d tersimpan offline</string>
+    <string name="reader_downloading_audio">Mengunduh %1$d/%2$d…</string>
+
+    <!-- Listen Bar (Phase 5) -->
+    <string name="audio_now_playing">%1$s · Ayat %2$d</string>
+    <string name="audio_repeat_label">Ulang</string>
+    <string name="audio_repeat_inf">∞</string>
+    <string name="audio_loop_range">Ulang rentang</string>
+    <string name="audio_range_title">Rentang Audio</string>
+    <string name="audio_from_ayah">Dari ayat</string>
+    <string name="audio_to_ayah">Sampai ayat</string>
+    <string name="audio_apply_range">Putar rentang</string>
+    <string name="audio_error_offline">Audio tidak dapat diputar. Hubungkan internet sekali untuk menyimpan offline.</string>
+
+    <!-- Recite & Hide Screen (Phases 2 & 3) -->
+    <string name="recite_title">Setor · %1$s</string>
+    <string name="recite_range_label">Ayat %1$d–%2$d</string>
+    <string name="recite_change_range">Rentang</string>
+    <string name="recite_start">Mulai membaca</string>
+    <string name="recite_stop">Berhenti</string>
+    <string name="recite_finish">Akhiri sesi</string>
+    <string name="recite_reset">Ulangi</string>
+    <string name="recite_status_idle">Ketuk Mulai lalu baca dengan suara jelas</string>
+    <string name="recite_status_listening">Mendengarkan… baca perlahan &amp; jelas</string>
+    <string name="recite_status_transcribing">Mencocokkan bacaan…</string>
+    <string name="recite_progress">%1$d / %2$d kata</string>
+    <string name="recite_hints_used">Bantuan: %1$d</string>
+    <string name="recite_tap_hidden_hint">Ketuk kata tersembunyi untuk mengintip (dihitung sebagai bantuan)</string>
+    <string name="recite_word_hidden_cd">Kata tersembunyi. Ketuk dua kali untuk mengintip.</string>
+    <string name="recite_word_status_correct">Benar</string>
+    <string name="recite_word_status_skipped">Terlewat</string>
+    <string name="recite_word_status_wrong">Keliru</string>
+    <string name="recite_word_status_pending">Menunggu</string>
+
+    <!-- Hide Modes -->
+    <string name="hide_mode_show_all">Tampilkan semua</string>
+    <string name="hide_mode_upcoming">Sembunyikan berikut</string>
+    <string name="hide_mode_whole_ayah">Sembunyikan ayat</string>
+    <string name="hide_mode_first_letter">Huruf pertama</string>
+
+    <!-- Recite Errors -->
+    <string name="error_no_mic_permission">Izin mikrofon diperlukan untuk menyimak bacaan Anda.</string>
+    <string name="action_grant_mic">Izinkan mikrofon</string>
+    <string name="error_no_microphone">Mikrofon tidak ditemukan di perangkat ini.</string>
+    <string name="error_no_network_recog">Tidak ada koneksi internet. Pengenalan bacaan memerlukan jaringan.</string>
+    <string name="error_recog_timeout">Waktu pengenalan habis. Silakan baca kembali.</string>
+    <string name="error_recog_failed">Gagal mengenali audio. Periksa koneksi lalu coba lagi.</string>
+
+    <!-- Session Summary (Phase 3 + QuranEnc Add-on) -->
+    <string name="summary_title">Ringkasan Sesi</string>
+    <string name="summary_accuracy">Akurasi</string>
+    <string name="summary_duration">Durasi</string>
+    <string name="summary_hints">Bantuan</string>
+    <string name="summary_correct_label">Benar: %1$d</string>
+    <string name="summary_skipped_label">Terlewat: %1$d</string>
+    <string name="summary_wrong_label">Keliru: %1$d</string>
+    <string name="summary_mistakes_heading">Kesalahan untuk Diperbaiki</string>
+    <string name="summary_no_mistakes">Tidak ada kesalahan dalam sesi ini.</string>
+    <string name="summary_jump_to_ayah">Buka ayat</string>
+    <string name="summary_practice_again">Latihan lagi</string>
+    <string name="summary_back_to_reader">Kembali membaca</string>
+
+    <!-- Memorization & Review Screen (Phase 4) -->
+    <string name="review_title">Muraja\'ah &amp; Progres</string>
+    <string name="streak_days_value">%1$d hari</string>
+    <string name="streak_label">Runtun harian</string>
+    <string name="memorized_total_label">Ayat hafal</string>
+    <string name="memorizing_total_label">Sedang dihafal</string>
+    <string name="due_queue_heading">Antrean Muraja\'ah Hari Ini</string>
+    <string name="due_queue_empty_title">Semua muraja\'ah hari ini selesai</string>
+    <string name="due_queue_empty_subtitle">Tandai ayat sedang dihafal di halaman Baca atau selesaikan sesi Setor untuk membangun jadwal muraja\'ah otomatis.</string>
+    <string name="due_queue_review_btn">Setor sekarang</string>
+    <string name="due_queue_last_acc">Akurasi terakhir: %1$d%%</string>
+    <string name="juz_progress_heading">Progres per Juz</string>
+    <string name="juz_progress_counts">%1$d / %2$d hafal</string>
+    <string name="recent_sessions_heading">Sesi Terakhir</string>
+    <string name="recent_sessions_empty">Belum ada sesi setoran.</string>
+    <string name="status_not_started">Belum mulai</string>
+    <string name="status_memorizing">Menghafal</string>
+    <string name="status_memorized">Hafal</string>
+
+    <!-- Daily Reminder Notification -->
+    <string name="reminder_channel_name">Pengingat Muraja\'ah Harian</string>
+    <string name="reminder_channel_desc">Pengingat harian yang tenang untuk mengulang hafalan Al-Qur\'an.</string>
+    <string name="reminder_notification_title">Waktunya muraja\'ah Al-Qur\'an</string>
+    <string name="reminder_notification_body">Buka Ikhfa untuk mengulang hafalan hari ini.</string>
+
+    <!-- QuranEnc Translations Add-On -->
+    <string name="translation_section_title">Terjemahan Al-Qur\'an</string>
+    <string name="translation_off">Nonaktif (Hanya Arab)</string>
+    <string name="translation_about_btn">Tentang terjemahan ini</string>
+    <string name="translation_report_issue">Laporkan masalah terjemahan ini</string>
+    <string name="translation_source_line">%1$s · %2$s · Sumber: %3$s · v%4$s</string>
+    <string name="translation_check_updates">Periksa pembaruan terjemahan</string>
+    <string name="translation_checking_updates">Memeriksa QuranEnc.com…</string>
+    <string name="translation_up_to_date">Sudah terbaru (v%1$s)</string>
+    <string name="translation_updated">Diperbarui dari v%1$s ke v%2$s</string>
+    <string name="translation_update_failed">Gagal memeriksa pembaruan: %1$s</string>
+    <string name="translation_weekly_wifi_note">Memeriksa otomatis seminggu sekali saat terhubung Wi-Fi.</string>
+    <string name="footnote_sheet_title">Catatan Kaki %1$s</string>
+    <string name="footnotes_all_title">Catatan Kaki · Ayat %1$d</string>
+    <string name="about_translation_title">Tentang Terjemahan Ini</string>
+    <string name="about_translation_publisher">Penerbit: %1$s</string>
+    <string name="about_translation_version">Versi: %1$s · Sumber: %2$s</string>
+    <string name="about_translation_updated">Pembaruan terakhir: %1$s</string>
+
+    <!-- Display Settings Sheet & Full Settings Screen (Phase 6) -->
+    <string name="sheet_appearance_title">Tampilan Baca</string>
+    <string name="settings_title">Pengaturan</string>
+    <string name="setting_arabic_font_size">Ukuran Huruf Arab</string>
+    <string name="setting_font_size_value">%1$d sp</string>
+    <string name="setting_font_sample">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</string>
+    <string name="setting_theme">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_dark">Gelap</string>
+    <string name="setting_language">Bahasa Aplikasi</string>
+    <string name="language_en">English</string>
+    <string name="language_id">Bahasa Indonesia</string>
+    <string name="setting_reciter">Qari Audio (EveryAyah)</string>
+    <string name="setting_default_hide_mode">Mode Sembunyi Default</string>
+    <string name="setting_daily_reminder">Pengingat Muraja\'ah Harian</string>
+    <string name="setting_daily_reminder_desc">Ingatkan setiap hari pukul %1$02d:%2$02d</string>
+    <string name="setting_reminder_time_label">Waktu pengingat</string>
+    <string name="setting_about_app">Tentang Ikhfa &amp; Atribusi</string>
+
+    <!-- Onboarding (Phase 6, 3 screens max) -->
+    <string name="onboarding_skip">Lewati</string>
+    <string name="onboarding_next">Lanjut</string>
+    <string name="onboarding_get_started">Mulai membaca</string>
+    <string name="onboarding_1_title">Ruang tenang untuk menghafal</string>
+    <string name="onboarding_1_body">Ikhfa (إخفاء) dirancang untuk hafalan Al-Qur\'an yang tenang dan fokus. Teks Utsmani Tanzil tanpa modifikasi tersedia offline, bebas iklan, dan seluruh progres tersimpan lokal di perangkat Anda.</string>
+    <string name="onboarding_2_title">Sembunyikan, baca, lalu tampilkan</string>
+    <string name="onboarding_2_body">Sembunyikan kata berikutnya, seluruh ayat, atau tampilkan huruf pertama saja. Saat Anda membaca, kata terbuka satu per satu dan kekeliruan ditandai dengan jelas.</string>
+    <string name="onboarding_3_title">Akses mikrofon</string>
+    <string name="onboarding_3_body">Ikhfa hanya memakai mikrofon saat Anda menekan Mulai Membaca untuk mengikuti bacaan Arab kata demi kata. Anda dapat mengizinkan sekarang atau nanti.</string>
+    <string name="onboarding_allow_mic">Izinkan mikrofon</string>
+    <string name="onboarding_mic_granted">Mikrofon diizinkan</string>
+
+    <!-- About & Attribution Dialog -->
+    <string name="about_title">Tentang Ikhfa</string>
+    <string name="about_description">Ikhfa (إخفاء) adalah pendamping hafalan Al-Qur\'an yang tenang dengan metode setor bacaan, sembunyi-dan-tampilkan, serta jadwal muraja\'ah otomatis. Semua progres tersimpan lokal di perangkat Anda. Bebas iklan di seluruh aplikasi.</string>
+    <string name="about_tanzil_heading">Atribusi Teks Al-Qur\'an</string>
+    <string name="about_tanzil_body">Teks Al-Qur\'an Utsmani dan Simple-Clean disediakan tanpa modifikasi oleh Tanzil Project (tanzil.net), di bawah lisensi Creative Commons Attribution 3.0 Unported (CC BY 3.0).</string>
+    <string name="about_tanzil_url">https://tanzil.net</string>
+    <string name="about_quranenc_heading">Atribusi Terjemahan Al-Qur\'an</string>
+    <string name="about_quranenc_body">Terjemahan dan catatan kaki disediakan tanpa modifikasi dari QuranEnc.com (jaringan IslamHouse). Audio tilawah diputar dan disimpan dari EveryAyah.com.</string>
+    <string name="about_font_heading">Tipografi</string>
+    <string name="about_font_body">Teks Arab ditampilkan menggunakan Amiri Quran, huruf Naskh klasik yang dirancang khusus untuk penulisan mushaf Al-Qur\'an.</string>
+    <string name="about_version_phase">Versi 1.1 · Edisi Lengkap</string>
+
+    <!-- Palet & Kustomisasi Mendalam -->
+    <string name="setting_theme_and_palette">Tema &amp; Palet Warna</string>
+    <string name="setting_color_palette">Palet Warna</string>
+    <string name="palette_paper">Kertas Hangat</string>
+    <string name="palette_sepia">Sepia Klasik</string>
+    <string name="palette_sage">Hijau Tenang</string>
+    <string name="palette_pure">Hitam AMOLED</string>
+    <string name="palette_midnight">Malam Indigo</string>
+
+    <string name="setting_typography_section">Tipografi &amp; Tampilan Mushaf</string>
+    <string name="setting_arabic_font_family">Jenis Huruf Arab</string>
+    <string name="font_amiri_quran">Amiri Quran</string>
+    <string name="font_amiri_classic">Amiri Klasik</string>
+    <string name="setting_line_height">Jarak Baris Arab</string>
+    <string name="setting_word_spacing">Jarak Antar Kata</string>
+    <string name="setting_translation_font_size">Ukuran Huruf Terjemahan</string>
+    <string name="setting_reader_layout">Tata Letak Bacaan</string>
+    <string name="layout_ayah_by_ayah">Ayat per Ayat</string>
+    <string name="layout_mushaf_page">Mushaf 604 Halaman</string>
+    <string name="ayah_num_arabic_indic">Arab-Indik ﴿١﴾</string>
+    <string name="ayah_num_western">Latin (1)</string>
+    <string name="setting_tajweed_colors">Warna Hukum Tajwid</string>
+    <string name="setting_tajweed_colors_desc">Tandai hukum Ghunnah, Qalqalah, Madd, Ikhfa, dan Idgham</string>
+    <string name="setting_mutashabihat_alerts">Peringatan Ayat Mutasyabihat</string>
+    <string name="setting_mutashabihat_alerts_desc">Tampilkan ayat serupa dan perbandingan kata yang berbeda</string>
+    <string name="setting_keep_screen_on">Layar Tetap Menyala</string>
+    <string name="setting_keep_screen_on_desc">Cegah layar mati saat membaca atau menyetor hafalan</string>
+
+    <!-- Legenda Tajwid -->
+    <string name="tajweed_ghunnah">Ghunnah</string>
+    <string name="tajweed_qalqalah">Qalqalah</string>
+    <string name="tajweed_madd">Madd</string>
+    <string name="tajweed_ikhfa">Ikhfa</string>
+    <string name="tajweed_idgham">Idgham</string>
+
+    <!-- Mushaf 604 Halaman -->
+    <string name="cd_toggle_mushaf_view">Ganti tampilan Mushaf 604 halaman</string>
+    <string name="mushaf_page_title">Halaman %1$d</string>
+    <string name="mushaf_page_meta">Halaman %1$d · Juz %2$d · Hizb %3$d</string>
+    <string name="mushaf_jump_page">Lompat</string>
+    <string name="mushaf_jump_page_title">Lompat ke Halaman Mushaf (1–604)</string>
+    <string name="mushaf_prev_page">Sebelumnya</string>
+    <string name="mushaf_next_page">Berikutnya</string>
+    <string name="mushaf_recite_page">Setor Halaman Ini</string>
+
+    <!-- Inspektor Kata & Mutasyabihat -->
+    <string name="word_inspector_title">Kata ke-%1$d</string>
+    <string name="word_inspector_simple_label">Bentuk cocok</string>
+    <string name="word_inspector_tajweed_heading">Hukum Tajwid Terdeteksi</string>
+    <string name="word_inspector_no_tajweed">Tidak ada sorotan hukum tajwid pada kata ini.</string>
+    <string name="word_inspector_history_heading">Riwayat Setoran Anda</string>
+    <string name="word_inspector_history_stats">Keliru: %1$d · Intip: %2$d · Ragu: %3$d · Lancar beruntun: %4$d</string>
+    <string name="word_inspector_listen_ayah">Dengar Ayat</string>
+    <string name="mutashabihat_pill">%1$d mirip</string>
+    <string name="mutashabihat_sheet_title">Mutasyabihat (Ayat Serupa)</string>
+    <string name="mutashabihat_diff_hint">Kata yang berbeda disorot agar Anda tidak tertukar akhiran atau frasa ayat serupa.</string>
+    <string name="mutashabihat_similarity_pct">Mirip %1$d%%</string>
+
+    <!-- Kustomisasi Studio Setoran -->
+    <string name="setting_recitation_studio">Studio Setoran &amp; Mode Sembunyi</string>
+    <string name="hide_mode_smart_fade">Pudar Cerdas</string>
+    <string name="hide_mode_transitions">Transisi Ayat</string>
+    <string name="hide_mode_transition_drill">Transisi Ayat</string>
+    <string name="smart_fade_ladder_title">Pudar Cerdas · Level %1$d/5 (%2$d kata rawan tetap tampil)</string>
+    <string name="smart_fade_next_pass_btn">Lanjut Pudar Cerdas (Level %1$d)</string>
+    <string name="transition_drill_hint">Jembatan Transisi: baca 2 kata terakhir ayat langsung menyambung ke 2 kata awal ayat berikutnya.</string>
+    <string name="setting_concealment_style">Gaya Kata Tersembunyi</string>
+    <string name="conceal_pill">Kapsul</string>
+    <string name="conceal_underline">Garis Bawah</string>
+    <string name="conceal_ghost">Samar</string>
+    <string name="setting_aligner_strictness">Ketelitian Pencocokan</string>
+    <string name="strictness_lenient">Longgar</string>
+    <string name="strictness_balanced">Seimbang</string>
+    <string name="strictness_strict">Ketat</string>
+    <string name="setting_hesitation_threshold">Batas Jeda Ragu</string>
+    <string name="setting_haptic_feedback">Getar Saat Keliru</string>
+    <string name="setting_haptic_feedback_desc">Getaran halus saat kata keliru agar bisa menyetor sambil memejamkan mata</string>
+    <string name="setting_hands_free_whisper">Bisikan Audio Otomatis</string>
+    <string name="setting_hands_free_whisper_desc">Putar pancingan qari singkat jika Anda berhenti melebihi batas ragu</string>
+    <string name="cd_hands_free_whisper">Aktifkan bisikan audio otomatis</string>
+    <string name="hands_free_banner_desc">Bisikan Otomatis AKTIF: jeda lebih dari %1$dd akan memutar pancingan qari singkat.</string>
+    <string name="setting_recognition_engine">Mesin Pengenal Suara</string>
+    <string name="engine_gemini_title">Gemini Cloud (Disarankan)</string>
+    <string name="engine_gemini_desc">Transkripsi Arab Al-Qur\'an akurasi tinggi secara streaming</string>
+    <string name="engine_offline_title">Offline Perangkat (Beta)</string>
+    <string name="engine_offline_desc">Menggunakan pengenal suara Arab offline Android tanpa internet</string>
+
+    <!-- Pemutar Audio & Latihan Ulangi -->
+    <string name="setting_playback_speed">Kecepatan Putar Default</string>
+    <string name="setting_pause_to_repeat">Jeda Ulangi (Shadow Recite)</string>
+    <string name="listen_pause_off">Mati</string>
+    <string name="audio_gap_off">Mati</string>
+    <string name="audio_pause_gap_label">Jeda</string>
+    <string name="audio_shadow_pause_active">Ulangi keras · %.1fd</string>
+
+    <!-- Ringkasan & Laporan Tasmi -->
+    <string name="summary_hesitations_label">%1$d jeda ragu</string>
+    <string name="tasmi_share_btn">Bagikan Laporan Tasmi\'</string>
+    <string name="tasmi_share_chooser">Bagikan Laporan Tasmi\'</string>
+
+    <!-- Uji Sambung Ayat, Titik Rawan, Target Adaptif & Preset Shalat -->
+    <string name="imam_test_title">Uji Sambung Ayat</string>
+    <string name="imam_test_btn">Uji Sambung</string>
+    <string name="imam_test_subtitle">Tantangan acak seperti tasmi\': dengar atau baca awal ayat, lalu lanjutkan dari hafalan.</string>
+    <string name="imam_test_scope_label">Pilih Cakupan</string>
+    <string name="imam_test_memorized_only">Hafalan Saya</string>
+    <string name="imam_test_prompt_words">%1$d kata pancingan</string>
+    <string name="imam_test_continue_ayat">Lanjut %1$d ayat</string>
+    <string name="imam_test_continue_from">Lanjutkan dari pancingan ini:</string>
+    <string name="imam_test_hear_prompt">Dengar Pancingan</string>
+    <string name="imam_test_reveal_ref">Lihat Surah</string>
+    <string name="imam_test_hide_ref">Sembunyikan Surah</string>
+    <string name="imam_test_recite_continue">Setor dari Sini</string>
+    <string name="imam_test_another_prompt">Acak Ayat Lain</string>
+
+    <string name="weak_spots_heading">Peta Titik Rawan &amp; Ragu</string>
+    <string name="weak_spots_fix_btn">Latih Titik Rawan</string>
+    <string name="weak_spots_drill_btn">Latih</string>
+
+    <string name="pace_planner_heading">Target Hifz Adaptif</string>
+    <string name="pace_planner_add_btn">Target Baru</string>
+    <string name="pace_planner_empty">Buat target hafalan tanpa rasa bersalah. Hari yang terlewat otomatis dibagi ulang secara halus.</string>
+    <string name="pace_planner_new_title">Buat Target Hafalan</string>
+    <string name="pace_planner_label_hint">Nama target (mis. Juz 30 sebelum Ramadan)</string>
+    <string name="pace_planner_type_juz">Juz</string>
+    <string name="pace_planner_type_surah">Surah</string>
+    <string name="pace_planner_juz_hint">Nomor Juz (1–30)</string>
+    <string name="pace_planner_surah_hint">Nomor Surah (1–114)</string>
+    <string name="pace_planner_days_hint">Target hari (mis. 30)</string>
+    <string name="pace_planner_quota_summary">Hari ini: %1$d ayat · Sisa %2$d hari · %3$d/%4$d hafal</string>
+    <string name="pace_planner_recite_quota">Setor %1$d Ayat Hari Ini</string>
+
+    <string name="salah_presets_heading">Preset Latihan Shalat</string>
+    <string name="salah_preset_add_btn">Preset Baru</string>
+    <string name="salah_presets_empty">Pasangkan bacaan Rakaat 1 dan Rakaat 2 (mis. Subuh atau Tahajud) untuk latihan sebelum shalat.</string>
+    <string name="salah_preset_new_title">Preset Latihan Shalat Baru</string>
+    <string name="salah_preset_name_hint">Nama preset (mis. Subuh Sunnah)</string>
+    <string name="salah_rakah_label">Rakaat %1$d</string>
+    <string name="action_delete">Hapus</string>
+
+    <!-- Cadangan JSON Lokal -->
+    <string name="setting_backup_title">Cadangan &amp; Pulihkan Lokal</string>
+    <string name="setting_backup_desc">Ekspor atau pulihkan data hafalan, riwayat setoran, peta kata rawan, target adaptif, dan preset shalat sebagai berkas JSON lokal tanpa akun cloud.</string>
+    <string name="backup_export_btn">Ekspor JSON</string>
+    <string name="backup_import_btn">Impor JSON</string>
+    <string name="backup_export_success">Cadangan berhasil diekspor.</string>
+    <string name="backup_import_success">Dipulihkan %1$d ayat dan %2$d sesi.</string>
+    <string name="backup_failed">Gagal mencadangkan: %1$s</string>
+
+    <!-- Widget Layar Utama -->
+    <string name="widget_label">Muraja\'ah Ikhfa</string>
+    <string name="widget_description">Menampilkan jadwal muraja\'ah hari ini dan rangkaian harian Anda.</string>
+    <string name="widget_due_count">%1$d bagian perlu muraja\'ah</string>
+    <string name="widget_all_caught_up">Semua muraja\'ah selesai</string>
+    <string name="widget_streak_days">%1$d hari beruntun</string>
+    <string name="widget_tap_review">Ketuk untuk buka Muraja\'ah</string>
+
+    <!-- Navigasi & Kontrol Ekspresif -->
+    <string name="nav_hadith">Hadits</string>
+    <string name="action_stop">Berhenti</string>
+    <string name="recite_listening">Mendengarkan…</string>
+    <string name="cd_navigate_back">Kembali</string>
+    <string name="cd_open_tafsir">Buka Tafsir ayat %1$d</string>
+    <string name="cd_voice_compare_ayah">Bandingkan bacaan Anda dengan Qari untuk ayat %1$d</string>
+    <string name="cd_peek_hidden_word">Ketuk untuk mengintip kata tersembunyi</string>
+    <string name="cd_quick_hifz_menu">Menu cepat latihan hafalan</string>
+    <string name="cd_recite_options">Opsi setoran lainnya</string>
+
+    <!-- Perpustakaan Hadits IslamHouse & Hafalan Hadits (HadeethEnc.com) -->
+    <string name="hadith_title">Pustaka Hadits</string>
+    <string name="hadith_source_subtitle">Sumber: HadeethEnc.com (IslamHouse)</string>
+    <string name="hadith_bookmarks_only">Hanya hadits ditandai</string>
+    <string name="hadith_search_hint">Cari hadits berdasarkan judul atau topik…</string>
+    <string name="hadith_category_starter">Pilihan Offline</string>
+    <string name="hadith_loading">Memuat hadits shahih…</string>
+    <string name="hadith_offline_error">Tidak dapat terhubung ke HadeethEnc.com. Periksa koneksi atau baca koleksi Pilihan Offline.</string>
+    <string name="hadith_empty_state">Tidak ada hadits yang sesuai.</string>
+    <string name="hadith_attribution_footer">Hadits shahih disajikan utuh tanpa perubahan dari HadeethEnc.com (IslamHouse.com).</string>
+    <string name="hadith_offline_ready">Offline</string>
+    <string name="hadith_bookmark_cd">Tandai hadits</string>
+    <string name="hadith_memorize_btn">Hafalkan Hadits Ini (Sembunyi &amp; Setor)</string>
+    <string name="hadith_explanation_heading">Penjelasan (Syarah)</string>
+    <string name="hadith_benefits_heading">Faedah Utama</string>
+    <string name="hadith_vocabulary_heading">Kosakata Arab</string>
+    <string name="hadith_hifz_title">Hafalan Hadits (Ikhfa)</string>
+    <string name="hadith_hifz_progress">%1$d / %2$d kata cocok · %3$d bantuan</string>
+    <string name="about_hadeethenc_heading">Koleksi Hadits</string>
+    <string name="about_hadeethenc_body">Teks hadits Nabi, penjelasan, dan terjemahannya ditampilkan utuh dari Ensiklopedia Terjemahan Hadits Nabawi oleh IslamHouse.</string>
+    <string name="about_hadeethenc_url">Sumber: HadeethEnc.com (IslamHouse)</string>
+
+    <!-- Laci Tafsir Al-Qur'an -->
+    <string name="tafsir_sheet_title">Tafsir &amp; Konteks</string>
+    <string name="tafsir_loading">Memuat tafsir…</string>
+    <string name="tafsir_offline_error">Gagal memuat tafsir saat ini. Sambungkan internet sekali untuk menyimpan surah ini secara offline.</string>
+
+    <!-- Studio Rekam Mandiri & Bandingkan Qari A/B -->
+    <string name="voice_compare_title">Studio Bandingkan Suara A/B</string>
+    <string name="voice_compare_recording_sec">Merekam… %1$.1f dtk</string>
+    <string name="voice_compare_playing_qari">Memutar bacaan Qari…</string>
+    <string name="voice_compare_playing_user">Memutar rekaman Anda…</string>
+    <string name="voice_compare_ready">Rekaman siap — ketuk Qari, Suara Saya, atau A → B</string>
+    <string name="voice_compare_prompt">Rekam bacaan Anda pada ayat ini, lalu bandingkan langsung dengan Qari</string>
+    <string name="voice_compare_start_rec">Rekam Suara Saya</string>
+    <string name="voice_compare_stop_rec">Hentikan Rekaman</string>
+    <string name="voice_compare_qari_btn">Qari (A)</string>
+    <string name="voice_compare_my_voice_btn">Suara Saya (B)</string>
+    <string name="voice_compare_ab_btn">Putar A → B Berurutan</string>
+
+    <!-- Mode Muraja'ah Tanpa Layar (Perjalanan) -->
+    <string name="commute_mode_title">Muraja\'ah Tanpa Layar</string>
+    <string name="commute_mode_short">Mode Perjalanan</string>
+    <string name="commute_tap_or_shake_peek">Ketuk di sini atau goyangkan ponsel untuk bisikan kata</string>
+    <string name="commute_tap_to_peek">Ketuk di sini untuk intip &amp; bisikan kata berikutnya</string>
+    <string name="commute_progress_caption">Ayat %1$d · %2$d / %3$d kata</string>
+    <string name="commute_complete_caption">Bacaan selesai — MasyaAllah!</string>
+    <string name="commute_toggle_shake">Aktifkan goyang-untuk-intip akselerometer</string>
+
+    <!-- Mode Istana Memori / Jangkar Halaman Mushaf -->
+    <string name="mushaf_anchor_read">Baca</string>
+    <string name="mushaf_anchor_highlight">Jangkar</string>
+    <string name="mushaf_anchor_recall">Uji</string>
+    <string name="mushaf_anchor_top">Awal Halaman</string>
+    <string name="mushaf_anchor_mid">Tengah Halaman</string>
+    <string name="mushaf_anchor_end">Akhir Halaman</string>
+    <string name="mushaf_anchor_reset_peeks">Sembunyikan lagi</string>
+
+    <!-- Sistem Hafalan 3-Tingkat: Sabaq / Sabqi / Manzil -->
+    <string name="ssm_heading">Sabaq · Sabqi · Manzil</string>
+    <string name="ssm_sabaq_title">Sabaq (Hafalan Baru)</string>
+    <string name="ssm_sabqi_title">Sabqi (7 Hari Terakhir)</string>
+    <string name="ssm_manzil_title">Manzil (Muraja\'ah Lama)</string>
+    <string name="ssm_ayat_count">%1$d ayat</string>
+    <string name="ssm_manzil_due">%1$d jatuh tempo dari %2$d ayat</string>
+    <string name="ssm_sabaq_empty">Belum ada hafalan baru — mulai Al-Mulk 1–5</string>
+    <string name="ssm_sabqi_empty">Ayat yang baru dihafal sepekan terakhir tampil di sini</string>
+    <string name="ssm_manzil_empty">Hafalan lama akan berputar otomatis di sini</string>
+    <string name="ssm_recite_sabaq">Sabaq</string>
+    <string name="ssm_recite_sabqi">Sabqi</string>
+    <string name="ssm_recite_manzil">Manzil</string>
+
+    <!-- Pelatih Tajwid & Makharij AI -->
+    <string name="tajweed_coach_check_btn">Periksa Tajwid dengan Pelatih AI</string>
+    <string name="tajweed_coach_analyzing">Mendengarkan &amp; mengevaluasi tajwid Anda…</string>
+    <string name="tajweed_coach_title">Pelatih Tajwid AI</string>
+    <string name="tajweed_coach_strengths">Yang Sudah Baik</string>
+    <string name="tajweed_coach_tips">Saran Perbaikan Tajwid</string>
+
+    <!-- Catatan Hafalan, Tadabbur & Pencari Kata Lintas Ayat -->
+    <string name="cd_ayah_note">Catatan pribadi untuk ayat %1$d</string>
+    <string name="ayah_note_sheet_title">Catatan Pribadi Ayat</string>
+    <string name="ayah_note_tag_mnemonic">Jembatan Hafalan</string>
+    <string name="ayah_note_tag_tadabbur">Renungan Tadabbur</string>
+    <string name="ayah_note_mnemonic_placeholder">Petunjuk hafalan, kata penghubung, atau pengingat…</string>
+    <string name="ayah_note_tadabbur_placeholder">Renungan pribadi atau pelajaran dari ayat ini…</string>
+    <string name="ayah_note_save_btn">Simpan Catatan</string>
+    <string name="word_occurrence_heading">Muncul %1$d kali di Al-Qur\'an</string>
+    <string name="word_occurrence_unique_here">Bentuk kata ini hanya muncul di ayat ini.</string>
+
+    <!-- Peta Penguasaan 604 Halaman & Peta Konsistensi -->
+    <string name="mastery_map_title">Peta Penguasaan &amp; Aktivitas</string>
+    <string name="mastery_map_card_title">Peta 604 Halaman &amp; Konsistensi</string>
+    <string name="mastery_map_card_subtitle">%1$d kuat · %2$d jatuh tempo · %3$d hari aktif (16 mgg)</string>
+    <string name="heatmap_heading">Peta Konsistensi 16 Pekan</string>
+    <string name="heatmap_stats_summary">%1$d hari aktif · %2$d sesi · %3$d mnt</string>
+    <string name="heatmap_less">Sedikit</string>
+    <string name="heatmap_more">Banyak</string>
+    <string name="mastery_grid_heading">Peta Penguasaan 604 Halaman Madani</string>
+    <string name="mastery_legend_solid">Kuat</string>
+    <string name="mastery_legend_due">Tempo</string>
+    <string name="mastery_legend_learning">Proses</string>
+    <string name="mastery_page_stats">%1$d / %2$d ayat dihafal · %3$d jatuh tempo</string>
+    <string name="mastery_read_page_btn">Baca Halaman</string>
+    <string name="mastery_recite_page_btn">Setor Halaman</string>
+
+    <!-- Pencarian Terpadu & Koleksi Topik -->
+    <string name="unified_search_title">Pencarian &amp; Topik</string>
+    <string name="unified_search_hint">Cari Arab, terjemahan, 2:255, hadits, atau catatan…</string>
+    <string name="unified_search_empty_hint">Coba kata Arab, frasa terjemahan, nomor ayat (mis. 2:255), atau topik.</string>
+    <string name="search_scope_all">Semua</string>
+    <string name="search_scope_quran">Al-Qur\'an</string>
+    <string name="search_scope_hadith">Hadits</string>
+    <string name="search_scope_notes">Catatan</string>
+    <string name="topics_heading">Koleksi Topik Pilihan</string>
+
+    <!-- Palet Warna 60:30:10 Maskulin & Feminin -->
+    <string name="palette_cat_masculine">Maskulin</string>
+    <string name="palette_cat_feminine">Feminin</string>
+    <string name="palette_cat_classic">Klasik</string>
+    <string name="palette_rule_603010_caption" formatted="false">Aturan 60% latar · 30% primer · 10% aksen (Terang &amp; Gelap)</string>
+    <string name="palette_obsidian_gold">Obsidian Emas</string>
+    <string name="palette_cedar_forest">Hutan Cedar</string>
+    <string name="palette_atlas_navy">Biru Atlas</string>
+    <string name="palette_desert_slate">Batu Gurun</string>
+    <string name="palette_royal_teal">Teal Elegan</string>
+    <string name="palette_rose_quartz">Mawar Kuarsa</string>
+    <string name="palette_lavender_mist">Kabut Lavender</string>
+    <string name="palette_peach_blossom">Bunga Persik</string>
+    <string name="palette_jade_pearl">Giok Mutiara</string>
+    <string name="palette_sakura_cream">Krim Sakura</string>
+
+    <!-- Pembaruan Otomatis Bawaan -->
+    <string name="setting_auto_update_title">Pembaruan Otomatis Bawaan</string>
+    <string name="setting_app_version_info">Versi terpasang: v%1$s (build %2$d)</string>
+    <string name="setting_auto_update_desc">Otomatis memeriksa rilis Ikhfa terbaru melalui Google Play dan menyegarkan terjemahan luring di dalam aplikasi.</string>
+    <string name="setting_auto_update_toggle">Periksa otomatis saat dibuka</string>
+    <string name="setting_auto_update_toggle_desc">Memeriksa pembaruan secara senyap setiap 12 jam saat Ikhfa dibuka</string>
+    <string name="setting_auto_update_wifi_only">Hanya Wi-Fi untuk cek otomatis</string>
+    <string name="setting_auto_update_wifi_only_desc">Hemat data seluler dengan mengecek pembaruan latar saat tersambung Wi-Fi</string>
+    <string name="setting_update_last_checked">Terakhir diperiksa: %1$s</string>
+    <string name="update_status_checking">Memeriksa pembaruan…</string>
+    <string name="update_status_up_to_date">Ikhfa v%1$s sudah versi terbaru.</string>
+    <string name="update_status_available">Versi baru (build %1$d) siap diunduh.</string>
+    <string name="update_status_store_unavailable">Pembaruan aplikasi via Google Play tidak tersedia pada pemasangan sideload. Terjemahan telah diperiksa.</string>
+    <string name="update_status_error">Gagal memeriksa pembaruan: %1$s</string>
+    <string name="update_action_check_now">Periksa Pembaruan</string>
+    <string name="update_action_download">Perbarui</string>
+    <string name="update_action_restart_install">Mulai Ulang &amp; Pasang</string>
+    <string name="update_action_open_store">Buka Play Store</string>
+    <string name="update_banner_available_title">Pembaruan tersedia</string>
+    <string name="update_banner_available_desc">Unduh peningkatan terbaru Ikhfa di latar belakang.</string>
+    <string name="update_banner_downloading_title">Mengunduh pembaruan… %1$d%%</string>
+    <string name="update_banner_downloading_desc">Anda tetap dapat membaca saat pembaruan diunduh.</string>
+    <string name="update_banner_ready_title">Pembaruan siap dipasang</string>
+    <string name="update_banner_ready_desc">Mulai ulang Ikhfa untuk menerapkan pembaruan.</string>
+    <string name="update_banner_installing_title">Memasang pembaruan…</string>
+    <string name="update_banner_installing_desc">Menerapkan versi terbaru Ikhfa.</string>
+    <string name="reader_action_tafsir">Tafsir</string>
+    <string name="reader_action_voice">Suara</string>
+    <string name="reader_action_note">Catatan</string>
+</resources>

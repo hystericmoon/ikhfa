@@ -1,0 +1,338 @@
+package com.example.ui.reader
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.align.AyahTextEntry
+import com.example.align.MutashabihMatch
+import com.example.align.WordOccurrenceIndex
+import com.example.align.WordOccurrenceResult
+import com.example.data.Ayah
+import com.example.data.AyahTranslation
+import com.example.data.MushafPageContent
+import com.example.data.MutashabihatRepository
+import com.example.data.QuranRepository
+import com.example.data.SurahInfo
+import com.example.data.TranslationMeta
+import com.example.data.TranslationRepository
+import com.example.data.UserPreferencesRepository
+import com.example.memorization.AyahNoteEntity
+import com.example.memorization.MemorizationRepository
+import com.example.memorization.MemorizationStatus
+import com.example.memorization.WordHeatmapEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface ReaderUiState {
+    data object Loading : ReaderUiState
+    data class Error(val message: String?) : ReaderUiState
+    data class Success(
+        val surah: SurahInfo,
+        val surahMap: Map<Int, SurahInfo>,
+        val ayat: List<Ayah>,
+        val initialAyah: Int,
+        val hasPreviousSurah: Boolean,
+        val hasNextSurah: Boolean,
+        val translations: Map<Int, AyahTranslation>,
+        val translationMeta: TranslationMeta?,
+        val memorizationStatuses: Map<Int, MemorizationStatus>,
+        val wordHeatmaps: Map<Pair<Int, Int>, WordHeatmapEntity>,
+        val similarCountsByAyah: Map<Int, Int>,
+        val ayahNotes: Map<Int, AyahNoteEntity>,
+        val activeMushafPage: MushafPageContent?
+    ) : ReaderUiState
+}
+
+class ReaderViewModel(
+    private val surahNumber: Int,
+    private val initialAyah: Int,
+    private val quranRepository: QuranRepository,
+    private val translationRepository: TranslationRepository,
+    private val memorizationRepository: MemorizationRepository,
+    private val mutashabihatRepository: MutashabihatRepository,
+    private val preferencesRepository: UserPreferencesRepository
+) : ViewModel() {
+
+    private val baseLoad = MutableStateFlow<BaseLoadState>(BaseLoadState.Loading)
+    private val translationState = MutableStateFlow<Pair<TranslationMeta?, Map<Int, AyahTranslation>>>(
+        null to emptyMap()
+    )
+    private val similarCountsState = MutableStateFlow<Map<Int, Int>>(emptyMap())
+    private val mushafPageState = MutableStateFlow<MushafPageContent?>(null)
+    private val activeMutashabihat = MutableStateFlow<Pair<Ayah, List<MutashabihMatch>>?>(null)
+    val mutashabihatSheetState: StateFlow<Pair<Ayah, List<MutashabihMatch>>?> = activeMutashabihat
+
+    private val _wordOccurrences = MutableStateFlow<WordOccurrenceResult?>(null)
+    val wordOccurrences: StateFlow<WordOccurrenceResult?> = _wordOccurrences
+
+    private var cachedCorpus: List<AyahTextEntry>? = null
+
+    private val surahMemStatuses = memorizationRepository.observeSurahStatuses(surahNumber)
+    private val surahWordHeatmaps = memorizationRepository.observeWordHeatmapsForSurah(surahNumber)
+    private val surahNotes = memorizationRepository.observeNotesForSurah(surahNumber)
+
+    private val metaAndPageFlow = combine(
+        translationState,
+        surahMemStatuses,
+        surahWordHeatmaps,
+        similarCountsState,
+        surahNotes,
+        mushafPageState
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val trans = values[0] as Pair<TranslationMeta?, Map<Int, AyahTranslation>>
+        @Suppress("UNCHECKED_CAST")
+        val mem = values[1] as Map<Int, MemorizationStatus>
+        @Suppress("UNCHECKED_CAST")
+        val heat = values[2] as Map<Pair<Int, Int>, WordHeatmapEntity>
+        @Suppress("UNCHECKED_CAST")
+        val simCounts = values[3] as Map<Int, Int>
+        @Suppress("UNCHECKED_CAST")
+        val notes = values[4] as Map<Int, AyahNoteEntity>
+        val page = values[5] as MushafPageContent?
+        ReaderAuxData(
+            translationMeta = trans.first,
+            translations = trans.second,
+            memorizationStatuses = mem,
+            wordHeatmaps = heat,
+            similarCountsByAyah = simCounts,
+            ayahNotes = notes,
+            activeMushafPage = page
+        )
+    }
+
+    val uiState: StateFlow<ReaderUiState> = combine(
+        baseLoad,
+        metaAndPageFlow
+    ) { load, aux ->
+        when (load) {
+            is BaseLoadState.Loading -> ReaderUiState.Loading
+            is BaseLoadState.Error -> ReaderUiState.Error(load.message)
+            is BaseLoadState.Loaded -> ReaderUiState.Success(
+                surah = load.surah,
+                surahMap = load.surahMap,
+                ayat = load.ayat,
+                initialAyah = load.initialAyah,
+                hasPreviousSurah = surahNumber > 1,
+                hasNextSurah = surahNumber < 114,
+                translations = aux.translations,
+                translationMeta = aux.translationMeta,
+                memorizationStatuses = aux.memorizationStatuses,
+                wordHeatmaps = aux.wordHeatmaps,
+                similarCountsByAyah = aux.similarCountsByAyah,
+                ayahNotes = aux.ayahNotes,
+                activeMushafPage = aux.activeMushafPage
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ReaderUiState.Loading
+    )
+
+    private var loadedTranslationKey: String? = null
+
+    init {
+        loadSurah()
+    }
+
+    fun loadSurah() {
+        viewModelScope.launch {
+            baseLoad.value = BaseLoadState.Loading
+            try {
+                val allSurahs = quranRepository.getSurahs()
+                val surah = allSurahs.firstOrNull { it.number == surahNumber }
+                    ?: throw IllegalArgumentException("Surah $surahNumber not found")
+                val ayat = quranRepository.getAyatForSurah(surahNumber)
+                val safeInitialAyah = initialAyah.coerceIn(1, surah.ayahCount)
+                baseLoad.value = BaseLoadState.Loaded(
+                    surah = surah,
+                    surahMap = allSurahs.associateBy { it.number },
+                    ayat = ayat,
+                    initialAyah = safeInitialAyah
+                )
+
+                // Load authentic Madani Mushaf page for initial ayah
+                launch {
+                    val pageNum = quranRepository.getPageNumberForAyah(surahNumber, safeInitialAyah)
+                    mushafPageState.value = quranRepository.getMushafPage(pageNum)
+                }
+
+                // Compute whole-Quran Mutashabihat counts in background
+                launch {
+                    runCatching {
+                        similarCountsState.value = mutashabihatRepository.findSimilarCountsForSurah(
+                            surah = surahNumber,
+                            ayahNumbers = ayat.map { it.ayah }
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                baseLoad.value = BaseLoadState.Error(e.localizedMessage)
+            }
+        }
+    }
+
+    fun navigateMushafPage(pageNumber: Int) {
+        viewModelScope.launch {
+            runCatching {
+                mushafPageState.value = quranRepository.getMushafPage(pageNumber)
+            }
+        }
+    }
+
+    fun openMutashabihatForAyah(ayah: Ayah) {
+        viewModelScope.launch {
+            val matches = runCatching {
+                mutashabihatRepository.findSimilarForAyah(ayah.surah, ayah.ayah)
+            }.getOrDefault(emptyList())
+            if (matches.isNotEmpty()) {
+                activeMutashabihat.value = ayah to matches
+            }
+        }
+    }
+
+    fun dismissMutashabihat() {
+        activeMutashabihat.value = null
+    }
+
+    fun inspectWordOccurrences(ayah: Ayah, wordIndex: Int) {
+        val rawWord = ayah.matchWords.getOrElse(wordIndex) {
+            ayah.displayWords.getOrElse(wordIndex) { "" }
+        }
+        _wordOccurrences.value = null
+        if (rawWord.isBlank()) return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                val corpus = cachedCorpus ?: quranRepository.getAllAyat().map { a ->
+                    AyahTextEntry(
+                        surah = a.surah,
+                        ayah = a.ayah,
+                        displayWords = a.displayWords,
+                        matchWords = a.matchWords
+                    )
+                }.also { cachedCorpus = it }
+                WordOccurrenceIndex.findOccurrences(
+                    rawArabicWord = rawWord,
+                    corpus = corpus,
+                    excludeSurah = ayah.surah,
+                    excludeAyah = ayah.ayah,
+                    maxHits = 20
+                )
+            }
+            _wordOccurrences.value = result
+        }
+    }
+
+    fun clearWordOccurrences() {
+        _wordOccurrences.value = null
+    }
+
+    fun saveAyahNote(ayahNumber: Int, noteText: String, tag: String) {
+        viewModelScope.launch {
+            memorizationRepository.saveAyahNote(surahNumber, ayahNumber, noteText, tag)
+        }
+    }
+
+    fun deleteAyahNote(ayahNumber: Int) {
+        viewModelScope.launch {
+            memorizationRepository.deleteAyahNote(surahNumber, ayahNumber)
+        }
+    }
+
+    fun syncTranslationKey(translationKey: String) {
+        if (translationKey == loadedTranslationKey) return
+        loadedTranslationKey = translationKey
+        if (translationKey.isBlank()) {
+            translationState.value = null to emptyMap()
+            return
+        }
+        viewModelScope.launch {
+            val meta = translationRepository.getTranslationMeta(translationKey)
+            val trans = translationRepository.getSurahTranslations(translationKey, surahNumber)
+            translationState.value = meta to trans
+        }
+    }
+
+    fun bookmarkAyah(ayahNumber: Int) {
+        viewModelScope.launch {
+            preferencesRepository.saveBookmark(
+                surahNumber = surahNumber,
+                ayahNumber = ayahNumber
+            )
+        }
+    }
+
+    fun cycleAyahMemorization(ayah: Ayah, currentStatus: MemorizationStatus) {
+        val next = when (currentStatus) {
+            MemorizationStatus.NOT_STARTED -> MemorizationStatus.MEMORIZING
+            MemorizationStatus.MEMORIZING -> MemorizationStatus.MEMORIZED
+            MemorizationStatus.MEMORIZED -> MemorizationStatus.NOT_STARTED
+        }
+        viewModelScope.launch {
+            memorizationRepository.setAyahStatus(
+                surah = ayah.surah,
+                ayah = ayah.ayah,
+                juz = ayah.juz,
+                status = next
+            )
+        }
+    }
+
+    fun setWholeSurahMemorization(status: MemorizationStatus) {
+        val loaded = baseLoad.value as? BaseLoadState.Loaded ?: return
+        viewModelScope.launch {
+            memorizationRepository.setSurahStatus(loaded.ayat, status)
+        }
+    }
+
+    private data class ReaderAuxData(
+        val translationMeta: TranslationMeta?,
+        val translations: Map<Int, AyahTranslation>,
+        val memorizationStatuses: Map<Int, MemorizationStatus>,
+        val wordHeatmaps: Map<Pair<Int, Int>, WordHeatmapEntity>,
+        val similarCountsByAyah: Map<Int, Int>,
+        val ayahNotes: Map<Int, AyahNoteEntity>,
+        val activeMushafPage: MushafPageContent?
+    )
+
+    private sealed interface BaseLoadState {
+        data object Loading : BaseLoadState
+        data class Error(val message: String?) : BaseLoadState
+        data class Loaded(
+            val surah: SurahInfo,
+            val surahMap: Map<Int, SurahInfo>,
+            val ayat: List<Ayah>,
+            val initialAyah: Int
+        ) : BaseLoadState
+    }
+
+    class Factory(
+        private val surahNumber: Int,
+        private val initialAyah: Int,
+        private val quranRepository: QuranRepository,
+        private val translationRepository: TranslationRepository,
+        private val memorizationRepository: MemorizationRepository,
+        private val mutashabihatRepository: MutashabihatRepository,
+        private val preferencesRepository: UserPreferencesRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return ReaderViewModel(
+                surahNumber = surahNumber,
+                initialAyah = initialAyah,
+                quranRepository = quranRepository,
+                translationRepository = translationRepository,
+                memorizationRepository = memorizationRepository,
+                mutashabihatRepository = mutashabihatRepository,
+                preferencesRepository = preferencesRepository
+            ) as T
+        }
+    }
+}

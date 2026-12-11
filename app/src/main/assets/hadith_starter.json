@@ -1,0 +1,413 @@
+{
+  "source": "HadeethEnc.com (IslamHouse)",
+  "sourceUrl": "https://hadeethenc.com",
+  "categories": [
+    {
+      "id": "1",
+      "titleEn": "The Noble Qur'an and Qur'anic Sciences",
+      "titleId": "Al-Qur`ān Al-Karīm dan Ilmunya",
+      "hadeethsCount": 81
+    },
+    {
+      "id": "2",
+      "titleEn": "The Hadith and Hadith Sciences",
+      "titleId": "Hadis dan Ilmu Hadis",
+      "hadeethsCount": 10
+    },
+    {
+      "id": "3",
+      "titleEn": "The Creed",
+      "titleId": "Akidah",
+      "hadeethsCount": 471
+    },
+    {
+      "id": "4",
+      "titleEn": "Jurisprudence and Juristic Principles",
+      "titleId": "Fikih dan Uṣūl Fikih",
+      "hadeethsCount": 1150
+    },
+    {
+      "id": "5",
+      "titleEn": "Virtues and Manners",
+      "titleId": "Keutamaan dan Adab",
+      "hadeethsCount": 751
+    },
+    {
+      "id": "6",
+      "titleEn": "Da‘wah and Hisbah",
+      "titleId": "Dakwah dan Ḥisbah",
+      "hadeethsCount": 100
+    },
+    {
+      "id": "7",
+      "titleEn": "Seerah and History",
+      "titleId": "Sejarah dan Tarikh",
+      "hadeethsCount": 213
+    }
+  ],
+  "hadiths": [
+    {
+      "id": "5907",
+      "categoryIds": [
+        "39"
+      ],
+      "arabicText": "عن أبي موسى الأشعري رضي الله عنه عن النبي صلى الله عليه وسلم قال: «تَعَاهَدُوا هَذَا الْقُرْآنَ، فَوَالَّذِي نَفْسُ مُحَمَّدٍ بِيَدِهِ لَهُوَ أَشَدُّ تَفَلُّتًا مِنَ الْإِبِلِ فِي عُقُلِهَا».",
+      "titleEn": "Keep on reciting this Qur'an, for by the One in Whose Hand my soul is, the Qur'an slips away from memory faster than camels escaping their tying ropes",
+      "hadeethEn": "Abu Mūsa al-Ash‘ari (may Allah be pleased with him) reported: The Prophet (may Allah’s peace and blessings be upon him) said: \"Keep on reciting this Qur'an, for by the One in Whose Hand my soul is, the Qur'an slips away from memory faster than camels escaping their tying ropes.\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) ordered the Companions to recite the Qur'an regularly and not to forget it after they had learned it by heart. He emphasized this fact by swearing that the Qur'an slips away from one's memory faster than camels tied with ropes in the middle of their foreleg. If their shepherd pays attention to them, they remain with him, and if he releases them, they go away and will be lost.",
+      "attributionEn": "Agreed upon",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "If a memorizer of the Qur’an regularly recites it time and again, it remains in his heart; otherwise, it goes away from him and will be forgotten.",
+        "Among the benefits of regular recitation of the Qur’an is obtaining reward and elevation of ranks on the Day of Judgment."
+      ],
+      "titleId": "Peliharalah Al-Qur`an ini. Demi Tuhan yang jiwa Muhammad di tangan-Nya! Sungguh, Al-Qur`an itu lebih mudah lepas dibanding unta dari ikatannya",
+      "hadeethId": "Abu Musa Al-Asy'ariy -raḍiyallāhu 'anhu- meriwayatkan dari Nabi ﷺ bahwa beliau bersabda, \"Peliharalah Al-Qur`an ini. Demi Tuhan yang jiwa Muhammad di tangan-Nya! Sungguh, Al-Qur`an itu lebih mudah lepas dibanding unta dari ikatannya.\"",
+      "explanationId": "Nabi ﷺ memerintahkan setiap muslim agar menjaga Al-Qur`an dan rutin membacanya agar ia tidak lupa setelah menghafalnya. Beliau menegaskan hal itu dengan bersumpah bahwa Al-Qur`an lebih mudah lepas dan hilang dari hafalan daripada lepasnya unta yang diikat dengan tali di bagian tengah kaki depannya. Jika seseorang menjaganya maka dia akan dapat mempertahankannya, tetapi jika dibiarkan maka ia akan lepas dan hilang.",
+      "attributionId": "Muttafaq 'alaih",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Apabila penghafal Al-Qur`an rutin membacanya berkali-kali maka ia akan tetap terjaga dalam dada, tetapi jika tidak maka Al-Qur`an akan hilang dari hafalannya dan dia melupakannya.",
+        "2- Di antara faedah mengulang-ulang Al-Qur`an ialah meraih pahala serta pengangkatan derajat di hari Kiamat."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "5913",
+      "categoryIds": [
+        "39"
+      ],
+      "arabicText": "عن عثمان رضي الله عنه عن النبي صلى الله عليه وسلم قال: «خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ».",
+      "titleEn": "The best of you are those who learn the Qur’an and teach it",
+      "hadeethEn": "‘Uthmān ibn ‘Affān (may Allah be pleased with him) reported: The Prophet (may Allah’s peace and blessings be upon him) said: \"The best of you are those who learn the Qur’an and teach it.\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) informs that the best and higher-standing among Muslims in the sight of Allah are those who learn the Qur’an - in terms of recitation, memorization, tartīl (measured recitation), understanding, and interpretation - and teach others the knowledge of the Qur’an that they possess, along with acting upon it.",
+      "attributionEn": "Narrated by Al-Bukhāri",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "The Hadīth highlights the excellence of the Qur’an and that it is the best speech, for it is the word of Allah.",
+        "The best learners are those who teach others and do not keep the knowledge to themselves only.",
+        "Learning the Qur’an and teaching it comprises its recitation, meanings, and rulings."
+      ],
+      "titleId": "Sebaik-baik kalian adalah orang yang mempelajari Al-Qur`an dan mengajarkannya",
+      "hadeethId": "Uṡmān -raḍiyallāhu 'anhu- meriwayatkan dari Nabi ﷺ bahwa beliau bersabda, \"Sebaik-baik kalian adalah orang yang mempelajari Al-Qur`an dan mengajarkannya.\"",
+      "explanationId": "Nabi ﷺ mengabarkan bahwa umat Islam yang paling utama dan paling tinggi derajatnya di sisi Allah ialah yang mempelajari Al-Qur`an dari sisi bacaan, hafalan, pemahaman dan tafsirnya, serta mengajarkan ilmu Al-Qur`an yang dimilikinya sekaligus mengamalkannya.",
+      "attributionId": "HR. Bukhari",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Menjelaskan kemuliaan Al-Qur`an; bahwa Al-Qur`an adalah sebaik-baik ucapan karena merupakan firman Allah.",
+        "2- Sebaik-baik orang yang belajar ialah orang yang mengajarkan (ilmunya) kepada orang lain dan tidak mencukupkan pada dirinya sendiri.",
+        "3- Mempelajari Al-Qur`an dan mengajarkannya mencakup bacaan, makna, dan hukum-hukumnya."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "6208",
+      "categoryIds": [
+        "40"
+      ],
+      "arabicText": "عن أبي هريرة رضي الله عنه: أن رسول الله صلى الله عليه وسلم قال: «لَا تَجْعَلُوا بُيُوتَكُمْ مَقَابِرَ، إِنَّ الشَّيْطَانَ يَنْفِرُ مِنَ الْبَيْتِ الَّذِي تُقْرَأُ فِيهِ سُورَةُ الْبَقَرَةِ».",
+      "titleEn": "Do not turn your houses into graves. Indeed, Satan runs away from the house in which Surat al-Baqarah is recited",
+      "hadeethEn": "Abu Hurayrah (may Allah be pleased with him) reported: The Messenger of Allah (may Allah’s peace and blessings be upon him) said: \"Do not turn your houses into graves. Indeed, Satan runs away from the house in which Surat al-Baqarah is recited.\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) forbids us from failing to pray in our houses, thus making them like graveyards where prayer is not offered.\r\n\r\nThen, the Prophet (may Allah's peace and blessings be upon him) informs that the devil runs away from the house in which Surat al-Baqarah is recited.",
+      "attributionEn": "Narrated by Muslim",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "It is recommended to perform much worship and voluntary prayers at home.",
+        "It is not permissible to offer prayers in the graveyards, for this leads to polytheism and immoderate reverence for those buried in those graves. An exception is the permissibility of funeral prayer.",
+        "The prohibition against praying at the graves was well-established among the Companions, so the Prophet (may Allah's peace and blessings be upon him) forbade them from turning their houses like graveyards where prayer is not performed."
+      ],
+      "titleId": "Janganlah kalian menjadikan rumah kalian sebagai kuburan. Sesungguhnya setan itu lari dari rumah yang dibacakan di dalamnya Surah Al-Baqarah",
+      "hadeethId": "Abu Hurairah -raḍiyallāhu 'anhu- meriwayatkan bahwa Rasulullah ﷺ bersabda, \"Janganlah kalian menjadikan rumah kalian sebagai kuburan. Sesungguhnya setan itu lari dari rumah yang dibacakan di dalamnya Surah Al-Baqarah.\"",
+      "explanationId": "Nabi ﷺ melarang mengosongkan rumah dari ibadah salat sehingga seperti kuburan yang tidak dikerjakan salat di sana.\r\n\r\nKemudian beliau ﷺ menyebutkan bahwa setan lari dari rumah yang dibacakan di dalamnya Surah Al-Baqarah.",
+      "attributionId": "HR. Muslim",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Anjuran memperbanyak ibadah dan salat sunah di rumah.",
+        "2- Tidak boleh mengerjakan salat di kuburan karena merupakan sarana kesyirikan dan sikap berlebihan terhadap penghuninya kecuali salat jenazah.",
+        "3- Larangan salat di kuburan telah dimengerti di kalangan sahabat, oleh karena itu Nabi ﷺ melarang menjadikan rumah seperti kubur yang tidak ada salat di sana."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "6274",
+      "categoryIds": [
+        "40",
+        "301"
+      ],
+      "arabicText": "عن أبي مسعود رضي الله عنه قال: قال النبي صلى الله عليه وسلم: «مَنْ قَرَأَ بِالْآيَتَيْنِ مِنْ آخِرِ سُورَةِ الْبَقَرَةِ فِي لَيْلَةٍ كَفَتَاهُ».",
+      "titleEn": "Whoever recites the last two verses of Sūrat al-Baqarah at a night, they will suffice him",
+      "hadeethEn": "Abu Mas‘ūd (may Allah be pleased with him) reported: The Prophet (may Allah’s peace and blessings be upon him) said: \"Whoever recites the last two verses of Sūrat al-Baqarah at a night, they will suffice him.\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) informed that whoever recites the last two verses of Surat al-Baqarah at night, Allah will protect him from evil and harm. It is also said that they are sufficient for him in place of qiyām al-layl (supererogatory prayer at night). They are also said to suffice him in place of all regular dhikrs. Others say that they are the least sufficient amount of Qur'anic recitation in qiyām al-layl. Other opinions were also expressed. Perhaps all those views are correct and consistent with the Hadīth's wording.",
+      "attributionEn": "Agreed upon",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "The Hadīth points out the merit of the last verses of Surat al-Baqarah - From {The Messenger believes...} to the end of the Surah.",
+        "The last verses of Surat al-Baqarah protect its reciter from evil, harm, and the devil if recited during the night.",
+        "The night starts at sunset and ends at dawn."
+      ],
+      "titleId": "Siapa saja yang membaca dua ayat terakhir dari Surah Al-Baqarah pada malam hari, niscaya kedua ayat itu telah mencukupinya",
+      "hadeethId": "Abu Mas'ūd -raḍiyallāhu 'anhu- meriwayatkan, Nabi ﷺ bersabda, \"Siapa saja yang membaca dua ayat terakhir dari Surah Al-Baqarah pada malam hari, niscaya kedua ayat itu telah mencukupinya.\"",
+      "explanationId": "Nabi ﷺ mengabarkan bahwa orang yang membaca dua ayat terakhir dari Surah Al-Baqarah di malam hari maka Allah akan menjaganya dari keburukan dan hal-hal yang tidak disukai. Ada yang berpendapat maksudnya ialah mencukupkannya dari qiamulail. Ada juga yang berpendapat maksudnya adalah mencukupkannya dari semua wirid. Yang lain lagi berpendapat bahwa kedua ayat tersebut ialah kadar minimal bacaan Al-Qur`an pada qiamulail. Masih ada lagi pendapat lainnya, tetapi barangkali semua yang disebutkan benar dan dicakup oleh redaksi tersebut.",
+      "attributionId": "Muttafaq 'alaih",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Menjelaskan keutamaan ayat-ayat terakhir Surah Al-Baqarah yang dimulai dari firman Allah: \"Āmanar-rasūl ... \", hingga akhir surah.",
+        "2- Akhir Surah Al-Baqarah akan menjaga orang yang membacanya dari keburukan dan setan ketika dibaca di malam hari.",
+        "3- Waktu malam dimulai dengan tenggelam matahari dan berakhir dengan terbit fajar."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "6275",
+      "categoryIds": [
+        "39",
+        "272"
+      ],
+      "arabicText": "عن عبد الله بن مسعود رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللهِ فَلَهُ بِهِ حَسَنَةٌ، وَالْحَسَنَةُ بِعَشْرِ أَمْثَالِهَا، لَا أَقُولُ {الم} حَرْفٌ، وَلَكِنْ {أَلِفٌ} حَرْفٌ، وَ{لَامٌ} حَرْفٌ، وَ{مِيمٌ} حَرْفٌ».",
+      "titleEn": "Whoever recites a letter from the Book of Allah will be credited with a good deed for it, and a good deed is multiplied tenfold",
+      "hadeethEn": "‘Abdullāh ibn Mas‘ūd (may Allah be pleased with him) reported: The Messenger of Allah (may Allah’s peace and blessings be upon him) said: \"Whoever recites a letter from the Book of Allah will be credited with a good deed for it, and a good deed is multiplied tenfold. I am not saying that 'Alif-Lām-Mīm' is one letter, but Alif is a letter, Lām is a letter, and Mīm is a letter.\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) informed that any Muslim who recites one letter from the Book of Allah will be credited with a good deed for it, and the reward gets multiplied for him up to tenfold.\r\n\r\nTo illustrate this, he said: \"I am not saying that 'Alif-Lām-Mīm' is one letter, but Alif is a letter, Lām is a letter, and Mīm is a letter.\" Thus, they are three and equal thirty good deeds.",
+      "attributionEn": "Narrated by At-Tirmidhi",
+      "gradeEn": "Hasan",
+      "hintsEn": [
+        "The Hadīth urges us to recite the Qur’an a lot.",
+        "For every single letter of every word, the reciter receives a good deed multiplied tenfold.",
+        "It shows the vastness of Allah’s mercy and generosity as He multiplies the rewards for His servants, as a favor and bounty from Him.",
+        "It demonstrates the superiority of the Qur’an over other speech and that it is recited as a form of worship because it is the speech of Allah Almighty."
+      ],
+      "titleId": "“Siapa yang membaca satu huruf dari Kitabullah (Al-Qur`an) maka baginya satu pahala kebaikan, dan satu pahala kebaikan akan dilipatgandakan menjadi sepuluh kali lipat",
+      "hadeethId": "Abdullah bin Mas'ūd -raḍiyallāhu 'anhu- meriwayatkan, Rasulullah ﷺ bersabda, “Siapa yang membaca satu huruf dari Kitabullah (Al-Qur`an) maka baginya satu pahala kebaikan, dan satu pahala kebaikan akan dilipatgandakan menjadi sepuluh kali lipat. Aku tidak mengatakan bahwa 'alif lām mīm' itu satu huruf, akan tetapi, alif satu huruf, lām satu huruf, dan mīm satu huruf.”",
+      "explanationId": "Nabi ﷺ mengabarkan bahwa setiap muslim yang membaca satu huruf dari Kitabullah, maka baginya satu kebaikan dan pahalanya akan dilipatgandakan hingga sepuluh kali lipat.\r\n\r\nKemudian beliau menjelaskan, \"Aku tidak mengatakan bahwa 'alif lām mīm' itu satu huruf, akan tetapi, alif satu huruf, lām satu huruf, dan mīm satu huruf.\" Sehingga \"alif lām mīm\" itu tiga huruf dan mengandung 30 pahala kebaikan.",
+      "attributionId": "HR. Tirmizi",
+      "gradeId": "Hasan",
+      "hintsId": [
+        "1- Anjuran memperbanyak membaca Al-Qur`an.",
+        "2- Orang yang membaca Al-Qur`an akan mendapatkan satu kebaikan yang dilipatgandakan sepuluh kali lipat dari setiap satu huruf pada semua kata yang dibacanya.",
+        "3- Luasnya rahmat dan karunia Allah, yaitu Allah melipatgandakan pahala bagi hamba sebagai bentuk kebaikan dan karunia-Nya.",
+        "4- Keutamaan Al-Qur`an atas ucapan lainnya serta beribadah dengan membacanya karena ia adalah kalam Allah Ta'ala."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "8402",
+      "categoryIds": [
+        "29"
+      ],
+      "arabicText": "عن عائشة رضي الله عنها قالت: كَانَ النَّبِيُّ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ يَذْكُرُ اللهَ عَلَى كُلِّ أَحْيَانِهِ.",
+      "titleEn": "The Prophet (may Allah's peace and blessings be upon him) used to remember Allah at all times",
+      "hadeethEn": "‘Ā’ishah (may Allah be pleased with her) reported: The Prophet (may Allah's peace and blessings be upon him) used to remember Allah at all times.",
+      "explanationEn": "The mother of the believers, 'Ā’ishah (may Allah be pleased with her), informs that the Prophet (may Allah's peace and blessings be upon him) was very keen on remembering Allah Almighty and that he used to remember Him at all times and in all places and conditions.",
+      "attributionEn": "Narrated by Muslim",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "Purity from the minor and major hadath (impurity) is not required for remembering Allah Almighty.",
+        "The Prophet (may Allah's peace and blessings be upon him) used to remember Allah Almighty persistently.",
+        "The Hadīth urges us always to remember Allah Almighty, in adherence to the Prophet's example, excluding those conditions in which remembrance of Allah is prohibited, like answering the call of nature."
+      ],
+      "titleId": "Nabi ﷺ biasa berzikir kepada Allah pada semua waktunya",
+      "hadeethId": "Aisyah -raḍiyallāhu 'anhā- berkata, \"Nabi ﷺ biasa berzikir kepada Allah pada semua waktunya.\"",
+      "explanationId": "Ummul Mukminin Aisyah -raḍiyallāhu 'anhā- menuturkan bahwa Nabi ﷺ sangat gigih berzikir kepada Allah Ta'ala dan bahwa beliau selalu berzikir kepada Allah Ta'ala di semua waktu, tempat dan keadaan.",
+      "attributionId": "HR. Muslim",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Tidak disyaratkan bersuci dari hadas kecil dan besar untuk berzikir kepada Allah Ta'ala.",
+        "2- Konsistensi Nabi ﷺ dalam berzikir kepada Allah Ta'ala.",
+        "3- Anjuran untuk memperbanyak zikir kepada Allah Ta'ala di semua keadaan sebagai bentuk meneladan Nabi ﷺ, kecuali pada keadaan-keadaan yang dilarang berzikir seperti saat buang hajat."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "65099",
+      "categoryIds": [
+        "40",
+        "272"
+      ],
+      "arabicText": "عَنْ أَبِي هُرَيْرَةَ رَضِيَ اللهُ عنه سَمِعْتُ رَسُولَ اللهِ صلى الله عليه وسلم يَقُولُ: «قَالَ اللهُ تَعَالَى: قَسَمْتُ الصَّلَاةَ بَيْنِي وَبَيْنَ عَبْدِي نِصْفَيْنِ، وَلِعَبْدِي مَا سَأَلَ، فَإِذَا قَالَ الْعَبْدُ: {الْحَمْدُ لِلهِ رَبِّ الْعَالَمِينَ}، قَالَ اللهُ تَعَالَى: حَمِدَنِي عَبْدِي، وَإِذَا قَالَ: {الرَّحْمَنِ الرَّحِيمِ}، قَالَ اللهُ تَعَالَى: أَثْنَى عَلَيَّ عَبْدِي، وَإِذَا قَالَ: {مَالِكِ يَوْمِ الدِّينِ}، قَالَ: مَجَّدَنِي عَبْدِي، -وَقَالَ مَرَّةً: فَوَّضَ إِلَيَّ عَبْدِي-، فَإِذَا قَالَ: {إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ}، قَالَ: هَذَا بَيْنِي وَبَيْنَ عَبْدِي وَلِعَبْدِي مَا سَأَلَ، فَإِذَا قَالَ: {اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ، صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلا الضَّالِّينَ}، قَالَ: هَذَا لِعَبْدِي وَلِعَبْدِي مَا سَأَلَ».",
+      "titleEn": "Allah Almighty said: 'I have divided prayer between Myself and My servant into two halves, and My servant shall have what he has asked for",
+      "hadeethEn": "Abu Hurayrah (may Allah be pleased with him) reported: I heard the Messenger of Allah (may Allah's peace and blessings be upon him) say: \"Allah Almighty said: 'I have divided prayer between Myself and My servant into two halves, and My servant shall have what he has asked for.' When the servant says, '{All praise be to Allah, the Lord of the worlds}', Allah Almighty says: 'My servant has praised Me.' And when he says, '{The Most Compassionate, the Most Merciful}', Allah Almighty says: 'My servant has extolled Me.' And when he says, '{Master of the Day of Judgment}', Allah Almighty says: 'My servant has glorified Me' - And He also says: 'My servant entrusted his affairs to Me' - And when he says, '{You alone we worship, and You alone we ask for help}', He says: 'This is between Me and My servant, and My servant shall have what he has asked for.' And when he says, '{Guide us to the straight path, the path of those whom You have blessed; not of those who incurred Your Wrath, or of those who went astray}', He says: 'This is for My servant, and My servant shall have what he has asked for.'\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) informed that Allah Almighty, in a Qudsi Hadīth, said: I have divided Surat al-Fātihah in prayer between Myself and My servant in two halves; a half for Myself and a half for him.\r\n\r\nIn the first half: praise, exaltation, and glorification of Allah, for which I give him the best reward.\r\n\r\nAnd in the second half: entreaty and supplication, to which I respond and give him what he has asked for.\r\n\r\nWhen the praying person says, {All praise be to Allah, the Lord of the worlds}, Allah says: My servant has praised Me. And when he says, {The Most Compassionate, the Most Merciful}, Allah says: My servant has extolled Me, praised Me, and acknowledged My general favor upon My servants. And when he says, {Master of the Day of Judgment}, Allah says: My servant has glorified Me - and that is a great honor.\r\n\r\nAnd when he says, {You alone we worship, and You alone we ask for help}', Allah says: This is between Me and My servant.\r\n\r\nThe first part of this verse, namely {You alone we worship), is an acknowledgment of the divinity of Allah and responding to Him with worship, and with it the half which is for Allah comes to an end.\r\n\r\nThe second part of the verse, namely {and You alone we ask for help}, contains the quest for help from Allah and His promise of help.\r\n\r\nAnd when he says, {Guide us to the straight path*, the path of those whom You have blessed; not of those who incurred Your Wrath, or of those who went astray}, Allah says: This is entreaty and supplication from My servant, and My servant shall have what he has asked for, and I have answered his supplication.",
+      "attributionEn": "Narrated by Muslim",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "It shows how Surat al-Fātihah is so important that Allah Almighty called it 'prayer'.",
+        "Allah Almighty is kind to His servant, as He commends him for praising, extolling, and glorifying Him and promises that He will give him what he asks for.",
+        "This noble Surah contains praise of Allah, mention of the Day of Judgment, supplication to Allah, sincere devotion of worship to Him, asking for guidance to the straight path, and warning of the wrong paths.",
+        "If a praying person recalls this Hadīth - when he recites Al-Fātihah - his humility and focus will increase in prayer."
+      ],
+      "titleId": "Allah Ta'ala berfirman, 'Aku membagi salat antara Aku dengan hamba-Ku menjadi dua bagian, dan bagi hamba-Ku apa yang dia minta",
+      "hadeethId": "Abu Hurairah -raḍiyallāhu 'anhu- meriwayatkan, Aku telah mendengar Rasulullah ﷺ bersabda, \"Allah Ta'ala berfirman, 'Aku membagi salat antara Aku dengan hamba-Ku menjadi dua bagian, dan bagi hamba-Ku apa yang dia minta.' \nKetika hamba membaca, 'Alḥamdu lillāhi rabbil-'ālamīn', Allah Ta'ala berfirman, 'Hamba-Ku memuji-Ku.' \nKetika dia membaca, 'Ar-raḥmānir-raḥīm', Allah Ta'ala berfirman, 'Hamba-Ku kembali memuji-Ku.' \nKetika dia membaca, 'Māliki yaumid-dīn', Allah berfirman, 'Hamba-Ku mengagungkan-Ku.' \nKetika dia membaca, 'Iyyāka na'budu wa'iyyāka nasta'īn', Allah berfirman, 'Ini pembagian antara Aku dan hamba-Ku, dan bagi hamba-Ku apa yang dia minta.' \nKetika dia membaca, 'Ihdinaṣṣirāṭal-mustaqīm, ṣirāṭallażīna an'amta 'alaihim, gairil-magḍūbi 'alaihim walaḍ-ḍāllīn\", Allah berfirman, 'Ini untuk hamba-Ku dan bagi hamba-Ku apa yang dia minta.'\"",
+      "explanationId": "Nabi ﷺ mengabarkan bahwa Allah Ta'ala berfirman dalam hadis qudsi: Aku membagi surah Al-Fātiḥah di dalam salat antara Aku dengan hamba-Ku menjadi dua bagian; bagi-Ku setengahnya dan baginya setengahnya.\r\n\r\nSetengah pertama: Pujian dan pengagungan kepada Allah; Aku akan membalasnya dengan balasan terbaik.\r\n\r\nSetengah kedua: Permintaan dan doa; Aku akan mengabulkannya dan memberikannya apa yang diminta.\r\n\r\nKetika orang yang salat membaca, \"Alḥamdu lillāhi rabbil-'ālamīn\", Allah berfirman, \"Hamba-Ku memuji-Ku.\" \nKetika dia membaca, \"Ar-raḥmānir-raḥīm\", Allah berfirman, \"Hamba-Ku kembali memuji-Ku\"; yaitu hamba-Ku memuji-Ku dan mengakui semua pemberian-Ku kepada makhluk ciptaan-Ku. \nKetika dia membaca, \"Māliki yaumid-dīn\", Allah berfirman, \"Hamba-Ku mengagungkan-Ku\", yaitu sebagai pengagungan kemuliaan-Nya yang luas.\r\n\r\nKetika dia membaca, \"Iyyāka na'budu wa iyyāka nasta'īn\", Allah berfirman, \"Inilah pembagian antara Aku dengan hamba-Ku.\"\r\n\r\nBagian pertama dari ayat ini adalah bagi Allah, yaitu iyyāka na'bud. Maksudnya pengakuan terhadap ketuhanan Allah dan menyambut perintah Allah untuk ibadah. Hal ini merupakan akhir setengah yang merupakan bagian Allah.\r\n\r\nBagian kedua dari ayat ini adalah untuk hamba, yaitu: iyyāka nasta'īn. Maksudnya: permintaan pertolongan kepada Allah dan janji Allah untuk membantu.\r\n\r\nKetika dia membaca, \"Ihdinaṣṣirāṭal-mustaqīm, ṣirāṭallażīna an'amta 'alaihim, gairil-magḍūbi 'alaihim walaḍḍāllīn\", Allah berfirman, \"Ini adalah permintaan dan doa dari hamba-Ku, bagi hamba-Ku apa yang dia minta, dan Aku telah mengabulkan doanya.\"",
+      "attributionId": "HR. Muslim",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Agungnya kedudukan surah Al-Fātiḥah, yaitu Allah Ta'ala menyebutnya sebagai salat.",
+        "2- Menjelaskan perhatian Allah Ta'ala kepada hamba-Nya, yaitu Allah menyanjungnya dengan sebab pujian dan pengagungannya, dan Allah menjanjikan akan memberinya apa yang dia minta.",
+        "3- Surah yang mulia ini berisikan pujian kepada Allah, menyebutkan tempat kembali (hari Kiamat), doa kepada Allah, pemurnian ibadah kepada-Nya, permohonan petunjuk kepada jalan yang lurus, dan peringatan dari jalan-jalan kebatilan.",
+        "4- Ketika orang yang salat menghadirkan hadis ini saat membaca surah Al-Fātiḥah, maka itu akan menambah kekhusyukannya dalam salat."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "3410",
+      "categoryIds": [
+        "10",
+        "325"
+      ],
+      "arabicText": "عن سَعِيدِ بْنِ الْمُسَيَّبِ، عَنْ أَبِيهِ قَالَ: لَمَّا حَضَرَتْ أَبَا طَالِبٍ الْوَفَاةُ، جَاءَهُ رَسُولُ اللهِ صلى الله عليه وسلم فَوَجَدَ عِنْدَهُ أَبَا جَهْلٍ وَعَبْدَ اللهِ بْنَ أَبِي أُمَيَّةَ بْنِ الْمُغِيرَةِ، فَقَالَ: «أَيْ عَمِّ، قُلْ: لَا إِلَهَ إِلَّا اللهُ، كَلِمَةً أُحَاجُّ لَكَ بِهَا عِنْدَ اللهِ»، فَقَالَ أَبُو جَهْلٍ وَعَبْدُ اللهِ بْنُ أَبِي أُمَيَّةَ: أَتَرْغَبُ عَنْ مِلَّةِ عَبْدِ الْمُطَّلِبِ، فَلَمْ يَزَلْ رَسُولُ اللهِ صلى الله عليه وسلم يَعْرِضُهَا عَلَيْهِ، وَيُعِيدَانِهِ بِتِلْكَ الْمَقَالَةِ، حَتَّى قَالَ أَبُو طَالِبٍ آخِرَ مَا كَلَّمَهُمْ: عَلَى مِلَّةِ عَبْدِ الْمُطَّلِبِ، وَأَبَى أَنْ يَقُولَ: لَا إِلَهَ إِلَّا اللهُ، قَالَ: قَالَ رَسُولُ اللهِ صلى الله عليه وسلم: «وَاللهِ لَأَسْتَغْفِرَنَّ لَكَ مَا لَمْ أُنْهَ عَنْكَ»، فَأَنْزَلَ اللهُ: {مَا كَانَ لِلنَّبِيِّ وَالَّذِينَ آمَنُوا أَنْ يَسْتَغْفِرُوا لِلْمُشْرِكِينَ} [التوبة: 113]، وَأَنْزَلَ اللهُ فِي أَبِي طَالِبٍ، فَقَالَ لِرَسُولِ اللهِ صلى الله عليه وسلم: {إِنَّكَ لا تَهْدِي مَنْ أَحْبَبْتَ وَلَكِنَّ اللهَ يَهْدِي مَنْ يَشَاءُ} [القصص: 56].",
+      "titleEn": "O uncle, say: La ilāha illallāh (there is no god but Allah), a word with which I can defend you before Allah",
+      "hadeethEn": "Sa‘īd ibn al-Musayyab reported that his father said: When Abu Tālib was about to die, the Messenger of Allah (may Allah's peace and blessings be upon him) came to him and found Abu Jahl and 'Abdullah ibn Abi' Umayyah ibn al-Mughīrah with him. He said:  \"O uncle, say: La ilāha illallāh (there is no god but Allah), a word with which I can defend you before Allah.\" Abu Jahl and 'Abdullah ibn Abi' Umayyah said: Would you abandon the religion of 'Abdul-Muttalib? The Messenger of Allah (may Allah's peace and blessings be upon him) kept repeating his request, and they also kept repeating their words to him. The last thing Abu Tālib said to them was: On the religion of 'Abdul-Muttalib, refusing to say: There is no god but Allah. He said: The Messenger of Allah (may Allah's peace and blessings be upon him) said: \"By Allah, I shall continue seeking forgiveness for you unless I am forbidden from doing so.\" So Allah revealed: {It is not fitting for the Prophet and those who believe in seeking forgiveness for the polytheists.} [Surat at-Tawbah: 113]. Allah also revealed regarding Abu Tālib and addressing the Messenger of Allah (may Allah's peace and blessings be upon him): {You cannot guide whoever you like, but Allah guides whom He wills.} [Surat al-Qasas: 56]",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) entered upon his uncle Abu Tālib when he was in his death throes and said to him: O Uncle, say: \"La ilāha illallāh (there is no god but Allah),\" a statement with which I can testify in your favor before Allah. Thereupon, Abu Jahl and ‘Abdullah ibn Abi ’Umayyah said: O Abu Tālib, would you abandon the religion of your father ‘Abdul-Muttalib, i.e. worshipping idols?! They both kept talking to him until the last thing he said to them was about the religion of Abdul-Muttalib, i.e., the religion of Shirk (polytheism) and idolatry. The Prophet (may Allah's peace and blessings be upon him), thus, said: I will ask forgiveness for you as long as my Lord does not forbid me from doing so. Upon this, Allah Almighty revealed: {It is not fitting for the Prophet and those who believe to seek forgiveness for the polytheists[83], even if they are close relatives, after becoming clear to them that they are the people of the Blazing Fire.} [Surat at-Tawbah: 113] And the following verse was revealed concerning Abu Tālib: {You cannot guide whoever you like, but Allah guides whom He wills, and He knows best who will be guided.} [Surat al-Qasas: 56] You cannot guide whoever you like to guide; your duty is only to convey the message, and Allah guides whom He wills.",
+      "attributionEn": "Agreed upon",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "It is prohibited to seek forgiveness for the polytheists regardless of their kinship, deeds, and benevolence.",
+        "Imitating ancestors and seniors in falsehood is a pre-Islamic practice.",
+        "The Prophet's perfect compassion and his keenness on calling and guiding people.",
+        "Refuting the claim that Abu Tālib embraced Islam.",
+        "It is the final deeds that count.",
+        "The invalidity of appealing to the Prophet (may Allah's peace and blessings be upon him) or anyone else to bring benefit or ward off harm.",
+        "Whoever says: La ilāha illallāh (there is no god but Allah) out of knowledge, certainty, and belief, has entered into Islam.",
+        "The harmful impact of evil companions and bad friends.",
+        "\"La ilāha illallāh\" (there is no god but Allah) means: Abandoning the worship of idols, the pious, and the righteous and worshiping Allah alone, and the polytheists know its meaning.",
+        "It is permissible to visit the sick polytheist if there is hope that he will embrace Islam.",
+        "Placing guidance in the hearts is in Allah's Hand alone, without a partner, and the Messenger of Allah (may Allah's peace and blessings be upon him) is only responsible for guidance of direction, instruction, and message conveyance."
+      ],
+      "titleId": "Wahai pamanku! Ucapkanlah, 'Lā ilāha illallāh'; sebuah kalimat yang dapat aku gunakan untuk membelamu di sisi Allah",
+      "hadeethId": "Sa'īd bin Al-Musayyib meriwayatkan, ayahnya berkata, \"Menjelang Abu Ṭālib wafat, Rasulullah ﷺ datang menjenguknya dan beliau mendapati Abu Jahal dan Abdullah bin Abu Umayyah bin Al-Mugīrah ada di sisinya. Beliau berkata, \"Wahai pamanku! Ucapkanlah, 'Lā ilāha illallāh'; sebuah kalimat yang dapat aku gunakan untuk membelamu di sisi Allah.\" Abu Jahal dan Abdullah bin Abu Umayyah berkata, \"Apakah kamu membenci agama Abdul Muṭṭalib?\" Rasulullah ﷺ terus mengajaknya mengucapkan itu, dan kedua orang tersebut juga mengulangi kata itu kepadanya. Hingga Abu Ṭālib berkata di akhir ucapannya kepada mereka, \"Tetap di atas agama Abdul Muṭṭalib.\" Dia enggan mengucapkan \"lā ilāha illallāh\". Rasulullah ﷺ bersabda, \"Demi Allah, sungguh aku akan memohon ampunan untukmu selama aku tidak dilarang memintanya untukmu.\" Maka Allah menurunkan, \"Tidak pantas bagi Nabi dan orang-orang yang beriman untuk memohonkan ampunan (kepada Allah) bagi orang-orang musyrik.\" [QS. At-Taubah: 113] Allah juga menurunkan ayat tentang Abu Ṭālib, yaitu Allah berfirman kepada Rasulullah ﷺ, \"Sungguh, engkau (Muhammad) tidak dapat memberi petunjuk kepada orang yang engkau kasihi, tetapi Allah memberi petunjuk kepada orang yang Dia kehendaki.\" [QS. Al-Qaṣaṣ: 56].\"",
+      "explanationId": "Nabi ﷺ datang menemui pamannya, Abu Ṭālib, ketika sedang sekarat, lalu beliau berkata: Wahai pamanku! Ucapkanlah \"lā ilāha illallāh\"; sebuah kalimat yang dapat aku gunakan untuk membelamu di sisi Allah. Abu Jahal dan Abdullah bin Abu Umayyah berkata: Wahai Abu Ṭālib! Apakah kamu akan meninggalkan agama ayahmu, Abdul Muṭṭalib? Yaitu menyembah berhala. Keduanya terus-menerus berbicara kepadanya hingga ia mengucapkan kalimat terakhir yang disampaikannya: \"Tetap di atas agama Abdul Muṭṭalib\", yaitu agama kesyirikan dan penyembahan berhala. Kemudian Nabi ﷺ bersabda: Aku akan memohon ampunan untukmu selama Tuhanku tidak melarangku dari hal itu. Maka turunlah firman Allah Ta'ala, \"Tidak pantas bagi Nabi dan orang-orang yang beriman untuk memohonkan ampunan (kepada Allah) bagi orang-orang musyrik, sekalipun orang-orang itu kaum kerabat-(nya), setelah jelas bagi mereka, bahwa orang-orang musyrik itu penghuni neraka Jahannam.\" [QS. At-Taubah: 113]. Dan turun pula terkait Abu Ṭālib, firman Allah Ta'ala, \"Sungguh, engkau (Muhammad) tidak dapat memberi petunjuk kepada orang yang engkau kasihi, tetapi Allah memberi petunjuk kepada orang yang Dia kehendaki, dan Dia lebih mengetahui orang-orang yang mau menerima petunjuk.\" [QS. Al-Qaṣaṣ: 56]. Engkau tidak dapat memberi petunjuk kepada orang yang kauinginkan hidayah untuknya, karena kewajibanmu adalah menyampaikan, dan Allah-lah yang menunjuki siapa yang Dia kehendaki.",
+      "attributionId": "Muttafaq 'alaih",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Haram memohonkan ampunan bagi orang-orang musyrik, walau seperti apa pun kekerabatan, amalan, dan kebaikan mereka.",
+        "2- Mengikuti nenek moyang dan orang-orang besar dalam kebatilan merupakan perbuatan ahli jahiliah.",
+        "3- Kesempurnaan kasih sayang Nabi ﷺ dan kesungguhan beliau dalam mendakwahi manusia dan memberi mereka petunjuk.",
+        "4- Bantahan terhadap orang yang mengira keislaman Abu Ṭālib.",
+        "5- Amalan tergantung penutupnya.",
+        "7- Batilnya tindakan bergantung kepada Nabi ﷺ dan yang lainnya untuk mendatangkan manfaat atau menolak bahaya.",
+        "8- Orang yang mengucapkan \"lā ilāha illallāh\" atas dasar ilmu, yakin, dan keimanan, maka ia telah masuk Islam.",
+        "9- Bahaya memiliki teman buruk dan jahat.",
+        "10- Makna \"lā ilāha illallāh\" ialah meninggalkan penyembahan terhadap berhala, para wali, dan orang-orang saleh; mengesakan Allah dalam ibadah. Orang-orang musyrik sebenarnya mengetahui maknanya.",
+        "11- Boleh menjenguk orang musyrik yang sedang sakit jika diharapkan keislamannya.",
+        "12- Hidayah taufik di tangan Allah semata, tidak ada sekutu bagi-Nya, sedangkan Rasul ﷺ hanya bertugas mengemban hidayah petunjuk, bimbingan, dan penyampaian."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "66535",
+      "categoryIds": [
+        "418",
+        "320"
+      ],
+      "arabicText": "عَنْ أَبِي مُحَمَّدٍ عَبْدِ اللَّهِ بْنِ عَمْرِو بْنِ العَاصِ رَضِيَ اللَّهُ عَنْهُمَا، قَالَ: قَالَ رَسُولُ اللَّهِ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ: «لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يَكُونَ هَوَاهُ تَبَعًا لِمَا جِئْتُ بِهِ».",
+      "titleEn": "None of you (truly) believes until his personal desire complies with what I have come with",
+      "hadeethEn": "Abu Muhammad ‘Abdullah ibn ‘Amr ibn al-‘Ās (may Allah be pleased with him and his father) reported: The Messenger of Allah (ﷺ) said: \"None of you (truly) believes until his personal desire complies with what I have come with.\"",
+      "explanationEn": "The Prophet (ﷺ) clarified that a person does not attain the complete obligatory faith until his love is in accordance with what the Messenger (ﷺ) brought of commands, prohibitions, and other matters—so that he loves what he commanded and dislikes what he forbade.",
+      "attributionEn": "We narrated it in the book 'Al-Hujjah' with an authentic chain of narrators",
+      "gradeEn": "An-Nawawi said: This is an authentic Hadīth",
+      "hintsEn": [
+        "The Hadīth represents a rule of yielding to the Shariah and submitting to it.",
+        "It warns us not to refer to our minds or habits for judgment and give them precedence over what the Messenger (ﷺ) came with. Imān (faith) is negated from those who act like that.",
+        "It is obligatory to refer for judgment to the Shariah in all matters, based on his statement: \"with what I have come with.\"",
+        "Imān increases by good deeds and decreases by sins."
+      ],
+      "titleId": "Tidak sempurna iman seseorang di antara kalian hingga hawa nafsunya mengikuti ajaran yang aku bawa",
+      "hadeethId": "Abu Muhammad Abdullah bin 'Amr bin al-'Āṣ -raḍiyallāhu 'anhuma- meriwayatkan: Rasulullah ﷺ bersabda, \"Tidak sempurna iman seseorang di antara kalian hingga hawa nafsunya mengikuti ajaran yang aku bawa.\"",
+      "explanationId": "Nabi ﷺ menjelaskan bahwa seseorang tidak disebut telah memiliki kesempurnaan keimanan yang wajib hingga rasa cintanya mengikuti apa yang dibawa oleh Rasul ﷺ berupa: perintah-perintah, larangan-larangan, dan lainnya. Sebab itu, ia harus mencintai perkara yang beliau perintahkan serta membenci perkara yang beliau larang.",
+      "attributionId": "Kami meriwayatkannya dalam kitab Al-Ḥujjah dengan sanad sahih",
+      "gradeId": "An-Nawawi berkata, \"Hadis sahih.\"",
+      "hintsId": [
+        "1- Hadis ini merupakan kaidah dalam hal sikap untuk menerima syariat dan tunduk kepadanya.",
+        "2- Peringatan bagi manusia dari sikap yang menjadikan akal dan adat kebiasaan sebagai hukum serta dari sikap mendahulukannya atas ajaran yang dibawa oleh Rasulullah ﷺ. Pelaku hal tersebut dianggap keimanannya telah sirna.",
+        "3- Wajib berhukum dengan syariat dalam segala perkara, hal ini berdasarkan sabda beliau, \"Apa yang aku bawa.\"",
+        "4- Iman itu bertambah dengan melakukan ketaatan dan berkurang dengan melakukan kemaksiatan."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "2941",
+      "categoryIds": [
+        "283",
+        "318"
+      ],
+      "arabicText": "عن أبي بكرة رضي الله عنه قال: قال النبي صلى الله عليه وسلم: «‌أَلَا ‌أُنَبِّئُكُمْ بِأَكْبَرِ الْكَبَائِرِ؟» ثَلَاثًا، قَالُوا: بَلَى يَا رَسُولَ اللهِ، قَالَ: «الْإِشْرَاكُ بِاللهِ، وَعُقُوقُ الْوَالِدَيْنِ» وَجَلَسَ وَكَانَ مُتَّكِئًا، فَقَالَ: «أَلَا وَقَوْلُ الزُّورِ»، قَالَ: فَمَا زَالَ يُكَرِّرُهَا حَتَّى قُلْنَا: لَيْتَهُ سَكَتَ.",
+      "titleEn": "Shall I inform you of the gravest of the major sins?",
+      "hadeethEn": "Abu Bakrah (may Allah be pleased with him) reported: The Prophet (may Allah's peace and blessings be upon him) said: \"Shall I inform you of the gravest of the major sins?\" He repeated this three times. They said: \"Yes, O Messenger of Allah.\" He said: \"Associating partners with Allah and undutifulness to parents.\" He was reclining and then sat up and said: \"And indeed, the false statement.\" He repeated it so many times that we wished he would stop.",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) informed his Companions about the gravest of the major sins and mentioned these three:\r\n\r\n1. Associating partners with Allah: This is to devote any form of worship to other than Allah and regard anyone as equal to Allah in His divinity, lordship, names, and attributes.\r\n\r\n2. Undutifulness to parents: This is any hurt to one's parents, whether by word or deed, and not showing kindness to them.\r\n\r\n3. False statement, which includes perjury: Every false and untrue statement intended to detract from the one about whom it is made by taking his property, damaging his honor, and the like.\r\n\r\nThe Prophet (may Allah's peace and blessings be upon him) repeated the warning about the false testimony to highlight its hideousness and evil consequences for society, so much that the Companions wished that he would be quiet out of compassion towards him and disliking what would annoy him.",
+      "attributionEn": "Agreed upon",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "The gravest sin is associating partners with Allah, as he puts it at the forefront of the major sins and the greatest one among them. This is confirmed by the verse: {Allah does not forgive associating partners with Him, but forgives anything less than that for whom He wills. Whoever associates partners with Allah has indeed committed a grave sin.}",
+        "The rights of parents are significant, as he coupled them with the rights of Allah Almighty.",
+        "Sins are divided into major and minor. Major sins are every sin that entails a worldly penalty, like the prescribed punishments and curses, or a threat regarding the Hereafter, such as the threat of entering Hellfire. There are different levels of major sins, some of which are more severe than others in terms of prohibition. Minor sins are the sins other than the major ones."
+      ],
+      "titleId": "Maukah aku beri tahukan kepada kalian tentang dosa-dosa besar yang paling besar?",
+      "hadeethId": "Abu Bakrah -raḍiyallāhu 'anhu- meriwayatkan, Nabi ﷺ bersabda, \"Maukah aku beri tahukan kepada kalian tentang dosa-dosa besar yang paling besar?\" Beliau mengulanginya tiga kali. Para sahabat menjawab, \"Tentu, wahai Rasulullah.\" Beliau bersabda, \"Yaitu menyekutukan Allah dan durhaka kepada kedua orang tua.\" Lalu beliau duduk, sebelumnya beliau bersandar, seraya bersabda, \"Ingatlah, juga perkataan dusta dan kesaksian palsu.\" Beliau terus-menerus mengulanginya sampai kami berkata, \"Andai saja beliau diam (berhenti).\"",
+      "explanationId": "Nabi ﷺ mengabari sahabat-sahabatnya tentang dosa besar yang paling besar, beliau menyebutkan tiga dosa ini:\r\n\r\n1- Menyekutukan Allah, yaitu memalingkan ibadah kepada selain Allah dan menyetarakan selain Allah dengan Allah dalam persoalan uluhiah, rububiah serta nama dan sifat-sifat-Nya.\r\n\r\n2- Durhaka kepada kedua orang tua, yaitu semua hal yang menyakiti kedua orang tua, berupa perkataan ataupun perbuatan serta tidak berbuat kebaikan pada keduanya.\r\n\r\n3- Perkataan dusta dan termasuk kesaksian palsu, yaitu semua ucapan palsu dan dusta yang bertujuan mendiskreditkan orang yang menjadi objeknya untuk mengambil hartanya, merusak kehormatannya atau semisalnya.\r\n\r\nNabi ﷺ mengulang-ulang peringatan tentang perkataan dusta untuk mengingatkan kejelekan dan dampak buruknya terhadap masyarakat, sampai para sahabat berkata: Seandainya beliau diam, disebabkan rasa kasihan mereka kepada beliau dan karena mereka tidak suka ada sesuatu yang mengganggu beliau.",
+      "attributionId": "Muttafaq 'alaih",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Dosa yang paling besar ialah menyekutukan Allah karena Nabi menjadikannya sebagai dosa besar paling pertama dan paling besar. Hal ini diperkuat oleh firman Allah Ta'ala: \"Sungguh, Allah tidak mengampuni kesyirikan kepada-Nya dan mengampuni selain itu bagi siapa yang dikehendaki-Nya.\"",
+        "2- Besarnya hak kedua orang tua karena Nabi menggandengkannya dengan hak Allah Ta'ala.",
+        "3- Dosa terbagi menjadi besar dan kecil. Dosa besar adalah setiap dosa yang mengandung hukuman dunia seperti had dan laknat atau ancaman akhirat seperti ancaman masuk neraka. Dosa besar juga bertingkat-tingkat, sebagiannya lebih berat dari yang lain dalam pengharamannya. Sedangkan dosa kecil adalah semua dosa selain dosa besar."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "3017",
+      "categoryIds": [
+        "282",
+        "287"
+      ],
+      "arabicText": "عن المِقدام بن معدي كرب رضي الله عنه عن النبي صلى الله عليه وسلم قال: «إِذَا أَحَبَّ الرَّجُلُ أَخَاهُ فَلْيُخْبِرْهُ أَنَّهُ يُحِبُّهُ».",
+      "titleEn": "When a man loves his brother, he should tell him that he loves him",
+      "hadeethEn": "Al-Miqdām ibn Ma‘di Karib (may Allah be pleased with him) reported that the Prophet (may Allah's peace and blessings be upon him) said: \"When a man loves his brother, he should tell him that he loves him.\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) demonstrates one of the means that strengthens the bond between the believers and spreads love among them: If a person loves his fellow Muslim, he should tell him that he loves him.",
+      "attributionEn": "Narrated by Abu Dāwūd, At-Tirmidhi, and An-Nasā’i in Al-Kubra and by Ahmad",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "It points out the merit of love being purely for Allah's sake, not for worldly interests.",
+        "It is recommended to tell the one you love for Allah's sake that you love him. This will increase your love and friendliness.",
+        "Spreading love among the believers boosts their fraternity in faith, and protects society from disintegration and disunity."
+      ],
+      "titleId": "Jika seseorang mencintai saudaranya, beritahukanlah kepadanya bahwa dia mencintainya",
+      "hadeethId": "Miqdām bin Ma'dī Karib -raḍiyallāhu 'anhu- meriwayatkan, Nabi ﷺ bersabda, \"Jika seseorang mencintai saudaranya, beritahukanlah kepadanya bahwa dia mencintainya.\"",
+      "explanationId": "Nabi ﷺ menjelaskan salah satu sebab yang dapat menguatkan ikatan antarmukmin serta menyebarkan cinta di kalangan mereka, yaitu ketika seseorang mencintai saudaranya, sebaiknya ia memberitahukan bahwa ia mencintainya.",
+      "attributionId": "HR. Abu Daud, Tirmizi, Nasai dalam Al-Kubrā, dan Ahmad",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Keutamaan cinta yang murni karena Allah Ta'ala, bukan karena suatu kepentingan duniawi.",
+        "2- Anjuran mengabarkan orang yang ia cintai karena Allah tentang cintanya agar cinta dan keakraban tersebut bertambah.",
+        "3- Menyebarkan cinta di kalangan orang-orang mukmin dapat mempererat persaudaraan seiman serta memelihara masyarakat dari keretakan dan perpecahan."
+      ],
+      "wordsMeanings": []
+    },
+    {
+      "id": "3044",
+      "categoryIds": [
+        "318"
+      ],
+      "arabicText": "عن عبد الله بن عمرو بن العاص رضي الله عنهما عن النبي صلى الله عليه وسلم قال: «الْكَبَائِرُ: الْإِشْرَاكُ بِاللهِ، وَعُقُوقُ الْوَالِدَيْنِ، وَقَتْلُ النَّفْسِ، وَالْيَمِينُ الْغَمُوسُ».",
+      "titleEn": "The major sins are associating partners with Allah, undutifulness to parents, murder, and intentional false oath",
+      "hadeethEn": "‘Abdullāh ibn ‘Amr ibn al-‘Aas (may Allah be pleased with him) reported that the Prophet (may Allah's peace and blessings be upon him) said: \"The major sins are associating partners with Allah, undutifulness to parents, murder, and intentional false oath.\"",
+      "explanationEn": "The Prophet (may Allah's peace and blessings be upon him) demonstrates the major sins, whose perpetrators are given a severe warning in this world and the Hereafter.\r\n\r\nThe first of them is \"associating partners with Allah\": This is to devote any form of worship to other than Allah and regard anyone as equal to Allah in His peculiar traits, including His divinity, lordship, names, and attributes.\r\n\r\nThe second among them is \"undutifulness to parents\": Anything that causes hurt to one's parents, whether by word or deed and not showing kindness to them.\r\n\r\nThe third among them is \"murder\": without right, like killing by way of oppression and aggression.\r\n\r\nAnd the fourth is \"the intentional false oath\": This is to take a false oath while knowing it to be false. It is called that (in Arabic: ghamūs) because it dips (taghmis) its perpetrator in sin or Hellfire.",
+      "attributionEn": "Narrated by Al-Bukhāri",
+      "gradeEn": "Authentic",
+      "hintsEn": [
+        "There is no expiation for the intentional false oath due to its severity and magnitude, yet it requires repentance.",
+        "The Hadīth mentions these four major sins only to show the gravity of their sinfulness, and it does not list all major sins.",
+        "Sins are divided into major and minor. Major sins are every sin that entails a worldly penalty, like the prescribed punishments and curses, or a threat regarding the Hereafter, such as the threat of entering Hellfire. There are different levels of major sins, some more severe than others regarding prohibition. Minor sins are the sins other than the major ones."
+      ],
+      "titleId": "Dosa-dosa besar itu ialah menyekutukan Allah, durhaka kepada kedua orang tua, membunuh jiwa, dan sumpah palsu",
+      "hadeethId": "Abdullah bin 'Amr bin Al-'Āṣ -raḍiyallāhu 'anhumā- meriwayatkan dari Nabi ﷺ, bahwa beliau bersabda, \"Dosa-dosa besar itu ialah menyekutukan Allah, durhaka kepada kedua orang tua, membunuh jiwa, dan sumpah palsu.\"",
+      "explanationId": "Nabi ﷺ menerangkan dosa-dosa besar, yaitu dosa yang pelakunya diancam dengan ancaman keras di dunia ataupun di akhirat.\r\n\r\n- Pertama: Menyekutukan Allah, yaitu memalingkan sebagian jenis ibadah kepada selain Allah dan menyetarakan selain Allah dengan Allah pada hal-hal yang merupakan kekhususan Allah dalam uluhiah, rububiah serta nama dan sifat-sifat-Nya.\r\n\r\n- Kedua: Durhaka kepada kedua orang tua, yaitu semua yang dapat menyakiti kedua orang tua, berupa perkataan ataupun perbuatan serta tidak berbuat kebaikan pada keduanya.\r\n\r\n- Ketiga: Membunuh jiwa tidak dengan alasan yang benar, seperti membunuh secara zalim.\r\n\r\nKeempat: Sumpah al-gamūs (penenggelam); yaitu bersumpah secara palsu atau dusta dalam keadaan menyadari kedustaannya. Dinamakan al-gamūs karena ia menenggelamkan pelakunya ke dalam dosa atau ke dalam api neraka.",
+      "attributionId": "HR. Bukhari",
+      "gradeId": "Sahih",
+      "hintsId": [
+        "1- Sumpah palsu tidak memiliki kafarat karena bahaya dan kejahatannya yang besar. Hal yang disyariatkan adalah bertobat darinya.",
+        "2- Penyebutan empat dosa besar ini di dalam hadis adalah karena dosanya sangat besar, bukan untuk membatasi jumlahnya.",
+        "3- Dosa terbagi menjadi besar dan kecil. Dosa besar adalah setiap dosa yang mengandung hukuman dunia seperti had dan laknat atau ancaman akhirat seperti ancaman masuk neraka. Dosa besar juga bertingkat-tingkat, sebagiannya lebih berat dari yang lain dalam pengharamannya. Sedangkan dosa kecil adalah semua dosa selain dosa besar."
+      ],
+      "wordsMeanings": []
+    }
+  ]
+}

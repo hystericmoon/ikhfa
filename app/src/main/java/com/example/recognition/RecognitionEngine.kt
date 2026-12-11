@@ -1,0 +1,47 @@
+package com.example.recognition
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * A single recognized Arabic word emitted by a [RecognitionEngine].
+ */
+data class RecognizedWord(
+    val text: String,
+    val timestampMs: Long = 0L,
+    val isFinal: Boolean = true
+)
+
+sealed interface RecognitionStatus {
+    data object Idle : RecognitionStatus
+    data object Listening : RecognitionStatus
+    data object Transcribing : RecognitionStatus
+    data class Error(val errorType: RecognitionErrorType, val detail: String? = null) : RecognitionStatus
+}
+
+enum class RecognitionErrorType {
+    NO_MIC_PERMISSION,
+    NO_MICROPHONE,
+    NO_NETWORK,
+    TIMEOUT,
+    TRANSCRIPTION_FAILED
+}
+
+/**
+ * Engine-agnostic speech recognition contract for Arabic Quran recitation.
+ * Concrete implementations (GeminiRecognitionEngine now, on-device engine later)
+ * live exclusively inside the recognition package.
+ */
+interface RecognitionEngine {
+    fun start()
+    fun stop()
+    val words: Flow<RecognizedWord>
+}
+
+/**
+ * Optional observable lifecycle status for UI error/listening banners.
+ */
+interface StatusAwareRecognitionEngine : RecognitionEngine {
+    val status: StateFlow<RecognitionStatus>
+    val audioLevel: StateFlow<Float>
+}

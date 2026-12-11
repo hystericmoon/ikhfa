@@ -1,0 +1,6 @@
+{
+  "name": "Ikhfa",
+  "description": "Calm, minimal Quran memorization app for reading, reciting aloud, and hide-and-recite practice.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
