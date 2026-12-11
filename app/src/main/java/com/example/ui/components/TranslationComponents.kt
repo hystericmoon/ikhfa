@@ -136,14 +136,14 @@ fun AyahTranslationBlock(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp)
+                .padding(top = 6.dp)
         ) {
             Text(
                 text = annotatedText,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     localeList = translationLocale,
                     fontSize = translationFontSizeSp.sp,
-                    lineHeight = (translationFontSizeSp * 1.52f).sp
+                    lineHeight = (translationFontSizeSp * 1.42f).sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
@@ -166,7 +166,6 @@ fun AyahTranslationBlock(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
                                 .semantics { contentDescription = cdText }
                                 .testTag("footnote_btn_${translation.ayah}_${entry.number}")
                         ) {
@@ -174,7 +173,7 @@ fun AyahTranslationBlock(
                                 text = "[${entry.number}]",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }

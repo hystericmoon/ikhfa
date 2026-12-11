@@ -819,7 +819,7 @@ private fun SurahOpeningHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
@@ -831,18 +831,18 @@ private fun SurahOpeningHeader(
                 text = "${surah.number} · $revelationLabel · ${lString(R.string.surah_ayah_count, surah.ayahCount)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Text(
                 text = surah.arabicName,
                 fontFamily = AmiriFontFamily,
-                fontSize = 36.sp,
-                lineHeight = 52.sp,
+                fontSize = 32.sp,
+                lineHeight = 42.sp,
                 style = MaterialTheme.typography.displaySmall.copy(
                     fontWeight = FontWeight.Normal,
                     letterSpacing = 0.sp,
@@ -854,20 +854,20 @@ private fun SurahOpeningHeader(
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         Text(
             text = subtitleLine,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        FlowRow(
+        Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
             var reciteSplitMenuExpanded by remember { mutableStateOf(false) }
@@ -928,61 +928,88 @@ private fun SurahOpeningHeader(
 
             FilledTonalButton(
                 onClick = onListenClick,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("header_listen_btn")
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("header_listen_btn")
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(lString(R.string.reader_listen_btn))
             }
+        }
 
-            OutlinedButton(
+        Spacer(modifier = Modifier.height(8.dp))
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Surface(
                 onClick = onMarkSurahClick,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("header_mark_surah_btn")
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.testTag("header_mark_surah_btn")
             ) {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(lString(R.string.reader_mark_surah))
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = lString(R.string.reader_mark_surah),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Surface(
+                onClick = onDownloadClick,
+                enabled = downloadProgress == null,
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.testTag("header_download_audio_btn")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudDownload,
+                        contentDescription = lString(R.string.cd_download_surah_audio),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = if (downloadProgress != null) {
+                            lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
+                        } else {
+                            lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        TextButton(
-            onClick = onDownloadClick,
-            enabled = downloadProgress == null,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("header_download_audio_btn")
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.CloudDownload,
-                contentDescription = lString(R.string.cd_download_surah_audio),
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = if (downloadProgress != null) {
-                    lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
-                } else {
-                    lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
-                },
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
-
         if (!surah.bismillah.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             val bismillahSize = (preferences.arabicFontSizeSp * 0.92f).coerceIn(22f, 40f)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
                     text = surah.bismillah,
                     fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                     fontSize = bismillahSize.sp,
-                    lineHeight = (bismillahSize * 2.0f).sp,
+                    lineHeight = (bismillahSize * 1.75f).sp,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.Normal,
                         letterSpacing = 0.sp,
@@ -995,7 +1022,7 @@ private fun SurahOpeningHeader(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
@@ -1055,7 +1082,7 @@ private fun AyahReaderItem(
         modifier = Modifier
             .fillMaxWidth()
             .background(containerColor)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("ayah_item_${ayah.ayah}")
     ) {
         // Uncrowded Top Metadata & Primary Controls Row (3 actions max on right so Juz NEVER wraps)
@@ -1124,12 +1151,11 @@ private fun AyahReaderItem(
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
                         .semantics { contentDescription = "$memCd: $memLabel" }
                         .testTag("memorization_ayah_${ayah.ayah}")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -1154,20 +1180,21 @@ private fun AyahReaderItem(
                 IconButton(
                     onClick = onPlayClick,
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
+                        .size(32.dp)
                         .testTag("play_ayah_${ayah.ayah}")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = lString(R.string.cd_play_ayah, ayah.ayah),
-                        tint = if (isPlayingAudio) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (isPlayingAudio) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
                 IconButton(
                     onClick = onBookmarkClick,
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
+                        .size(32.dp)
                         .testTag("bookmark_ayah_${ayah.ayah}")
                 ) {
                     Icon(
@@ -1177,22 +1204,21 @@ private fun AyahReaderItem(
                         } else {
                             lString(R.string.cd_bookmark_ayah, ayah.ayah)
                         },
-                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         // Hero RTL Uthmani Arabic words — tappable for Word Inspector, optional WCAG Tajweed coloring
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(preferences.wordSpacingDp.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 ayah.displayWords.forEachIndexed { wIdx, word ->
                     val styled = remember(word, preferences.tajweedColorsEnabled, tColors) {
@@ -1294,9 +1320,9 @@ private fun AyahReaderItem(
         }
 
         // Clean, clearly labeled Study Actions Strip (Tafsir, Voice, Note, Similar)
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1364,20 +1390,19 @@ private fun AyahStudyActionChip(
             else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier
-            .minimumInteractiveComponentSize()
             .semantics { this.contentDescription = contentDescription }
             .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
