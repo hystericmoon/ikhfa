@@ -618,6 +618,7 @@
     <string name="script_style_indopak">Indo-Pak</string>
     <string name="script_style_imlai">Simple Imla\'i</string>
     <string name="setting_reading_surface">Reading Surface</string>
+    <string name="setting_reading_surface_desc">App Theme matches your Light/Dark palette; paper presets override the Surah reader background</string>
     <string name="surface_app_theme">App Theme</string>
     <string name="surface_warm_ivory">Warm Mushaf Ivory</string>
     <string name="surface_aged_parchment">Aged Parchment</string>
@@ -643,7 +644,7 @@
     <string name="profile_commute_title">Commute Mode</string>
     <string name="profile_commute_desc">Husary Muallim · Hands-Free Whisper · Lenient · Soft Tone</string>
     <string name="profile_deep_hifz_title">Deep Hifz</string>
-    <string name="profile_deep_hifz_desc">KFGQPC Hafs · 15-Line Mushaf · Smart Fade · Strict · Ivory</string>
+    <string name="profile_deep_hifz_desc">KFGQPC Hafs · 15-Line Mushaf · Smart Fade · Strict</string>
     <string name="profile_night_read_title">Night Read</string>
     <string name="profile_night_read_desc">Alafasy · Scheherazade New · True Black OLED · Silent</string>
     <string name="setting_mistake_feedback">Mistake Feedback Style</string>

@@ -91,7 +91,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -615,9 +614,9 @@ fun ReaderScreen(
                     if (!isAudioActive) {
                         val toolbarNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         val toolbarShape = FloatingToolbarDefaults.ContainerShape
-                        val surfaceColor = MaterialTheme.colorScheme.surface
-                        val bgColor = MaterialTheme.colorScheme.background
-                        val isLightSurface = bgColor.luminance() > 0.5f
+                        val surfaceColor = surfaceColors.chromeBackground
+                        val bgColor = surfaceColors.canvasBackground
+                        val isLightSurface = !surfaceColors.isDark
                         val glassStyle = remember(surfaceColor, bgColor, isLightSurface) {
                             HazeStyle(
                                 backgroundColor = bgColor,
@@ -653,7 +652,7 @@ fun ReaderScreen(
                             expanded = true,
                             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
                                 toolbarContainerColor = Color.Transparent,
-                                toolbarContentColor = MaterialTheme.colorScheme.onSurface
+                                toolbarContentColor = surfaceColors.primaryInk
                             ),
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -859,13 +858,13 @@ private fun SurahOpeningHeader(
     ) {
         Surface(
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            color = surfaceColors.chromeBackground,
+            border = BorderStroke(1.dp, surfaceColors.hairlineBorder)
         ) {
             Text(
                 text = "${surah.number} · $revelationLabel · ${lString(R.string.surah_ayah_count, surah.ayahCount)}",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = surfaceColors.secondaryInk,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
             )
         }
@@ -883,7 +882,7 @@ private fun SurahOpeningHeader(
                     letterSpacing = 0.sp,
                     localeList = LocaleList("ar")
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = surfaceColors.primaryInk,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -894,7 +893,7 @@ private fun SurahOpeningHeader(
         Text(
             text = subtitleLine,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = surfaceColors.secondaryInk,
             textAlign = TextAlign.Center
         )
 
@@ -908,8 +907,8 @@ private fun SurahOpeningHeader(
             Surface(
                 onClick = onMarkSurahClick,
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = surfaceColors.chromeBackground,
+                border = BorderStroke(1.dp, surfaceColors.hairlineBorder),
                 modifier = Modifier.testTag("header_mark_surah_btn")
             ) {
                 Row(
@@ -920,13 +919,13 @@ private fun SurahOpeningHeader(
                     Icon(
                         imageVector = Icons.Outlined.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = surfaceColors.ornamentAccent,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = lString(R.string.reader_mark_surah),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = surfaceColors.primaryInk
                     )
                 }
             }
@@ -935,7 +934,7 @@ private fun SurahOpeningHeader(
                 onClick = onDownloadClick,
                 enabled = downloadProgress == null,
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = surfaceColors.chromeBackground,
                 modifier = Modifier.testTag("header_download_audio_btn")
             ) {
                 Row(
@@ -946,7 +945,7 @@ private fun SurahOpeningHeader(
                     Icon(
                         imageVector = Icons.Outlined.CloudDownload,
                         contentDescription = lString(R.string.cd_download_surah_audio),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = surfaceColors.ornamentAccent,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
@@ -956,7 +955,7 @@ private fun SurahOpeningHeader(
                             lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = surfaceColors.ornamentAccent
                     )
                 }
             }

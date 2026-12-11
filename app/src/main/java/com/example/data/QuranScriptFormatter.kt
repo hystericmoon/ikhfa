@@ -319,7 +319,7 @@ object QuranScriptFormatter {
             hideMode = HideMode.SMART_FADE,
             strictness = AlignerStrictness.STRICT,
             themeMode = AppThemeMode.LIGHT,
-            readingSurface = ReadingSurfacePreset.WARM_MUSHAF_IVORY,
+            readingSurface = ReadingSurfacePreset.APP_THEME,
             readerLayoutMode = ReaderLayoutMode.MUSHAF_PAGE,
             mushafDisplayStyle = MushafDisplayStyle.FIXED_15_LINE,
             tajweedColorsEnabled = true,

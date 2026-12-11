@@ -72,6 +72,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -150,8 +151,13 @@ fun ReciteScreen(
         }
     }
 
-    val toneGenerator = remember {
-        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
+    val useSoftTone = preferences.mistakeFeedbackStyle == MistakeFeedbackStyle.SOFT_TONE
+    val toneGenerator = remember(useSoftTone) {
+        if (useSoftTone) {
+            runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
+        } else {
+            null
+        }
     }
     DisposableEffect(toneGenerator) {
         onDispose {
@@ -159,16 +165,19 @@ fun ReciteScreen(
         }
     }
 
+    val latestFeedbackStyle by rememberUpdatedState(preferences.mistakeFeedbackStyle)
+    val latestToneGenerator by rememberUpdatedState(toneGenerator)
+
     // Customizable mistake feedback cue: vibration only, soft tone, or silent visual highlight
-    LaunchedEffect(uiState.lastMistakeEventTick, preferences.mistakeFeedbackStyle) {
+    LaunchedEffect(uiState.lastMistakeEventTick) {
         if (uiState.lastMistakeEventTick > 0) {
-            when (preferences.mistakeFeedbackStyle) {
+            when (latestFeedbackStyle) {
                 MistakeFeedbackStyle.VIBRATION_ONLY -> {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
                 MistakeFeedbackStyle.SOFT_TONE -> {
                     runCatching {
-                        toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                        latestToneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
                     }
                 }
                 MistakeFeedbackStyle.SILENT_HIGHLIGHT -> Unit
@@ -943,11 +952,21 @@ private fun RecognitionErrorBanner(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error
                 )
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    val detail = error?.detail?.takeIf { it.isNotBlank() && it != message }
+                    if (detail != null) {
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
             if (micPermissionDenied || error?.errorType == RecognitionErrorType.NO_MIC_PERMISSION) {
                 OutlinedButton(

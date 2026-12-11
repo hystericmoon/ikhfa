@@ -114,10 +114,11 @@ class MainActivity : ComponentActivity() {
                             if (GeminiBackend.isGeminiAvailable(applicationContext)) {
                                 GeminiRecognitionEngine(applicationContext, sharedHttpClient)
                             } else {
-                                OnDeviceRecognitionEngine(applicationContext)
+                                OnDeviceRecognitionEngine(applicationContext, preferOffline = false)
                             }
                         }
-                        RecognitionEngineMode.ON_DEVICE_OFFLINE -> OnDeviceRecognitionEngine(applicationContext)
+                        RecognitionEngineMode.ON_DEVICE_OFFLINE ->
+                            OnDeviceRecognitionEngine(applicationContext, preferOffline = true)
                     }
                 },
                 openReviewRequestTick = openReviewRequestTick,

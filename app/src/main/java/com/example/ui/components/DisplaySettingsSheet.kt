@@ -427,6 +427,11 @@ fun DisplaySettingsSheet(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Text(
+                text = lString(R.string.setting_reading_surface_desc),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(modifier = Modifier.height(8.dp))
             val surfacePresets = listOf(
                 Triple(ReadingSurfacePreset.APP_THEME, R.string.surface_app_theme, MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground),

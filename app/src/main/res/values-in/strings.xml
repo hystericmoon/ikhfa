@@ -618,6 +618,7 @@
     <string name="script_style_indopak">Indo-Pak</string>
     <string name="script_style_imlai">Imla\'i Sederhana</string>
     <string name="setting_reading_surface">Permukaan Baca</string>
+    <string name="setting_reading_surface_desc">Tema Aplikasi mengikuti tema Terang/Gelap Anda; prasetel kertas hanya mengubah latar baca Surah</string>
     <string name="surface_app_theme">Tema Aplikasi</string>
     <string name="surface_warm_ivory">Gading Mushaf Hangat</string>
     <string name="surface_aged_parchment">Perkamen Klasik</string>
@@ -643,7 +644,7 @@
     <string name="profile_commute_title">Mode Perjalanan</string>
     <string name="profile_commute_desc">Husary Muallim · Bisikan Bebas-Genggam · Longgar · Nada Lembut</string>
     <string name="profile_deep_hifz_title">Tahfizh Mendalam</string>
-    <string name="profile_deep_hifz_desc">KFGQPC Hafs · Mushaf 15 Baris · Smart Fade · Ketat · Gading</string>
+    <string name="profile_deep_hifz_desc">KFGQPC Hafs · Mushaf 15 Baris · Smart Fade · Ketat</string>
     <string name="profile_night_read_title">Baca Malam</string>
     <string name="profile_night_read_desc">Alafasy · Scheherazade New · Hitam OLED · Sorotan Senyap</string>
     <string name="setting_mistake_feedback">Gaya Umpan Balik Kesalahan</string>

@@ -174,12 +174,17 @@ class DataStoreUserPreferencesRepository(
     override suspend fun setThemeMode(mode: AppThemeMode) {
         context.ikhfaDataStore.edit {
             it[KEY_THEME_MODE] = mode.key
+            it[KEY_READING_SURFACE] = ReadingSurfacePreset.APP_THEME.key
             it.remove(KEY_ACTIVE_STUDY_PROFILE)
         }
     }
 
     override suspend fun setColorPalette(palette: AppColorPalette) {
-        context.ikhfaDataStore.edit { it[KEY_COLOR_PALETTE] = palette.key }
+        context.ikhfaDataStore.edit {
+            it[KEY_COLOR_PALETTE] = palette.key
+            it[KEY_READING_SURFACE] = ReadingSurfacePreset.APP_THEME.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setArabicFontOption(option: ArabicFontOption) {

@@ -103,6 +103,7 @@ class PersonalizationPackTest {
         assertEquals(ArabicFontOption.KFGQPC_HAFS, deepHifz.fontOption)
         assertEquals(MushafDisplayStyle.FIXED_15_LINE, deepHifz.mushafDisplayStyle)
         assertEquals(AlignerStrictness.STRICT, deepHifz.strictness)
+        assertEquals(ReadingSurfacePreset.APP_THEME, deepHifz.readingSurface)
 
         assertEquals(ReadingSurfacePreset.TRUE_BLACK_OLED, nightRead.readingSurface)
         assertEquals(AppThemeMode.DARK, nightRead.themeMode)

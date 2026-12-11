@@ -320,35 +320,29 @@ class GeminiRecognitionEngine(
                     inlineData(wavBytes, "audio/wav")
                     text(USER_PROMPT)
                 }
-                runWithFallback { model ->
-                    val sb = StringBuilder()
-                    model.generateContentStream(prompt).collect { chunk ->
-                        val text = chunk.text
-                        if (!text.isNullOrEmpty()) {
-                            sb.append(text)
+                try {
+                    runWithFallback { model ->
+                        val sb = StringBuilder()
+                        model.generateContentStream(prompt).collect { chunk ->
+                            val text = chunk.text
+                            if (!text.isNullOrEmpty()) {
+                                sb.append(text)
+                            }
                         }
+                        sb.toString()
                     }
-                    sb.toString()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (firebaseErr: Exception) {
+                    if (GeminiBackend.configuredApiKey().isNotBlank()) {
+                        Log.w(TAG, "Firebase AI Logic failed; falling back to configured Gemini REST backend", firebaseErr)
+                        transcribeViaRest(wavBytes)
+                    } else {
+                        throw firebaseErr
+                    }
                 }
             } else {
-                withTimeout(FALLBACK_TIMEOUT_MS) {
-                    if (httpClient != null) {
-                        GeminiBackend.generateAudioPromptWithRest(
-                            httpClient = httpClient,
-                            systemInstruction = SYSTEM_PROMPT,
-                            wavBytes = wavBytes,
-                            userPrompt = USER_PROMPT,
-                            temperature = 0.0
-                        )
-                    } else {
-                        GeminiBackend.generateAudioPromptWithRest(
-                            systemInstruction = SYSTEM_PROMPT,
-                            wavBytes = wavBytes,
-                            userPrompt = USER_PROMPT,
-                            temperature = 0.0
-                        )
-                    }
-                }
+                transcribeViaRest(wavBytes)
             }
 
             val now = System.currentTimeMillis()
@@ -374,6 +368,26 @@ class GeminiRecognitionEngine(
             )
         }
     }
+
+    private suspend fun transcribeViaRest(wavBytes: ByteArray): String =
+        withTimeout(FALLBACK_TIMEOUT_MS) {
+            if (httpClient != null) {
+                GeminiBackend.generateAudioPromptWithRest(
+                    httpClient = httpClient,
+                    systemInstruction = SYSTEM_PROMPT,
+                    wavBytes = wavBytes,
+                    userPrompt = USER_PROMPT,
+                    temperature = 0.0
+                )
+            } else {
+                GeminiBackend.generateAudioPromptWithRest(
+                    systemInstruction = SYSTEM_PROMPT,
+                    wavBytes = wavBytes,
+                    userPrompt = USER_PROMPT,
+                    temperature = 0.0
+                )
+            }
+        }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
         if (e is RequestTimeoutException || e is QuotaExceededException) {
