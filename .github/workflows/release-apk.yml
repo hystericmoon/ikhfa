@@ -45,8 +45,8 @@ jobs:
       - name: Compute release version
         id: version
         run: |
-          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          VERSION_CODE=$((101 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.0.$((1 + GITHUB_RUN_NUMBER))"
           TAG_NAME="v${VERSION_NAME}-b${VERSION_CODE}"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
