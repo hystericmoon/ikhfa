@@ -31,9 +31,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Verified
@@ -80,11 +84,15 @@ import com.example.data.AlignerStrictness
 import com.example.data.AppColorPalette
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.BatchAudioDownloadState
 import com.example.data.ConcealmentStyle
 import com.example.data.HideMode
+import com.example.data.MistakeFeedbackStyle
 import com.example.data.ReaderPreferences
 import com.example.data.ReciterOption
 import com.example.data.RecognitionEngineMode
+import com.example.data.StudyProfile
+import com.example.data.SurahInfo
 import com.example.data.TranslationKeys
 import com.example.data.TranslationMeta
 import com.example.data.TranslationUpdateResult
@@ -123,12 +131,17 @@ fun SettingsScreen(
     lastUpdateResult: TranslationUpdateResult?,
     appUpdateState: AppUpdateUiState,
     backupState: BackupOperationState,
+    audioDownloadState: BatchAudioDownloadState,
+    surahs: List<SurahInfo>,
+    onApplyStudyProfile: (StudyProfile) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onColorPaletteChange: (AppColorPalette) -> Unit,
     onConcealmentStyleChange: (ConcealmentStyle) -> Unit,
     onAlignerStrictnessChange: (AlignerStrictness) -> Unit,
     onHesitationThresholdChange: (Int) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
+    onMistakeFeedbackStyleChange: (MistakeFeedbackStyle) -> Unit,
+    onReciteAutoScrollChange: (Boolean) -> Unit,
     onHandsFreeWhisperChange: (Boolean) -> Unit,
     onRecognitionEngineModeChange: (RecognitionEngineMode) -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
@@ -143,6 +156,16 @@ fun SettingsScreen(
     onCompleteAppUpdate: () -> Unit,
     onOpenPlayStore: () -> Unit,
     onReciterChange: (ReciterOption) -> Unit,
+    onAudioDownloadWifiOnlyChange: (Boolean) -> Unit,
+    onDownloadWholeQuran: (ReciterOption) -> Unit,
+    onDownloadJuz: (ReciterOption, Int) -> Unit,
+    onDownloadSurah: (ReciterOption, Int, Int) -> Unit,
+    onPauseAudioDownload: () -> Unit,
+    onResumeAudioDownload: () -> Unit,
+    onCancelAudioDownload: () -> Unit,
+    onClearReciterCache: (ReciterOption) -> Unit,
+    onClearSurahCache: (ReciterOption, Int) -> Unit,
+    onQuerySurahStorage: suspend (ReciterOption, Int) -> Pair<Int, Long>,
     onDefaultHideModeChange: (HideMode) -> Unit,
     onDailyReminderChange: (Boolean, Int, Int) -> Unit,
     onExportBackup: (suspend (String) -> Unit) -> Unit,
@@ -255,6 +278,107 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // 0. 1-Tap Study Profiles (Commute Mode, Deep Hifz, Night Read)
+                item(key = "settings_study_profiles") {
+                    SettingsSectionCard(title = lString(R.string.setting_study_profiles)) {
+                        Text(
+                            text = lString(R.string.setting_study_profiles_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val profileItems = listOf(
+                            Triple(
+                                StudyProfile.COMMUTE_MODE,
+                                Icons.Outlined.DirectionsCar,
+                                R.string.profile_commute_title to R.string.profile_commute_desc
+                            ),
+                            Triple(
+                                StudyProfile.DEEP_HIFZ,
+                                Icons.Outlined.MenuBook,
+                                R.string.profile_deep_hifz_title to R.string.profile_deep_hifz_desc
+                            ),
+                            Triple(
+                                StudyProfile.NIGHT_READ,
+                                Icons.Outlined.Bedtime,
+                                R.string.profile_night_read_title to R.string.profile_night_read_desc
+                            )
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            profileItems.forEach { (profile, icon, titleDesc) ->
+                                val selected = preferences.activeStudyProfile == profile
+                                Surface(
+                                    onClick = { onApplyStudyProfile(profile) },
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = BorderStroke(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("study_profile_${profile.key}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = lString(titleDesc.first),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = lString(titleDesc.second),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Outlined.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 1. Visual Theme, 5 Palettes & Language
                 item(key = "settings_theme_palette") {
                     SettingsSectionCard(title = lString(R.string.setting_theme_and_palette)) {
@@ -441,13 +565,50 @@ fun SettingsScreen(
                             onValueChange = { onHesitationThresholdChange(it.roundToInt()) }
                         )
 
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = lString(R.string.setting_mistake_feedback),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lString(R.string.setting_mistake_feedback_desc),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                MistakeFeedbackStyle.VIBRATION_ONLY to R.string.feedback_vibration_only,
+                                MistakeFeedbackStyle.SOFT_TONE to R.string.feedback_soft_tone,
+                                MistakeFeedbackStyle.SILENT_HIGHLIGHT to R.string.feedback_silent_highlight
+                            ).forEach { (style, labelRes) ->
+                                val selected = preferences.mistakeFeedbackStyle == style
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onMistakeFeedbackStyleChange(style) },
+                                    label = { Text(lString(labelRes)) },
+                                    leadingIcon = if (selected) {
+                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("mistake_feedback_${style.key}")
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(6.dp))
                         SettingsSwitchRow(
-                            title = lString(R.string.setting_haptic_feedback),
-                            subtitle = lString(R.string.setting_haptic_feedback_desc),
-                            checked = preferences.hapticFeedbackEnabled,
-                            onCheckedChange = onHapticFeedbackChange,
-                            testTag = "settings_haptic_switch"
+                            title = lString(R.string.setting_recite_auto_scroll),
+                            subtitle = lString(R.string.setting_recite_auto_scroll_desc),
+                            checked = preferences.reciteAutoScrollEnabled,
+                            onCheckedChange = onReciteAutoScrollChange,
+                            testTag = "settings_recite_autoscroll_switch"
                         )
 
                         SettingsSwitchRow(
@@ -485,20 +646,28 @@ fun SettingsScreen(
                     }
                 }
 
-                // 4. Listen & Shadow-Recite Audio (6 Verified Reciters + Speed + Pause Gap)
+                // 4. Whole-Quran Offline Audio & Reciter Manager + Playback Speed & Pause Gap
                 item(key = "settings_reciter_audio") {
-                    SettingsSectionCard(title = lString(R.string.setting_reciter)) {
-                        ReciterOption.entries.forEach { reciter ->
-                            TranslationRadioRow(
-                                title = reciter.displayName,
-                                subtitle = reciter.styleLabel,
-                                selected = preferences.selectedReciter == reciter,
-                                onSelect = { onReciterChange(reciter) },
-                                testTag = "reciter_opt_${reciter.id}"
-                            )
-                        }
+                    SettingsSectionCard(title = lString(R.string.audio_mgr_title)) {
+                        AudioStorageManagerSection(
+                            selectedReciter = preferences.selectedReciter,
+                            wifiOnly = preferences.audioDownloadWifiOnly,
+                            downloadState = audioDownloadState,
+                            surahs = surahs,
+                            onSelectReciter = onReciterChange,
+                            onWifiOnlyChange = onAudioDownloadWifiOnlyChange,
+                            onDownloadWholeQuran = onDownloadWholeQuran,
+                            onDownloadJuz = onDownloadJuz,
+                            onDownloadSurah = onDownloadSurah,
+                            onPauseDownload = onPauseAudioDownload,
+                            onResumeDownload = onResumeAudioDownload,
+                            onCancelDownload = onCancelAudioDownload,
+                            onClearReciterCache = onClearReciterCache,
+                            onClearSurahCache = onClearSurahCache,
+                            onQuerySurahStorage = onQuerySurahStorage
+                        )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Spacer(modifier = Modifier.height(12.dp))
 

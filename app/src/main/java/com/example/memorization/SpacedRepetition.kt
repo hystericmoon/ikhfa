@@ -50,18 +50,45 @@ object SpacedRepetition {
     /**
      * Calculates current consecutive-day study streak ending today or yesterday.
      */
-    fun calculateStreakDays(activeEpochDays: Set<Long>, todayEpochDay: Long): Int {
+    fun calculateStreakDays(activeEpochDays: Set<Long>, todayEpochDay: Long): Int =
+        calculateStreakDaysWithShield(activeEpochDays, todayEpochDay, shieldEpochDay = 0L)
+
+    /**
+     * Calculates current study streak while honoring an optional 1-day Streak Shield
+     * rest freeze ([shieldEpochDay]). A shield preserves continuity across that single day
+     * without artificially inflating the count of actual study days.
+     */
+    fun calculateStreakDaysWithShield(
+        activeEpochDays: Set<Long>,
+        todayEpochDay: Long,
+        shieldEpochDay: Long
+    ): Int {
         if (activeEpochDays.isEmpty()) return 0
+        val effectiveDays = if (shieldEpochDay > 0L) activeEpochDays + shieldEpochDay else activeEpochDays
         var checkDay = when {
-            todayEpochDay in activeEpochDays -> todayEpochDay
-            (todayEpochDay - 1) in activeEpochDays -> todayEpochDay - 1
+            todayEpochDay in effectiveDays -> todayEpochDay
+            (todayEpochDay - 1) in effectiveDays -> todayEpochDay - 1
             else -> return 0
         }
         var streak = 0
-        while (checkDay in activeEpochDays) {
-            streak++
+        while (checkDay in effectiveDays) {
+            if (checkDay in activeEpochDays) {
+                streak++
+            }
             checkDay--
         }
         return streak
+    }
+
+    /**
+     * A 1-day Streak Shield is available once every 7 days.
+     */
+    fun isStreakShieldReady(shieldUsedEpochDay: Long, todayEpochDay: Long): Boolean {
+        if (shieldUsedEpochDay <= 0L) return true
+        return (todayEpochDay - shieldUsedEpochDay) >= 7L
+    }
+
+    fun isStreakShieldActiveToday(shieldUsedEpochDay: Long, todayEpochDay: Long): Boolean {
+        return shieldUsedEpochDay > 0L && (shieldUsedEpochDay == todayEpochDay || shieldUsedEpochDay == todayEpochDay - 1L)
     }
 }

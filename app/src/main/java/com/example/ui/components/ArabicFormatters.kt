@@ -9,8 +9,13 @@ import com.example.align.TajweedAnalyzer
 import com.example.align.TajweedRule
 import com.example.data.ArabicFontOption
 import com.example.data.AyahNumberStyle
+import com.example.data.ReaderPreferences
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.AmiriQuranFontFamily
+import com.example.ui.theme.IndoPakNastaliqFontFamily
+import com.example.ui.theme.KfgqpcUthmanicHafsFontFamily
+import com.example.ui.theme.NotoNaskhArabicFontFamily
+import com.example.ui.theme.ScheherazadeNewFontFamily
 import com.example.ui.theme.TajweedColors
 
 private val ARABIC_INDIC_DIGITS = charArrayOf(
@@ -37,6 +42,18 @@ fun formatArabicAyahMarker(
 fun resolveArabicFontFamily(option: ArabicFontOption): FontFamily = when (option) {
     ArabicFontOption.AMIRI_QURAN -> AmiriQuranFontFamily
     ArabicFontOption.AMIRI_CLASSIC -> AmiriFontFamily
+    ArabicFontOption.KFGQPC_HAFS -> KfgqpcUthmanicHafsFontFamily
+    ArabicFontOption.SCHEHERAZADE_NEW -> ScheherazadeNewFontFamily
+    ArabicFontOption.NOTO_NASKH_ARABIC -> NotoNaskhArabicFontFamily
+    ArabicFontOption.INDOPAK_NASTALIQ -> IndoPakNastaliqFontFamily
+}
+
+fun enabledTajweedRules(preferences: ReaderPreferences): Set<TajweedRule> = buildSet {
+    if (preferences.tajweedMaddEnabled) add(TajweedRule.MADD)
+    if (preferences.tajweedGhunnahEnabled) add(TajweedRule.GHUNNAH)
+    if (preferences.tajweedQalqalahEnabled) add(TajweedRule.QALQALAH)
+    if (preferences.tajweedIkhfaEnabled) add(TajweedRule.IKHFA)
+    if (preferences.tajweedIdghamEnabled) add(TajweedRule.IDGHAM)
 }
 
 fun tajweedColorFor(rule: TajweedRule, colors: TajweedColors): Color = when (rule) {
@@ -48,18 +65,24 @@ fun tajweedColorFor(rule: TajweedRule, colors: TajweedColors): Color = when (rul
 }
 
 /**
- * Renders unmodified Uthmani text with optional WCAG AA-safe Tajweed rule highlights.
+ * Renders Arabic display text with optional WCAG AA-safe Tajweed rule highlights,
+ * filtered to the user's selected [enabledRules].
  */
 fun buildTajweedAnnotatedString(
     text: String,
     enabled: Boolean,
-    colors: TajweedColors
+    colors: TajweedColors,
+    enabledRules: Set<TajweedRule> = TajweedRule.entries.toSet()
 ): AnnotatedString = buildAnnotatedString {
     append(text)
-    if (enabled && text.isNotEmpty()) {
+    if (enabled && enabledRules.isNotEmpty() && text.isNotEmpty()) {
         val spans = TajweedAnalyzer.analyze(text)
         for (span in spans) {
-            if (span.start in text.indices && span.endExclusive <= text.length && span.start < span.endExclusive) {
+            if (span.rule in enabledRules &&
+                span.start in text.indices &&
+                span.endExclusive <= text.length &&
+                span.start < span.endExclusive
+            ) {
                 addStyle(
                     style = SpanStyle(color = tajweedColorFor(span.rule, colors)),
                     start = span.start,

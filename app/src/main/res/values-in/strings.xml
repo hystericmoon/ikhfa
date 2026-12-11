@@ -562,4 +562,112 @@
     <string name="reader_action_tafsir">Tafsir</string>
     <string name="reader_action_voice">Suara</string>
     <string name="reader_action_note">Catatan</string>
+
+    <!-- Aksi Umum & Pencarian -->
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="search_placeholder">Cari surah…</string>
+
+    <!-- Pengelola Audio Offline & Qari Seluruh Al-Qur'an -->
+    <string name="audio_download_channel_name">Unduhan Audio Offline</string>
+    <string name="audio_download_channel_desc">Menampilkan progres langsung saat mengunduh murottal Al-Qur\'an untuk diputar offline</string>
+    <string name="audio_playback_channel_name">Pemutar Audio Al-Qur\'an</string>
+    <string name="audio_playback_channel_desc">Kontrol layar kunci dan notifikasi untuk mode Dengar dan Ikuti Bacaan</string>
+    <string name="audio_notif_shadow_pause">Jeda untuk mengulang…</string>
+    <string name="audio_mgr_title">Audio &amp; Penyimpanan Offline</string>
+    <string name="audio_mgr_total_storage">Audio offline tersimpan: %1$s</string>
+    <string name="audio_mgr_isolated_note">Setiap qari memiliki folder terpisah — mengganti qari tidak akan menghapus file yang sudah diunduh.</string>
+    <string name="audio_mgr_wifi_only">Unduh hanya lewat Wi-Fi</string>
+    <string name="audio_mgr_wifi_only_desc">Jeda otomatis unduhan audio massal saat menggunakan data seluler</string>
+    <string name="audio_mgr_waiting_wifi">Menunggu koneksi Wi-Fi…</string>
+    <string name="audio_mgr_paused_progress">Dijeda · %1$d/%2$d ayat</string>
+    <string name="audio_mgr_downloading_progress">Mengunduh · %1$d/%2$d ayat</string>
+    <string name="audio_mgr_pause">Jeda</string>
+    <string name="audio_mgr_resume">Lanjutkan</string>
+    <string name="audio_mgr_cancel">Batal</string>
+    <string name="audio_mgr_download_for">Unduhan Offline · %1$s</string>
+    <string name="audio_mgr_download_whole_quran">Seluruh Al-Qur\'an (114 Surah)</string>
+    <string name="audio_mgr_download_by_juz">Unduh per Juz</string>
+    <string name="audio_mgr_manage_by_surah">Kelola per Surah</string>
+    <string name="audio_mgr_reciter_usage">Tersimpan: %1$s (%2$d ayat)</string>
+    <string name="audio_mgr_reciters_heading">Qari (%1$d Terverifikasi)</string>
+    <string name="audio_mgr_clear_cache_cd">Hapus cache offline untuk %1$s</string>
+    <string name="audio_mgr_clear_confirm_title">Hapus Cache Qari?</string>
+    <string name="audio_mgr_clear_confirm_body">Hapus audio offline tersimpan untuk %1$s (%2$s)? Unduhan qari lain tetap aman.</string>
+    <string name="audio_mgr_clear_action">Hapus Cache</string>
+    <string name="audio_mgr_pick_juz_title">Unduh Audio per Juz</string>
+    <string name="audio_mgr_surah_dialog_title">Audio Surah · %1$s</string>
+
+    <!-- Font Arab Offline & Kartu Pratinjau -->
+    <string name="setting_arabic_font_preview_hint">Bandingkan gaya huruf langsung pada ukuran pilihan Anda</string>
+    <string name="font_kfgqpc_hafs">KFGQPC Hafs</string>
+    <string name="font_kfgqpc_hafs_sub">Mushaf Madinah</string>
+    <string name="font_amiri_quran_sub">Naskh Klasik</string>
+    <string name="font_scheherazade">Scheherazade New</string>
+    <string name="font_scheherazade_sub">Lebar &amp; Tajam</string>
+    <string name="font_noto_naskh">Noto Naskh Arabic</string>
+    <string name="font_noto_naskh_sub">Modern Jelas</string>
+    <string name="font_indopak_nastaliq">Indo-Pak Nastaliq</string>
+    <string name="font_indopak_nastaliq_sub">Khat Subbenua</string>
+    <string name="font_amiri_classic_sub">Serif Editorial</string>
+
+    <!-- Gaya Rasm, Permukaan Baca & Mushaf 15 Baris -->
+    <string name="setting_script_style">Gaya Penulisan (Rasm)</string>
+    <string name="setting_script_style_desc">Mengubah tampilan khat sambil menjaga pengenalan suara 100% kompatibel</string>
+    <string name="script_style_uthmani">Utsmani (Madinah)</string>
+    <string name="script_style_indopak">Indo-Pak</string>
+    <string name="script_style_imlai">Imla\'i Sederhana</string>
+    <string name="setting_reading_surface">Permukaan Baca</string>
+    <string name="surface_app_theme">Tema Aplikasi</string>
+    <string name="surface_warm_ivory">Gading Mushaf Hangat</string>
+    <string name="surface_aged_parchment">Perkamen Klasik</string>
+    <string name="surface_true_black_oled">Hitam Pekat OLED</string>
+    <string name="setting_mushaf_15_line">Tata Letak Mushaf Madinah 15 Baris</string>
+    <string name="mushaf_sajdah_badge">Sajdah</string>
+    <string name="mushaf_style_15_line">Mushaf 15 Baris</string>
+    <string name="mushaf_style_flow">Tampilan Alir</string>
+    <string name="mushaf_swipe_hint">Geser kanan untuk halaman berikut · kiri untuk sebelumnya</string>
+
+    <!-- Sakelar Aturan Tajwid & Panduan -->
+    <string name="tajweed_tap_rule_hint">Atur setiap hukum tajwid atau ketuk ikon info untuk contoh</string>
+    <string name="tajweed_rule_info_cd">Detail hukum %1$s</string>
+    <string name="tajweed_madd_desc">Memanjangkan bacaan (2–6 harakat) pada tanda mad dan alif khanjariyah.</string>
+    <string name="tajweed_ghunnah_desc">Dengung hidung (2 harakat) pada huruf Nun (نّ) dan Mim (مّ) bertasydid.</string>
+    <string name="tajweed_qalqalah_desc">Pantulan ringan pada huruf ق ط ب ج د saat bersukun.</string>
+    <string name="tajweed_ikhfa_desc">Menyamarkan Nun Sukun atau Tanwin disertai dengung sebelum 15 huruf ikhfa.</string>
+    <string name="tajweed_idgham_desc">Meleburkan Nun Sukun atau Tanwin ke dalam huruf ي ر م ل و ن.</string>
+
+    <!-- Profil Belajar, Umpan Balik Kesalahan & Gulir Otomatis -->
+    <string name="setting_study_profiles">Profil Belajar 1-Ketuk</string>
+    <string name="setting_study_profiles_desc">Terapkan kombinasi qari, font, mode sembunyi, ketelitian, dan tema sekaligus</string>
+    <string name="profile_commute_title">Mode Perjalanan</string>
+    <string name="profile_commute_desc">Husary Muallim · Bisikan Bebas-Genggam · Longgar · Nada Lembut</string>
+    <string name="profile_deep_hifz_title">Tahfizh Mendalam</string>
+    <string name="profile_deep_hifz_desc">KFGQPC Hafs · Mushaf 15 Baris · Smart Fade · Ketat · Gading</string>
+    <string name="profile_night_read_title">Baca Malam</string>
+    <string name="profile_night_read_desc">Alafasy · Scheherazade New · Hitam OLED · Sorotan Senyap</string>
+    <string name="setting_mistake_feedback">Gaya Umpan Balik Kesalahan</string>
+    <string name="setting_mistake_feedback_desc">Pilih cara Ikhfa memberi tanda saat kata keliru atau terlewat</string>
+    <string name="feedback_vibration_only">Getar saja</string>
+    <string name="feedback_soft_tone">Nada lembut</string>
+    <string name="feedback_silent_highlight">Sorotan senyap</string>
+    <string name="setting_recite_auto_scroll">Gulir otomatis ke kata aktif</string>
+    <string name="setting_recite_auto_scroll_desc">Ikuti bacaan Anda secara mulus pada ayat-ayat panjang</string>
+
+    <!-- Target Harian & Perisai Streak 1 Hari -->
+    <string name="daily_goal_title">Target Belajar Harian</string>
+    <string name="daily_goal_progress_label">%1$d / %2$d %3$s hari ini</string>
+    <string name="daily_goal_edit_btn">Ubah Target</string>
+    <string name="daily_goal_dialog_title">Sesuaikan Target Harian</string>
+    <string name="daily_goal_choose_unit">Ukur target harian berdasarkan</string>
+    <string name="daily_goal_target_label">Target harian</string>
+    <string name="goal_unit_ayat">ayat</string>
+    <string name="goal_unit_pages">halaman</string>
+    <string name="goal_unit_minutes">menit</string>
+    <string name="streak_shield_title">Perisai Streak 1 Hari</string>
+    <string name="streak_shield_ready_desc">Bekukan streak untuk 1 hari istirahat tanpa kehilangan progres (terisi ulang tiap 7 hari)</string>
+    <string name="streak_shield_active_desc">Streak Anda aman terbekukan untuk hari ini. Selamat beristirahat!</string>
+    <string name="streak_shield_cooldown_desc">Perisai terisi ulang dalam %1$d hari</string>
+    <string name="streak_shield_use_btn">Gunakan Perisai</string>
+    <string name="streak_shield_active_btn">Aktif</string>
 </resources>

@@ -58,7 +58,11 @@ data class MemorizationUiState(
         activeDaysCount = 0,
         totalSessionsInWindow = 0,
         totalMinutesInWindow = 0
-    )
+    ),
+    val todayEpochDay: Long = 0L,
+    val todayAyatCount: Int = 0,
+    val todayDurationSeconds: Long = 0L,
+    val activeSessionDays: Set<Long> = emptySet()
 )
 
 class MemorizationViewModel(
@@ -159,6 +163,10 @@ class MemorizationViewModel(
             todayEpochDay = today,
             weeks = 16
         )
+        val todaySessions = extras.allSessions.filter { it.epochDay == today }
+        val todayAyatCount = todaySessions.sumOf { (it.endAyah - it.startAyah + 1).coerceAtLeast(0) }
+        val todayDurationSeconds = todaySessions.sumOf { it.durationSeconds.coerceAtLeast(0L) }
+        val activeSessionDays = extras.allSessions.mapTo(HashSet()) { it.epochDay }
 
         MemorizationUiState(
             streakDays = streak,
@@ -174,7 +182,11 @@ class MemorizationViewModel(
             surahMap = surahs,
             sabaqSabqiManzil = sabaqPlan,
             pageMasteryTiles = pageTiles,
-            activityHeatmap = heatmap
+            activityHeatmap = heatmap,
+            todayEpochDay = today,
+            todayAyatCount = todayAyatCount,
+            todayDurationSeconds = todayDurationSeconds,
+            activeSessionDays = activeSessionDays
         )
     }.stateIn(
         scope = viewModelScope,

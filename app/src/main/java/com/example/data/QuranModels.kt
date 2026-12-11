@@ -122,11 +122,81 @@ enum class AppColorPalette(
 
 enum class ArabicFontOption(val key: String) {
     AMIRI_QURAN("amiri_quran"),
-    AMIRI_CLASSIC("amiri_classic");
+    AMIRI_CLASSIC("amiri_classic"),
+    KFGQPC_HAFS("kfgqpc_hafs"),
+    SCHEHERAZADE_NEW("scheherazade_new"),
+    NOTO_NASKH_ARABIC("noto_naskh_arabic"),
+    INDOPAK_NASTALIQ("indopak_nastaliq");
 
     companion object {
         fun fromKey(key: String?): ArabicFontOption =
             entries.firstOrNull { it.key == key } ?: AMIRI_QURAN
+    }
+}
+
+enum class ScriptStyle(val key: String) {
+    UTHMANI("uthmani"),
+    INDO_PAK("indo_pak"),
+    SIMPLE_IMLAI("simple_imlai");
+
+    companion object {
+        fun fromKey(key: String?): ScriptStyle =
+            entries.firstOrNull { it.key == key } ?: UTHMANI
+    }
+}
+
+enum class ReadingSurfacePreset(val key: String) {
+    APP_THEME("app_theme"),
+    WARM_MUSHAF_IVORY("warm_mushaf_ivory"),
+    AGED_PARCHMENT("aged_parchment"),
+    TRUE_BLACK_OLED("true_black_oled");
+
+    companion object {
+        fun fromKey(key: String?): ReadingSurfacePreset =
+            entries.firstOrNull { it.key == key } ?: APP_THEME
+    }
+}
+
+enum class MushafDisplayStyle(val key: String) {
+    FLOW("flow"),
+    FIXED_15_LINE("fixed_15_line");
+
+    companion object {
+        fun fromKey(key: String?): MushafDisplayStyle =
+            entries.firstOrNull { it.key == key } ?: FIXED_15_LINE
+    }
+}
+
+enum class StudyProfile(val key: String) {
+    COMMUTE_MODE("commute_mode"),
+    DEEP_HIFZ("deep_hifz"),
+    NIGHT_READ("night_read");
+
+    companion object {
+        fun fromKey(key: String?): StudyProfile? =
+            entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class MistakeFeedbackStyle(val key: String) {
+    VIBRATION_ONLY("vibration_only"),
+    SOFT_TONE("soft_tone"),
+    SILENT_HIGHLIGHT("silent_highlight");
+
+    companion object {
+        fun fromKey(key: String?): MistakeFeedbackStyle =
+            entries.firstOrNull { it.key == key } ?: VIBRATION_ONLY
+    }
+}
+
+enum class DailyGoalType(val key: String) {
+    AYAT("ayat"),
+    PAGES("pages"),
+    MINUTES("minutes");
+
+    companion object {
+        fun fromKey(key: String?): DailyGoalType =
+            entries.firstOrNull { it.key == key } ?: AYAT
     }
 }
 
@@ -231,11 +301,47 @@ enum class ReciterOption(
         styleLabel = "Murattal · 128 kbps",
         everyAyahFolder = "Husary_128kbps"
     ),
+    HUSARY_MUALLIM(
+        id = "husary_muallim",
+        displayName = "Mahmoud Khalil Al-Husary (Muallim)",
+        styleLabel = "Muallim Teaching · 128 kbps",
+        everyAyahFolder = "Husary_Muallim_128kbps"
+    ),
     MINSHAWI(
         id = "minshawi",
         displayName = "Mohamed Siddiq Al-Minshawi",
         styleLabel = "Murattal · 128 kbps",
         everyAyahFolder = "Minshawy_Murattal_128kbps"
+    ),
+    MAHER_AL_MUAIQLY(
+        id = "maher_al_muaiqly",
+        displayName = "Maher Al-Muaiqly",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "MaherAlMuaiqly128kbps"
+    ),
+    YASSER_AL_DOSARI(
+        id = "yasser_al_dosari",
+        displayName = "Yasser Al-Dosari",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Yasser_Ad-Dussary_128kbps"
+    ),
+    SAAD_AL_GHAMDI(
+        id = "saad_al_ghamdi",
+        displayName = "Saad Al-Ghamdi",
+        styleLabel = "Murattal · 40 kbps",
+        everyAyahFolder = "Ghamadi_40kbps"
+    ),
+    SAUD_AL_SHURAIM(
+        id = "saud_al_shuraim",
+        displayName = "Saud Al-Shuraim",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Saood_ash-Shuraym_128kbps"
+    ),
+    KHALIFA_AL_TUNAIJI(
+        id = "khalifa_al_tunaiji",
+        displayName = "Khalifa Al-Tunaiji",
+        styleLabel = "Murattal · 64 kbps",
+        everyAyahFolder = "khalefa_al_tunaiji_64kbps"
     ),
     SUDAIS(
         id = "sudais",
@@ -274,22 +380,37 @@ data class ReaderPreferences(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val colorPalette: AppColorPalette = AppColorPalette.CEDAR_FOREST,
     val arabicFontOption: ArabicFontOption = ArabicFontOption.AMIRI_QURAN,
+    val scriptStyle: ScriptStyle = ScriptStyle.UTHMANI,
+    val readingSurface: ReadingSurfacePreset = ReadingSurfacePreset.APP_THEME,
+    val mushafDisplayStyle: MushafDisplayStyle = MushafDisplayStyle.FIXED_15_LINE,
     val arabicLineHeightMultiplier: Float = DEFAULT_LINE_HEIGHT,
     val translationFontSizeSp: Float = DEFAULT_TRANSLATION_FONT_SP,
     val wordSpacingDp: Float = DEFAULT_WORD_SPACING_DP,
     val readerLayoutMode: ReaderLayoutMode = ReaderLayoutMode.AYAH_BY_AYAH,
     val ayahNumberStyle: AyahNumberStyle = AyahNumberStyle.ARABIC_INDIC,
     val tajweedColorsEnabled: Boolean = false,
+    val tajweedMaddEnabled: Boolean = true,
+    val tajweedGhunnahEnabled: Boolean = true,
+    val tajweedQalqalahEnabled: Boolean = true,
+    val tajweedIkhfaEnabled: Boolean = true,
+    val tajweedIdghamEnabled: Boolean = true,
     val mutashabihatAlertsEnabled: Boolean = true,
     val keepScreenOn: Boolean = true,
     val concealmentStyle: ConcealmentStyle = ConcealmentStyle.PILL,
     val alignerStrictness: AlignerStrictness = AlignerStrictness.BALANCED,
     val hesitationThresholdSeconds: Int = DEFAULT_HESITATION_SEC,
     val hapticFeedbackEnabled: Boolean = true,
+    val mistakeFeedbackStyle: MistakeFeedbackStyle = MistakeFeedbackStyle.VIBRATION_ONLY,
+    val reciteAutoScrollEnabled: Boolean = true,
     val handsFreeWhisperEnabled: Boolean = false,
     val recognitionEngineMode: RecognitionEngineMode = RecognitionEngineMode.GEMINI_CLOUD,
     val playbackSpeed: Float = 1.0f,
     val pauseToRepeatFactor: Float = 0f,
+    val audioDownloadWifiOnly: Boolean = true,
+    val activeStudyProfile: StudyProfile? = null,
+    val dailyGoalType: DailyGoalType = DailyGoalType.AYAT,
+    val dailyGoalTarget: Int = DEFAULT_DAILY_GOAL_AYAT,
+    val streakShieldUsedEpochDay: Long = 0L,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val bookmark: ReadingBookmark? = null,
     val selectedTranslationKey: String = TranslationKeys.ENGLISH_ROWWAD,
@@ -325,5 +446,6 @@ data class ReaderPreferences(
         const val DEFAULT_WORD_SPACING_DP = 8f
 
         const val DEFAULT_HESITATION_SEC = 3
+        const val DEFAULT_DAILY_GOAL_AYAT = 10
     }
 }

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,12 +21,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -37,13 +41,17 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
@@ -52,11 +60,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.align.TajweedRule
 import com.example.data.ArabicFontOption
 import com.example.data.AyahNumberStyle
+import com.example.data.MushafDisplayStyle
+import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
+import com.example.data.ReadingSurfacePreset
+import com.example.data.ScriptStyle
 import com.example.ui.localization.lString
 import com.example.ui.theme.LocalTajweedColors
+import com.example.ui.theme.resolveReadingSurfaceColors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -65,11 +79,15 @@ fun DisplaySettingsSheet(
     preferences: ReaderPreferences,
     onFontSizeChange: (Float) -> Unit,
     onArabicFontOptionChange: (ArabicFontOption) -> Unit,
+    onScriptStyleChange: (ScriptStyle) -> Unit,
+    onReadingSurfaceChange: (ReadingSurfacePreset) -> Unit,
+    onMushafDisplayStyleChange: (MushafDisplayStyle) -> Unit,
     onLineHeightChange: (Float) -> Unit,
     onTranslationFontSizeChange: (Float) -> Unit,
     onWordSpacingChange: (Float) -> Unit,
     onAyahNumberStyleChange: (AyahNumberStyle) -> Unit,
     onTajweedColorsChange: (Boolean) -> Unit,
+    onTajweedRuleToggle: (TajweedRule, Boolean) -> Unit,
     onMutashabihatAlertsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -77,6 +95,16 @@ fun DisplaySettingsSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tajweedColors = LocalTajweedColors.current
     val arabicFontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
+    val surfaceColors = resolveReadingSurfaceColors(preferences.readingSurface)
+    val enabledRules = remember(
+        preferences.tajweedMaddEnabled,
+        preferences.tajweedGhunnahEnabled,
+        preferences.tajweedQalqalahEnabled,
+        preferences.tajweedIkhfaEnabled,
+        preferences.tajweedIdghamEnabled
+    ) {
+        enabledTajweedRules(preferences)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -114,22 +142,33 @@ fun DisplaySettingsSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Live Uthmani Arabic preview with Tajweed & typography
-            val sampleText = lString(R.string.setting_font_sample)
-            val previewAnnotated = remember(sampleText, preferences.tajweedColorsEnabled, tajweedColors) {
+            // Live Quran Preview honoring chosen Reading Surface, Script Style, Font, Size & Tajweed rules
+            val rawSample = lString(R.string.setting_font_sample)
+            val formattedSample = remember(rawSample, preferences.scriptStyle) {
+                rawSample.split(" ").joinToString(" ") { w ->
+                    QuranScriptFormatter.formatWord(w, preferences.scriptStyle)
+                }
+            }
+            val previewAnnotated = remember(
+                formattedSample,
+                preferences.tajweedColorsEnabled,
+                enabledRules,
+                tajweedColors
+            ) {
                 buildTajweedAnnotatedString(
-                    text = sampleText,
+                    text = formattedSample,
                     enabled = preferences.tajweedColorsEnabled,
-                    colors = tajweedColors
+                    colors = tajweedColors,
+                    enabledRules = enabledRules
                 )
             }
 
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = surfaceColors.pageBackground,
+                border = BorderStroke(1.dp, surfaceColors.hairlineBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -143,7 +182,7 @@ fun DisplaySettingsSheet(
                             letterSpacing = 0.sp,
                             localeList = LocaleList("ar")
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = surfaceColors.primaryInk,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -220,33 +259,262 @@ fun DisplaySettingsSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // 4. Arabic Font Family & Layout & Ayah Number Style
+            // 2. Visual Font Preview Cards (all 6 offline Quran/Arabic fonts side-by-side at user's chosen size)
             Text(
                 text = lString(R.string.setting_arabic_font_family),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            val chipColors = ikhfaFilterChipColors()
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = preferences.arabicFontOption == ArabicFontOption.AMIRI_QURAN,
-                    onClick = { onArabicFontOptionChange(ArabicFontOption.AMIRI_QURAN) },
-                    label = { Text(lString(R.string.font_amiri_quran)) },
-                    colors = chipColors,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                )
-                FilterChip(
-                    selected = preferences.arabicFontOption == ArabicFontOption.AMIRI_CLASSIC,
-                    onClick = { onArabicFontOptionChange(ArabicFontOption.AMIRI_CLASSIC) },
-                    label = { Text(lString(R.string.font_amiri_classic)) },
-                    colors = chipColors,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                )
+            Text(
+                text = lString(R.string.setting_arabic_font_preview_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val fontEntries = listOf(
+                Triple(ArabicFontOption.KFGQPC_HAFS, R.string.font_kfgqpc_hafs, R.string.font_kfgqpc_hafs_sub),
+                Triple(ArabicFontOption.AMIRI_QURAN, R.string.font_amiri_quran, R.string.font_amiri_quran_sub),
+                Triple(ArabicFontOption.SCHEHERAZADE_NEW, R.string.font_scheherazade, R.string.font_scheherazade_sub),
+                Triple(ArabicFontOption.NOTO_NASKH_ARABIC, R.string.font_noto_naskh, R.string.font_noto_naskh_sub),
+                Triple(ArabicFontOption.INDOPAK_NASTALIQ, R.string.font_indopak_nastaliq, R.string.font_indopak_nastaliq_sub),
+                Triple(ArabicFontOption.AMIRI_CLASSIC, R.string.font_amiri_classic, R.string.font_amiri_classic_sub)
+            )
+            val cardSample = remember(preferences.scriptStyle) {
+                "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ"
+                    .split(" ")
+                    .joinToString(" ") { QuranScriptFormatter.formatWord(it, preferences.scriptStyle) }
+            }
+            val previewFontSize = preferences.arabicFontSizeSp.coerceIn(22f, 34f)
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                fontEntries.chunked(2).forEach { rowPair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowPair.forEach { (option, titleRes, subRes) ->
+                            val selected = preferences.arabicFontOption == option
+                            Surface(
+                                onClick = { onArabicFontOptionChange(option) },
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("font_card_${option.key}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = lString(titleRes),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = lString(subRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                        Text(
+                                            text = cardSample,
+                                            fontFamily = resolveArabicFontFamily(option),
+                                            fontSize = previewFontSize.sp,
+                                            lineHeight = (previewFontSize * 1.75f).sp,
+                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                fontWeight = FontWeight.Normal,
+                                                letterSpacing = 0.sp,
+                                                localeList = LocaleList("ar")
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
+            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 3. Script Style (Uthmani, Indo-Pak, Simple Imla'i)
+            val chipColors = ikhfaFilterChipColors()
+            Text(
+                text = lString(R.string.setting_script_style),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = lString(R.string.setting_script_style_desc),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(
+                    ScriptStyle.UTHMANI to R.string.script_style_uthmani,
+                    ScriptStyle.INDO_PAK to R.string.script_style_indopak,
+                    ScriptStyle.SIMPLE_IMLAI to R.string.script_style_imlai
+                ).forEach { (style, res) ->
+                    val sel = preferences.scriptStyle == style
+                    FilterChip(
+                        selected = sel,
+                        onClick = { onScriptStyleChange(style) },
+                        label = { Text(lString(res)) },
+                        leadingIcon = if (sel) {
+                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null,
+                        colors = chipColors,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("script_style_${style.key}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 4. Reading Surface Presets (App Theme, Warm Mushaf Ivory, Aged Parchment, True Black OLED)
+            Text(
+                text = lString(R.string.setting_reading_surface),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            val surfacePresets = listOf(
+                Triple(ReadingSurfacePreset.APP_THEME, R.string.surface_app_theme, MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground),
+                Triple(ReadingSurfacePreset.WARM_MUSHAF_IVORY, R.string.surface_warm_ivory, Color(0xFFFAF5E8) to Color(0xFF1E1A13)),
+                Triple(ReadingSurfacePreset.AGED_PARCHMENT, R.string.surface_aged_parchment, Color(0xFFF0E3C6) to Color(0xFF2B1F12)),
+                Triple(ReadingSurfacePreset.TRUE_BLACK_OLED, R.string.surface_true_black_oled, Color(0xFF000000) to Color(0xFFF3EFE8))
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                surfacePresets.chunked(2).forEach { rowPair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowPair.forEach { (preset, labelRes, swatchPair) ->
+                            val selected = preferences.readingSurface == preset
+                            Surface(
+                                onClick = { onReadingSurfaceChange(preset) },
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("surface_preset_${preset.key}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(swatchPair.first)
+                                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                    ) {
+                                        Text(
+                                            text = "أ",
+                                            color = swatchPair.second,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            letterSpacing = 0.sp
+                                        )
+                                    }
+                                    Text(
+                                        text = lString(labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // True 15-Line Madinah Mushaf layout toggle
+            SheetToggleRow(
+                label = lString(R.string.setting_mushaf_15_line),
+                checked = preferences.mushafDisplayStyle == MushafDisplayStyle.FIXED_15_LINE,
+                onCheckedChange = { fixed ->
+                    onMushafDisplayStyleChange(
+                        if (fixed) MushafDisplayStyle.FIXED_15_LINE else MushafDisplayStyle.FLOW
+                    )
+                },
+                testTag = "sheet_mushaf_15line_switch"
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(10.dp))
 
             // Line Height slider
@@ -300,7 +568,7 @@ fun DisplaySettingsSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Toggles: Tajweed, Mutashabihat, Keep Screen On
+            // Toggles: Tajweed (with individual rule toggles + tap-for-rule legend), Mutashabihat, Keep Screen On
             SheetToggleRow(
                 label = lString(R.string.setting_tajweed_colors),
                 checked = preferences.tajweedColorsEnabled,
@@ -308,7 +576,11 @@ fun DisplaySettingsSheet(
                 testTag = "sheet_tajweed_switch"
             )
             if (preferences.tajweedColorsEnabled) {
-                TajweedLegendRow(modifier = Modifier.padding(bottom = 8.dp))
+                TajweedRuleSelectorAndLegend(
+                    preferences = preferences,
+                    onRuleToggle = onTajweedRuleToggle,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
             }
             SheetToggleRow(
                 label = lString(R.string.setting_mutashabihat_alerts),
@@ -322,6 +594,158 @@ fun DisplaySettingsSheet(
                 onCheckedChange = onKeepScreenOnChange,
                 testTag = "sheet_keep_screen_switch"
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TajweedRuleSelectorAndLegend(
+    preferences: ReaderPreferences,
+    onRuleToggle: (TajweedRule, Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalTajweedColors.current
+    var inspectedRule by remember { mutableStateOf<TajweedRule?>(null) }
+
+    val rules = listOf(
+        Triple(TajweedRule.MADD, preferences.tajweedMaddEnabled, R.string.tajweed_madd),
+        Triple(TajweedRule.GHUNNAH, preferences.tajweedGhunnahEnabled, R.string.tajweed_ghunnah),
+        Triple(TajweedRule.QALQALAH, preferences.tajweedQalqalahEnabled, R.string.tajweed_qalqalah),
+        Triple(TajweedRule.IKHFA, preferences.tajweedIkhfaEnabled, R.string.tajweed_ikhfa),
+        Triple(TajweedRule.IDGHAM, preferences.tajweedIdghamEnabled, R.string.tajweed_idgham)
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = lString(R.string.tajweed_tap_rule_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            rules.forEach { (rule, isEnabled, labelRes) ->
+                val ruleColor = tajweedColorFor(rule, colors)
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (isEnabled) {
+                        ruleColor.copy(alpha = 0.14f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    border = BorderStroke(
+                        width = if (inspectedRule == rule) 1.5.dp else 1.dp,
+                        color = if (isEnabled) ruleColor else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .testTag("tajweed_rule_chip_${rule.name.lowercase()}")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .clickable(role = Role.Checkbox) {
+                                    onRuleToggle(rule, !isEnabled)
+                                }
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isEnabled) ruleColor else MaterialTheme.colorScheme.outline)
+                            )
+                            Text(
+                                text = lString(labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isEnabled) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                inspectedRule = if (inspectedRule == rule) null else rule
+                            },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .testTag("tajweed_rule_info_${rule.name.lowercase()}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = lString(R.string.tajweed_rule_info_cd, lString(labelRes)),
+                                tint = ruleColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tap-for-rule explanation & Quranic example card
+        inspectedRule?.let { rule ->
+            val ruleColor = tajweedColorFor(rule, colors)
+            val (titleRes, descRes, exampleArabic) = when (rule) {
+                TajweedRule.MADD -> Triple(R.string.tajweed_madd, R.string.tajweed_madd_desc, "وَلَا ٱلضَّآلِّينَ")
+                TajweedRule.GHUNNAH -> Triple(R.string.tajweed_ghunnah, R.string.tajweed_ghunnah_desc, "إِنَّ ٱللَّهَ")
+                TajweedRule.QALQALAH -> Triple(R.string.tajweed_qalqalah, R.string.tajweed_qalqalah_desc, "قُلْ هُوَ ٱللَّهُ أَحَدٌ")
+                TajweedRule.IKHFA -> Triple(R.string.tajweed_ikhfa, R.string.tajweed_ikhfa_desc, "مِن قَبْلُ")
+                TajweedRule.IDGHAM -> Triple(R.string.tajweed_idgham, R.string.tajweed_idgham_desc, "مَن يَعْمَلْ")
+            }
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = ruleColor.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, ruleColor.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("tajweed_rule_legend_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = lString(titleRes),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ruleColor
+                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Text(
+                                text = exampleArabic,
+                                fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Normal,
+                                letterSpacing = 0.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    Text(
+                        text = lString(descRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
         }
     }
 }

@@ -1,9 +1,12 @@
 package com.example.data
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -72,6 +75,10 @@ class EveryAyahAudioPlayer(
     private var shadowPauseJob: Job? = null
     private var downloadJob: Job? = null
     private var lastAyahDurationMs: Long = 3_500L
+
+    init {
+        AudioServiceBridge.audioPlayer = this
+    }
 
     fun setReciter(reciter: ReciterOption) {
         if (_state.value.reciter == reciter) return
@@ -229,6 +236,7 @@ class EveryAyahAudioPlayer(
             )
         }
         startAyahPlayback(surah, safeCurrent)
+        startMediaService()
     }
 
     fun togglePlayPause() {
@@ -306,6 +314,7 @@ class EveryAyahAudioPlayer(
                 errorMessage = null
             )
         }
+        stopMediaService()
     }
 
     fun downloadSurahForOffline(surah: Int, ayahCount: Int, reciter: ReciterOption = _state.value.reciter) {
@@ -640,9 +649,28 @@ class EveryAyahAudioPlayer(
         target
     }
 
-    private fun cacheFileFor(reciter: ReciterOption, surah: Int, ayah: Int): File {
-        val fileName = String.format(Locale.US, "%03d%03d.mp3", surah, ayah)
-        return File(File(context.filesDir, "audio/${reciter.everyAyahFolder}"), fileName)
+    private fun cacheFileFor(reciter: ReciterOption, surah: Int, ayah: Int): File =
+        Companion.cacheFileFor(context, reciter, surah, ayah)
+
+    private fun startMediaService() {
+        runCatching {
+            val intent = Intent(context, AudioPlaybackService::class.java).apply {
+                action = AudioPlaybackService.ACTION_START
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ContextCompat.startForegroundService(context, intent)
+            } else {
+                context.startService(intent)
+            }
+        }.onFailure { e ->
+            Log.w(TAG, "Unable to start AudioPlaybackService: ${e.message}")
+        }
+    }
+
+    private fun stopMediaService() {
+        runCatching {
+            context.stopService(Intent(context, AudioPlaybackService::class.java))
+        }
     }
 
     private fun releasePlayer() {
@@ -665,6 +693,14 @@ class EveryAyahAudioPlayer(
     }
 
     companion object {
+        fun reciterCacheDir(context: Context, reciter: ReciterOption): File =
+            File(context.filesDir, "audio/${reciter.everyAyahFolder}")
+
+        fun cacheFileFor(context: Context, reciter: ReciterOption, surah: Int, ayah: Int): File {
+            val fileName = String.format(Locale.US, "%03d%03d.mp3", surah, ayah)
+            return File(reciterCacheDir(context, reciter), fileName)
+        }
+
         fun buildEveryAyahUrl(reciter: ReciterOption, surah: Int, ayah: Int): String {
             val fileName = String.format(Locale.US, "%03d%03d.mp3", surah, ayah)
             return "https://everyayah.com/data/${reciter.everyAyahFolder}/$fileName"

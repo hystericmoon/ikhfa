@@ -3,6 +3,8 @@ package com.example.ui.recite
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -104,7 +107,10 @@ import com.example.align.WordVisibilityState
 import com.example.data.ConcealmentStyle
 import com.example.data.FootnoteEntry
 import com.example.data.HideMode
+import com.example.data.MistakeFeedbackStyle
+import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
+import com.example.data.ScriptStyle
 import com.example.data.TranslationMeta
 import com.example.recognition.RecognitionErrorType
 import com.example.recognition.RecognitionStatus
@@ -144,10 +150,29 @@ fun ReciteScreen(
         }
     }
 
-    // Gentle haptic cue when a mistake occurs (if user enabled haptics)
-    LaunchedEffect(uiState.lastMistakeEventTick) {
-        if (uiState.lastMistakeEventTick > 0 && preferences.hapticFeedbackEnabled) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    val toneGenerator = remember {
+        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
+    }
+    DisposableEffect(toneGenerator) {
+        onDispose {
+            runCatching { toneGenerator?.release() }
+        }
+    }
+
+    // Customizable mistake feedback cue: vibration only, soft tone, or silent visual highlight
+    LaunchedEffect(uiState.lastMistakeEventTick, preferences.mistakeFeedbackStyle) {
+        if (uiState.lastMistakeEventTick > 0) {
+            when (preferences.mistakeFeedbackStyle) {
+                MistakeFeedbackStyle.VIBRATION_ONLY -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+                MistakeFeedbackStyle.SOFT_TONE -> {
+                    runCatching {
+                        toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                    }
+                }
+                MistakeFeedbackStyle.SILENT_HIGHLIGHT -> Unit
+            }
         }
     }
 
@@ -331,9 +356,46 @@ fun ReciteScreen(
                     val wordsByAyah = remember(snapshot.words) {
                         snapshot.words.groupBy { it.expected.ayah }.toSortedMap()
                     }
+                    val ayahEntries = remember(wordsByAyah) { wordsByAyah.entries.toList() }
                     val arabicFontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
+                    val listState = rememberLazyListState()
+
+                    // Auto-scroll smoothly to keep the active recitation word in view during long passages
+                    LaunchedEffect(
+                        snapshot.cursor,
+                        preferences.reciteAutoScrollEnabled,
+                        ayahEntries.size,
+                        uiState.hideMode,
+                        uiState.handsFreeWhisperMode,
+                        micPermissionDenied,
+                        uiState.recognitionStatus is RecognitionStatus.Error
+                    ) {
+                        if (!preferences.reciteAutoScrollEnabled || ayahEntries.isEmpty()) return@LaunchedEffect
+                        val activeAyahIndex = ayahEntries.indexOfFirst { (_, words) ->
+                            words.any { it.expected.globalIndex == snapshot.cursor }
+                        }
+                        if (activeAyahIndex < 0) return@LaunchedEffect
+
+                        var headerOffset = 1 // hide_mode_picker
+                        if (uiState.hideMode == HideMode.SMART_FADE) headerOffset++
+                        if (uiState.handsFreeWhisperMode) headerOffset++
+                        if (uiState.hideMode != HideMode.SHOW_ALL) headerOffset++
+                        if (micPermissionDenied || uiState.recognitionStatus is RecognitionStatus.Error) headerOffset++
+
+                        val targetItemIndex = headerOffset + activeAyahIndex
+                        val layoutInfo = listState.layoutInfo
+                        val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetItemIndex }
+                        val viewportBottom = layoutInfo.viewportEndOffset
+                        val needsScroll = visibleItem == null ||
+                            visibleItem.offset < 0 ||
+                            (visibleItem.offset > 60 && visibleItem.offset + visibleItem.size > viewportBottom - 120)
+                        if (needsScroll) {
+                            listState.animateScrollToItem(index = targetItemIndex)
+                        }
+                    }
 
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
@@ -440,7 +502,7 @@ fun ReciteScreen(
 
                         // Ayah-by-ayah RTL interactive word grid (translations strictly OFF during recite/hide mode!)
                         items(
-                            items = wordsByAyah.entries.toList(),
+                            items = ayahEntries,
                             key = { it.key }
                         ) { (ayahNum, ayahWords) ->
                             Column(
@@ -478,6 +540,7 @@ fun ReciteScreen(
 
                                             ReciteWordToken(
                                                 word = word,
+                                                scriptStyle = preferences.scriptStyle,
                                                 arabicFontSizeSp = preferences.arabicFontSizeSp,
                                                 arabicFontFamily = arabicFontFamily,
                                                 concealmentStyle = preferences.concealmentStyle,
@@ -621,6 +684,7 @@ private fun SmartFadeLevelBar(
 @Composable
 private fun ReciteWordToken(
     word: AlignedWord,
+    scriptStyle: ScriptStyle,
     arabicFontSizeSp: Float,
     arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
     concealmentStyle: ConcealmentStyle,
@@ -631,13 +695,16 @@ private fun ReciteWordToken(
 ) {
     val statusColors = recitationStatusColors
     val hiddenCd = lString(R.string.recite_word_hidden_cd)
+    val formattedWord = remember(word.expected.displayWord, scriptStyle) {
+        QuranScriptFormatter.formatWord(word.expected.displayWord, scriptStyle)
+    }
 
     if (visibility != WordVisibilityState.VISIBLE) {
         val hintLabel = when {
             visibility == WordVisibilityState.FIRST_LETTER ->
                 "${ArabicNormalizer.firstBaseLetter(word.expected.displayWord)}…"
             concealmentStyle == ConcealmentStyle.UNDERLINE -> "____"
-            concealmentStyle == ConcealmentStyle.GHOST -> word.expected.displayWord
+            concealmentStyle == ConcealmentStyle.GHOST -> formattedWord
             else -> "━━"
         }
 
@@ -768,7 +835,7 @@ private fun ReciteWordToken(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = word.expected.displayWord,
+                text = formattedWord,
                 fontFamily = arabicFontFamily,
                 fontSize = arabicFontSizeSp.sp,
                 lineHeight = (arabicFontSizeSp * 1.9f).sp,

@@ -33,21 +33,27 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +65,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,11 +74,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.DailyGoalType
+import com.example.data.QuranScriptFormatter
+import com.example.data.ReaderPreferences
 import com.example.data.SurahInfo
 import com.example.memorization.AdaptivePlanProgress
 import com.example.memorization.JuzProgress
@@ -80,8 +92,10 @@ import com.example.memorization.RecitationSessionEntity
 import com.example.memorization.ReviewQueueItem
 import com.example.memorization.SabaqSabqiManzilPlan
 import com.example.memorization.SalahPresetEntity
+import com.example.memorization.SpacedRepetition
 import com.example.memorization.WeakSpotAyah
 import com.example.ui.components.ExpressiveWavyLinearProgress
+import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.localization.lString
 import com.example.ui.theme.AmiriQuranFontFamily
 import com.example.ui.theme.recitationStatusColors
@@ -94,6 +108,9 @@ import com.example.ui.theme.recitationStatusColors
 @Composable
 fun MemorizationScreen(
     viewModel: MemorizationViewModel,
+    preferences: ReaderPreferences,
+    onUpdateDailyGoal: (DailyGoalType, Int) -> Unit,
+    onActivateStreakShield: () -> Unit,
     onStartReviewRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenCommuteReview: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenImamTest: () -> Unit,
@@ -102,7 +119,25 @@ fun MemorizationScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showCreatePlanDialog by rememberSaveable { mutableStateOf(false) }
     var showCreateSalahDialog by rememberSaveable { mutableStateOf(false) }
+    var showEditGoalDialog by rememberSaveable { mutableStateOf(false) }
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
+
+    val effectiveStreakDays = remember(
+        state.activeSessionDays,
+        state.todayEpochDay,
+        state.streakDays,
+        preferences.streakShieldUsedEpochDay
+    ) {
+        if (state.todayEpochDay > 0L) {
+            SpacedRepetition.calculateStreakDaysWithShield(
+                activeEpochDays = state.activeSessionDays,
+                todayEpochDay = state.todayEpochDay,
+                shieldEpochDay = preferences.streakShieldUsedEpochDay
+            )
+        } else {
+            state.streakDays
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -153,7 +188,7 @@ fun MemorizationScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
-                            value = lString(R.string.streak_days_value, state.streakDays),
+                            value = lString(R.string.streak_days_value, effectiveStreakDays),
                             label = lString(R.string.streak_label),
                             modifier = Modifier
                                 .weight(1f)
@@ -190,6 +225,20 @@ fun MemorizationScreen(
                                 .fillMaxHeight()
                         )
                     }
+                }
+
+                // 1a. Customizable Daily Goal & 1-Day Streak Shield Card
+                item(key = "daily_goal_and_shield_card") {
+                    DailyGoalAndShieldCard(
+                        goalType = preferences.dailyGoalType,
+                        goalTarget = preferences.dailyGoalTarget,
+                        todayAyatCount = state.todayAyatCount,
+                        todayDurationSeconds = state.todayDurationSeconds,
+                        todayEpochDay = state.todayEpochDay,
+                        shieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
+                        onEditGoal = { showEditGoalDialog = true },
+                        onActivateShield = onActivateStreakShield
+                    )
                 }
 
                 // 1b. Sabaq / Sabqi / Manzil (Traditional 3-Tier Hifz Planner)
@@ -663,6 +712,277 @@ fun MemorizationScreen(
             onDismiss = { showCreateSalahDialog = false }
         )
     }
+
+    if (showEditGoalDialog) {
+        DailyGoalEditorDialog(
+            currentType = preferences.dailyGoalType,
+            currentTarget = preferences.dailyGoalTarget,
+            onSave = { newType, newTarget ->
+                showEditGoalDialog = false
+                onUpdateDailyGoal(newType, newTarget)
+            },
+            onDismiss = { showEditGoalDialog = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyGoalAndShieldCard(
+    goalType: DailyGoalType,
+    goalTarget: Int,
+    todayAyatCount: Int,
+    todayDurationSeconds: Long,
+    todayEpochDay: Long,
+    shieldUsedEpochDay: Long,
+    onEditGoal: () -> Unit,
+    onActivateShield: () -> Unit
+) {
+    val (achieved, progressFraction) = remember(goalType, goalTarget, todayAyatCount, todayDurationSeconds) {
+        QuranScriptFormatter.computeDailyGoalProgress(
+            goalType = goalType,
+            goalTarget = goalTarget,
+            todayAyatCount = todayAyatCount,
+            todayDurationSeconds = todayDurationSeconds
+        )
+    }
+    val unitLabel = when (goalType) {
+        DailyGoalType.AYAT -> lString(R.string.goal_unit_ayat)
+        DailyGoalType.PAGES -> lString(R.string.goal_unit_pages)
+        DailyGoalType.MINUTES -> lString(R.string.goal_unit_minutes)
+    }
+    val shieldActiveToday = todayEpochDay > 0L &&
+        SpacedRepetition.isStreakShieldActiveToday(
+            shieldUsedEpochDay = shieldUsedEpochDay,
+            todayEpochDay = todayEpochDay
+        )
+    val shieldReady = todayEpochDay > 0L &&
+        SpacedRepetition.isStreakShieldReady(
+            shieldUsedEpochDay = shieldUsedEpochDay,
+            todayEpochDay = todayEpochDay
+        )
+
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("daily_goal_shield_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = lString(R.string.daily_goal_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = lString(R.string.daily_goal_progress_label, achieved, goalTarget, unitLabel),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (progressFraction >= 1f) {
+                            recitationStatusColors.correctText
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+                TextButton(
+                    onClick = onEditGoal,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("edit_daily_goal_btn")
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(lString(R.string.daily_goal_edit_btn))
+                }
+            }
+
+            ExpressiveWavyLinearProgress(
+                progress = progressFraction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp),
+                color = if (progressFraction >= 1f) {
+                    recitationStatusColors.correctText
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Shield,
+                        contentDescription = null,
+                        tint = when {
+                            shieldActiveToday -> recitationStatusColors.correctText
+                            shieldReady -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column {
+                        Text(
+                            text = lString(R.string.streak_shield_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = when {
+                                shieldActiveToday -> lString(R.string.streak_shield_active_desc)
+                                shieldReady -> lString(R.string.streak_shield_ready_desc)
+                                else -> {
+                                    val daysLeft = (7L - (todayEpochDay - shieldUsedEpochDay)).coerceIn(1L, 7L).toInt()
+                                    lString(R.string.streak_shield_cooldown_desc, daysLeft)
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                FilledTonalButton(
+                    onClick = onActivateShield,
+                    enabled = shieldReady && !shieldActiveToday,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("activate_streak_shield_btn")
+                ) {
+                    Text(
+                        text = if (shieldActiveToday) {
+                            lString(R.string.streak_shield_active_btn)
+                        } else {
+                            lString(R.string.streak_shield_use_btn)
+                        },
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyGoalEditorDialog(
+    currentType: DailyGoalType,
+    currentTarget: Int,
+    onSave: (DailyGoalType, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedType by rememberSaveable { mutableStateOf(currentType) }
+    var targetText by rememberSaveable { mutableStateOf(currentTarget.toString()) }
+    val chipColors = ikhfaFilterChipColors()
+    val presets = when (selectedType) {
+        DailyGoalType.AYAT -> listOf(5, 10, 20, 40)
+        DailyGoalType.PAGES -> listOf(1, 2, 5, 10)
+        DailyGoalType.MINUTES -> listOf(10, 15, 20, 30)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(lString(R.string.daily_goal_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = lString(R.string.daily_goal_choose_unit),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        DailyGoalType.AYAT to R.string.goal_unit_ayat,
+                        DailyGoalType.PAGES to R.string.goal_unit_pages,
+                        DailyGoalType.MINUTES to R.string.goal_unit_minutes
+                    ).forEach { (type, labelRes) ->
+                        val selected = selectedType == type
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                selectedType = type
+                                targetText = when (type) {
+                                    DailyGoalType.AYAT -> "10"
+                                    DailyGoalType.PAGES -> "2"
+                                    DailyGoalType.MINUTES -> "15"
+                                }
+                            },
+                            label = { Text(lString(labelRes)) },
+                            colors = chipColors,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { preset ->
+                        val isPicked = targetText.toIntOrNull() == preset
+                        FilterChip(
+                            selected = isPicked,
+                            onClick = { targetText = preset.toString() },
+                            label = { Text(preset.toString()) },
+                            colors = chipColors,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = targetText,
+                    onValueChange = { targetText = it.filter(Char::isDigit).take(3) },
+                    label = { Text(lString(R.string.daily_goal_target_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val safeTarget = (targetText.toIntOrNull() ?: currentTarget).coerceIn(1, 500)
+                    onSave(selectedType, safeTarget)
+                },
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Text(lString(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.minimumInteractiveComponentSize()) {
+                Text(lString(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

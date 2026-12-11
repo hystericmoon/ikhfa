@@ -24,22 +24,32 @@ interface UserPreferencesRepository {
     suspend fun setThemeMode(mode: AppThemeMode)
     suspend fun setColorPalette(palette: AppColorPalette)
     suspend fun setArabicFontOption(option: ArabicFontOption)
+    suspend fun setScriptStyle(style: ScriptStyle)
+    suspend fun setReadingSurface(preset: ReadingSurfacePreset)
+    suspend fun setMushafDisplayStyle(style: MushafDisplayStyle)
     suspend fun setArabicLineHeightMultiplier(multiplier: Float)
     suspend fun setTranslationFontSize(sizeSp: Float)
     suspend fun setWordSpacingDp(spacingDp: Float)
     suspend fun setReaderLayoutMode(mode: ReaderLayoutMode)
     suspend fun setAyahNumberStyle(style: AyahNumberStyle)
     suspend fun setTajweedColorsEnabled(enabled: Boolean)
+    suspend fun setTajweedRuleEnabled(ruleKey: String, enabled: Boolean)
     suspend fun setMutashabihatAlertsEnabled(enabled: Boolean)
     suspend fun setKeepScreenOn(enabled: Boolean)
     suspend fun setConcealmentStyle(style: ConcealmentStyle)
     suspend fun setAlignerStrictness(strictness: AlignerStrictness)
     suspend fun setHesitationThresholdSeconds(seconds: Int)
     suspend fun setHapticFeedbackEnabled(enabled: Boolean)
+    suspend fun setMistakeFeedbackStyle(style: MistakeFeedbackStyle)
+    suspend fun setReciteAutoScrollEnabled(enabled: Boolean)
     suspend fun setHandsFreeWhisperEnabled(enabled: Boolean)
     suspend fun setRecognitionEngineMode(mode: RecognitionEngineMode)
     suspend fun setPlaybackSpeed(speed: Float)
     suspend fun setPauseToRepeatFactor(factor: Float)
+    suspend fun setAudioDownloadWifiOnly(wifiOnly: Boolean)
+    suspend fun applyStudyProfile(profile: StudyProfile)
+    suspend fun setDailyGoal(type: DailyGoalType, target: Int)
+    suspend fun setStreakShieldUsedEpochDay(epochDay: Long)
     suspend fun setLanguage(language: AppLanguage)
     suspend fun saveBookmark(surahNumber: Int, ayahNumber: Int)
     suspend fun clearBookmark()
@@ -87,11 +97,23 @@ class DataStoreUserPreferencesRepository(
                 language.defaultTranslationKey()
             }
 
+            val hapticEnabled = prefs[KEY_HAPTIC_FEEDBACK] ?: true
+            val feedbackStyle = prefs[KEY_MISTAKE_FEEDBACK_STYLE]?.let {
+                MistakeFeedbackStyle.fromKey(it)
+            } ?: if (hapticEnabled) {
+                MistakeFeedbackStyle.VIBRATION_ONLY
+            } else {
+                MistakeFeedbackStyle.SILENT_HIGHLIGHT
+            }
+
             ReaderPreferences(
                 arabicFontSizeSp = fontSize,
                 themeMode = theme,
                 colorPalette = AppColorPalette.fromKey(prefs[KEY_COLOR_PALETTE]),
                 arabicFontOption = ArabicFontOption.fromKey(prefs[KEY_ARABIC_FONT_OPTION]),
+                scriptStyle = ScriptStyle.fromKey(prefs[KEY_SCRIPT_STYLE]),
+                readingSurface = ReadingSurfacePreset.fromKey(prefs[KEY_READING_SURFACE]),
+                mushafDisplayStyle = MushafDisplayStyle.fromKey(prefs[KEY_MUSHAF_DISPLAY_STYLE]),
                 arabicLineHeightMultiplier = (prefs[KEY_LINE_HEIGHT] ?: ReaderPreferences.DEFAULT_LINE_HEIGHT)
                     .coerceIn(ReaderPreferences.MIN_LINE_HEIGHT, ReaderPreferences.MAX_LINE_HEIGHT),
                 translationFontSizeSp = (prefs[KEY_TRANSLATION_FONT_SP] ?: ReaderPreferences.DEFAULT_TRANSLATION_FONT_SP)
@@ -101,17 +123,30 @@ class DataStoreUserPreferencesRepository(
                 readerLayoutMode = ReaderLayoutMode.fromKey(prefs[KEY_READER_LAYOUT]),
                 ayahNumberStyle = AyahNumberStyle.fromKey(prefs[KEY_AYAH_NUMBER_STYLE]),
                 tajweedColorsEnabled = prefs[KEY_TAJWEED_COLORS] ?: false,
+                tajweedMaddEnabled = prefs[KEY_TAJWEED_MADD] ?: true,
+                tajweedGhunnahEnabled = prefs[KEY_TAJWEED_GHUNNAH] ?: true,
+                tajweedQalqalahEnabled = prefs[KEY_TAJWEED_QALQALAH] ?: true,
+                tajweedIkhfaEnabled = prefs[KEY_TAJWEED_IKHFA] ?: true,
+                tajweedIdghamEnabled = prefs[KEY_TAJWEED_IDGHAM] ?: true,
                 mutashabihatAlertsEnabled = prefs[KEY_MUTASHABIHAT_ALERTS] ?: true,
                 keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
                 concealmentStyle = ConcealmentStyle.fromKey(prefs[KEY_CONCEALMENT_STYLE]),
                 alignerStrictness = AlignerStrictness.fromKey(prefs[KEY_ALIGNER_STRICTNESS]),
                 hesitationThresholdSeconds = (prefs[KEY_HESITATION_SEC] ?: ReaderPreferences.DEFAULT_HESITATION_SEC)
                     .coerceIn(2, 6),
-                hapticFeedbackEnabled = prefs[KEY_HAPTIC_FEEDBACK] ?: true,
+                hapticFeedbackEnabled = hapticEnabled,
+                mistakeFeedbackStyle = feedbackStyle,
+                reciteAutoScrollEnabled = prefs[KEY_RECITE_AUTO_SCROLL] ?: true,
                 handsFreeWhisperEnabled = prefs[KEY_HANDS_FREE_WHISPER] ?: false,
                 recognitionEngineMode = RecognitionEngineMode.fromKey(prefs[KEY_RECOGNITION_ENGINE]),
                 playbackSpeed = (prefs[KEY_PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.75f, 1.5f),
                 pauseToRepeatFactor = (prefs[KEY_PAUSE_REPEAT_FACTOR] ?: 0f).coerceIn(0f, 1.5f),
+                audioDownloadWifiOnly = prefs[KEY_AUDIO_DOWNLOAD_WIFI_ONLY] ?: true,
+                activeStudyProfile = StudyProfile.fromKey(prefs[KEY_ACTIVE_STUDY_PROFILE]),
+                dailyGoalType = DailyGoalType.fromKey(prefs[KEY_DAILY_GOAL_TYPE]),
+                dailyGoalTarget = (prefs[KEY_DAILY_GOAL_TARGET] ?: ReaderPreferences.DEFAULT_DAILY_GOAL_AYAT)
+                    .coerceIn(1, 500),
+                streakShieldUsedEpochDay = prefs[KEY_STREAK_SHIELD_EPOCH_DAY] ?: 0L,
                 language = language,
                 bookmark = bookmark,
                 selectedTranslationKey = translationKey,
@@ -137,7 +172,10 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setThemeMode(mode: AppThemeMode) {
-        context.ikhfaDataStore.edit { it[KEY_THEME_MODE] = mode.key }
+        context.ikhfaDataStore.edit {
+            it[KEY_THEME_MODE] = mode.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setColorPalette(palette: AppColorPalette) {
@@ -145,7 +183,25 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setArabicFontOption(option: ArabicFontOption) {
-        context.ikhfaDataStore.edit { it[KEY_ARABIC_FONT_OPTION] = option.key }
+        context.ikhfaDataStore.edit {
+            it[KEY_ARABIC_FONT_OPTION] = option.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
+    }
+
+    override suspend fun setScriptStyle(style: ScriptStyle) {
+        context.ikhfaDataStore.edit { it[KEY_SCRIPT_STYLE] = style.key }
+    }
+
+    override suspend fun setReadingSurface(preset: ReadingSurfacePreset) {
+        context.ikhfaDataStore.edit {
+            it[KEY_READING_SURFACE] = preset.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
+    }
+
+    override suspend fun setMushafDisplayStyle(style: MushafDisplayStyle) {
+        context.ikhfaDataStore.edit { it[KEY_MUSHAF_DISPLAY_STYLE] = style.key }
     }
 
     override suspend fun setArabicLineHeightMultiplier(multiplier: Float) {
@@ -184,6 +240,18 @@ class DataStoreUserPreferencesRepository(
         context.ikhfaDataStore.edit { it[KEY_TAJWEED_COLORS] = enabled }
     }
 
+    override suspend fun setTajweedRuleEnabled(ruleKey: String, enabled: Boolean) {
+        val prefKey = when (ruleKey.uppercase()) {
+            "MADD" -> KEY_TAJWEED_MADD
+            "GHUNNAH" -> KEY_TAJWEED_GHUNNAH
+            "QALQALAH" -> KEY_TAJWEED_QALQALAH
+            "IKHFA" -> KEY_TAJWEED_IKHFA
+            "IDGHAM" -> KEY_TAJWEED_IDGHAM
+            else -> return
+        }
+        context.ikhfaDataStore.edit { it[prefKey] = enabled }
+    }
+
     override suspend fun setMutashabihatAlertsEnabled(enabled: Boolean) {
         context.ikhfaDataStore.edit { it[KEY_MUTASHABIHAT_ALERTS] = enabled }
     }
@@ -197,7 +265,10 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setAlignerStrictness(strictness: AlignerStrictness) {
-        context.ikhfaDataStore.edit { it[KEY_ALIGNER_STRICTNESS] = strictness.key }
+        context.ikhfaDataStore.edit {
+            it[KEY_ALIGNER_STRICTNESS] = strictness.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setHesitationThresholdSeconds(seconds: Int) {
@@ -205,7 +276,25 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
-        context.ikhfaDataStore.edit { it[KEY_HAPTIC_FEEDBACK] = enabled }
+        context.ikhfaDataStore.edit {
+            it[KEY_HAPTIC_FEEDBACK] = enabled
+            it[KEY_MISTAKE_FEEDBACK_STYLE] = if (enabled) {
+                MistakeFeedbackStyle.VIBRATION_ONLY.key
+            } else {
+                MistakeFeedbackStyle.SILENT_HIGHLIGHT.key
+            }
+        }
+    }
+
+    override suspend fun setMistakeFeedbackStyle(style: MistakeFeedbackStyle) {
+        context.ikhfaDataStore.edit {
+            it[KEY_MISTAKE_FEEDBACK_STYLE] = style.key
+            it[KEY_HAPTIC_FEEDBACK] = style == MistakeFeedbackStyle.VIBRATION_ONLY
+        }
+    }
+
+    override suspend fun setReciteAutoScrollEnabled(enabled: Boolean) {
+        context.ikhfaDataStore.edit { it[KEY_RECITE_AUTO_SCROLL] = enabled }
     }
 
     override suspend fun setHandsFreeWhisperEnabled(enabled: Boolean) {
@@ -222,6 +311,42 @@ class DataStoreUserPreferencesRepository(
 
     override suspend fun setPauseToRepeatFactor(factor: Float) {
         context.ikhfaDataStore.edit { it[KEY_PAUSE_REPEAT_FACTOR] = factor.coerceIn(0f, 1.5f) }
+    }
+
+    override suspend fun setAudioDownloadWifiOnly(wifiOnly: Boolean) {
+        context.ikhfaDataStore.edit { it[KEY_AUDIO_DOWNLOAD_WIFI_ONLY] = wifiOnly }
+    }
+
+    override suspend fun applyStudyProfile(profile: StudyProfile) {
+        val spec = QuranScriptFormatter.resolveStudyProfile(profile)
+        context.ikhfaDataStore.edit { prefs ->
+            prefs[KEY_ACTIVE_STUDY_PROFILE] = profile.key
+            prefs[KEY_SELECTED_RECITER] = spec.reciter.id
+            prefs[KEY_ARABIC_FONT_OPTION] = spec.fontOption.key
+            prefs[KEY_DEFAULT_HIDE_MODE] = spec.hideMode.key
+            prefs[KEY_ALIGNER_STRICTNESS] = spec.strictness.key
+            prefs[KEY_THEME_MODE] = spec.themeMode.key
+            prefs[KEY_READING_SURFACE] = spec.readingSurface.key
+            prefs[KEY_READER_LAYOUT] = spec.readerLayoutMode.key
+            prefs[KEY_MUSHAF_DISPLAY_STYLE] = spec.mushafDisplayStyle.key
+            prefs[KEY_TAJWEED_COLORS] = spec.tajweedColorsEnabled
+            prefs[KEY_HANDS_FREE_WHISPER] = spec.handsFreeWhisperEnabled
+            prefs[KEY_PAUSE_REPEAT_FACTOR] = spec.pauseToRepeatFactor
+            prefs[KEY_PLAYBACK_SPEED] = spec.playbackSpeed
+            prefs[KEY_MISTAKE_FEEDBACK_STYLE] = spec.mistakeFeedbackStyle.key
+            prefs[KEY_HAPTIC_FEEDBACK] = spec.mistakeFeedbackStyle == MistakeFeedbackStyle.VIBRATION_ONLY
+        }
+    }
+
+    override suspend fun setDailyGoal(type: DailyGoalType, target: Int) {
+        context.ikhfaDataStore.edit { prefs ->
+            prefs[KEY_DAILY_GOAL_TYPE] = type.key
+            prefs[KEY_DAILY_GOAL_TARGET] = target.coerceIn(1, 500)
+        }
+    }
+
+    override suspend fun setStreakShieldUsedEpochDay(epochDay: Long) {
+        context.ikhfaDataStore.edit { it[KEY_STREAK_SHIELD_EPOCH_DAY] = epochDay }
     }
 
     override suspend fun setLanguage(language: AppLanguage) {
@@ -258,11 +383,17 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setDefaultHideMode(mode: HideMode) {
-        context.ikhfaDataStore.edit { it[KEY_DEFAULT_HIDE_MODE] = mode.key }
+        context.ikhfaDataStore.edit {
+            it[KEY_DEFAULT_HIDE_MODE] = mode.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setSelectedReciter(reciter: ReciterOption) {
-        context.ikhfaDataStore.edit { it[KEY_SELECTED_RECITER] = reciter.id }
+        context.ikhfaDataStore.edit {
+            it[KEY_SELECTED_RECITER] = reciter.id
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {
@@ -298,22 +429,37 @@ class DataStoreUserPreferencesRepository(
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_COLOR_PALETTE = stringPreferencesKey("color_palette")
         val KEY_ARABIC_FONT_OPTION = stringPreferencesKey("arabic_font_option")
+        val KEY_SCRIPT_STYLE = stringPreferencesKey("script_style")
+        val KEY_READING_SURFACE = stringPreferencesKey("reading_surface")
+        val KEY_MUSHAF_DISPLAY_STYLE = stringPreferencesKey("mushaf_display_style")
         val KEY_LINE_HEIGHT = floatPreferencesKey("arabic_line_height")
         val KEY_TRANSLATION_FONT_SP = floatPreferencesKey("translation_font_sp")
         val KEY_WORD_SPACING_DP = floatPreferencesKey("word_spacing_dp")
         val KEY_READER_LAYOUT = stringPreferencesKey("reader_layout_mode")
         val KEY_AYAH_NUMBER_STYLE = stringPreferencesKey("ayah_number_style")
         val KEY_TAJWEED_COLORS = booleanPreferencesKey("tajweed_colors_enabled")
+        val KEY_TAJWEED_MADD = booleanPreferencesKey("tajweed_madd_enabled")
+        val KEY_TAJWEED_GHUNNAH = booleanPreferencesKey("tajweed_ghunnah_enabled")
+        val KEY_TAJWEED_QALQALAH = booleanPreferencesKey("tajweed_qalqalah_enabled")
+        val KEY_TAJWEED_IKHFA = booleanPreferencesKey("tajweed_ikhfa_enabled")
+        val KEY_TAJWEED_IDGHAM = booleanPreferencesKey("tajweed_idgham_enabled")
         val KEY_MUTASHABIHAT_ALERTS = booleanPreferencesKey("mutashabihat_alerts_enabled")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_CONCEALMENT_STYLE = stringPreferencesKey("concealment_style")
         val KEY_ALIGNER_STRICTNESS = stringPreferencesKey("aligner_strictness")
         val KEY_HESITATION_SEC = intPreferencesKey("hesitation_threshold_sec")
         val KEY_HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback_enabled")
+        val KEY_MISTAKE_FEEDBACK_STYLE = stringPreferencesKey("mistake_feedback_style")
+        val KEY_RECITE_AUTO_SCROLL = booleanPreferencesKey("recite_auto_scroll_enabled")
         val KEY_HANDS_FREE_WHISPER = booleanPreferencesKey("hands_free_whisper_enabled")
         val KEY_RECOGNITION_ENGINE = stringPreferencesKey("recognition_engine_mode")
         val KEY_PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
         val KEY_PAUSE_REPEAT_FACTOR = floatPreferencesKey("pause_to_repeat_factor")
+        val KEY_AUDIO_DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("audio_download_wifi_only")
+        val KEY_ACTIVE_STUDY_PROFILE = stringPreferencesKey("active_study_profile")
+        val KEY_DAILY_GOAL_TYPE = stringPreferencesKey("daily_goal_type")
+        val KEY_DAILY_GOAL_TARGET = intPreferencesKey("daily_goal_target")
+        val KEY_STREAK_SHIELD_EPOCH_DAY = longPreferencesKey("streak_shield_epoch_day")
         val KEY_LANGUAGE = stringPreferencesKey("app_language")
         val KEY_BOOKMARK_SURAH = intPreferencesKey("bookmark_surah")
         val KEY_BOOKMARK_AYAH = intPreferencesKey("bookmark_ayah")

@@ -111,6 +111,8 @@ import com.example.data.Ayah
 import com.example.data.AyahTranslation
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.FootnoteEntry
+import com.example.data.MushafDisplayStyle
+import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderLayoutMode
 import com.example.data.ReaderPreferences
 import com.example.data.RevelationType
@@ -132,13 +134,16 @@ import com.example.ui.components.VoiceCompareSheet
 import com.example.ui.components.WordInspectionRequest
 import com.example.ui.components.WordInspectorSheet
 import com.example.ui.components.buildTajweedAnnotatedString
+import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.LocalLocalizedResources
 import com.example.ui.localization.lString
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.ReadingSurfaceColors
 import com.example.ui.theme.recitationStatusColors
+import com.example.ui.theme.resolveReadingSurfaceColors
 import com.example.ui.theme.tajweedColors
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -156,6 +161,7 @@ fun ReaderScreen(
     tajweedCoachEngine: TajweedCoachEngine,
     preferences: ReaderPreferences,
     onToggleLayoutMode: (ReaderLayoutMode) -> Unit,
+    onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
     onPauseGapChange: (Float) -> Unit,
     onNavigateBack: () -> Unit,
@@ -250,15 +256,17 @@ fun ReaderScreen(
         derivedStateOf { isMushafMode || listState.firstVisibleItemIndex > 0 }
     }
 
+    val surfaceColors = resolveReadingSurfaceColors(preferences.readingSurface)
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = surfaceColors.canvasBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    containerColor = surfaceColors.canvasBackground,
+                    scrolledContainerColor = surfaceColors.chromeBackground
                 ),
                 navigationIcon = {
                     IconButton(
@@ -270,7 +278,7 @@ fun ReaderScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = lString(R.string.cd_back),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = surfaceColors.primaryInk
                         )
                     }
                 },
@@ -289,7 +297,7 @@ fun ReaderScreen(
                                         successState.surah.transliteration
                                     },
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = surfaceColors.primaryInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -305,7 +313,7 @@ fun ReaderScreen(
                                     Text(
                                         text = subtitleText,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = surfaceColors.secondaryInk,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -328,7 +336,7 @@ fun ReaderScreen(
                         Icon(
                             imageVector = if (isMushafMode) Icons.Outlined.ViewAgenda else Icons.Outlined.AutoStories,
                             contentDescription = lString(R.string.cd_toggle_mushaf_view),
-                            tint = if (isMushafMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            tint = if (isMushafMode) surfaceColors.ornamentAccent else surfaceColors.primaryInk
                         )
                     }
                     IconButton(
@@ -340,7 +348,7 @@ fun ReaderScreen(
                         Icon(
                             imageVector = Icons.Outlined.FormatSize,
                             contentDescription = lString(R.string.cd_appearance),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = surfaceColors.primaryInk
                         )
                     }
                     IconButton(
@@ -352,7 +360,7 @@ fun ReaderScreen(
                         Icon(
                             imageVector = Icons.Outlined.Settings,
                             contentDescription = lString(R.string.settings_title),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = surfaceColors.primaryInk
                         )
                     }
                 }
@@ -438,144 +446,148 @@ fun ReaderScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(surfaceColors.canvasBackground)
                             .hazeSource(hazeState),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         if (isMushafMode && state.activeMushafPage != null) {
-                        MushafPageView(
-                            page = state.activeMushafPage,
-                            surahMap = state.surahMap,
-                            preferences = preferences,
-                            playingSurah = audioState.surah,
-                            playingAyah = audioState.currentAyah,
-                            bottomPaddingDp = navBarBottom,
-                            onNavigatePage = viewModel::navigateMushafPage,
-                            onTapWord = { ayah, wIdx ->
-                                activeWordInspection = WordInspectionRequest(ayah, wIdx)
-                                viewModel.inspectWordOccurrences(ayah, wIdx)
-                            },
-                            onRecitePage = { sNum, startA, endA ->
-                                audioPlayer.stop()
-                                onOpenRecite(sNum, startA, endA)
-                            },
-                            onPlayPageAudio = { sNum, startA, endA ->
-                                audioPlayer.playRange(sNum, startA, endA)
-                            }
-                        )
-                    } else {
-                        val activeBookmark = preferences.bookmark
-                        val cachedCount = remember(
-                            state.surah.number,
-                            preferences.selectedReciter,
-                            audioState.downloadProgress
-                        ) {
-                            audioPlayer.countCachedAyat(
-                                preferences.selectedReciter,
-                                state.surah.number,
-                                state.surah.ayahCount
+                            MushafPageView(
+                                page = state.activeMushafPage,
+                                surahMap = state.surahMap,
+                                preferences = preferences,
+                                playingSurah = audioState.surah,
+                                playingAyah = audioState.currentAyah,
+                                bottomPaddingDp = navBarBottom,
+                                loadPage = viewModel::loadMushafPage,
+                                onNavigatePage = viewModel::navigateMushafPage,
+                                onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
+                                onTapWord = { ayah, wIdx ->
+                                    activeWordInspection = WordInspectionRequest(ayah, wIdx)
+                                    viewModel.inspectWordOccurrences(ayah, wIdx)
+                                },
+                                onRecitePage = { sNum, startA, endA ->
+                                    audioPlayer.stop()
+                                    onOpenRecite(sNum, startA, endA)
+                                },
+                                onPlayPageAudio = { sNum, startA, endA ->
+                                    audioPlayer.playRange(sNum, startA, endA)
+                                }
                             )
-                        }
-
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .widthIn(max = 720.dp)
-                                .testTag("reader_ayah_list"),
-                            contentPadding = PaddingValues(bottom = navBarBottom)
-                        ) {
-                            item(key = "surah_header_${state.surah.number}") {
-                                SurahOpeningHeader(
-                                    surah = state.surah,
-                                    preferences = preferences,
-                                    cachedAudioCount = cachedCount,
-                                    downloadProgress = audioState.downloadProgress,
-                                    onDownloadClick = {
-                                        audioPlayer.downloadSurahForOffline(
-                                            surah = state.surah.number,
-                                            ayahCount = state.surah.ayahCount,
-                                            reciter = preferences.selectedReciter
-                                        )
-                                    },
-                                    onMarkSurahClick = { showMarkSurahDialog = true }
+                        } else {
+                            val activeBookmark = preferences.bookmark
+                            val cachedCount = remember(
+                                state.surah.number,
+                                preferences.selectedReciter,
+                                audioState.downloadProgress
+                            ) {
+                                audioPlayer.countCachedAyat(
+                                    preferences.selectedReciter,
+                                    state.surah.number,
+                                    state.surah.ayahCount
                                 )
                             }
 
-                            items(
-                                items = state.ayat,
-                                key = { "${it.surah}:${it.ayah}" }
-                            ) { ayah ->
-                                val isBookmarked = activeBookmark != null &&
-                                    activeBookmark.surahNumber == ayah.surah &&
-                                    activeBookmark.ayahNumber == ayah.ayah
-                                val isPlayingThisAyah = audioState.surah == ayah.surah &&
-                                    audioState.currentAyah == ayah.ayah
-                                val memStatus = state.memorizationStatuses[ayah.ayah]
-                                    ?: MemorizationStatus.NOT_STARTED
-                                val similarCount = if (preferences.mutashabihatAlertsEnabled) {
-                                    state.similarCountsByAyah[ayah.ayah] ?: 0
-                                } else {
-                                    0
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .widthIn(max = 720.dp)
+                                    .testTag("reader_ayah_list"),
+                                contentPadding = PaddingValues(bottom = navBarBottom)
+                            ) {
+                                item(key = "surah_header_${state.surah.number}") {
+                                    SurahOpeningHeader(
+                                        surah = state.surah,
+                                        preferences = preferences,
+                                        surfaceColors = surfaceColors,
+                                        cachedAudioCount = cachedCount,
+                                        downloadProgress = audioState.downloadProgress,
+                                        onDownloadClick = {
+                                            audioPlayer.downloadSurahForOffline(
+                                                surah = state.surah.number,
+                                                ayahCount = state.surah.ayahCount,
+                                                reciter = preferences.selectedReciter
+                                            )
+                                        },
+                                        onMarkSurahClick = { showMarkSurahDialog = true }
+                                    )
                                 }
 
-                                AyahReaderItem(
-                                    ayah = ayah,
-                                    preferences = preferences,
-                                    isBookmarked = isBookmarked,
-                                    isPlayingAudio = isPlayingThisAyah,
-                                    memorizationStatus = memStatus,
-                                    similarCount = similarCount,
-                                    ayahNote = state.ayahNotes[ayah.ayah],
-                                    translation = state.translations[ayah.ayah],
-                                    translationMeta = state.translationMeta,
-                                    onTapWord = { wordIdx ->
-                                        activeWordInspection = WordInspectionRequest(ayah, wordIdx)
-                                        viewModel.inspectWordOccurrences(ayah, wordIdx)
-                                    },
-                                    onOpenMutashabihat = { viewModel.openMutashabihatForAyah(ayah) },
-                                    onPlayClick = {
-                                        audioPlayer.playSingleAyah(
-                                            surah = ayah.surah,
-                                            ayah = ayah.ayah,
-                                            totalAyatInSurah = state.surah.ayahCount
-                                        )
-                                    },
-                                    onMemorizationCycle = {
-                                        viewModel.cycleAyahMemorization(ayah, memStatus)
-                                    },
-                                    onBookmarkClick = {
-                                        viewModel.bookmarkAyah(ayah.ayah)
-                                        val savedMsg = localizedResources.getString(
-                                            R.string.reader_bookmark_saved,
-                                            state.surah.transliteration,
-                                            ayah.ayah
-                                        )
-                                        coroutineScope.launch {
-                                            snackbarHostState.currentSnackbarData?.dismiss()
-                                            snackbarHostState.showSnackbar(
-                                                message = savedMsg,
-                                                duration = SnackbarDuration.Short
+                                items(
+                                    items = state.ayat,
+                                    key = { "${it.surah}:${it.ayah}" }
+                                ) { ayah ->
+                                    val isBookmarked = activeBookmark != null &&
+                                        activeBookmark.surahNumber == ayah.surah &&
+                                        activeBookmark.ayahNumber == ayah.ayah
+                                    val isPlayingThisAyah = audioState.surah == ayah.surah &&
+                                        audioState.currentAyah == ayah.ayah
+                                    val memStatus = state.memorizationStatuses[ayah.ayah]
+                                        ?: MemorizationStatus.NOT_STARTED
+                                    val similarCount = if (preferences.mutashabihatAlertsEnabled) {
+                                        state.similarCountsByAyah[ayah.ayah] ?: 0
+                                    } else {
+                                        0
+                                    }
+
+                                    AyahReaderItem(
+                                        ayah = ayah,
+                                        preferences = preferences,
+                                        surfaceColors = surfaceColors,
+                                        isBookmarked = isBookmarked,
+                                        isPlayingAudio = isPlayingThisAyah,
+                                        memorizationStatus = memStatus,
+                                        similarCount = similarCount,
+                                        ayahNote = state.ayahNotes[ayah.ayah],
+                                        translation = state.translations[ayah.ayah],
+                                        translationMeta = state.translationMeta,
+                                        onTapWord = { wordIdx ->
+                                            activeWordInspection = WordInspectionRequest(ayah, wordIdx)
+                                            viewModel.inspectWordOccurrences(ayah, wordIdx)
+                                        },
+                                        onOpenMutashabihat = { viewModel.openMutashabihatForAyah(ayah) },
+                                        onPlayClick = {
+                                            audioPlayer.playSingleAyah(
+                                                surah = ayah.surah,
+                                                ayah = ayah.ayah,
+                                                totalAyatInSurah = state.surah.ayahCount
                                             )
-                                        }
-                                    },
-                                    onOpenTafsir = { activeTafsirAyah = ayah },
-                                    onOpenVoiceCompare = {
-                                        audioPlayer.stop()
-                                        activeVoiceCompareAyah = ayah
-                                    },
-                                    onOpenNote = { activeNoteAyah = ayah },
-                                    onOpenFootnote = { ayahNum, entries, num ->
-                                        activeFootnoteSheet = Triple(ayahNum, entries, num)
-                                    },
-                                    onOpenAboutTranslation = { meta -> activeAboutTranslation = meta }
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    thickness = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
-                            }
+                                        },
+                                        onMemorizationCycle = {
+                                            viewModel.cycleAyahMemorization(ayah, memStatus)
+                                        },
+                                        onBookmarkClick = {
+                                            viewModel.bookmarkAyah(ayah.ayah)
+                                            val savedMsg = localizedResources.getString(
+                                                R.string.reader_bookmark_saved,
+                                                state.surah.transliteration,
+                                                ayah.ayah
+                                            )
+                                            coroutineScope.launch {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                snackbarHostState.showSnackbar(
+                                                    message = savedMsg,
+                                                    duration = SnackbarDuration.Short
+                                                )
+                                            }
+                                        },
+                                        onOpenTafsir = { activeTafsirAyah = ayah },
+                                        onOpenVoiceCompare = {
+                                            audioPlayer.stop()
+                                            activeVoiceCompareAyah = ayah
+                                        },
+                                        onOpenNote = { activeNoteAyah = ayah },
+                                        onOpenFootnote = { ayahNum, entries, num ->
+                                            activeFootnoteSheet = Triple(ayahNum, entries, num)
+                                        },
+                                        onOpenAboutTranslation = { meta -> activeAboutTranslation = meta }
+                                    )
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        thickness = 0.75.dp,
+                                        color = surfaceColors.hairlineBorder
+                                    )
+                                }
 
                             if (state.translationMeta != null && state.translations.isNotEmpty()) {
                                 item(key = "surah_translation_attribution_${state.surah.number}") {
@@ -820,6 +832,7 @@ fun ReaderScreen(
 private fun SurahOpeningHeader(
     surah: SurahInfo,
     preferences: ReaderPreferences,
+    surfaceColors: ReadingSurfaceColors,
     cachedAudioCount: Int,
     downloadProgress: Pair<Int, Int>?,
     onDownloadClick: () -> Unit,
@@ -952,9 +965,14 @@ private fun SurahOpeningHeader(
         if (!surah.bismillah.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(6.dp))
             val bismillahSize = (preferences.arabicFontSizeSp * 0.92f).coerceIn(22f, 40f)
+            val formattedBismillah = remember(surah.bismillah, preferences.scriptStyle) {
+                surah.bismillah.split(" ").joinToString(" ") {
+                    QuranScriptFormatter.formatWord(it, preferences.scriptStyle)
+                }
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
-                    text = surah.bismillah,
+                    text = formattedBismillah,
                     fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                     fontSize = bismillahSize.sp,
                     lineHeight = (bismillahSize * 1.75f).sp,
@@ -963,7 +981,7 @@ private fun SurahOpeningHeader(
                         letterSpacing = 0.sp,
                         localeList = LocaleList("ar")
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = surfaceColors.primaryInk,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -971,7 +989,7 @@ private fun SurahOpeningHeader(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(thickness = 1.dp, color = surfaceColors.hairlineBorder)
     }
 }
 
@@ -980,6 +998,7 @@ private fun SurahOpeningHeader(
 private fun AyahReaderItem(
     ayah: Ayah,
     preferences: ReaderPreferences,
+    surfaceColors: ReadingSurfaceColors,
     isBookmarked: Boolean,
     isPlayingAudio: Boolean,
     memorizationStatus: MemorizationStatus,
@@ -1001,10 +1020,23 @@ private fun AyahReaderItem(
     val statusColors = recitationStatusColors
     val tColors = tajweedColors
     val fontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
+    val enabledRules = remember(
+        preferences.tajweedMaddEnabled,
+        preferences.tajweedGhunnahEnabled,
+        preferences.tajweedQalqalahEnabled,
+        preferences.tajweedIkhfaEnabled,
+        preferences.tajweedIdghamEnabled
+    ) { enabledTajweedRules(preferences) }
+    val formattedWords = remember(ayah, preferences.scriptStyle) {
+        QuranScriptFormatter.formatDisplayWords(ayah, preferences.scriptStyle)
+    }
+    val isSajdah = remember(ayah.surah, ayah.ayah) {
+        QuranScriptFormatter.isSajdahAyah(ayah.surah, ayah.ayah)
+    }
     val containerColor = when {
-        isPlayingAudio -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-        isBookmarked -> MaterialTheme.colorScheme.surfaceContainerLow
-        else -> MaterialTheme.colorScheme.background
+        isPlayingAudio -> surfaceColors.ornamentAccent.copy(alpha = 0.12f)
+        isBookmarked -> surfaceColors.chromeBackground
+        else -> surfaceColors.canvasBackground
     }
 
     val (memIcon, memLabel, memTint) = when (memorizationStatus) {
@@ -1069,17 +1101,33 @@ private fun AyahReaderItem(
                 Text(
                     text = lString(R.string.reader_juz_badge, ayah.juz),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = surfaceColors.secondaryInk,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
 
+                if (isSajdah) {
+                    Surface(
+                        shape = MaterialTheme.shapes.extraSmall,
+                        color = surfaceColors.ornamentAccent.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = "۩ ${lString(R.string.mushaf_sajdah_badge)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = surfaceColors.ornamentAccent,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
                 if (isBookmarked) {
                     Text(
                         text = "· ${lString(R.string.reader_bookmarked_badge)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = surfaceColors.ornamentAccent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1161,19 +1209,20 @@ private fun AyahReaderItem(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Hero RTL Uthmani Arabic words — tappable for Word Inspector, optional WCAG Tajweed coloring
+        // Hero RTL Arabic words — adapted for ScriptStyle, tappable for Word Inspector, filtered WCAG Tajweed coloring
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(preferences.wordSpacingDp.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                ayah.displayWords.forEachIndexed { wIdx, word ->
-                    val styled = remember(word, preferences.tajweedColorsEnabled, tColors) {
+                formattedWords.forEachIndexed { wIdx, word ->
+                    val styled = remember(word, preferences.tajweedColorsEnabled, enabledRules, tColors) {
                         buildTajweedAnnotatedString(
                             text = word,
                             enabled = preferences.tajweedColorsEnabled,
-                            colors = tColors
+                            colors = tColors,
+                            enabledRules = enabledRules
                         )
                     }
                     Text(
@@ -1186,7 +1235,7 @@ private fun AyahReaderItem(
                             letterSpacing = 0.sp,
                             localeList = LocaleList("ar")
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = surfaceColors.primaryInk,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.extraSmall)
                             .clickable { onTapWord(wIdx) }
@@ -1203,7 +1252,7 @@ private fun AyahReaderItem(
                         letterSpacing = 0.sp,
                         localeList = LocaleList("ar")
                     ),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = surfaceColors.ornamentAccent,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }

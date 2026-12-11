@@ -55,11 +55,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
 import com.example.data.AppThemeMode
+import com.example.data.AudioDownloadManager
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HadithRepository
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranRepository
 import com.example.data.RecognitionEngineMode
+import com.example.data.SurahInfo
 import com.example.data.TafsirRepository
 import com.example.data.TranslationRepository
 import com.example.data.UserPreferencesRepository
@@ -143,6 +145,7 @@ fun IkhfaApp(
     mutashabihatRepository: MutashabihatRepository,
     preferencesRepository: UserPreferencesRepository,
     audioPlayer: EveryAyahAudioPlayer,
+    audioDownloadManager: AudioDownloadManager,
     tajweedCoachEngine: TajweedCoachEngine,
     appUpdateController: AppUpdateController,
     recognitionEngineFactory: (RecognitionEngineMode) -> RecognitionEngine,
@@ -164,9 +167,18 @@ fun IkhfaApp(
     val isCheckingUpdates by preferencesViewModel.isCheckingTranslationUpdates.collectAsStateWithLifecycle()
     val lastUpdateResult by preferencesViewModel.lastUpdateResult.collectAsStateWithLifecycle()
     val backupState by preferencesViewModel.backupState.collectAsStateWithLifecycle()
+    val audioDownloadState by audioDownloadManager.state.collectAsStateWithLifecycle()
     val allMemorization by memorizationRepository.allMemorization.collectAsStateWithLifecycle(initialValue = emptyMap())
     val appUpdateState by appUpdateController.uiState.collectAsStateWithLifecycle()
     val appUpdateBannerDismissed by appUpdateController.bannerDismissed.collectAsStateWithLifecycle()
+
+    var allSurahs by remember { mutableStateOf<List<SurahInfo>>(emptyList()) }
+    LaunchedEffect(quranRepository) {
+        allSurahs = runCatching { quranRepository.getSurahs() }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(preferences.audioDownloadWifiOnly) {
+        audioDownloadManager.setWifiOnly(preferences.audioDownloadWifiOnly)
+    }
 
     val playUpdateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -434,6 +446,9 @@ fun IkhfaApp(
                                     )
                                     MemorizationScreen(
                                         viewModel = memViewModel,
+                                        preferences = preferences,
+                                        onUpdateDailyGoal = preferencesViewModel::setDailyGoal,
+                                        onActivateStreakShield = preferencesViewModel::activateStreakShield,
                                         onStartReviewRecite = { surah, start, end ->
                                             navController.navigate(
                                                 IkhfaRoutes.reciteRoute(surah, start, end)
@@ -501,12 +516,17 @@ fun IkhfaApp(
                                         lastUpdateResult = lastUpdateResult,
                                         appUpdateState = appUpdateState,
                                         backupState = backupState,
+                                        audioDownloadState = audioDownloadState,
+                                        surahs = allSurahs,
+                                        onApplyStudyProfile = preferencesViewModel::applyStudyProfile,
                                         onThemeModeChange = preferencesViewModel::setThemeMode,
                                         onColorPaletteChange = preferencesViewModel::setColorPalette,
                                         onConcealmentStyleChange = preferencesViewModel::setConcealmentStyle,
                                         onAlignerStrictnessChange = preferencesViewModel::setAlignerStrictness,
                                         onHesitationThresholdChange = preferencesViewModel::setHesitationThresholdSeconds,
                                         onHapticFeedbackChange = preferencesViewModel::setHapticFeedbackEnabled,
+                                        onMistakeFeedbackStyleChange = preferencesViewModel::setMistakeFeedbackStyle,
+                                        onReciteAutoScrollChange = preferencesViewModel::setReciteAutoScrollEnabled,
                                         onHandsFreeWhisperChange = preferencesViewModel::setHandsFreeWhisperEnabled,
                                         onRecognitionEngineModeChange = preferencesViewModel::setRecognitionEngineMode,
                                         onPlaybackSpeedChange = preferencesViewModel::setPlaybackSpeed,
@@ -534,6 +554,25 @@ fun IkhfaApp(
                                             appUpdateController.openPlayStoreListing(appContext)
                                         },
                                         onReciterChange = preferencesViewModel::setSelectedReciter,
+                                        onAudioDownloadWifiOnlyChange = { wifiOnly ->
+                                            preferencesViewModel.setAudioDownloadWifiOnly(wifiOnly)
+                                            audioDownloadManager.setWifiOnly(wifiOnly)
+                                        },
+                                        onDownloadWholeQuran = { reciter ->
+                                            audioDownloadManager.enqueueWholeQuran(reciter, preferences.audioDownloadWifiOnly)
+                                        },
+                                        onDownloadJuz = { reciter, juz ->
+                                            audioDownloadManager.enqueueJuz(reciter, juz, preferences.audioDownloadWifiOnly)
+                                        },
+                                        onDownloadSurah = { reciter, surahNum, ayahCount ->
+                                            audioDownloadManager.enqueueSurah(reciter, surahNum, ayahCount, preferences.audioDownloadWifiOnly)
+                                        },
+                                        onPauseAudioDownload = audioDownloadManager::pause,
+                                        onResumeAudioDownload = audioDownloadManager::resume,
+                                        onCancelAudioDownload = audioDownloadManager::cancel,
+                                        onClearReciterCache = audioDownloadManager::clearReciterCache,
+                                        onClearSurahCache = audioDownloadManager::clearSurahCache,
+                                        onQuerySurahStorage = audioDownloadManager::getSurahStorageBytes,
                                         onDefaultHideModeChange = preferencesViewModel::setDefaultHideMode,
                                         onDailyReminderChange = preferencesViewModel::setDailyReminder,
                                         onExportBackup = preferencesViewModel::exportBackupToWriter,
@@ -594,6 +633,7 @@ fun IkhfaApp(
                                         tajweedCoachEngine = tajweedCoachEngine,
                                         preferences = preferences,
                                         onToggleLayoutMode = preferencesViewModel::setReaderLayoutMode,
+                                        onToggleMushafDisplayStyle = preferencesViewModel::setMushafDisplayStyle,
                                         onPlaybackSpeedChange = preferencesViewModel::setPlaybackSpeed,
                                         onPauseGapChange = preferencesViewModel::setPauseToRepeatFactor,
                                         onNavigateBack = { navController.popBackStack() },
@@ -761,11 +801,15 @@ fun IkhfaApp(
                     preferences = preferences,
                     onFontSizeChange = preferencesViewModel::setArabicFontSize,
                     onArabicFontOptionChange = preferencesViewModel::setArabicFontOption,
+                    onScriptStyleChange = preferencesViewModel::setScriptStyle,
+                    onReadingSurfaceChange = preferencesViewModel::setReadingSurface,
+                    onMushafDisplayStyleChange = preferencesViewModel::setMushafDisplayStyle,
                     onLineHeightChange = preferencesViewModel::setArabicLineHeightMultiplier,
                     onTranslationFontSizeChange = preferencesViewModel::setTranslationFontSize,
                     onWordSpacingChange = preferencesViewModel::setWordSpacingDp,
                     onAyahNumberStyleChange = preferencesViewModel::setAyahNumberStyle,
                     onTajweedColorsChange = preferencesViewModel::setTajweedColorsEnabled,
+                    onTajweedRuleToggle = preferencesViewModel::setTajweedRuleEnabled,
                     onMutashabihatAlertsChange = preferencesViewModel::setMutashabihatAlertsEnabled,
                     onKeepScreenOnChange = preferencesViewModel::setKeepScreenOn,
                     onDismiss = { showAppearanceSheet = false }

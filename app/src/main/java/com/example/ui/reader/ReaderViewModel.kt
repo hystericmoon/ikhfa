@@ -179,10 +179,28 @@ class ReaderViewModel(
         }
     }
 
+    private val mushafPageCache = java.util.concurrent.ConcurrentHashMap<Int, MushafPageContent>()
+
+    suspend fun loadMushafPage(pageNumber: Int): MushafPageContent {
+        val clamped = pageNumber.coerceIn(1, 604)
+        mushafPageCache[clamped]?.let { return it }
+        val loaded = quranRepository.getMushafPage(clamped)
+        if (loaded != null) {
+            mushafPageCache[clamped] = loaded
+            return loaded
+        }
+        return MushafPageContent(
+            pageNumber = clamped,
+            juz = 1,
+            hizb = 1,
+            ayat = emptyList()
+        )
+    }
+
     fun navigateMushafPage(pageNumber: Int) {
         viewModelScope.launch {
             runCatching {
-                mushafPageState.value = quranRepository.getMushafPage(pageNumber)
+                mushafPageState.value = loadMushafPage(pageNumber)
             }
         }
     }

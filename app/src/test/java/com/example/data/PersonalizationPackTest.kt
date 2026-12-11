@@ -1,0 +1,175 @@
+package com.example.data
+
+import com.example.memorization.SpacedRepetition
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PersonalizationPackTest {
+
+    @Test
+    fun reciterOptions_containsTwelveVerifiedUniqueReciters() {
+        val entries = ReciterOption.entries
+        assertEquals(12, entries.size)
+        assertEquals(entries.size, entries.map { it.id }.toSet().size)
+        assertEquals(entries.size, entries.map { it.everyAyahFolder }.toSet().size)
+
+        entries.forEach { reciter ->
+            assertTrue(reciter.everyAyahFolder.isNotBlank())
+            assertFalse(reciter.everyAyahFolder.contains(" "))
+            assertEquals(reciter, ReciterOption.fromId(reciter.id))
+        }
+    }
+
+    @Test
+    fun arabicFontOptions_allSixRoundTripByKey() {
+        val entries = ArabicFontOption.entries
+        assertEquals(6, entries.size)
+        entries.forEach { font ->
+            assertEquals(font, ArabicFontOption.fromKey(font.key))
+        }
+    }
+
+    @Test
+    fun scriptFormatter_preservesOneToOneWordCountsAcrossAllScriptStyles() {
+        val sampleAyah = Ayah(
+            surah = 1,
+            ayah = 1,
+            juz = 1,
+            displayWords = listOf("بِسۡمِ", "ٱللَّهِ", "ٱلرَّحۡمَٰنِ", "ٱلرَّحِيمِ"),
+            matchWords = listOf("بسم", "الله", "الرحمن", "الرحيم")
+        )
+
+        ScriptStyle.entries.forEach { style ->
+            val formatted = QuranScriptFormatter.formatDisplayWords(sampleAyah, style)
+            assertEquals(sampleAyah.displayWords.size, formatted.size)
+            assertEquals(sampleAyah.matchWords.size, formatted.size)
+            assertTrue(formatted.all { it.isNotBlank() })
+        }
+
+        // Indo-Pak converts Uthmani sukun (U+06E1) -> Jazm sukun (U+0652) and Alif Wasla -> Alif
+        val indoPakFirst = QuranScriptFormatter.formatWord("بِسۡمِ", ScriptStyle.INDO_PAK)
+        assertTrue(indoPakFirst.contains('\u0652'))
+        assertFalse(indoPakFirst.contains('\u06E1'))
+
+        // Simple Imla'i converts Alif Wasla and dagger alif cleanly while omitting Uthmani marginalia
+        val imlai = QuranScriptFormatter.formatWord("ٱلرَّحۡمَٰنِ", ScriptStyle.SIMPLE_IMLAI)
+        assertFalse(imlai.contains('\u0671'))
+        assertFalse(imlai.contains('\u06E1'))
+    }
+
+    @Test
+    fun sajdahIndex_hasAllFifteenAuthenticQuranicSajdahVerses() {
+        assertEquals(15, QuranScriptFormatter.SAJDAH_AYAHS.size)
+        assertTrue(QuranScriptFormatter.isSajdahAyah(7, 206))
+        assertTrue(QuranScriptFormatter.isSajdahAyah(32, 15))
+        assertTrue(QuranScriptFormatter.isSajdahAyah(96, 19))
+        assertFalse(QuranScriptFormatter.isSajdahAyah(1, 1))
+    }
+
+    @Test
+    fun madinahLines_partitionsStandardPageIntoFifteenLines() {
+        val sampleAyat = (1..15).map { idx ->
+            Ayah(
+                surah = 2,
+                ayah = idx + 5,
+                juz = 1,
+                displayWords = listOf("وَمِنَ", "ٱلنَّاسِ", "مَن", "يَقُولُ", "ءَامَنَّا", "بِٱللَّهِ"),
+                matchWords = listOf("ومن", "الناس", "من", "يقول", "امنا", "بالله")
+            )
+        }
+        val page = MushafPageContent(pageNumber = 3, juz = 1, hizb = 1, ayat = sampleAyat)
+        val lines = QuranScriptFormatter.partitionIntoMadinahLines(
+            page = page,
+            surahMap = emptyMap(),
+            scriptStyle = ScriptStyle.UTHMANI
+        )
+        assertEquals(15, lines.size)
+        val totalWordTokens = lines.filterIsInstance<QuranScriptFormatter.MushafLineItem.TextLine>()
+            .sumOf { line -> line.tokens.count { it is QuranScriptFormatter.MushafLineToken.Word } }
+        assertEquals(sampleAyat.sumOf { it.displayWords.size }, totalWordTokens)
+    }
+
+    @Test
+    fun studyProfiles_resolveDistinctCuratedConfigurations() {
+        val commute = QuranScriptFormatter.resolveStudyProfile(StudyProfile.COMMUTE_MODE)
+        val deepHifz = QuranScriptFormatter.resolveStudyProfile(StudyProfile.DEEP_HIFZ)
+        val nightRead = QuranScriptFormatter.resolveStudyProfile(StudyProfile.NIGHT_READ)
+
+        assertTrue(commute.handsFreeWhisperEnabled)
+        assertEquals(MistakeFeedbackStyle.SOFT_TONE, commute.mistakeFeedbackStyle)
+
+        assertEquals(ArabicFontOption.KFGQPC_HAFS, deepHifz.fontOption)
+        assertEquals(MushafDisplayStyle.FIXED_15_LINE, deepHifz.mushafDisplayStyle)
+        assertEquals(AlignerStrictness.STRICT, deepHifz.strictness)
+
+        assertEquals(ReadingSurfacePreset.TRUE_BLACK_OLED, nightRead.readingSurface)
+        assertEquals(AppThemeMode.DARK, nightRead.themeMode)
+        assertEquals(MistakeFeedbackStyle.SILENT_HIGHLIGHT, nightRead.mistakeFeedbackStyle)
+    }
+
+    @Test
+    fun dailyGoalProgress_computesAyatPagesAndMinutesCorrectly() {
+        val (ayatAchieved, ayatFraction) = QuranScriptFormatter.computeDailyGoalProgress(
+            goalType = DailyGoalType.AYAT,
+            goalTarget = 20,
+            todayAyatCount = 10,
+            todayDurationSeconds = 300L
+        )
+        assertEquals(10, ayatAchieved)
+        assertEquals(0.5f, ayatFraction, 0.001f)
+
+        val (pagesAchieved, pagesFraction) = QuranScriptFormatter.computeDailyGoalProgress(
+            goalType = DailyGoalType.PAGES,
+            goalTarget = 2,
+            todayAyatCount = 16,
+            todayDurationSeconds = 600L
+        )
+        assertEquals(2, pagesAchieved)
+        assertEquals(1.0f, pagesFraction, 0.001f)
+
+        val (minutesAchieved, minutesFraction) = QuranScriptFormatter.computeDailyGoalProgress(
+            goalType = DailyGoalType.MINUTES,
+            goalTarget = 20,
+            todayAyatCount = 5,
+            todayDurationSeconds = 600L
+        )
+        assertEquals(10, minutesAchieved)
+        assertEquals(0.5f, minutesFraction, 0.001f)
+    }
+
+    @Test
+    fun streakShield_freezesOneMissedDayAndEnforcesSevenDayCooldown() {
+        val today = 20_000L
+        // User practiced 3 days in a row before today, took a rest day today with shield -> streak preserved at 3
+        val days = setOf(today - 1, today - 2, today - 3)
+        val shieldedStreak = SpacedRepetition.calculateStreakDaysWithShield(
+            activeEpochDays = days,
+            todayEpochDay = today,
+            shieldEpochDay = today
+        )
+        assertEquals(3, shieldedStreak)
+        assertTrue(SpacedRepetition.isStreakShieldActiveToday(shieldUsedEpochDay = today, todayEpochDay = today))
+        assertFalse(SpacedRepetition.isStreakShieldReady(shieldUsedEpochDay = today, todayEpochDay = today))
+        assertFalse(SpacedRepetition.isStreakShieldReady(shieldUsedEpochDay = today, todayEpochDay = today + 6))
+        assertTrue(SpacedRepetition.isStreakShieldReady(shieldUsedEpochDay = today, todayEpochDay = today + 7))
+
+        // User used shield yesterday (gap day) and practiced today + 2 days ago -> 3 active days bridged safely
+        val bridgedDays = setOf(today, today - 2, today - 3)
+        val bridgedStreak = SpacedRepetition.calculateStreakDaysWithShield(
+            activeEpochDays = bridgedDays,
+            todayEpochDay = today,
+            shieldEpochDay = today - 1
+        )
+        assertEquals(3, bridgedStreak)
+    }
+
+    @Test
+    fun formatByteSize_formatsBytesKbMbAndGbCleanly() {
+        assertEquals("0 MB", AudioDownloadManager.formatByteSize(0L))
+        assertEquals("512 KB", AudioDownloadManager.formatByteSize(512L * 1024L))
+        assertEquals("12.5 MB", AudioDownloadManager.formatByteSize((12.5 * 1024 * 1024).toLong()))
+        assertEquals("1.50 GB", AudioDownloadManager.formatByteSize((1.5 * 1024 * 1024 * 1024).toLong()))
+    }
+}

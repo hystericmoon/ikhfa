@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.example.data.AssetQuranRepository
+import com.example.data.AudioDownloadManager
+import com.example.data.AudioServiceBridge
 import com.example.data.DataStoreUserPreferencesRepository
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HadithRepository
@@ -19,6 +21,8 @@ import com.example.data.MutashabihatRepository
 import com.example.data.QuranEncTranslationRepository
 import com.example.data.RecognitionEngineMode
 import com.example.data.TafsirRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.example.memorization.MemorizationDatabase
 import com.example.memorization.MemorizationRepository
 import com.example.recognition.GeminiBackend
@@ -44,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var mutashabihatRepository: MutashabihatRepository
     private lateinit var preferencesRepository: DataStoreUserPreferencesRepository
     private lateinit var audioPlayer: EveryAyahAudioPlayer
+    private lateinit var audioDownloadManager: AudioDownloadManager
     private lateinit var tajweedCoachEngine: TajweedCoachEngine
     private lateinit var appUpdateController: AppUpdateController
     private var openReviewRequestTick by mutableIntStateOf(0)
@@ -74,8 +79,16 @@ class MainActivity : ComponentActivity() {
         mutashabihatRepository = MutashabihatRepository(quranRepository)
         preferencesRepository = DataStoreUserPreferencesRepository(applicationContext)
         audioPlayer = EveryAyahAudioPlayer(applicationContext, sharedHttpClient)
+        audioDownloadManager = AudioDownloadManager(applicationContext, quranRepository, sharedHttpClient)
         tajweedCoachEngine = GeminiTajweedCoachEngine(applicationContext, sharedHttpClient)
         appUpdateController = AppUpdateController(applicationContext, httpClient = sharedHttpClient)
+
+        lifecycleScope.launch {
+            runCatching {
+                val surahNames = quranRepository.getSurahs().associate { it.number to it.transliteration }
+                AudioServiceBridge.surahNameProvider = { num -> surahNames[num] ?: "Surah $num" }
+            }
+        }
 
         if (intent?.getBooleanExtra(IkhfaWidgetProvider.EXTRA_OPEN_REVIEW, false) == true) {
             openReviewRequestTick = 1
@@ -92,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 mutashabihatRepository = mutashabihatRepository,
                 preferencesRepository = preferencesRepository,
                 audioPlayer = audioPlayer,
+                audioDownloadManager = audioDownloadManager,
                 tajweedCoachEngine = tajweedCoachEngine,
                 appUpdateController = appUpdateController,
                 recognitionEngineFactory = { mode ->

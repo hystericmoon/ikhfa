@@ -16,6 +16,22 @@ val AmiriFontFamily = FontFamily(
     Font(R.font.amiri, FontWeight.Normal)
 )
 
+val KfgqpcUthmanicHafsFontFamily = FontFamily(
+    Font(R.font.kfgqpc_uthmanic_hafs, FontWeight.Normal)
+)
+
+val ScheherazadeNewFontFamily = FontFamily(
+    Font(R.font.scheherazade_new, FontWeight.Normal)
+)
+
+val NotoNaskhArabicFontFamily = FontFamily(
+    Font(R.font.noto_naskh_arabic, FontWeight.Normal)
+)
+
+val IndoPakNastaliqFontFamily = FontFamily(
+    Font(R.font.indopak_nastaliq, FontWeight.Normal)
+)
+
 val PlusJakartaSansFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal),
     Font(R.font.plus_jakarta_sans, FontWeight.Medium),

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.align.TajweedRule
 import com.example.data.AlignerStrictness
 import com.example.data.AppColorPalette
 import com.example.data.AppLanguage
@@ -11,11 +12,17 @@ import com.example.data.AppThemeMode
 import com.example.data.ArabicFontOption
 import com.example.data.AyahNumberStyle
 import com.example.data.ConcealmentStyle
+import com.example.data.DailyGoalType
 import com.example.data.HideMode
+import com.example.data.MistakeFeedbackStyle
+import com.example.data.MushafDisplayStyle
 import com.example.data.ReaderLayoutMode
 import com.example.data.ReaderPreferences
+import com.example.data.ReadingSurfacePreset
 import com.example.data.ReciterOption
 import com.example.data.RecognitionEngineMode
+import com.example.data.ScriptStyle
+import com.example.data.StudyProfile
 import com.example.data.TranslationMeta
 import com.example.data.TranslationRepository
 import com.example.data.TranslationUpdateResult
@@ -126,6 +133,18 @@ class PreferencesViewModel(
         viewModelScope.launch { preferencesRepository.setArabicFontOption(option) }
     }
 
+    fun setScriptStyle(style: ScriptStyle) {
+        viewModelScope.launch { preferencesRepository.setScriptStyle(style) }
+    }
+
+    fun setReadingSurface(preset: ReadingSurfacePreset) {
+        viewModelScope.launch { preferencesRepository.setReadingSurface(preset) }
+    }
+
+    fun setMushafDisplayStyle(style: MushafDisplayStyle) {
+        viewModelScope.launch { preferencesRepository.setMushafDisplayStyle(style) }
+    }
+
     fun setArabicLineHeightMultiplier(multiplier: Float) {
         viewModelScope.launch { preferencesRepository.setArabicLineHeightMultiplier(multiplier) }
     }
@@ -148,6 +167,10 @@ class PreferencesViewModel(
 
     fun setTajweedColorsEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setTajweedColorsEnabled(enabled) }
+    }
+
+    fun setTajweedRuleEnabled(rule: TajweedRule, enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setTajweedRuleEnabled(rule.name, enabled) }
     }
 
     fun setMutashabihatAlertsEnabled(enabled: Boolean) {
@@ -174,6 +197,14 @@ class PreferencesViewModel(
         viewModelScope.launch { preferencesRepository.setHapticFeedbackEnabled(enabled) }
     }
 
+    fun setMistakeFeedbackStyle(style: MistakeFeedbackStyle) {
+        viewModelScope.launch { preferencesRepository.setMistakeFeedbackStyle(style) }
+    }
+
+    fun setReciteAutoScrollEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setReciteAutoScrollEnabled(enabled) }
+    }
+
     fun setHandsFreeWhisperEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setHandsFreeWhisperEnabled(enabled) }
     }
@@ -188,6 +219,25 @@ class PreferencesViewModel(
 
     fun setPauseToRepeatFactor(factor: Float) {
         viewModelScope.launch { preferencesRepository.setPauseToRepeatFactor(factor) }
+    }
+
+    fun setAudioDownloadWifiOnly(wifiOnly: Boolean) {
+        viewModelScope.launch { preferencesRepository.setAudioDownloadWifiOnly(wifiOnly) }
+    }
+
+    fun applyStudyProfile(profile: StudyProfile) {
+        viewModelScope.launch { preferencesRepository.applyStudyProfile(profile) }
+    }
+
+    fun setDailyGoal(type: DailyGoalType, target: Int) {
+        viewModelScope.launch { preferencesRepository.setDailyGoal(type, target) }
+    }
+
+    fun activateStreakShield() {
+        viewModelScope.launch {
+            val today = memorizationRepository.currentEpochDay()
+            preferencesRepository.setStreakShieldUsedEpochDay(today)
+        }
     }
 
     fun setLanguage(language: AppLanguage) {
