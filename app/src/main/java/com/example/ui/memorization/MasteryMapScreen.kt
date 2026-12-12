@@ -76,6 +76,7 @@ import com.example.data.SurahInfo
 import com.example.memorization.ConsistencyHeatmapData
 import com.example.memorization.PageMasteryStatus
 import com.example.memorization.PageMasteryTile
+import com.example.memorization.SpacedRepetition
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.localization.lString
@@ -88,11 +89,28 @@ import com.example.ui.theme.recitationStatusColors
 @Composable
 fun MasteryMapScreen(
     viewModel: MemorizationViewModel,
+    streakShieldUsedEpochDay: Long = -1L,
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val effectiveStreakDays = remember(
+        state.activeSessionDays,
+        state.todayEpochDay,
+        state.streakDays,
+        streakShieldUsedEpochDay
+    ) {
+        if (state.todayEpochDay > 0L) {
+            SpacedRepetition.calculateStreakDaysWithShield(
+                activeEpochDays = state.activeSessionDays,
+                todayEpochDay = state.todayEpochDay,
+                shieldEpochDay = streakShieldUsedEpochDay
+            )
+        } else {
+            state.streakDays
+        }
+    }
     var selectedJuz by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedPageTile by remember { mutableStateOf<PageMasteryTile?>(null) }
 
@@ -177,7 +195,7 @@ fun MasteryMapScreen(
                     item(key = "heatmap_card") {
                         ConsistencyHeatmapCard(
                             heatmap = state.activityHeatmap,
-                            streakDays = state.streakDays
+                            streakDays = effectiveStreakDays
                         )
                     }
 

@@ -153,12 +153,7 @@ class ReciteViewModel(
                 val surah = quranRepository.getSurah(surahNumber)
                     ?: throw IllegalArgumentException("Surah $surahNumber not found")
                 val ayat = quranRepository.getAyatForSurah(surahNumber)
-                val safeStart = reqStart.coerceIn(1, surah.ayahCount)
-                val defaultEnd = if (reqEnd <= 0) {
-                    minOf(safeStart + 6, surah.ayahCount)
-                } else {
-                    reqEnd.coerceIn(safeStart, surah.ayahCount)
-                }
+                val (safeStart, defaultEnd) = resolveInitialRange(reqStart, reqEnd, surah.ayahCount)
 
                 _uiState.update {
                     it.copy(
@@ -305,6 +300,13 @@ class ReciteViewModel(
         }
     }
 
+    fun continueNextRange() {
+        val state = _uiState.value
+        val surah = state.surah ?: return
+        val next = computeNextRange(state.endAyah, surah.ayahCount) ?: return
+        configureRange(next.first, next.second)
+    }
+
     fun finishSession() {
         stopReciting()
         val state = _uiState.value
@@ -313,12 +315,13 @@ class ReciteViewModel(
 
         viewModelScope.launch {
             val meta = if (activeTranslationKey.isNotBlank()) {
-                translationRepository.getTranslationMeta(activeTranslationKey)
+                runCatching { translationRepository.getTranslationMeta(activeTranslationKey) }.getOrNull()
             } else {
                 null
             }
             val transMap = if (activeTranslationKey.isNotBlank()) {
-                translationRepository.getSurahTranslations(activeTranslationKey, surah.number)
+                runCatching { translationRepository.getSurahTranslations(activeTranslationKey, surah.number) }
+                    .getOrDefault(emptyMap())
             } else {
                 emptyMap()
             }
@@ -431,6 +434,24 @@ class ReciteViewModel(
                 audioPlayer = audioPlayer,
                 recognitionEngine = recognitionEngine
             ) as T
+        }
+    }
+
+    companion object {
+        fun resolveInitialRange(reqStart: Int, reqEnd: Int, ayahCount: Int): Pair<Int, Int> {
+            val maxAyah = ayahCount.coerceAtLeast(1)
+            val safeStart = reqStart.coerceIn(1, maxAyah)
+            val safeEnd = if (reqEnd <= 0) {
+                maxAyah
+            } else {
+                reqEnd.coerceIn(safeStart, maxAyah)
+            }
+            return safeStart to safeEnd
+        }
+
+        fun computeNextRange(currentEnd: Int, ayahCount: Int): Pair<Int, Int>? {
+            if (currentEnd >= ayahCount) return null
+            return (currentEnd + 1) to ayahCount
         }
     }
 }

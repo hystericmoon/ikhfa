@@ -51,6 +51,16 @@ object QuranScriptFormatter {
     }
 
     /**
+     * Formats an Arabic phrase or single word according to [style] cleanly.
+     */
+    fun format(text: String, style: ScriptStyle): String {
+        if (text.isBlank() || style == ScriptStyle.UTHMANI) return text
+        return text.split(" ").joinToString(" ") { token ->
+            if (token.isBlank()) token else formatWord(token, style)
+        }
+    }
+
+    /**
      * Formats all display words of an [Ayah] while preserving exact 1:1 indices
      * with [Ayah.displayWords] and [Ayah.matchWords].
      */

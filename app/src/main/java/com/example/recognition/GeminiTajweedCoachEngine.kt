@@ -122,7 +122,7 @@ class GeminiTajweedCoachEngine(
             return@withContext TajweedCoachResult.Error(err.localizedMessage ?: "Failed to read audio recording.")
         }
 
-        val targetLanguageName = if (languageCode == "id") "Indonesian (Bahasa Indonesia)" else "English"
+        val targetLanguageName = resolveCoachLanguageName(languageCode)
         val userPrompt = "Evaluate this recitation of Quran Surah $surahNumber, Ayah $ayahNumber.\n" +
             "Expected Arabic ayah: $expectedArabicText\n" +
             "Write summary, strengths, and tip guidance in $targetLanguageName. " +
@@ -135,34 +135,25 @@ class GeminiTajweedCoachEngine(
                         inlineData(wavBytes, "audio/wav")
                         text(userPrompt)
                     }
-                    callModelWithFallback(promptContent)
-                }
-                GeminiBackend.configuredApiKey().isNotBlank() -> {
-                    withTimeout(COACH_FALLBACK_TIMEOUT_MS) {
-                        val restSchema = buildRestFeedbackSchema()
-                        if (httpClient != null) {
-                            GeminiBackend.generateAudioPromptWithRest(
-                                httpClient = httpClient,
-                                systemInstruction = COACH_SYSTEM_PROMPT,
-                                wavBytes = wavBytes,
-                                userPrompt = userPrompt,
-                                temperature = 0.2,
-                                maxOutputTokens = 4096,
-                                responseMimeType = "application/json",
-                                responseSchema = restSchema
+                    try {
+                        callModelWithFallback(promptContent)
+                    } catch (firebaseErr: Exception) {
+                        if (firebaseErr is CancellationException && firebaseErr !is TimeoutCancellationException) {
+                            throw firebaseErr
+                        }
+                        if (GeminiBackend.configuredApiKey().isNotBlank()) {
+                            Log.w(
+                                COACH_TAG,
+                                "Firebase AI Logic coach failed (${firebaseErr.javaClass.simpleName}); falling back to REST"
                             )
+                            callRestCoach(wavBytes, userPrompt)
                         } else {
-                            GeminiBackend.generateAudioPromptWithRest(
-                                systemInstruction = COACH_SYSTEM_PROMPT,
-                                wavBytes = wavBytes,
-                                userPrompt = userPrompt,
-                                temperature = 0.2,
-                                maxOutputTokens = 4096,
-                                responseMimeType = "application/json",
-                                responseSchema = restSchema
-                            )
+                            throw firebaseErr
                         }
                     }
+                }
+                GeminiBackend.configuredApiKey().isNotBlank() -> {
+                    callRestCoach(wavBytes, userPrompt)
                 }
                 else -> {
                     return@withContext TajweedCoachResult.Error(
@@ -172,12 +163,42 @@ class GeminiTajweedCoachEngine(
             }
             val parsed = parseFeedbackJson(rawJson)
             TajweedCoachResult.Success(parsed)
+        } catch (e: TimeoutCancellationException) {
+            TajweedCoachResult.Error("Tajweed analysis timed out. Please try again.")
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
-            TajweedCoachResult.Error("Tajweed analysis timed out. Please try again.")
+            throw e
         } catch (e: Exception) {
             Log.e(COACH_TAG, "Tajweed coach evaluation failed", e)
             TajweedCoachResult.Error(e.localizedMessage ?: "AI Tajweed evaluation failed.")
+        }
+    }
+
+    private suspend fun callRestCoach(wavBytes: ByteArray, userPrompt: String): String {
+        return withTimeout(COACH_FALLBACK_TIMEOUT_MS) {
+            val restSchema = buildRestFeedbackSchema()
+            if (httpClient != null) {
+                GeminiBackend.generateAudioPromptWithRest(
+                    httpClient = httpClient,
+                    systemInstruction = COACH_SYSTEM_PROMPT,
+                    wavBytes = wavBytes,
+                    userPrompt = userPrompt,
+                    temperature = 0.2,
+                    maxOutputTokens = 4096,
+                    responseMimeType = "application/json",
+                    responseSchema = restSchema
+                )
+            } else {
+                GeminiBackend.generateAudioPromptWithRest(
+                    systemInstruction = COACH_SYSTEM_PROMPT,
+                    wavBytes = wavBytes,
+                    userPrompt = userPrompt,
+                    temperature = 0.2,
+                    maxOutputTokens = 4096,
+                    responseMimeType = "application/json",
+                    responseSchema = restSchema
+                )
+            }
         }
     }
 
@@ -314,7 +335,18 @@ class GeminiTajweedCoachEngine(
             .put("required", JSONArray().put("overallScore").put("summary").put("strengths").put("tips"))
     }
 
-    private companion object {
+    internal companion object {
+        fun resolveCoachLanguageName(languageCode: String): String {
+            return if (
+                languageCode.equals("id", ignoreCase = true) ||
+                languageCode.equals("in", ignoreCase = true)
+            ) {
+                "Indonesian (Bahasa Indonesia)"
+            } else {
+                "English"
+            }
+        }
+
         const val COACH_SYSTEM_PROMPT =
             "You are a respectful, knowledgeable, and encouraging Quran Tajweed teacher. " +
                 "Listen carefully to the student's audio recitation of the given ayah and compare it " +

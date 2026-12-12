@@ -12,6 +12,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import com.example.MainActivity
 import com.example.R
 import kotlinx.coroutines.CoroutineScope
@@ -91,14 +92,16 @@ class AudioPlaybackService : Service() {
             }
         }
 
-        if (player == null || player.state.value.surah == null) {
+        val initialState = player?.state?.value ?: AudioPlaybackState()
+        val started = startForegroundCompat(buildMediaNotification(initialState))
+
+        if (!started || player == null || initialState.surah == null) {
             stopSelfSafe()
             return START_NOT_STICKY
         }
 
-        val initialState = player.state.value
         updateMediaSession(initialState)
-        startForegroundCompat(buildMediaNotification(initialState))
+        var lastKey = notificationKey(initialState)
 
         collectorJob?.cancel()
         collectorJob = serviceScope.launch {
@@ -106,14 +109,23 @@ class AudioPlaybackService : Service() {
                 if (playback.surah == null) {
                     stopSelfSafe()
                 } else {
-                    updateMediaSession(playback)
-                    val nm = getSystemService(NotificationManager::class.java)
-                    nm?.notify(NOTIFICATION_ID, buildMediaNotification(playback))
+                    val key = notificationKey(playback)
+                    if (key != lastKey) {
+                        lastKey = key
+                        updateMediaSession(playback)
+                        val nm = getSystemService(NotificationManager::class.java)
+                        runCatching {
+                            nm?.notify(NOTIFICATION_ID, buildMediaNotification(playback))
+                        }
+                    }
                 }
             }
         }
         return START_NOT_STICKY
     }
+
+    private fun notificationKey(state: AudioPlaybackState): String =
+        "${state.surah}:${state.currentAyah}:${state.isPlaying}:${state.isLoading}:${state.isInShadowPause}:${state.reciter.id}:${state.rangeStartAyah}:${state.rangeEndAyah}:${state.playbackSpeed}"
 
     private fun updateMediaSession(state: AudioPlaybackState) {
         val session = mediaSession ?: return
@@ -255,16 +267,21 @@ class AudioPlaybackService : Service() {
         )
     }
 
-    private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+    private fun startForegroundCompat(notification: Notification): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        }.onFailure { err ->
+            Log.w("AudioPlaybackService", "startForeground failed: ${err.message}")
+        }.getOrDefault(false)
     }
 
     private fun ensureChannel() {

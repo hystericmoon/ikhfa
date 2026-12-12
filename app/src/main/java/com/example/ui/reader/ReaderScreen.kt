@@ -692,10 +692,11 @@ fun ReaderScreen(
                                     label = lString(R.string.reader_recite_btn),
                                     tint = MaterialTheme.colorScheme.primary,
                                     onClick = {
+                                        audioPlayer.stop()
                                         onOpenRecite(
                                             state.surah.number,
                                             1,
-                                            minOf(7, state.surah.ayahCount)
+                                            state.surah.ayahCount
                                         )
                                     },
                                     modifier = Modifier.testTag("toolbar_recite_btn")
@@ -708,7 +709,7 @@ fun ReaderScreen(
                                         onOpenCommuteMode(
                                             state.surah.number,
                                             1,
-                                            minOf(7, state.surah.ayahCount)
+                                            state.surah.ayahCount
                                         )
                                     },
                                     modifier = Modifier.testTag("toolbar_commute_btn")

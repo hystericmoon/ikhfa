@@ -75,6 +75,22 @@ class PreferencesViewModel(
     init {
         refreshTranslationsMeta()
         runWeeklySilentUpdateIfDue()
+        syncDailyReminderIfEnabled()
+    }
+
+    private fun syncDailyReminderIfEnabled() {
+        viewModelScope.launch {
+            runCatching {
+                val prefs = preferencesRepository.preferences.first()
+                if (prefs.dailyReminderEnabled) {
+                    DailyReminderScheduler.scheduleDailyReminder(
+                        appContext,
+                        prefs.dailyReminderHour,
+                        prefs.dailyReminderMinute
+                    )
+                }
+            }
+        }
     }
 
     private fun refreshTranslationsMeta() {

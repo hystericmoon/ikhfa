@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
@@ -29,6 +31,9 @@ class AudioDownloadService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collectorJob: Job? = null
+    private var lastNotifyMs: Long = 0L
+    private var lastPaused: Boolean? = null
+    private var lastWaitingWifi: Boolean? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -55,12 +60,19 @@ class AudioDownloadService : Service() {
 
         val initialState = manager?.state?.value ?: BatchAudioDownloadState()
         val notification = buildNotification(initialState)
-        startForegroundCompat(notification)
+        if (!startForegroundCompat(notification)) {
+            stopSelfSafe()
+            return START_NOT_STICKY
+        }
 
         if (manager == null) {
             stopSelfSafe()
             return START_NOT_STICKY
         }
+
+        lastNotifyMs = SystemClock.elapsedRealtime()
+        lastPaused = initialState.isPaused
+        lastWaitingWifi = initialState.isWaitingForWifi
 
         collectorJob?.cancel()
         collectorJob = serviceScope.launch {
@@ -68,24 +80,45 @@ class AudioDownloadService : Service() {
                 if (!dlState.isRunning) {
                     stopSelfSafe()
                 } else {
-                    val nm = getSystemService(NotificationManager::class.java)
-                    nm?.notify(NOTIFICATION_ID, buildNotification(dlState))
+                    val now = SystemClock.elapsedRealtime()
+                    val statusChanged = dlState.isPaused != lastPaused ||
+                        dlState.isWaitingForWifi != lastWaitingWifi ||
+                        (dlState.totalAyat > 0 && dlState.completedAyat >= dlState.totalAyat)
+                    if (statusChanged || now - lastNotifyMs >= NOTIFY_THROTTLE_MS) {
+                        lastNotifyMs = now
+                        lastPaused = dlState.isPaused
+                        lastWaitingWifi = dlState.isWaitingForWifi
+                        val nm = getSystemService(NotificationManager::class.java)
+                        runCatching {
+                            nm?.notify(NOTIFICATION_ID, buildNotification(dlState))
+                        }
+                    }
                 }
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        AudioServiceBridge.downloadManager?.pause()
+        stopSelfSafe()
+    }
+
+    private fun startForegroundCompat(notification: Notification): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        }.onFailure { err ->
+            Log.w("AudioDownloadService", "startForeground failed: ${err.message}")
+        }.getOrDefault(false)
     }
 
     private fun buildNotification(state: BatchAudioDownloadState): Notification {
@@ -175,6 +208,7 @@ class AudioDownloadService : Service() {
     }
 
     companion object {
+        private const val NOTIFY_THROTTLE_MS = 400L
         const val CHANNEL_ID = "ikhfa_audio_downloads"
         const val NOTIFICATION_ID = 4102
         const val ACTION_START = "com.example.action.AUDIO_DOWNLOAD_START"

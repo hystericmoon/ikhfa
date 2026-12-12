@@ -72,6 +72,7 @@ import com.example.R
 import com.example.data.AppLanguage
 import com.example.data.Ayah
 import com.example.data.EveryAyahAudioPlayer
+import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.VoiceCompareRecorder
 import com.example.data.VoicePlaybackTarget
@@ -189,7 +190,7 @@ fun VoiceCompareSheet(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = ayah.displayText,
+                        text = QuranScriptFormatter.format(ayah.displayText, preferences.scriptStyle),
                         fontFamily = arabicFontFamily,
                         fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(22f, 34f).sp,
                         lineHeight = (preferences.arabicFontSizeSp * 1.65f).coerceIn(36f, 58f).sp,

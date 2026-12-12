@@ -1,12 +1,17 @@
 package com.example.data
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,6 +80,32 @@ class EveryAyahAudioPlayer(
     private var shadowPauseJob: Job? = null
     private var downloadJob: Job? = null
     private var lastAyahDurationMs: Long = 3_500L
+
+    private val audioManager: AudioManager? =
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var noisyReceiverRegistered: Boolean = false
+
+    private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                if (_state.value.isPlaying || _state.value.isInShadowPause) {
+                    pausePlayback()
+                }
+            }
+        }
+    }
+
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                if (_state.value.isPlaying || _state.value.isInShadowPause) {
+                    pausePlayback()
+                }
+            }
+        }
+    }
 
     init {
         AudioServiceBridge.audioPlayer = this
@@ -183,6 +214,7 @@ class EveryAyahAudioPlayer(
                     releasePlayer()
                     _state.update { it.copy(isPlaying = false, isLoading = false) }
                 }
+                requestAudioFocusAndNoisy()
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
@@ -195,6 +227,8 @@ class EveryAyahAudioPlayer(
                         _state.update { it.copy(isPlaying = false, isLoading = false) }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (preparedMp == null && cachedFile != null) {
                     // Remove potentially corrupt cached audio so next attempt re-downloads cleanly
@@ -239,6 +273,15 @@ class EveryAyahAudioPlayer(
         startMediaService()
     }
 
+    fun pausePlayback() {
+        shadowPauseJob?.cancel()
+        _state.update { it.copy(shadowPauseRemainingMs = 0L, shadowPauseTotalMs = 0L, isPlaying = false) }
+        mediaPlayer?.let { mp ->
+            runCatching { if (mp.isPlaying) mp.pause() }
+        }
+        abandonAudioFocusAndNoisy()
+    }
+
     fun togglePlayPause() {
         shadowPauseJob?.cancel()
         _state.update { it.copy(shadowPauseRemainingMs = 0L, shadowPauseTotalMs = 0L) }
@@ -247,8 +290,10 @@ class EveryAyahAudioPlayer(
         if (mp != null) {
             if (cur.isPlaying) {
                 runCatching { mp.pause() }
+                abandonAudioFocusAndNoisy()
                 _state.update { it.copy(isPlaying = false) }
             } else {
+                requestAudioFocusAndNoisy()
                 runCatching {
                     mp.playbackParams = mp.playbackParams.setSpeed(cur.playbackSpeed)
                     mp.start()
@@ -329,6 +374,8 @@ class EveryAyahAudioPlayer(
                     completed++
                     _state.update { it.copy(downloadProgress = completed to ayahCount) }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed caching surah $surah", e)
                 _state.update {
@@ -386,11 +433,14 @@ class EveryAyahAudioPlayer(
                 preparedMp = mp
                 attachActiveListeners(mp)
                 lastAyahDurationMs = mp.duration.toLong().coerceIn(1_500L, 45_000L)
+                requestAudioFocusAndNoisy()
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
                 _state.update { it.copy(isLoading = false, isPlaying = true, errorMessage = null) }
                 scheduleNextAyahPreload()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (preparedMp == null && cachedFile != null) {
                     runCatching { cachedFile.delete() }
@@ -499,6 +549,8 @@ class EveryAyahAudioPlayer(
                 } else {
                     runCatching { nextMp.release() }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.d(TAG, "Next ayah preload skipped for $surah:$targetAyah: ${e.message}")
             }
@@ -673,8 +725,65 @@ class EveryAyahAudioPlayer(
         }
     }
 
+    private fun requestAudioFocusAndNoisy() {
+        val am = audioManager ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                    .build()
+                    .also { audioFocusRequest = it }
+                am.requestAudioFocus(req)
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(
+                    audioFocusChangeListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN
+                )
+            }
+        }
+        if (!noisyReceiverRegistered) {
+            runCatching {
+                val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+                ContextCompat.registerReceiver(
+                    context,
+                    becomingNoisyReceiver,
+                    filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                noisyReceiverRegistered = true
+            }
+        }
+    }
+
+    private fun abandonAudioFocusAndNoisy() {
+        val am = audioManager
+        if (am != null) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+                } else {
+                    @Suppress("DEPRECATION")
+                    am.abandonAudioFocus(audioFocusChangeListener)
+                }
+            }
+        }
+        if (noisyReceiverRegistered) {
+            runCatching { context.unregisterReceiver(becomingNoisyReceiver) }
+            noisyReceiverRegistered = false
+        }
+    }
+
     private fun releasePlayer() {
         clearNextPreload()
+        abandonAudioFocusAndNoisy()
         mediaPlayer?.let { mp ->
             runCatching {
                 if (mp.isPlaying) mp.stop()

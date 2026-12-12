@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +68,9 @@ import com.example.align.WordStatus
 import com.example.data.HadithDetail
 import com.example.data.ReaderPreferences
 import com.example.recognition.RecognitionEngine
+import com.example.recognition.RecognitionErrorType
+import com.example.recognition.RecognitionStatus
+import com.example.recognition.StatusAwareRecognitionEngine
 import com.example.ui.components.ExpressiveConnectedToggleGroup
 import com.example.ui.components.ExpressiveToggleOption
 import com.example.ui.components.ExpressiveWavyLinearProgress
@@ -118,6 +122,8 @@ fun HadithHifzSheet(
     var snapshot by remember(hadith.id) { mutableStateOf(aligner.snapshot()) }
     var hideStyle by remember { mutableStateOf(HadithHideStyle.UPCOMING) }
     var isReciting by remember { mutableStateOf(false) }
+    var micPermissionDenied by remember { mutableStateOf(false) }
+    var recognitionError by remember { mutableStateOf<RecognitionStatus.Error?>(null) }
 
     val engine = remember(hadith.id) { recognitionEngineFactory() }
 
@@ -133,6 +139,27 @@ fun HadithHifzSheet(
         }
     }
 
+    LaunchedEffect(engine) {
+        if (engine is StatusAwareRecognitionEngine) {
+            engine.status.collect { status ->
+                when (status) {
+                    is RecognitionStatus.Error -> {
+                        recognitionError = status
+                        isReciting = false
+                    }
+                    is RecognitionStatus.Listening,
+                    is RecognitionStatus.Transcribing -> {
+                        recognitionError = null
+                        isReciting = true
+                    }
+                    RecognitionStatus.Idle -> {
+                        isReciting = false
+                    }
+                }
+            }
+        }
+    }
+
     DisposableEffect(engine) {
         onDispose {
             engine.stop()
@@ -142,7 +169,9 @@ fun HadithHifzSheet(
     val micLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        micPermissionDenied = !granted
         if (granted) {
+            recognitionError = null
             isReciting = true
             engine.start()
         }
@@ -220,6 +249,45 @@ fun HadithHifzSheet(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            if (micPermissionDenied || recognitionError != null) {
+                val errMsg = when {
+                    micPermissionDenied || recognitionError?.errorType == RecognitionErrorType.NO_MIC_PERMISSION ->
+                        lString(R.string.error_no_mic_permission)
+                    recognitionError?.errorType == RecognitionErrorType.NO_MICROPHONE ->
+                        lString(R.string.error_no_microphone)
+                    recognitionError?.errorType == RecognitionErrorType.NO_NETWORK ->
+                        lString(R.string.error_no_network_recog)
+                    recognitionError?.errorType == RecognitionErrorType.TIMEOUT ->
+                        lString(R.string.error_recog_timeout)
+                    else -> lString(R.string.error_recog_failed)
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = recognitionError?.detail?.takeIf { it.isNotBlank() } ?: errMsg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
 
             // Interactive RTL Arabic Hadith words canvas
             Surface(
@@ -316,6 +384,8 @@ fun HadithHifzSheet(
                                 Manifest.permission.RECORD_AUDIO
                             ) == PackageManager.PERMISSION_GRANTED
                             if (granted) {
+                                micPermissionDenied = false
+                                recognitionError = null
                                 isReciting = true
                                 engine.start()
                             } else {

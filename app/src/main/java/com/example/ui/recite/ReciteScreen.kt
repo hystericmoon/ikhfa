@@ -349,6 +349,9 @@ fun ReciteScreen(
                         translations = uiState.summaryTranslations,
                         translationMeta = uiState.summaryTranslationMeta,
                         translationFontSizeSp = preferences.translationFontSizeSp,
+                        arabicFontOption = preferences.arabicFontOption,
+                        scriptStyle = preferences.scriptStyle,
+                        onContinueNextRange = { viewModel.continueNextRange() },
                         onJumpToAyah = onJumpToAyah,
                         onNextFadePass = { viewModel.advanceSmartFadePass() },
                         onPracticeAgain = { viewModel.resetSession() },
@@ -368,6 +371,10 @@ fun ReciteScreen(
                     val ayahEntries = remember(wordsByAyah) { wordsByAyah.entries.toList() }
                     val arabicFontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
                     val listState = rememberLazyListState()
+
+                    LaunchedEffect(uiState.startAyah, uiState.endAyah) {
+                        listState.scrollToItem(0)
+                    }
 
                     // Auto-scroll smoothly to keep the active recitation word in view during long passages
                     LaunchedEffect(
@@ -393,6 +400,7 @@ fun ReciteScreen(
 
                         val targetItemIndex = headerOffset + activeAyahIndex
                         val layoutInfo = listState.layoutInfo
+                        if (targetItemIndex !in 0 until layoutInfo.totalItemsCount) return@LaunchedEffect
                         val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetItemIndex }
                         val viewportBottom = layoutInfo.viewportEndOffset
                         val needsScroll = visibleItem == null ||
@@ -1094,6 +1102,7 @@ private fun ReciteControlBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AyahRangePickerDialog(
     maxAyah: Int,
@@ -1109,26 +1118,69 @@ private fun AyahRangePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(lString(R.string.recite_change_range)) },
         text = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedTextField(
-                    value = startText,
-                    onValueChange = { startText = it.filter(Char::isDigit) },
-                    label = { Text(lString(R.string.audio_from_ayah)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = endText,
-                    onValueChange = { endText = it.filter(Char::isDigit) },
-                    label = { Text(lString(R.string.audio_to_ayah)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = startText == "1" && endText == maxAyah.toString(),
+                        onClick = {
+                            startText = "1"
+                            endText = maxAyah.toString()
+                        },
+                        label = {
+                            Text(
+                                text = lString(R.string.recite_range_full_surah, maxAyah),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = ikhfaFilterChipColors(),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("range_preset_full_surah")
+                    )
+                    if (maxAyah > 10) {
+                        FilterChip(
+                            selected = startText == "1" && endText == "10",
+                            onClick = {
+                                startText = "1"
+                                endText = "10"
+                            },
+                            label = {
+                                Text(
+                                    text = lString(R.string.recite_range_first_ten),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = ikhfaFilterChipColors(),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = startText,
+                        onValueChange = { startText = it.filter(Char::isDigit) },
+                        label = { Text(lString(R.string.audio_from_ayah)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = endText,
+                        onValueChange = { endText = it.filter(Char::isDigit) },
+                        label = { Text(lString(R.string.audio_to_ayah)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         },
         confirmButton = {

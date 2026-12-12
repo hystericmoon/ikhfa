@@ -43,6 +43,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +66,7 @@ import com.example.R
 import com.example.data.Ayah
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.QuranRepository
+import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.SurahInfo
 import com.example.ui.components.ikhfaFilterChipColors
@@ -117,6 +119,12 @@ fun ImamTestScreen(
     LaunchedEffect(allAyat, selectedJuz) {
         if (allAyat.isNotEmpty() && currentPromptAyah == null) {
             pickRandomPrompt()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            audioPlayer.stop()
         }
     }
 
@@ -274,7 +282,10 @@ fun ImamTestScreen(
 
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                     Text(
-                                        text = if (revealAnswer) prompt.displayText else openingText,
+                                        text = QuranScriptFormatter.format(
+                                            if (revealAnswer) prompt.displayText else openingText,
+                                            preferences.scriptStyle
+                                        ),
                                         fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                                         fontSize = preferences.arabicFontSizeSp.sp,
                                         lineHeight = (preferences.arabicFontSizeSp * 2.0f).sp,

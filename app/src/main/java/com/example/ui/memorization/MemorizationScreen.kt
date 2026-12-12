@@ -654,7 +654,7 @@ fun MemorizationScreen(
                         if (due != null) {
                             onOpenCommuteReview(due.surah, due.startAyah, due.endAyah)
                         } else {
-                            onOpenCommuteReview(67, 1, 10)
+                            onOpenCommuteReview(67, 1, 30)
                         }
                     },
                     icon = { Icon(Icons.Filled.Headphones, contentDescription = null) },

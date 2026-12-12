@@ -671,4 +671,9 @@
     <string name="streak_shield_cooldown_desc">Perisai terisi ulang dalam %1$d hari</string>
     <string name="streak_shield_use_btn">Gunakan Perisai</string>
     <string name="streak_shield_active_btn">Aktif</string>
+
+    <!-- Hafalan Surah Penuh & Preset Rentang Ayat -->
+    <string name="recite_range_full_surah">Surah Penuh (1–%1$d)</string>
+    <string name="recite_range_first_ten">Ayat 1–10</string>
+    <string name="summary_continue_remaining">Lanjut ayat %1$d–%2$d</string>
 </resources>

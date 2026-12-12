@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -294,6 +295,8 @@ class AudioDownloadManager(
                                 errorMessage = null
                             )
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         consecutiveErrors++
                         Log.w(TAG, "Error downloading ${reciter.id} $surah:$ayah (${consecutiveErrors}x)", e)
@@ -363,6 +366,9 @@ class AudioDownloadManager(
                     temp.copyTo(target, overwrite = true)
                     temp.delete()
                 }
+            } catch (e: CancellationException) {
+                runCatching { temp.delete() }
+                throw e
             } catch (e: Exception) {
                 runCatching { temp.delete() }
                 throw e

@@ -62,14 +62,17 @@ import com.example.align.AlignmentSnapshot
 import com.example.align.RecitationMistake
 import com.example.align.SmartFadePlanner
 import com.example.align.WordStatus
+import com.example.data.ArabicFontOption
 import com.example.data.AyahTranslation
 import com.example.data.FootnoteEntry
 import com.example.data.HideMode
+import com.example.data.QuranScriptFormatter
+import com.example.data.ScriptStyle
 import com.example.data.SurahInfo
 import com.example.data.TranslationMeta
 import com.example.ui.components.AyahTranslationBlock
+import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
-import com.example.ui.theme.AmiriQuranFontFamily
 import com.example.ui.theme.recitationStatusColors
 import java.util.Locale
 
@@ -87,6 +90,9 @@ fun SessionSummaryView(
     translations: Map<Int, AyahTranslation>,
     translationMeta: TranslationMeta?,
     translationFontSizeSp: Float,
+    arabicFontOption: ArabicFontOption = ArabicFontOption.AMIRI_QURAN,
+    scriptStyle: ScriptStyle = ScriptStyle.UTHMANI,
+    onContinueNextRange: (() -> Unit)? = null,
     onJumpToAyah: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onNextFadePass: () -> Unit,
     onPracticeAgain: () -> Unit,
@@ -274,6 +280,31 @@ fun SessionSummaryView(
             }
         }
 
+        // Continue remaining ayat when reciting a partial Surah range
+        if (endAyah < surah.ayahCount && onContinueNextRange != null) {
+            item(key = "continue_remaining_ayat") {
+                FilledTonalButton(
+                    onClick = onContinueNextRange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("summary_continue_remaining_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = lString(R.string.summary_continue_remaining, endAyah + 1, surah.ayahCount),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
         // Smart Fade next-pass prompt
         if (hideMode == HideMode.SMART_FADE && smartFadeLevel < SmartFadePlanner.MAX_LEVEL) {
             item(key = "smart_fade_next_pass") {
@@ -335,6 +366,8 @@ fun SessionSummaryView(
                     surahNumber = surah.number,
                     ayahNumber = ayahNum,
                     mistakes = ayahMistakes,
+                    arabicFontOption = arabicFontOption,
+                    scriptStyle = scriptStyle,
                     translation = translations[ayahNum],
                     translationMeta = translationMeta,
                     translationFontSizeSp = translationFontSizeSp,
@@ -467,6 +500,8 @@ private fun MistakeAyahCard(
     surahNumber: Int,
     ayahNumber: Int,
     mistakes: List<RecitationMistake>,
+    arabicFontOption: ArabicFontOption,
+    scriptStyle: ScriptStyle,
     translation: AyahTranslation?,
     translationMeta: TranslationMeta?,
     translationFontSizeSp: Float,
@@ -475,6 +510,7 @@ private fun MistakeAyahCard(
     onOpenAboutTranslation: (TranslationMeta) -> Unit
 ) {
     val statusColors = recitationStatusColors
+    val arabicFontFamily = resolveArabicFontFamily(arabicFontOption)
 
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -544,8 +580,8 @@ private fun MistakeAyahCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = mistake.displayWord,
-                                    fontFamily = AmiriQuranFontFamily,
+                                    text = QuranScriptFormatter.format(mistake.displayWord, scriptStyle),
+                                    fontFamily = arabicFontFamily,
                                     fontSize = 22.sp,
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontWeight = FontWeight.Normal,

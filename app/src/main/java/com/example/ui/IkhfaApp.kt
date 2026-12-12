@@ -477,6 +477,7 @@ fun IkhfaApp(
                                     )
                                     MasteryMapScreen(
                                         viewModel = mapViewModel,
+                                        streakShieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
                                         onOpenReader = { s, a ->
                                             navController.navigate(IkhfaRoutes.readerRoute(s, a))
                                         },

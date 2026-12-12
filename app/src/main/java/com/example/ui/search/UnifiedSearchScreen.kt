@@ -61,7 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
+import com.example.data.ScriptStyle
 import com.example.ui.components.ExpressiveConnectedToggleGroup
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.ExpressiveToggleOption
@@ -276,6 +278,7 @@ fun UnifiedSearchScreen(
                                                 QuranHitCard(
                                                     hit = hit,
                                                     arabicFont = arabicFont,
+                                                    scriptStyle = preferences.scriptStyle,
                                                     onRead = { onOpenReader(hit.surah, hit.ayah) },
                                                     onRecite = { onOpenRecite(hit.surah, hit.ayah, hit.ayah) }
                                                 )
@@ -330,6 +333,7 @@ fun UnifiedSearchScreen(
                                     QuranHitCard(
                                         hit = hit,
                                         arabicFont = arabicFont,
+                                        scriptStyle = preferences.scriptStyle,
                                         onRead = { onOpenReader(hit.surah, hit.ayah) },
                                         onRecite = { onOpenRecite(hit.surah, hit.ayah, hit.ayah) }
                                     )
@@ -463,6 +467,7 @@ fun UnifiedSearchScreen(
 private fun QuranHitCard(
     hit: QuranSearchHit,
     arabicFont: androidx.compose.ui.text.font.FontFamily,
+    scriptStyle: ScriptStyle,
     onRead: () -> Unit,
     onRecite: () -> Unit
 ) {
@@ -483,7 +488,7 @@ private fun QuranHitCard(
             )
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
-                    text = hit.arabicText,
+                    text = QuranScriptFormatter.format(hit.arabicText, scriptStyle),
                     fontFamily = arabicFont,
                     fontSize = 22.sp,
                     lineHeight = 40.sp,

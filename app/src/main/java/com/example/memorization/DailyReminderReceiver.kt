@@ -57,7 +57,9 @@ class DailyReminderReceiver : BroadcastReceiver() {
             .setContentIntent(pendingIntent)
             .build()
 
-        manager.notify(NOTIFICATION_ID, notification)
+        runCatching {
+            manager.notify(NOTIFICATION_ID, notification)
+        }
     }
 
     companion object {

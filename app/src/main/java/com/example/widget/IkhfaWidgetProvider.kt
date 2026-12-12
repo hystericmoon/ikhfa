@@ -59,7 +59,9 @@ class IkhfaWidgetProvider : AppWidgetProvider() {
                 action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
             }
-            context.sendBroadcast(intent)
+            runCatching {
+                context.sendBroadcast(intent)
+            }
         }
 
         private fun updateWidgetView(

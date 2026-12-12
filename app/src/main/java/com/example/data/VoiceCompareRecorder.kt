@@ -7,6 +7,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -284,6 +285,8 @@ class VoiceCompareRecorder(
                 }
                 mediaPlayer = mp
                 mp.start()
+            } catch (e: CancellationException) {
+                throw e
             } catch (err: Exception) {
                 _state.update { it.copy(playbackTarget = VoicePlaybackTarget.NONE, error = err.message) }
             }

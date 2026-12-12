@@ -671,4 +671,9 @@
     <string name="streak_shield_cooldown_desc">Rest shield recharges in %1$d days</string>
     <string name="streak_shield_use_btn">Use Shield</string>
     <string name="streak_shield_active_btn">Active</string>
+
+    <!-- Full-Surah Recitation & Range Presets -->
+    <string name="recite_range_full_surah">Full Surah (1–%1$d)</string>
+    <string name="recite_range_first_ten">Ayat 1–10</string>
+    <string name="summary_continue_remaining">Continue ayat %1$d–%2$d</string>
 </resources>

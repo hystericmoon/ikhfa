@@ -8,6 +8,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,12 +38,14 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -80,7 +84,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HideMode
+import com.example.data.MistakeFeedbackStyle
+import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
+import com.example.recognition.RecognitionErrorType
 import com.example.recognition.RecognitionStatus
 import com.example.ui.components.ExpressiveWavyCircularProgress
 import com.example.ui.components.resolveArabicFontFamily
@@ -107,6 +114,7 @@ fun CommuteMurajaahScreen(
     val arabicFontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
 
     var shakeToPeekEnabled by rememberSaveable { mutableStateOf(true) }
+    var micPermissionDenied by rememberSaveable { mutableStateOf(false) }
     var lastShakeMs by remember { mutableLongStateOf(0L) }
     var lastPeekedWord by remember { mutableStateOf<String?>(null) }
 
@@ -129,10 +137,36 @@ fun CommuteMurajaahScreen(
         }
     }
 
-    // Haptic mistake pulse
+    val useSoftTone = preferences.mistakeFeedbackStyle == MistakeFeedbackStyle.SOFT_TONE
+    val toneGenerator = remember(useSoftTone) {
+        if (useSoftTone) {
+            runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
+        } else {
+            null
+        }
+    }
+    DisposableEffect(toneGenerator) {
+        onDispose {
+            runCatching { toneGenerator?.release() }
+        }
+    }
+    val latestFeedbackStyle by rememberUpdatedState(preferences.mistakeFeedbackStyle)
+    val latestToneGenerator by rememberUpdatedState(toneGenerator)
+
+    // Respect user's mistake feedback style
     LaunchedEffect(uiState.lastMistakeEventTick) {
         if (uiState.lastMistakeEventTick > 0) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            when (latestFeedbackStyle) {
+                MistakeFeedbackStyle.VIBRATION_ONLY -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+                MistakeFeedbackStyle.SOFT_TONE -> {
+                    runCatching {
+                        latestToneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                    }
+                }
+                MistakeFeedbackStyle.SILENT_HIGHLIGHT -> Unit
+            }
         }
     }
 
@@ -186,6 +220,7 @@ fun CommuteMurajaahScreen(
     val micLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        micPermissionDenied = !granted
         if (granted) viewModel.startReciting()
     }
 
@@ -276,7 +311,7 @@ fun CommuteMurajaahScreen(
                     if (lastPeekedWord != null) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                             Text(
-                                text = lastPeekedWord!!,
+                                text = QuranScriptFormatter.format(lastPeekedWord!!, preferences.scriptStyle),
                                 fontFamily = arabicFontFamily,
                                 fontSize = 36.sp,
                                 color = oledText,
@@ -375,22 +410,108 @@ fun CommuteMurajaahScreen(
                 }
             }
 
-            // Progress caption
-            Text(
-                text = if (currentWord != null) {
-                    lString(
-                        R.string.commute_progress_caption,
-                        currentWord.expected.ayah,
-                        snap.cursor,
-                        totalWords
-                    )
-                } else {
-                    lString(R.string.commute_complete_caption)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = oledMuted,
-                textAlign = TextAlign.Center
-            )
+            // Recognition error / permission banner on OLED surface
+            val errorStatus = uiState.recognitionStatus as? RecognitionStatus.Error
+            if (micPermissionDenied || errorStatus != null) {
+                val errMsg = when {
+                    micPermissionDenied || errorStatus?.errorType == RecognitionErrorType.NO_MIC_PERMISSION ->
+                        lString(R.string.error_no_mic_permission)
+                    errorStatus?.errorType == RecognitionErrorType.NO_MICROPHONE ->
+                        lString(R.string.error_no_microphone)
+                    errorStatus?.errorType == RecognitionErrorType.NO_NETWORK ->
+                        lString(R.string.error_no_network_recog)
+                    errorStatus?.errorType == RecognitionErrorType.TIMEOUT ->
+                        lString(R.string.error_recog_timeout)
+                    else -> lString(R.string.error_recog_failed)
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = Color(0xFF2B1211),
+                    border = BorderStroke(1.dp, Color(0xFFF2B8B5).copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("commute_error_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFF2B8B5),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = errorStatus?.detail?.takeIf { it.isNotBlank() } ?: errMsg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = oledText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (micPermissionDenied || errorStatus?.errorType == RecognitionErrorType.NO_MIC_PERMISSION) {
+                            OutlinedButton(
+                                onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                border = BorderStroke(1.dp, Color(0xFFF2B8B5)),
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Text(
+                                    text = lString(R.string.action_grant_mic),
+                                    color = Color(0xFFF2B8B5),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Progress caption & completion restart CTA
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (currentWord != null) {
+                        lString(
+                            R.string.commute_progress_caption,
+                            currentWord.expected.ayah,
+                            snap.cursor,
+                            totalWords
+                        )
+                    } else {
+                        lString(R.string.commute_complete_caption)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = oledMuted,
+                    textAlign = TextAlign.Center
+                )
+                if (currentWord == null && totalWords > 0) {
+                    OutlinedButton(
+                        onClick = {
+                            lastPeekedWord = null
+                            viewModel.resetSession()
+                        },
+                        border = BorderStroke(1.dp, oledAccent),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("commute_practice_again_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = null,
+                            tint = oledAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = lString(R.string.summary_practice_again),
+                            color = oledAccent
+                        )
+                    }
+                }
+            }
 
             // ZONE 3: Material 3 Expressive HorizontalFloatingToolbar
             HorizontalFloatingToolbar(
