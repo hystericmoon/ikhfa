@@ -41,22 +41,37 @@ class PersonalizationPackTest {
             matchWords = listOf("بسم", "الله", "الرحمن", "الرحيم")
         )
 
+        assertEquals(5, ScriptStyle.entries.size)
         ScriptStyle.entries.forEach { style ->
+            assertEquals(style, ScriptStyle.fromKey(style.key))
             val formatted = QuranScriptFormatter.formatDisplayWords(sampleAyah, style)
             assertEquals(sampleAyah.displayWords.size, formatted.size)
             assertEquals(sampleAyah.matchWords.size, formatted.size)
             assertTrue(formatted.all { it.isNotBlank() })
         }
 
+        // Legacy simple_imlai key migrates cleanly to UTHMANI_REGULAR
+        assertEquals(ScriptStyle.UTHMANI_REGULAR, ScriptStyle.fromKey("simple_imlai"))
+
         // Indo-Pak converts Uthmani sukun (U+06E1) -> Jazm sukun (U+0652) and Alif Wasla -> Alif
         val indoPakFirst = QuranScriptFormatter.formatWord("بِسۡمِ", ScriptStyle.INDO_PAK)
         assertTrue(indoPakFirst.contains('\u0652'))
         assertFalse(indoPakFirst.contains('\u06E1'))
 
-        // Simple Imla'i converts Alif Wasla and dagger alif cleanly while omitting Uthmani marginalia
-        val imlai = QuranScriptFormatter.formatWord("ٱلرَّحۡمَٰنِ", ScriptStyle.SIMPLE_IMLAI)
-        assertFalse(imlai.contains('\u0671'))
-        assertFalse(imlai.contains('\u06E1'))
+        // Usmani Regular converts Alif Wasla & Uthmani sukun while keeping classic Uthmani spelling
+        val regular = QuranScriptFormatter.formatWord("ٱلرَّحۡمَٰنِ", ScriptStyle.UTHMANI_REGULAR)
+        assertFalse(regular.contains('\u0671'))
+        assertFalse(regular.contains('\u06E1'))
+        assertTrue(regular.contains('\u0652'))
+
+        // LPMQ uses Indonesian standard sukun & clear Alif while retaining fathah berdiri (dagger alif)
+        val lpmq = QuranScriptFormatter.formatWord("ٱلرَّحۡمَٰنِ", ScriptStyle.LPMQ)
+        assertFalse(lpmq.contains('\u0671'))
+        assertFalse(lpmq.contains('\u06E1'))
+        assertTrue(lpmq.contains('\u0670'))
+
+        // Tajweed preserves Uthmani text intact for color-coded rule highlighting
+        assertEquals("ٱلرَّحۡمَٰنِ", QuranScriptFormatter.formatWord("ٱلرَّحۡمَٰنِ", ScriptStyle.TAJWEED))
     }
 
     @Test

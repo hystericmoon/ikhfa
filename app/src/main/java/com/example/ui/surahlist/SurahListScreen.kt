@@ -80,6 +80,7 @@ fun SurahListScreen(
     viewModel: SurahListViewModel,
     bookmark: ReadingBookmark?,
     onOpenSurah: (surahNumber: Int, initialAyah: Int) -> Unit,
+    onClearBookmark: () -> Unit,
     onOpenUnifiedSearch: () -> Unit,
     onOpenAppearance: () -> Unit
 ) {
@@ -205,6 +206,7 @@ fun SurahListScreen(
                                     onClick = {
                                         onOpenSurah(bookmark.surahNumber, bookmark.ayahNumber)
                                     },
+                                    onClearBookmark = onClearBookmark,
                                     modifier = Modifier.padding(
                                         start = 16.dp,
                                         end = 16.dp,
@@ -273,6 +275,7 @@ private fun ContinueReadingCard(
     surah: SurahInfo,
     ayahNumber: Int,
     onClick: () -> Unit,
+    onClearBookmark: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -287,7 +290,7 @@ private fun ContinueReadingCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -338,13 +341,13 @@ private fun ContinueReadingCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
                     text = surah.arabicName,
                     fontFamily = AmiriFontFamily,
-                    fontSize = 26.sp,
+                    fontSize = 24.sp,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Normal,
                         letterSpacing = 0.sp,
@@ -352,6 +355,20 @@ private fun ContinueReadingCard(
                     ),
                     maxLines = 1,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            IconButton(
+                onClick = onClearBookmark,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("clear_bookmark_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = lString(R.string.cd_remove_bookmark),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }

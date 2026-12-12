@@ -378,6 +378,7 @@ fun IkhfaApp(
                                                 IkhfaRoutes.readerRoute(surahNumber, initialAyah)
                                             )
                                         },
+                                        onClearBookmark = preferencesViewModel::clearBookmark,
                                         onOpenUnifiedSearch = {
                                             navController.navigate(IkhfaRoutes.ROUTE_SEARCH)
                                         },
@@ -520,6 +521,7 @@ fun IkhfaApp(
                                         audioDownloadState = audioDownloadState,
                                         surahs = allSurahs,
                                         onApplyStudyProfile = preferencesViewModel::applyStudyProfile,
+                                        onClearStudyProfile = preferencesViewModel::clearStudyProfile,
                                         onThemeModeChange = preferencesViewModel::setThemeMode,
                                         onColorPaletteChange = preferencesViewModel::setColorPalette,
                                         onConcealmentStyleChange = preferencesViewModel::setConcealmentStyle,

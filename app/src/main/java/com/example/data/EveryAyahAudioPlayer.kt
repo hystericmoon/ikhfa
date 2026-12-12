@@ -9,6 +9,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
@@ -49,7 +50,10 @@ data class AudioPlaybackState(
     val shadowPauseTotalMs: Long = 0L,
     val reciter: ReciterOption = ReciterOption.ALAFASY,
     val errorMessage: String? = null,
-    val downloadProgress: Pair<Int, Int>? = null
+    val downloadProgress: Pair<Int, Int>? = null,
+    val durationMs: Long = 0L,
+    val positionMs: Long = 0L,
+    val positionUpdatedAtMs: Long = 0L
 ) {
     val isInShadowPause: Boolean
         get() = shadowPauseTotalMs > 0L && shadowPauseRemainingMs > 0L
@@ -275,7 +279,16 @@ class EveryAyahAudioPlayer(
 
     fun pausePlayback() {
         shadowPauseJob?.cancel()
-        _state.update { it.copy(shadowPauseRemainingMs = 0L, shadowPauseTotalMs = 0L, isPlaying = false) }
+        val pos = runCatching { mediaPlayer?.currentPosition?.toLong() }.getOrNull() ?: _state.value.positionMs
+        _state.update {
+            it.copy(
+                shadowPauseRemainingMs = 0L,
+                shadowPauseTotalMs = 0L,
+                isPlaying = false,
+                positionMs = pos.coerceAtLeast(0L),
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
+            )
+        }
         mediaPlayer?.let { mp ->
             runCatching { if (mp.isPlaying) mp.pause() }
         }
@@ -289,19 +302,47 @@ class EveryAyahAudioPlayer(
         val cur = _state.value
         if (mp != null) {
             if (cur.isPlaying) {
+                val pos = runCatching { mp.currentPosition.toLong() }.getOrDefault(cur.positionMs)
                 runCatching { mp.pause() }
                 abandonAudioFocusAndNoisy()
-                _state.update { it.copy(isPlaying = false) }
+                _state.update {
+                    it.copy(
+                        isPlaying = false,
+                        positionMs = pos.coerceAtLeast(0L),
+                        positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
             } else {
                 requestAudioFocusAndNoisy()
+                val pos = runCatching { mp.currentPosition.toLong() }.getOrDefault(cur.positionMs)
                 runCatching {
                     mp.playbackParams = mp.playbackParams.setSpeed(cur.playbackSpeed)
                     mp.start()
                 }
-                _state.update { it.copy(isPlaying = true, errorMessage = null) }
+                _state.update {
+                    it.copy(
+                        isPlaying = true,
+                        errorMessage = null,
+                        positionMs = pos.coerceAtLeast(0L),
+                        positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
             }
         } else if (cur.surah != null && cur.currentAyah != null) {
             startAyahPlayback(cur.surah, cur.currentAyah)
+        }
+    }
+
+    fun seekTo(positionMs: Long) {
+        val mp = mediaPlayer ?: return
+        val duration = runCatching { mp.duration.toLong() }.getOrDefault(_state.value.durationMs)
+        val clamped = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
+        runCatching { mp.seekTo(clamped.toInt()) }
+        _state.update {
+            it.copy(
+                positionMs = clamped,
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
+            )
         }
     }
 
@@ -356,7 +397,10 @@ class EveryAyahAudioPlayer(
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
-                errorMessage = null
+                errorMessage = null,
+                durationMs = 0L,
+                positionMs = 0L,
+                positionUpdatedAtMs = 0L
             )
         }
         stopMediaService()
@@ -432,12 +476,22 @@ class EveryAyahAudioPlayer(
                 }
                 preparedMp = mp
                 attachActiveListeners(mp)
-                lastAyahDurationMs = mp.duration.toLong().coerceIn(1_500L, 45_000L)
+                val rawDurationMs = runCatching { mp.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
+                lastAyahDurationMs = rawDurationMs.coerceIn(1_500L, 45_000L)
                 requestAudioFocusAndNoisy()
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
-                _state.update { it.copy(isLoading = false, isPlaying = true, errorMessage = null) }
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isPlaying = true,
+                        errorMessage = null,
+                        durationMs = rawDurationMs,
+                        positionMs = 0L,
+                        positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
                 scheduleNextAyahPreload()
             } catch (e: CancellationException) {
                 throw e
@@ -639,14 +693,18 @@ class EveryAyahAudioPlayer(
             if (kotlin.math.abs(cur.playbackSpeed - 1.0f) > 0.04f) {
                 runCatching { preloaded.playbackParams = preloaded.playbackParams.setSpeed(cur.playbackSpeed) }
             }
-            lastAyahDurationMs = preloaded.duration.toLong().coerceIn(1_500L, 45_000L)
+            val rawNextDurationMs = runCatching { preloaded.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
+            lastAyahDurationMs = rawNextDurationMs.coerceIn(1_500L, 45_000L)
             _state.update {
                 it.copy(
                     currentAyah = nextAyah,
                     currentRepeatIteration = nextRepeatIter,
                     isPlaying = true,
                     isLoading = false,
-                    errorMessage = null
+                    errorMessage = null,
+                    durationMs = rawNextDurationMs,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
                 )
             }
             scheduleNextAyahPreload()

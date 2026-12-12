@@ -48,6 +48,7 @@ interface UserPreferencesRepository {
     suspend fun setPauseToRepeatFactor(factor: Float)
     suspend fun setAudioDownloadWifiOnly(wifiOnly: Boolean)
     suspend fun applyStudyProfile(profile: StudyProfile)
+    suspend fun clearStudyProfile()
     suspend fun setDailyGoal(type: DailyGoalType, target: Int)
     suspend fun setStreakShieldUsedEpochDay(epochDay: Long)
     suspend fun setLanguage(language: AppLanguage)
@@ -195,7 +196,14 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setScriptStyle(style: ScriptStyle) {
-        context.ikhfaDataStore.edit { it[KEY_SCRIPT_STYLE] = style.key }
+        context.ikhfaDataStore.edit { prefs ->
+            val previous = ScriptStyle.fromKey(prefs[KEY_SCRIPT_STYLE])
+            prefs[KEY_SCRIPT_STYLE] = style.key
+            when {
+                style == ScriptStyle.TAJWEED -> prefs[KEY_TAJWEED_COLORS] = true
+                previous == ScriptStyle.TAJWEED -> prefs[KEY_TAJWEED_COLORS] = false
+            }
+        }
     }
 
     override suspend fun setReadingSurface(preset: ReadingSurfacePreset) {
@@ -242,7 +250,12 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setTajweedColorsEnabled(enabled: Boolean) {
-        context.ikhfaDataStore.edit { it[KEY_TAJWEED_COLORS] = enabled }
+        context.ikhfaDataStore.edit { prefs ->
+            prefs[KEY_TAJWEED_COLORS] = enabled
+            if (!enabled && ScriptStyle.fromKey(prefs[KEY_SCRIPT_STYLE]) == ScriptStyle.TAJWEED) {
+                prefs[KEY_SCRIPT_STYLE] = ScriptStyle.UTHMANI.key
+            }
+        }
     }
 
     override suspend fun setTajweedRuleEnabled(ruleKey: String, enabled: Boolean) {
@@ -340,6 +353,12 @@ class DataStoreUserPreferencesRepository(
             prefs[KEY_PLAYBACK_SPEED] = spec.playbackSpeed
             prefs[KEY_MISTAKE_FEEDBACK_STYLE] = spec.mistakeFeedbackStyle.key
             prefs[KEY_HAPTIC_FEEDBACK] = spec.mistakeFeedbackStyle == MistakeFeedbackStyle.VIBRATION_ONLY
+        }
+    }
+
+    override suspend fun clearStudyProfile() {
+        context.ikhfaDataStore.edit { prefs ->
+            prefs.remove(KEY_ACTIVE_STUDY_PROFILE)
         }
     }
 

@@ -63,6 +63,9 @@ object AudioServiceBridge {
 
     @Volatile
     var surahNameProvider: ((Int) -> String)? = null
+
+    @Volatile
+    var surahArabicNameProvider: ((Int) -> String)? = null
 }
 
 /**

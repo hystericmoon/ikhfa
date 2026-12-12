@@ -159,7 +159,7 @@ class AudioDownloadService : Service() {
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_ikhfa)
             .setContentTitle("${state.scopeLabel.ifBlank { getString(R.string.audio_mgr_title) }} · $reciterName")
             .setContentText(statusText)
             .setContentIntent(openIntent)

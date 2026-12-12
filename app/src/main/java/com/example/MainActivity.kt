@@ -85,8 +85,11 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             runCatching {
-                val surahNames = quranRepository.getSurahs().associate { it.number to it.transliteration }
+                val surahs = quranRepository.getSurahs()
+                val surahNames = surahs.associate { it.number to it.transliteration }
+                val arabicNames = surahs.associate { it.number to it.arabicName }
                 AudioServiceBridge.surahNameProvider = { num -> surahNames[num] ?: "Surah $num" }
+                AudioServiceBridge.surahArabicNameProvider = { num -> arabicNames[num].orEmpty() }
             }
         }
 

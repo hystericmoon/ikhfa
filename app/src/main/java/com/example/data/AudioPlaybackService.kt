@@ -7,12 +7,24 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.res.ResourcesCompat
 import com.example.MainActivity
 import com.example.R
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +37,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Media playback foreground service (foregroundServiceType="mediaPlayback") providing
- * lock-screen and notification shade controls (Previous Ayah, Play/Pause, Next Ayah, Stop)
+ * rich lock-screen and notification shade controls (Previous Ayah, Play/Pause, Next Ayah, Stop,
+ * live scrubbable progress bar, and dynamically rendered emerald-and-gold Surah calligraphy artwork)
  * backed by Android's framework [MediaSession] for Listen and Shadow-Recite modes.
  */
 class AudioPlaybackService : Service() {
@@ -33,10 +46,16 @@ class AudioPlaybackService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaSession: MediaSession? = null
     private var collectorJob: Job? = null
+    private var cachedArtSurah: Int = -1
+    private var cachedArtBitmap: Bitmap? = null
+    private var arabicTypeface: Typeface? = null
+    private var latinTypeface: Typeface? = null
 
     override fun onCreate() {
         super.onCreate()
         ensureChannel()
+        arabicTypeface = runCatching { ResourcesCompat.getFont(this, R.font.amiri_quran) }.getOrNull()
+        latinTypeface = runCatching { ResourcesCompat.getFont(this, R.font.plus_jakarta_sans) }.getOrNull()
         mediaSession = MediaSession(this, "IkhfaQuranAudioSession").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
@@ -59,6 +78,10 @@ class AudioPlaybackService : Service() {
 
                 override fun onSkipToPrevious() {
                     AudioServiceBridge.audioPlayer?.previousAyah()
+                }
+
+                override fun onSeekTo(pos: Long) {
+                    AudioServiceBridge.audioPlayer?.seekTo(pos)
                 }
 
                 override fun onStop() {
@@ -125,7 +148,105 @@ class AudioPlaybackService : Service() {
     }
 
     private fun notificationKey(state: AudioPlaybackState): String =
-        "${state.surah}:${state.currentAyah}:${state.isPlaying}:${state.isLoading}:${state.isInShadowPause}:${state.reciter.id}:${state.rangeStartAyah}:${state.rangeEndAyah}:${state.playbackSpeed}"
+        "${state.surah}:${state.currentAyah}:${state.isPlaying}:${state.isLoading}:${state.isInShadowPause}:" +
+            "${state.reciter.id}:${state.rangeStartAyah}:${state.rangeEndAyah}:${state.playbackSpeed}:" +
+            "${state.durationMs}:${state.positionMs}:${state.positionUpdatedAtMs}"
+
+    private fun getOrCreateSurahArtwork(surahNum: Int, surahName: String): Bitmap {
+        if (cachedArtSurah == surahNum && cachedArtBitmap?.isRecycled == false) {
+            return cachedArtBitmap!!
+        }
+        val size = 512
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // Deep emerald-teal radial Mushaf medallion backdrop so Android extracts a lush palette
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                size * 0.5f,
+                size * 0.42f,
+                size * 0.72f,
+                intArrayOf(
+                    Color.parseColor("#11594B"),
+                    Color.parseColor("#0A3B32"),
+                    Color.parseColor("#051E19")
+                ),
+                floatArrayOf(0f, 0.58f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bgPaint)
+
+        // Subtle warm-gold double geometric frame
+        val outerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = Color.argb(110, 214, 178, 94)
+        }
+        val innerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f
+            color = Color.argb(72, 214, 178, 94)
+        }
+        canvas.drawRoundRect(RectF(28f, 28f, size - 28f, size - 28f), 28f, 28f, outerBorderPaint)
+        canvas.drawRoundRect(RectF(42f, 42f, size - 42f, size - 42f), 20f, 20f, innerBorderPaint)
+
+        // Delicate corner diamond accents
+        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(140, 214, 178, 94)
+        }
+        val corners = listOf(42f to 42f, (size - 42f) to 42f, 42f to (size - 42f), (size - 42f) to (size - 42f))
+        corners.forEach { (cx, cy) ->
+            val diamond = Path().apply {
+                moveTo(cx, cy - 7f)
+                lineTo(cx + 7f, cy)
+                lineTo(cx, cy + 7f)
+                lineTo(cx - 7f, cy)
+                close()
+            }
+            canvas.drawPath(diamond, accentPaint)
+        }
+
+        // Top Surah number label in soft antique gold
+        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E3C27A")
+            textAlign = Paint.Align.CENTER
+            textSize = 26f
+            letterSpacing = 0.14f
+            typeface = latinTypeface ?: Typeface.SANS_SERIF
+        }
+        canvas.drawText("SURAH ${surahNum.toString().padStart(2, '0')}", size * 0.5f, 124f, badgePaint)
+
+        // Center Arabic Surah calligraphy in warm luminous ivory
+        val arabicName = AudioServiceBridge.surahArabicNameProvider?.invoke(surahNum)
+            ?.takeIf { it.isNotBlank() }
+            ?: "سورة"
+        val arabicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FAF4E4")
+            textAlign = Paint.Align.CENTER
+            textSize = if (arabicName.length <= 7) 104f else 84f
+            typeface = arabicTypeface ?: Typeface.SERIF
+        }
+        val arabicMetrics = arabicPaint.fontMetrics
+        val arabicBaseline = size * 0.52f - (arabicMetrics.ascent + arabicMetrics.descent) * 0.5f
+        canvas.drawText(arabicName, size * 0.5f, arabicBaseline, arabicPaint)
+
+        // Bottom transliteration label
+        val latinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(215, 224, 240, 234)
+            textAlign = Paint.Align.CENTER
+            textSize = 30f
+            typeface = latinTypeface ?: Typeface.SANS_SERIF
+        }
+        val cleanName = if (surahName.length > 22) "${surahName.take(20)}…" else surahName
+        canvas.drawText(cleanName, size * 0.5f, size - 102f, latinPaint)
+
+        cachedArtBitmap?.recycle()
+        cachedArtSurah = surahNum
+        cachedArtBitmap = bitmap
+        return bitmap
+    }
 
     private fun updateMediaSession(state: AudioPlaybackState) {
         val session = mediaSession ?: return
@@ -138,14 +259,24 @@ class AudioPlaybackService : Service() {
         } else {
             state.reciter.displayName
         }
+        val albumLabel = "${getString(R.string.app_name)} · ${state.rangeStartAyah}–${state.rangeEndAyah}"
+        val artwork = getOrCreateSurahArtwork(surahNum, surahName)
 
-        session.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, subtitle)
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, getString(R.string.app_name))
-                .build()
-        )
+        val effectiveDuration = when {
+            state.isInShadowPause && state.shadowPauseTotalMs > 0L -> state.shadowPauseTotalMs
+            state.durationMs > 0L -> state.durationMs
+            else -> 0L
+        }
+
+        val metadataBuilder = MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, subtitle)
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, albumLabel)
+            .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
+        if (effectiveDuration > 0L) {
+            metadataBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, effectiveDuration)
+        }
+        session.setMetadata(metadataBuilder.build())
 
         val playbackStateInt = when {
             state.isLoading -> PlaybackState.STATE_BUFFERING
@@ -153,17 +284,37 @@ class AudioPlaybackService : Service() {
             else -> PlaybackState.STATE_PAUSED
         }
 
-        val actions = PlaybackState.ACTION_PLAY or
+        val effectivePosition = when {
+            state.isInShadowPause && state.shadowPauseTotalMs > 0L ->
+                (state.shadowPauseTotalMs - state.shadowPauseRemainingMs).coerceAtLeast(0L)
+            effectiveDuration > 0L -> state.positionMs.coerceIn(0L, effectiveDuration)
+            else -> PlaybackState.PLAYBACK_POSITION_UNKNOWN
+        }
+        val effectiveSpeed = when {
+            state.isPlaying -> state.playbackSpeed
+            state.isInShadowPause -> 1.0f
+            else -> 0f
+        }
+        val updateTime = if (state.positionUpdatedAtMs > 0L) {
+            state.positionUpdatedAtMs
+        } else {
+            SystemClock.elapsedRealtime()
+        }
+
+        var actions = PlaybackState.ACTION_PLAY or
             PlaybackState.ACTION_PAUSE or
             PlaybackState.ACTION_PLAY_PAUSE or
             PlaybackState.ACTION_SKIP_TO_PREVIOUS or
             PlaybackState.ACTION_SKIP_TO_NEXT or
             PlaybackState.ACTION_STOP
+        if (effectiveDuration > 0L && !state.isInShadowPause) {
+            actions = actions or PlaybackState.ACTION_SEEK_TO
+        }
 
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)
-                .setState(playbackStateInt, PlaybackState.PLAYBACK_POSITION_UNKNOWN, state.playbackSpeed)
+                .setState(playbackStateInt, effectivePosition, effectiveSpeed, updateTime)
                 .build()
         )
     }
@@ -176,8 +327,9 @@ class AudioPlaybackService : Service() {
         val subtitle = if (state.isInShadowPause) {
             "${state.reciter.displayName} · ${getString(R.string.audio_notif_shadow_pause)}"
         } else {
-            "${state.reciter.displayName} · ${state.rangeStartAyah}–${state.rangeEndAyah}"
+            state.reciter.displayName
         }
+        val artwork = getOrCreateSurahArtwork(surahNum, surahName)
 
         val openAppIntent = PendingIntent.getActivity(
             this,
@@ -218,37 +370,41 @@ class AudioPlaybackService : Service() {
         }
 
         return builder
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_ikhfa)
+            .setLargeIcon(artwork)
+            .setColor(Color.parseColor("#0D4D40"))
+            .setColorized(true)
             .setContentTitle(title)
             .setContentText(subtitle)
+            .setSubText("${state.rangeStartAyah}–${state.rangeEndAyah}")
             .setContentIntent(openAppIntent)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(state.isPlaying || state.isInShadowPause)
             .addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_previous,
+                    Icon.createWithResource(this, android.R.drawable.ic_media_previous),
                     getString(R.string.cd_prev_ayah),
                     prevIntent
                 ).build()
             )
             .addAction(
                 Notification.Action.Builder(
-                    playPauseIcon,
+                    Icon.createWithResource(this, playPauseIcon),
                     playPauseLabel,
                     playPauseIntent
                 ).build()
             )
             .addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_next,
+                    Icon.createWithResource(this, android.R.drawable.ic_media_next),
                     getString(R.string.cd_next_ayah),
                     nextIntent
                 ).build()
             )
             .addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_menu_close_clear_cancel,
+                    Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
                     getString(R.string.cd_stop_audio),
                     stopIntent
                 ).build()
@@ -319,6 +475,9 @@ class AudioPlaybackService : Service() {
         mediaSession?.isActive = false
         mediaSession?.release()
         mediaSession = null
+        cachedArtBitmap?.recycle()
+        cachedArtBitmap = null
+        cachedArtSurah = -1
         super.onDestroy()
     }
 

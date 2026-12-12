@@ -556,16 +556,24 @@ fun ReaderScreen(
                                             viewModel.cycleAyahMemorization(ayah, memStatus)
                                         },
                                         onBookmarkClick = {
-                                            viewModel.bookmarkAyah(ayah.ayah)
-                                            val savedMsg = localizedResources.getString(
-                                                R.string.reader_bookmark_saved,
-                                                state.surah.transliteration,
-                                                ayah.ayah
-                                            )
+                                            val added = viewModel.toggleBookmark(ayah.ayah, isBookmarked)
+                                            val feedbackMsg = if (added) {
+                                                localizedResources.getString(
+                                                    R.string.reader_bookmark_saved,
+                                                    state.surah.transliteration,
+                                                    ayah.ayah
+                                                )
+                                            } else {
+                                                localizedResources.getString(
+                                                    R.string.reader_bookmark_removed,
+                                                    state.surah.transliteration,
+                                                    ayah.ayah
+                                                )
+                                            }
                                             coroutineScope.launch {
                                                 snackbarHostState.currentSnackbarData?.dismiss()
                                                 snackbarHostState.showSnackbar(
-                                                    message = savedMsg,
+                                                    message = feedbackMsg,
                                                     duration = SnackbarDuration.Short
                                                 )
                                             }
@@ -1196,7 +1204,7 @@ private fun AyahReaderItem(
                     Icon(
                         imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                         contentDescription = if (isBookmarked) {
-                            lString(R.string.cd_bookmarked_ayah, ayah.ayah)
+                            lString(R.string.cd_remove_bookmark_ayah, ayah.ayah)
                         } else {
                             lString(R.string.cd_bookmark_ayah, ayah.ayah)
                         },

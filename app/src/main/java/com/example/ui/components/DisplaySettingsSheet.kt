@@ -381,7 +381,7 @@ fun DisplaySettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 3. Script Style (Uthmani, Indo-Pak, Simple Imla'i)
+            // 3. Arabic Text Style (Usmani, Usmani Regular, Indo-Pak, LPMQ, Tajweed)
             val chipColors = ikhfaFilterChipColors()
             Text(
                 text = lString(R.string.setting_script_style),
@@ -400,8 +400,10 @@ fun DisplaySettingsSheet(
             ) {
                 listOf(
                     ScriptStyle.UTHMANI to R.string.script_style_uthmani,
+                    ScriptStyle.UTHMANI_REGULAR to R.string.script_style_uthmani_regular,
                     ScriptStyle.INDO_PAK to R.string.script_style_indopak,
-                    ScriptStyle.SIMPLE_IMLAI to R.string.script_style_imlai
+                    ScriptStyle.LPMQ to R.string.script_style_lpmq,
+                    ScriptStyle.TAJWEED to R.string.script_style_tajweed
                 ).forEach { (style, res) ->
                     val sel = preferences.scriptStyle == style
                     FilterChip(

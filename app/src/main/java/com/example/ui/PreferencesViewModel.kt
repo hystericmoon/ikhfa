@@ -242,7 +242,21 @@ class PreferencesViewModel(
     }
 
     fun applyStudyProfile(profile: StudyProfile) {
-        viewModelScope.launch { preferencesRepository.applyStudyProfile(profile) }
+        viewModelScope.launch {
+            if (preferences.value.activeStudyProfile == profile) {
+                preferencesRepository.clearStudyProfile()
+            } else {
+                preferencesRepository.applyStudyProfile(profile)
+            }
+        }
+    }
+
+    fun clearStudyProfile() {
+        viewModelScope.launch { preferencesRepository.clearStudyProfile() }
+    }
+
+    fun clearBookmark() {
+        viewModelScope.launch { preferencesRepository.clearBookmark() }
     }
 
     fun setDailyGoal(type: DailyGoalType, target: Int) {

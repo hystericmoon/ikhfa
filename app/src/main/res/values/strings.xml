@@ -612,11 +612,13 @@
     <string name="font_amiri_classic_sub">Editorial Serif</string>
 
     <!-- Script Styles, Reading Surfaces & 15-Line Mushaf -->
-    <string name="setting_script_style">Quran Script Style</string>
+    <string name="setting_script_style">Arabic Text Style</string>
     <string name="setting_script_style_desc">Changes display orthography while keeping voice recognition 100% compatible</string>
-    <string name="script_style_uthmani">Uthmani (Madinah)</string>
+    <string name="script_style_uthmani">Usmani</string>
+    <string name="script_style_uthmani_regular">Usmani Regular</string>
     <string name="script_style_indopak">Indo-Pak</string>
-    <string name="script_style_imlai">Simple Imla\'i</string>
+    <string name="script_style_lpmq">LPMQ</string>
+    <string name="script_style_tajweed">Tajweed</string>
     <string name="setting_reading_surface">Reading Surface</string>
     <string name="setting_reading_surface_desc">App Theme matches your Light/Dark palette; paper presets override the Surah reader background</string>
     <string name="surface_app_theme">App Theme</string>
@@ -641,6 +643,8 @@
     <!-- Study Profiles, Mistake Feedback & Recite Auto-Scroll -->
     <string name="setting_study_profiles">1-Tap Study Profiles</string>
     <string name="setting_study_profiles_desc">Apply curated combinations of reciter, font, hide mode, strictness, and surface</string>
+    <string name="study_profile_unselect">Unselect</string>
+    <string name="study_profile_tap_to_unselect">Active · Tap to unselect</string>
     <string name="profile_commute_title">Commute Mode</string>
     <string name="profile_commute_desc">Husary Muallim · Hands-Free Whisper · Lenient · Soft Tone</string>
     <string name="profile_deep_hifz_title">Deep Hifz</string>
@@ -650,8 +654,11 @@
     <string name="setting_mistake_feedback">Mistake Feedback Style</string>
     <string name="setting_mistake_feedback_desc">Choose how Ikhfa alerts you when a recited word differs or is skipped</string>
     <string name="feedback_vibration_only">Vibration only</string>
+    <string name="feedback_vibration_only_desc">Subtle haptic tap on mismatch or skip without interrupting your flow</string>
     <string name="feedback_soft_tone">Soft tone</string>
+    <string name="feedback_soft_tone_desc">Gentle audio chime alongside the visual highlight when a word differs</string>
     <string name="feedback_silent_highlight">Silent highlight</string>
+    <string name="feedback_silent_highlight_desc">Visual highlight only with no sound or vibration during recitation</string>
     <string name="setting_recite_auto_scroll">Auto-scroll to active word</string>
     <string name="setting_recite_auto_scroll_desc">Smoothly follow your voice through long passages during recitation</string>
 
@@ -676,4 +683,18 @@
     <string name="recite_range_full_surah">Full Surah (1–%1$d)</string>
     <string name="recite_range_first_ten">Ayat 1–10</string>
     <string name="summary_continue_remaining">Continue ayat %1$d–%2$d</string>
+
+    <!-- Categorized Settings & Bookmark Removal -->
+    <string name="settings_cat_appearance">Appearance &amp; Language</string>
+    <string name="settings_cat_appearance_desc">Theme &amp; palettes</string>
+    <string name="settings_cat_recitation">Recitation &amp; Hifz</string>
+    <string name="settings_cat_audio">Audio &amp; Offline Storage</string>
+    <string name="settings_cat_translations">Translations &amp; Reminders</string>
+    <string name="settings_cat_system">Backup, Updates &amp; About</string>
+    <string name="settings_cat_system_desc">Backup &amp; updates</string>
+    <string name="settings_reminder_off">Reminder off</string>
+    <string name="settings_update_badge">Update</string>
+    <string name="reader_bookmark_removed">Removed bookmark for %1$s · Ayah %2$d</string>
+    <string name="cd_remove_bookmark_ayah">Remove bookmark for ayah %1$d</string>
+    <string name="cd_remove_bookmark">Remove bookmark</string>
 </resources>

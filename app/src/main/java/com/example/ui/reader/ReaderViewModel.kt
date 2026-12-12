@@ -287,6 +287,22 @@ class ReaderViewModel(
         }
     }
 
+    fun removeBookmark() {
+        viewModelScope.launch {
+            preferencesRepository.clearBookmark()
+        }
+    }
+
+    fun toggleBookmark(ayahNumber: Int, isCurrentlyBookmarked: Boolean): Boolean {
+        return if (isCurrentlyBookmarked) {
+            removeBookmark()
+            false
+        } else {
+            bookmarkAyah(ayahNumber)
+            true
+        }
+    }
+
     fun cycleAyahMemorization(ayah: Ayah, currentStatus: MemorizationStatus) {
         val next = when (currentStatus) {
             MemorizationStatus.NOT_STARTED -> MemorizationStatus.MEMORIZING

@@ -136,12 +136,16 @@ enum class ArabicFontOption(val key: String) {
 
 enum class ScriptStyle(val key: String) {
     UTHMANI("uthmani"),
+    UTHMANI_REGULAR("uthmani_regular"),
     INDO_PAK("indo_pak"),
-    SIMPLE_IMLAI("simple_imlai");
+    LPMQ("lpmq"),
+    TAJWEED("tajweed");
 
     companion object {
-        fun fromKey(key: String?): ScriptStyle =
-            entries.firstOrNull { it.key == key } ?: UTHMANI
+        fun fromKey(key: String?): ScriptStyle = when (key) {
+            "simple_imlai" -> UTHMANI_REGULAR
+            else -> entries.firstOrNull { it.key == key } ?: UTHMANI
+        }
     }
 }
 

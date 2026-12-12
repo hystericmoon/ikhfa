@@ -42,11 +42,14 @@ object QuranScriptFormatter {
      * a non-empty 1:1 token mapping with the original Uthmani word list.
      */
     fun formatWord(uthmaniWord: String, style: ScriptStyle): String {
-        if (uthmaniWord.isEmpty() || style == ScriptStyle.UTHMANI) return uthmaniWord
+        if (uthmaniWord.isEmpty() || style == ScriptStyle.UTHMANI || style == ScriptStyle.TAJWEED) {
+            return uthmaniWord
+        }
         return when (style) {
-            ScriptStyle.UTHMANI -> uthmaniWord
+            ScriptStyle.UTHMANI, ScriptStyle.TAJWEED -> uthmaniWord
+            ScriptStyle.UTHMANI_REGULAR -> toUthmaniRegularDisplay(uthmaniWord)
             ScriptStyle.INDO_PAK -> toIndoPakDisplay(uthmaniWord)
-            ScriptStyle.SIMPLE_IMLAI -> toSimpleImlaiDisplay(uthmaniWord)
+            ScriptStyle.LPMQ -> toLpmqDisplay(uthmaniWord)
         }.ifBlank { uthmaniWord }
     }
 
@@ -54,7 +57,7 @@ object QuranScriptFormatter {
      * Formats an Arabic phrase or single word according to [style] cleanly.
      */
     fun format(text: String, style: ScriptStyle): String {
-        if (text.isBlank() || style == ScriptStyle.UTHMANI) return text
+        if (text.isBlank() || style == ScriptStyle.UTHMANI || style == ScriptStyle.TAJWEED) return text
         return text.split(" ").joinToString(" ") { token ->
             if (token.isBlank()) token else formatWord(token, style)
         }
@@ -65,8 +68,29 @@ object QuranScriptFormatter {
      * with [Ayah.displayWords] and [Ayah.matchWords].
      */
     fun formatDisplayWords(ayah: Ayah, style: ScriptStyle): List<String> {
-        if (style == ScriptStyle.UTHMANI) return ayah.displayWords
+        if (style == ScriptStyle.UTHMANI || style == ScriptStyle.TAJWEED) return ayah.displayWords
         return ayah.displayWords.map { formatWord(it, style) }
+    }
+
+    /**
+     * Adapts Tanzil Uthmani display text into Usmani Regular:
+     * preserves classic Uthmani word spelling & dagger alif while converting
+     * Madinah-specific small high sukun/wasla marks to standard regular Arabic diacritics
+     * and trimming marginal pause dots for clean, uncluttered reading.
+     */
+    private fun toUthmaniRegularDisplay(word: String): String {
+        val sb = StringBuilder(word.length)
+        for (ch in word) {
+            when (ch) {
+                '\u0671' -> sb.append('\u0627') // Alif Wasla -> standard Alif
+                '\u06E1', '\u06DF' -> sb.append('\u0652') // Uthmani sukun/zero -> standard sukun
+                in '\u06D6'..'\u06ED' -> Unit // Omit small-high Uthmani marginalia annotations
+                '\u0640' -> Unit // Omit tatweel elongation
+                else -> sb.append(ch)
+            }
+        }
+        val cleaned = sb.toString().trim()
+        return cleaned.ifEmpty { word }
     }
 
     /**
@@ -98,21 +122,21 @@ object QuranScriptFormatter {
     }
 
     /**
-     * Adapts Tanzil Uthmani display text into clean Simple Imla'i orthography:
-     * converts Alif Wasla (ٱ) -> ا, converts Uthmani sukun (ۡ) -> ْ,
-     * removes Uthmani small-high pause/tajweed annotations (U+06D6..U+06ED)
-     * while retaining standard vowels (fatha, kasra, damma, sukun, shadda, tanween, maddah)
-     * for effortless readability.
+     * Adapts Tanzil Uthmani display text to Indonesian Standard Mushaf (Kemenag LPMQ) conventions:
+     * standard round sukun (U+0652), clear Alif, fathah berdiri (dagger alif U+0670),
+     * kasrah berdiri (U+0656), dammah terbalik (U+0657), and Indonesian waqf markers
+     * while removing Madinah-specific small high circle/dot annotations.
      */
-    private fun toSimpleImlaiDisplay(word: String): String {
-        val sb = StringBuilder(word.length)
+    private fun toLpmqDisplay(word: String): String {
+        val sb = StringBuilder(word.length + 2)
         for (ch in word) {
             when (ch) {
-                '\u0671' -> sb.append('\u0627') // Alif Wasla -> Alif
-                '\u06E1' -> sb.append('\u0652') // Uthmani sukun -> standard sukun
-                '\u0670' -> sb.append('\u0627') // Superscript dagger alif -> explicit Imla'i alif
-                in '\u06D6'..'\u06ED' -> Unit // Omit Uthmani-only marginalia & stop annotations
-                '\u0640' -> Unit // Omit tatweel elongation
+                '\u0671' -> sb.append('\u0627') // Alif Wasla -> clear Alif
+                '\u06E1', '\u06DF' -> sb.append('\u0652') // Standard round sukun (tanda sukun LPMQ)
+                '\u06E5' -> sb.append('\u0657') // Small Waw -> dammah terbalik
+                '\u06E6' -> sb.append('\u0656') // Small Yeh -> kasrah berdiri
+                '\u06E0', '\u06EA', '\u06EB', '\u06EC', '\u06ED' -> Unit // Strip Madinah-only dots
+                '\u0640' -> Unit // Clean join without forced tatweel
                 else -> sb.append(ch)
             }
         }

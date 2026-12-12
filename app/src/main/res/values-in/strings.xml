@@ -612,11 +612,13 @@
     <string name="font_amiri_classic_sub">Serif Editorial</string>
 
     <!-- Gaya Rasm, Permukaan Baca & Mushaf 15 Baris -->
-    <string name="setting_script_style">Gaya Penulisan (Rasm)</string>
+    <string name="setting_script_style">Gaya Teks Arab</string>
     <string name="setting_script_style_desc">Mengubah tampilan khat sambil menjaga pengenalan suara 100% kompatibel</string>
-    <string name="script_style_uthmani">Utsmani (Madinah)</string>
+    <string name="script_style_uthmani">Usmani</string>
+    <string name="script_style_uthmani_regular">Usmani Regular</string>
     <string name="script_style_indopak">Indo-Pak</string>
-    <string name="script_style_imlai">Imla\'i Sederhana</string>
+    <string name="script_style_lpmq">LPMQ</string>
+    <string name="script_style_tajweed">Tajwid</string>
     <string name="setting_reading_surface">Permukaan Baca</string>
     <string name="setting_reading_surface_desc">Tema Aplikasi mengikuti tema Terang/Gelap Anda; prasetel kertas hanya mengubah latar baca Surah</string>
     <string name="surface_app_theme">Tema Aplikasi</string>
@@ -641,6 +643,8 @@
     <!-- Profil Belajar, Umpan Balik Kesalahan & Gulir Otomatis -->
     <string name="setting_study_profiles">Profil Belajar 1-Ketuk</string>
     <string name="setting_study_profiles_desc">Terapkan kombinasi qari, font, mode sembunyi, ketelitian, dan tema sekaligus</string>
+    <string name="study_profile_unselect">Batal pilih</string>
+    <string name="study_profile_tap_to_unselect">Aktif · Ketuk untuk batal memilih</string>
     <string name="profile_commute_title">Mode Perjalanan</string>
     <string name="profile_commute_desc">Husary Muallim · Bisikan Bebas-Genggam · Longgar · Nada Lembut</string>
     <string name="profile_deep_hifz_title">Tahfizh Mendalam</string>
@@ -650,8 +654,11 @@
     <string name="setting_mistake_feedback">Gaya Umpan Balik Kesalahan</string>
     <string name="setting_mistake_feedback_desc">Pilih cara Ikhfa memberi tanda saat kata keliru atau terlewat</string>
     <string name="feedback_vibration_only">Getar saja</string>
+    <string name="feedback_vibration_only_desc">Getaran lembut saat kata keliru atau terlewat tanpa mengganggu bacaan</string>
     <string name="feedback_soft_tone">Nada lembut</string>
+    <string name="feedback_soft_tone_desc">Bunyi nada lembut bersama sorotan visual saat kata berbeda</string>
     <string name="feedback_silent_highlight">Sorotan senyap</string>
+    <string name="feedback_silent_highlight_desc">Sorotan visual saja tanpa suara atau getaran saat setoran</string>
     <string name="setting_recite_auto_scroll">Gulir otomatis ke kata aktif</string>
     <string name="setting_recite_auto_scroll_desc">Ikuti bacaan Anda secara mulus pada ayat-ayat panjang</string>
 
@@ -676,4 +683,18 @@
     <string name="recite_range_full_surah">Surah Penuh (1–%1$d)</string>
     <string name="recite_range_first_ten">Ayat 1–10</string>
     <string name="summary_continue_remaining">Lanjut ayat %1$d–%2$d</string>
+
+    <!-- Pengaturan Terkategori & Hapus Penanda -->
+    <string name="settings_cat_appearance">Tampilan &amp; Bahasa</string>
+    <string name="settings_cat_appearance_desc">Tema &amp; palet warna</string>
+    <string name="settings_cat_recitation">Setoran &amp; Hafalan</string>
+    <string name="settings_cat_audio">Audio &amp; Penyimpanan Offline</string>
+    <string name="settings_cat_translations">Terjemahan &amp; Pengingat</string>
+    <string name="settings_cat_system">Cadangan, Pembaruan &amp; Tentang</string>
+    <string name="settings_cat_system_desc">Cadangan &amp; pembaruan</string>
+    <string name="settings_reminder_off">Pengingat nonaktif</string>
+    <string name="settings_update_badge">Baru</string>
+    <string name="reader_bookmark_removed">Penanda %1$s · Ayat %2$d dihapus</string>
+    <string name="cd_remove_bookmark_ayah">Hapus penanda ayat %1$d</string>
+    <string name="cd_remove_bookmark">Hapus penanda</string>
 </resources>
