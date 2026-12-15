@@ -1,8 +1,10 @@
 package com.example.data
 
 import com.example.memorization.SpacedRepetition
+import com.example.ui.reader.resolveMushafPagePrimaryRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -187,5 +189,35 @@ class PersonalizationPackTest {
         assertEquals("512 KB", AudioDownloadManager.formatByteSize(512L * 1024L))
         assertEquals("12.5 MB", AudioDownloadManager.formatByteSize((12.5 * 1024 * 1024).toLong()))
         assertEquals("1.50 GB", AudioDownloadManager.formatByteSize((1.5 * 1024 * 1024 * 1024).toLong()))
+    }
+
+    @Test
+    fun resolveMushafPagePrimaryRange_returnsFirstSurahRangeOrNullForEmptyPage() {
+        val emptyPage = MushafPageContent(pageNumber = 1, juz = 1, hizb = 1, ayat = emptyList())
+        assertNull(resolveMushafPagePrimaryRange(emptyPage))
+
+        val fatihaAyat = (1..7).map { a ->
+            Ayah(
+                surah = 1,
+                ayah = a,
+                juz = 1,
+                displayWords = listOf("بسم"),
+                matchWords = listOf("بسم")
+            )
+        }
+        val page1 = MushafPageContent(pageNumber = 1, juz = 1, hizb = 1, ayat = fatihaAyat)
+        assertEquals(Triple(1, 1, 7), resolveMushafPagePrimaryRange(page1))
+
+        val multiSurahPage = MushafPageContent(
+            pageNumber = 604,
+            juz = 30,
+            hizb = 60,
+            ayat = listOf(
+                Ayah(surah = 112, ayah = 1, juz = 30, displayWords = listOf("قل"), matchWords = listOf("قل")),
+                Ayah(surah = 112, ayah = 4, juz = 30, displayWords = listOf("أحد"), matchWords = listOf("احد")),
+                Ayah(surah = 113, ayah = 1, juz = 30, displayWords = listOf("قل"), matchWords = listOf("قل"))
+            )
+        )
+        assertEquals(Triple(112, 1, 4), resolveMushafPagePrimaryRange(multiSurahPage))
     }
 }

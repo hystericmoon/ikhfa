@@ -298,6 +298,9 @@ class AudioDownloadManager(
                                 errorMessage = null
                             )
                         }
+                        if (completed % 10 == 0) {
+                            refreshStorageStats()
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

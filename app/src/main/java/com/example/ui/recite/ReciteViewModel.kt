@@ -57,16 +57,19 @@ class ReciteViewModel(
     initialStartAyah: Int,
     initialEndAyah: Int,
     initialHideMode: HideMode,
-    private val alignerStrictness: AlignerStrictness,
-    private val hesitationThresholdSeconds: Int,
+    private var alignerStrictness: AlignerStrictness,
+    private var hesitationThresholdSeconds: Int,
     initialHandsFreeWhisper: Boolean,
-    private val activeTranslationKey: String,
+    private var activeTranslationKey: String,
     private val quranRepository: QuranRepository,
     private val translationRepository: TranslationRepository,
     private val memorizationRepository: MemorizationRepository,
     private val audioPlayer: EveryAyahAudioPlayer,
     private val recognitionEngine: RecognitionEngine
 ) : ViewModel() {
+
+    private var lastSyncedHideMode: HideMode = initialHideMode
+    private var lastSyncedWhisper: Boolean = initialHandsFreeWhisper
 
     private val _uiState = MutableStateFlow(
         ReciteUiState(
@@ -248,6 +251,46 @@ class ReciteViewModel(
 
     fun toggleHandsFreeWhisper() {
         _uiState.update { it.copy(handsFreeWhisperMode = !it.handsFreeWhisperMode) }
+    }
+
+    /**
+     * Applies Settings changes live when the user returns from Settings without losing
+     * in-progress recitation state.
+     */
+    fun syncLivePreferences(
+        defaultHideMode: HideMode,
+        strictness: AlignerStrictness,
+        hesitationSeconds: Int,
+        handsFreeWhisper: Boolean,
+        translationKey: String
+    ) {
+        hesitationThresholdSeconds = hesitationSeconds.coerceIn(2, 6)
+        activeTranslationKey = translationKey
+
+        val hideChanged = defaultHideMode != lastSyncedHideMode
+        val whisperChanged = handsFreeWhisper != lastSyncedWhisper
+        lastSyncedHideMode = defaultHideMode
+        lastSyncedWhisper = handsFreeWhisper
+
+        if (hideChanged || whisperChanged) {
+            _uiState.update { state ->
+                state.copy(
+                    hideMode = if (hideChanged) defaultHideMode else state.hideMode,
+                    handsFreeWhisperMode = if (whisperChanged) handsFreeWhisper else state.handsFreeWhisperMode
+                )
+            }
+        }
+
+        if (strictness != alignerStrictness) {
+            alignerStrictness = strictness
+            val state = _uiState.value
+            val isActivelyReciting = state.recognitionStatus is RecognitionStatus.Listening ||
+                state.recognitionStatus is RecognitionStatus.Transcribing
+            val hasProgress = (state.snapshot?.cursor ?: 0) > 0
+            if (!isActivelyReciting && !hasProgress && state.allSurahAyat.isNotEmpty()) {
+                configureRange(state.startAyah, state.endAyah)
+            }
+        }
     }
 
     fun startReciting() {

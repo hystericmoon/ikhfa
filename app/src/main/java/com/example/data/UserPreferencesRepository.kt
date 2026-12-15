@@ -203,6 +203,7 @@ class DataStoreUserPreferencesRepository(
                 style == ScriptStyle.TAJWEED -> prefs[KEY_TAJWEED_COLORS] = true
                 previous == ScriptStyle.TAJWEED -> prefs[KEY_TAJWEED_COLORS] = false
             }
+            prefs.remove(KEY_ACTIVE_STUDY_PROFILE)
         }
     }
 
@@ -214,7 +215,10 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setMushafDisplayStyle(style: MushafDisplayStyle) {
-        context.ikhfaDataStore.edit { it[KEY_MUSHAF_DISPLAY_STYLE] = style.key }
+        context.ikhfaDataStore.edit {
+            it[KEY_MUSHAF_DISPLAY_STYLE] = style.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setArabicLineHeightMultiplier(multiplier: Float) {
@@ -242,7 +246,10 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setReaderLayoutMode(mode: ReaderLayoutMode) {
-        context.ikhfaDataStore.edit { it[KEY_READER_LAYOUT] = mode.key }
+        context.ikhfaDataStore.edit {
+            it[KEY_READER_LAYOUT] = mode.key
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setAyahNumberStyle(style: AyahNumberStyle) {
@@ -255,6 +262,7 @@ class DataStoreUserPreferencesRepository(
             if (!enabled && ScriptStyle.fromKey(prefs[KEY_SCRIPT_STYLE]) == ScriptStyle.TAJWEED) {
                 prefs[KEY_SCRIPT_STYLE] = ScriptStyle.UTHMANI.key
             }
+            prefs.remove(KEY_ACTIVE_STUDY_PROFILE)
         }
     }
 
@@ -308,6 +316,7 @@ class DataStoreUserPreferencesRepository(
         context.ikhfaDataStore.edit {
             it[KEY_MISTAKE_FEEDBACK_STYLE] = style.key
             it[KEY_HAPTIC_FEEDBACK] = style == MistakeFeedbackStyle.VIBRATION_ONLY
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
         }
     }
 
@@ -316,7 +325,10 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setHandsFreeWhisperEnabled(enabled: Boolean) {
-        context.ikhfaDataStore.edit { it[KEY_HANDS_FREE_WHISPER] = enabled }
+        context.ikhfaDataStore.edit {
+            it[KEY_HANDS_FREE_WHISPER] = enabled
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setRecognitionEngineMode(mode: RecognitionEngineMode) {
@@ -324,11 +336,17 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setPlaybackSpeed(speed: Float) {
-        context.ikhfaDataStore.edit { it[KEY_PLAYBACK_SPEED] = speed.coerceIn(0.75f, 1.5f) }
+        context.ikhfaDataStore.edit {
+            it[KEY_PLAYBACK_SPEED] = speed.coerceIn(0.75f, 1.5f)
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setPauseToRepeatFactor(factor: Float) {
-        context.ikhfaDataStore.edit { it[KEY_PAUSE_REPEAT_FACTOR] = factor.coerceIn(0f, 1.5f) }
+        context.ikhfaDataStore.edit {
+            it[KEY_PAUSE_REPEAT_FACTOR] = factor.coerceIn(0f, 1.5f)
+            it.remove(KEY_ACTIVE_STUDY_PROFILE)
+        }
     }
 
     override suspend fun setAudioDownloadWifiOnly(wifiOnly: Boolean) {
@@ -348,6 +366,9 @@ class DataStoreUserPreferencesRepository(
             prefs[KEY_READER_LAYOUT] = spec.readerLayoutMode.key
             prefs[KEY_MUSHAF_DISPLAY_STYLE] = spec.mushafDisplayStyle.key
             prefs[KEY_TAJWEED_COLORS] = spec.tajweedColorsEnabled
+            if (!spec.tajweedColorsEnabled && ScriptStyle.fromKey(prefs[KEY_SCRIPT_STYLE]) == ScriptStyle.TAJWEED) {
+                prefs[KEY_SCRIPT_STYLE] = ScriptStyle.UTHMANI.key
+            }
             prefs[KEY_HANDS_FREE_WHISPER] = spec.handsFreeWhisperEnabled
             prefs[KEY_PAUSE_REPEAT_FACTOR] = spec.pauseToRepeatFactor
             prefs[KEY_PLAYBACK_SPEED] = spec.playbackSpeed

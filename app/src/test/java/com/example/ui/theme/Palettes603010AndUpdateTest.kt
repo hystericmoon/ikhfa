@@ -116,5 +116,27 @@ class Palettes603010AndUpdateTest {
         assertEquals(0f, AppUpdateUiState.Downloading(0L, 0L).progressFraction, 0.001f)
         assertEquals(0.5f, AppUpdateUiState.Downloading(500L, 1000L).progressFraction, 0.001f)
         assertEquals(1f, AppUpdateUiState.Downloading(1200L, 1000L).progressFraction, 0.001f)
+
+        assertFalse(AppUpdateController.isSelfUpdateEligible(isDebugBuild = true))
+        assertTrue(AppUpdateController.isSelfUpdateEligible(isDebugBuild = false))
+
+        assertTrue(
+            AppUpdateController.haveMatchingSignatureDigests(
+                installedDigests = setOf("abc123"),
+                archiveDigests = setOf("abc123")
+            )
+        )
+        assertFalse(
+            AppUpdateController.haveMatchingSignatureDigests(
+                installedDigests = setOf("debug_cert"),
+                archiveDigests = setOf("release_cert")
+            )
+        )
+        assertFalse(
+            AppUpdateController.haveMatchingSignatureDigests(
+                installedDigests = emptySet(),
+                archiveDigests = setOf("release_cert")
+            )
+        )
     }
 }

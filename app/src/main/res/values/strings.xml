@@ -697,4 +697,7 @@
     <string name="reader_bookmark_removed">Removed bookmark for %1$s · Ayah %2$d</string>
     <string name="cd_remove_bookmark_ayah">Remove bookmark for ayah %1$d</string>
     <string name="cd_remove_bookmark">Remove bookmark</string>
+    <string name="mushaf_style_15line_short">15-Line</string>
+    <string name="mushaf_style_flow_short">Flow</string>
+    <string name="settings_reminder_permission_denied">Notification permission was denied. Enable notifications in system settings to receive daily reminders.</string>
 </resources>

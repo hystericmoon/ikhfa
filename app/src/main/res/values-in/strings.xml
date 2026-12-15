@@ -697,4 +697,7 @@
     <string name="reader_bookmark_removed">Penanda %1$s · Ayat %2$d dihapus</string>
     <string name="cd_remove_bookmark_ayah">Hapus penanda ayat %1$d</string>
     <string name="cd_remove_bookmark">Hapus penanda</string>
+    <string name="mushaf_style_15line_short">15 Baris</string>
+    <string name="mushaf_style_flow_short">Alir</string>
+    <string name="settings_reminder_permission_denied">Izin notifikasi ditolak. Aktifkan notifikasi di pengaturan sistem untuk menerima pengingat harian.</string>
 </resources>

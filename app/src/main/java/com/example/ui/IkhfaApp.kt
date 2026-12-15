@@ -179,6 +179,15 @@ fun IkhfaApp(
     LaunchedEffect(preferences.audioDownloadWifiOnly) {
         audioDownloadManager.setWifiOnly(preferences.audioDownloadWifiOnly)
     }
+    val audioPlayerState by audioPlayer.state.collectAsStateWithLifecycle()
+    var wasDownloadingSurah by remember { mutableStateOf(false) }
+    LaunchedEffect(audioPlayerState.downloadProgress) {
+        val isDownloadingNow = audioPlayerState.downloadProgress != null
+        if (wasDownloadingSurah && !isDownloadingNow) {
+            audioDownloadManager.refreshStorageStats()
+        }
+        wasDownloadingSurah = isDownloadingNow
+    }
 
     val playUpdateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -527,7 +536,6 @@ fun IkhfaApp(
                                         onConcealmentStyleChange = preferencesViewModel::setConcealmentStyle,
                                         onAlignerStrictnessChange = preferencesViewModel::setAlignerStrictness,
                                         onHesitationThresholdChange = preferencesViewModel::setHesitationThresholdSeconds,
-                                        onHapticFeedbackChange = preferencesViewModel::setHapticFeedbackEnabled,
                                         onMistakeFeedbackStyleChange = preferencesViewModel::setMistakeFeedbackStyle,
                                         onReciteAutoScrollChange = preferencesViewModel::setReciteAutoScrollEnabled,
                                         onHandsFreeWhisperChange = preferencesViewModel::setHandsFreeWhisperEnabled,
@@ -576,6 +584,7 @@ fun IkhfaApp(
                                         onClearReciterCache = audioDownloadManager::clearReciterCache,
                                         onClearSurahCache = audioDownloadManager::clearSurahCache,
                                         onQuerySurahStorage = audioDownloadManager::getSurahStorageBytes,
+                                        onRefreshAudioStorage = audioDownloadManager::refreshStorageStats,
                                         onDefaultHideModeChange = preferencesViewModel::setDefaultHideMode,
                                         onDailyReminderChange = preferencesViewModel::setDailyReminder,
                                         onExportBackup = preferencesViewModel::exportBackupToWriter,
@@ -714,6 +723,23 @@ fun IkhfaApp(
                                         }
                                     )
 
+                                    LaunchedEffect(
+                                        reciteViewModel,
+                                        preferences.defaultHideMode,
+                                        preferences.alignerStrictness,
+                                        preferences.hesitationThresholdSeconds,
+                                        preferences.handsFreeWhisperEnabled,
+                                        preferences.selectedTranslationKey
+                                    ) {
+                                        reciteViewModel.syncLivePreferences(
+                                            defaultHideMode = preferences.defaultHideMode,
+                                            strictness = preferences.alignerStrictness,
+                                            hesitationSeconds = preferences.hesitationThresholdSeconds,
+                                            handsFreeWhisper = preferences.handsFreeWhisperEnabled,
+                                            translationKey = preferences.selectedTranslationKey
+                                        )
+                                    }
+
                                     ReciteScreen(
                                         viewModel = reciteViewModel,
                                         preferences = preferences,
@@ -772,6 +798,21 @@ fun IkhfaApp(
                                             )
                                         }
                                     )
+
+                                    LaunchedEffect(
+                                        commuteViewModel,
+                                        preferences.alignerStrictness,
+                                        preferences.hesitationThresholdSeconds,
+                                        preferences.selectedTranslationKey
+                                    ) {
+                                        commuteViewModel.syncLivePreferences(
+                                            defaultHideMode = com.example.data.HideMode.HIDE_UPCOMING,
+                                            strictness = preferences.alignerStrictness,
+                                            hesitationSeconds = preferences.hesitationThresholdSeconds,
+                                            handsFreeWhisper = true,
+                                            translationKey = preferences.selectedTranslationKey
+                                        )
+                                    }
 
                                     CommuteMurajaahScreen(
                                         viewModel = commuteViewModel,

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -288,10 +289,15 @@ fun ReaderScreen(
                             enter = fadeIn(),
                             exit = fadeOut()
                         ) {
+                            val activePage = successState.activeMushafPage
+                            val activePageSurah = remember(activePage, successState.surahMap) {
+                                activePage?.let { resolveMushafPagePrimaryRange(it)?.first }
+                                    ?.let { successState.surahMap[it] }
+                            }
                             Column {
                                 Text(
-                                    text = if (isMushafMode && successState.activeMushafPage != null) {
-                                        lString(R.string.mushaf_page_title, successState.activeMushafPage.pageNumber)
+                                    text = if (isMushafMode && activePage != null) {
+                                        activePageSurah?.transliteration ?: successState.surah.transliteration
                                     } else {
                                         successState.surah.transliteration
                                     },
@@ -300,14 +306,18 @@ fun ReaderScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                val meaning = successState.surah.localizedMeaning(language)
-                                val showMeaning = meaning.isNotBlank() &&
-                                    !meaning.equals(successState.surah.transliteration, ignoreCase = true)
-                                val juzLabel = currentVisibleJuz?.let { lString(R.string.reader_juz_badge, it) }
-                                val subtitleText = listOfNotNull(
-                                    meaning.takeIf { showMeaning },
-                                    juzLabel
-                                ).joinToString(" · ")
+                                val subtitleText = if (isMushafMode && activePage != null) {
+                                    "${lString(R.string.mushaf_page_title, activePage.pageNumber)} · ${lString(R.string.reader_juz_badge, activePage.juz)}"
+                                } else {
+                                    val meaning = successState.surah.localizedMeaning(language)
+                                    val showMeaning = meaning.isNotBlank() &&
+                                        !meaning.equals(successState.surah.transliteration, ignoreCase = true)
+                                    val juzLabel = currentVisibleJuz?.let { lString(R.string.reader_juz_badge, it) }
+                                    listOfNotNull(
+                                        meaning.takeIf { showMeaning },
+                                        juzLabel
+                                    ).joinToString(" · ")
+                                }
                                 if (subtitleText.isNotEmpty()) {
                                     Text(
                                         text = subtitleText,
@@ -390,6 +400,28 @@ fun ReaderScreen(
                         audioPlayer.playRange(playingSurahInfo.number, start, end)
                     }
                 )
+            } else if (isMushafMode && successState?.activeMushafPage != null) {
+                val pageRange = resolveMushafPagePrimaryRange(successState.activeMushafPage)
+                    ?: Triple(successState.surah.number, 1, successState.surah.ayahCount)
+                val (targetSurah, targetStart, targetEnd) = pageRange
+                MushafDockedActionBar(
+                    surfaceColors = surfaceColors,
+                    onListen = {
+                        audioPlayer.playRange(
+                            surah = targetSurah,
+                            startAyah = targetStart,
+                            endAyah = targetEnd
+                        )
+                    },
+                    onRecite = {
+                        audioPlayer.stop()
+                        onOpenRecite(targetSurah, targetStart, targetEnd)
+                    },
+                    onCommute = {
+                        audioPlayer.stop()
+                        onOpenCommuteMode(targetSurah, targetStart, targetEnd)
+                    }
+                )
             }
         }
     ) { innerPadding ->
@@ -456,20 +488,13 @@ fun ReaderScreen(
                                 preferences = preferences,
                                 playingSurah = audioState.surah,
                                 playingAyah = audioState.currentAyah,
-                                bottomPaddingDp = navBarBottom,
+                                bottomPaddingDp = 16.dp,
                                 loadPage = viewModel::loadMushafPage,
                                 onNavigatePage = viewModel::navigateMushafPage,
                                 onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
                                 onTapWord = { ayah, wIdx ->
                                     activeWordInspection = WordInspectionRequest(ayah, wIdx)
                                     viewModel.inspectWordOccurrences(ayah, wIdx)
-                                },
-                                onRecitePage = { sNum, startA, endA ->
-                                    audioPlayer.stop()
-                                    onOpenRecite(sNum, startA, endA)
-                                },
-                                onPlayPageAudio = { sNum, startA, endA ->
-                                    audioPlayer.playRange(sNum, startA, endA)
                                 }
                             )
                         } else {
@@ -618,8 +643,8 @@ fun ReaderScreen(
                     }
                     }
 
-                    // Liquid-glass HorizontalFloatingToolbar when Listen bar is collapsed
-                    if (!isAudioActive) {
+                    // Liquid-glass HorizontalFloatingToolbar for Ayah-by-Ayah mode when Listen bar is collapsed
+                    if (!isAudioActive && !isMushafMode) {
                         val toolbarNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         val toolbarShape = FloatingToolbarDefaults.ContainerShape
                         val surfaceColor = surfaceColors.chromeBackground
@@ -1525,6 +1550,73 @@ private fun SurahFooterNavigation(
             }
         } else {
             Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun MushafDockedActionBar(
+    surfaceColors: ReadingSurfaceColors,
+    onListen: () -> Unit,
+    onRecite: () -> Unit,
+    onCommute: () -> Unit
+) {
+    Surface(
+        color = surfaceColors.canvasBackground,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = surfaceColors.hairlineBorder.copy(alpha = 0.6f)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = surfaceColors.chromeBackground,
+                    border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.testTag("reader_floating_toolbar")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DockActionItem(
+                            icon = Icons.Filled.PlayArrow,
+                            label = lString(R.string.reader_listen_btn),
+                            tint = surfaceColors.primaryInk,
+                            onClick = onListen,
+                            modifier = Modifier.testTag("toolbar_listen_btn")
+                        )
+                        DockActionItem(
+                            icon = Icons.Filled.Mic,
+                            label = lString(R.string.reader_recite_btn),
+                            tint = surfaceColors.ornamentAccent,
+                            onClick = onRecite,
+                            modifier = Modifier.testTag("toolbar_recite_btn")
+                        )
+                        DockActionItem(
+                            icon = Icons.Filled.Headphones,
+                            label = lString(R.string.reader_dock_commute),
+                            tint = surfaceColors.primaryInk,
+                            onClick = onCommute,
+                            modifier = Modifier.testTag("toolbar_commute_btn")
+                        )
+                    }
+                }
+            }
         }
     }
 }

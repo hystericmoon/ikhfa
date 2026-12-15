@@ -534,10 +534,10 @@ fun AudioStorageManagerSection(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         items(filtered, key = { "surah_audio_${it.number}" }) { surah ->
-                            var cachedPair by remember(surah.number, selectedReciter, refreshTick) {
+                            var cachedPair by remember(surah.number, selectedReciter) {
                                 mutableStateOf(0 to 0L)
                             }
-                            LaunchedEffect(surah.number, selectedReciter, refreshTick) {
+                            LaunchedEffect(surah.number, selectedReciter, downloadState.storageStats, refreshTick) {
                                 cachedPair = onQuerySurahStorage(selectedReciter, surah.number)
                             }
                             Row(

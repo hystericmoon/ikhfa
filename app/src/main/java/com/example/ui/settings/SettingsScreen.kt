@@ -54,6 +54,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,7 +136,6 @@ fun SettingsScreen(
     onConcealmentStyleChange: (ConcealmentStyle) -> Unit,
     onAlignerStrictnessChange: (AlignerStrictness) -> Unit,
     onHesitationThresholdChange: (Int) -> Unit,
-    onHapticFeedbackChange: (Boolean) -> Unit,
     onMistakeFeedbackStyleChange: (MistakeFeedbackStyle) -> Unit,
     onReciteAutoScrollChange: (Boolean) -> Unit,
     onHandsFreeWhisperChange: (Boolean) -> Unit,
@@ -162,6 +162,7 @@ fun SettingsScreen(
     onClearReciterCache: (ReciterOption) -> Unit,
     onClearSurahCache: (ReciterOption, Int) -> Unit,
     onQuerySurahStorage: suspend (ReciterOption, Int) -> Pair<Int, Long>,
+    onRefreshAudioStorage: () -> Unit,
     onDefaultHideModeChange: (HideMode) -> Unit,
     onDailyReminderChange: (Boolean, Int, Int) -> Unit,
     onExportBackup: (suspend (String) -> Unit) -> Unit,
@@ -172,6 +173,13 @@ fun SettingsScreen(
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     var aboutTranslationMeta by remember { mutableStateOf<TranslationMeta?>(null) }
+    var reminderPermissionDenied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedCategory) {
+        if (selectedCategory == null || selectedCategory == SettingsCategory.AUDIO) {
+            onRefreshAudioStorage()
+        }
+    }
 
     BackHandler(enabled = selectedCategory != null) {
         selectedCategory = null
@@ -181,7 +189,10 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
+            reminderPermissionDenied = false
             onDailyReminderChange(true, preferences.dailyReminderHour, preferences.dailyReminderMinute)
+        } else {
+            reminderPermissionDenied = true
         }
     }
 
@@ -362,10 +373,11 @@ fun SettingsScreen(
                             } else {
                                 null
                             }
+                            val speedLabel = formatSpeedLabel(preferences.playbackSpeed)
                             SettingsCategoryCard(
                                 icon = Icons.Outlined.Headphones,
                                 title = lString(R.string.settings_cat_audio),
-                                subtitle = "${preferences.selectedReciter.displayName} · ${preferences.playbackSpeed}×$cachedSummary",
+                                subtitle = "${preferences.selectedReciter.displayName} · $speedLabel$cachedSummary",
                                 badgeText = downloadBadge,
                                 onClick = { selectedCategory = SettingsCategory.AUDIO },
                                 testTag = "settings_cat_audio"
@@ -887,6 +899,7 @@ fun SettingsScreen(
                                                     return@Switch
                                                 }
                                             }
+                                            reminderPermissionDenied = false
                                             onDailyReminderChange(
                                                 enable,
                                                 preferences.dailyReminderHour,
@@ -896,6 +909,15 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .testTag("daily_reminder_switch")
+                                    )
+                                }
+
+                                if (reminderPermissionDenied) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = lString(R.string.settings_reminder_permission_denied),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
                                     )
                                 }
 
@@ -1243,5 +1265,14 @@ private fun formatCompactBytes(bytes: Long): String {
         String.format(Locale.US, "%.1f GB", mb / 1024.0)
     } else {
         String.format(Locale.US, "%.1f MB", mb)
+    }
+}
+
+private fun formatSpeedLabel(speed: Float): String {
+    val rounded = (speed * 100f).roundToInt()
+    return when {
+        rounded % 100 == 0 -> "${rounded / 100}.0×"
+        rounded % 10 == 0 -> String.format(Locale.US, "%.1f×", speed)
+        else -> String.format(Locale.US, "%.2f×", speed)
     }
 }

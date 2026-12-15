@@ -3,6 +3,8 @@ package com.example.update
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -37,6 +39,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 data class GithubReleaseInfo(
@@ -168,7 +171,9 @@ class AppUpdateController(
     }
 
     init {
-        if (isInstalledFromPlayStore()) {
+        if (!isSelfUpdateEligible(BuildConfig.DEBUG)) {
+            cleanupUpdateCache()
+        } else if (isInstalledFromPlayStore()) {
             registerListenerIfNeeded()
         }
     }
@@ -214,6 +219,21 @@ class AppUpdateController(
         onChecked: (Long) -> Unit = {}
     ) {
         if (_uiState.value is AppUpdateUiState.Downloading) return
+        if (!isSelfUpdateEligible(BuildConfig.DEBUG)) {
+            pendingGithubRelease = null
+            downloadedApkFile = null
+            cleanupUpdateCache()
+            val now = System.currentTimeMillis()
+            if (!silent) {
+                onChecked(now)
+                _uiState.value = AppUpdateUiState.UpToDate(
+                    versionName = BuildConfig.VERSION_NAME,
+                    versionCode = BuildConfig.VERSION_CODE,
+                    checkedAtMillis = now
+                )
+            }
+            return
+        }
         if (silent && wifiOnly && !isOnUnmeteredWifi()) return
 
         if (!silent) {
@@ -340,7 +360,11 @@ class AppUpdateController(
                                     val cachedApk = cachedApkFileFor(release.versionCode)
                                     val isAlreadyDownloaded = cachedApk.exists() &&
                                         cachedApk.length() > 0L &&
-                                        (release.apkSizeBytes <= 0L || cachedApk.length() == release.apkSizeBytes)
+                                        (release.apkSizeBytes <= 0L || cachedApk.length() == release.apkSizeBytes) &&
+                                        verifyApkCompatibleWithInstalled(cachedApk)
+                                    if (cachedApk.exists() && !isAlreadyDownloaded) {
+                                        cachedApk.delete()
+                                    }
 
                                     _bannerDismissed.value = false
                                     if (isAlreadyDownloaded) {
@@ -535,6 +559,15 @@ class AppUpdateController(
             return
         }
 
+        if (!verifyApkCompatibleWithInstalled(apkFile)) {
+            downloadedApkFile = null
+            runCatching { apkFile.delete() }
+            _uiState.value = AppUpdateUiState.Error(
+                "Update APK signing certificate does not match this installed build. Uninstall this build before installing a release APK."
+            )
+            return
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !appContext.packageManager.canRequestPackageInstalls()
         ) {
@@ -570,6 +603,65 @@ class AppUpdateController(
                 err.localizedMessage ?: "Unable to launch package installer"
             )
         }
+    }
+
+    private fun verifyApkCompatibleWithInstalled(apkFile: File): Boolean {
+        return runCatching {
+            val pm = appContext.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES
+            }
+            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(
+                    apkFile.absolutePath,
+                    PackageManager.PackageInfoFlags.of(flags.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+            } ?: return@runCatching false
+
+            if (archiveInfo.packageName != appContext.packageName) {
+                return@runCatching false
+            }
+
+            val installedInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    appContext.packageName,
+                    PackageManager.PackageInfoFlags.of(flags.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(appContext.packageName, flags)
+            }
+
+            val installedDigests = extractSignatureDigests(installedInfo)
+            val archiveDigests = extractSignatureDigests(archiveInfo)
+            haveMatchingSignatureDigests(installedDigests, archiveDigests)
+        }.getOrDefault(false)
+    }
+
+    private fun extractSignatureDigests(info: PackageInfo): Set<String> {
+        val rawBytesList = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo
+            val certs = when {
+                signingInfo == null -> emptyArray()
+                signingInfo.hasMultipleSigners() -> signingInfo.apkContentsSigners
+                else -> signingInfo.signingCertificateHistory
+            }
+            certs.map { it.toByteArray() }
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.map { it.toByteArray() }.orEmpty()
+        }
+        val sha256 = MessageDigest.getInstance("SHA-256")
+        return rawBytesList.map { bytes ->
+            sha256.reset()
+            sha256.digest(bytes).joinToString("") { "%02x".format(it) }
+        }.toSet()
     }
 
     private fun cachedApkFileFor(versionCode: Int): File {
@@ -634,6 +726,20 @@ class AppUpdateController(
         fun isAutoCheckDue(lastCheckedMillis: Long, nowMillis: Long = System.currentTimeMillis()): Boolean {
             if (lastCheckedMillis <= 0L) return true
             return (nowMillis - lastCheckedMillis) >= AUTO_CHECK_INTERVAL_MILLIS
+        }
+
+        /**
+         * Debug / emulator builds use a debug keystore whose signing certificate never matches
+         * signed GitHub Release APKs, so self-updating from GitHub Releases is disabled on debug builds.
+         */
+        fun isSelfUpdateEligible(isDebugBuild: Boolean): Boolean = !isDebugBuild
+
+        fun haveMatchingSignatureDigests(
+            installedDigests: Set<String>,
+            archiveDigests: Set<String>
+        ): Boolean {
+            if (installedDigests.isEmpty() || archiveDigests.isEmpty()) return false
+            return installedDigests.any { it in archiveDigests }
         }
 
         fun parseGithubReleaseJson(jsonText: String): GithubReleaseInfo? {
