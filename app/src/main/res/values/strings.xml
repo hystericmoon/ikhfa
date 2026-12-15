@@ -700,4 +700,30 @@
     <string name="mushaf_style_15line_short">15-Line</string>
     <string name="mushaf_style_flow_short">Flow</string>
     <string name="settings_reminder_permission_denied">Notification permission was denied. Enable notifications in system settings to receive daily reminders.</string>
+
+    <!-- Multi-Surah Queue, Mini-Player, Tabbed Display Settings & Mushaf Polish -->
+    <string name="action_clear">Clear</string>
+    <string name="action_listen">Listen</string>
+    <string name="cd_multi_surah_listen">Select Surahs to listen</string>
+    <string name="cd_loop_mode">Toggle loop mode</string>
+    <string name="cd_prev_surah">Previous surah</string>
+    <string name="surah_queue_select_title">Select Surahs</string>
+    <string name="surah_queue_selected_count">%1$d selected</string>
+    <string name="surah_queue_select_hint">Tap Surahs in the order you want to listen.</string>
+    <string name="surah_queue_play_action">Listen (%1$d)</string>
+    <string name="audio_loop_off">Loop Off</string>
+    <string name="audio_loop_surah">Loop Surah</string>
+    <string name="audio_loop_all">Loop All</string>
+    <string name="display_tab_font_script">Font &amp; Script</string>
+    <string name="display_tab_layout">Layout</string>
+    <string name="display_tab_reading">Reading</string>
+    <string name="setting_translation_sample">In the name of Allah, the Entirely Merciful, the Especially Merciful.</string>
+    <string name="setting_script_and_tajweed_title">Arabic Text Style &amp; Tajweed</string>
+    <string name="setting_ayah_numeral_style">Ayah Numeral Style</string>
+    <string name="translation_source_prefix">Source</string>
+    <string name="translation_report_issue_short">Report an issue</string>
+    <string name="mushaf_anchor_hint_read">Switch to Anchors to highlight page landmarks, or Recall to hide words between them.</string>
+    <string name="mushaf_anchor_hint_highlight">Highlights top, middle, and bottom page landmarks to anchor visual memory.</string>
+    <string name="mushaf_anchor_hint_recall">Hides words between landmarks for recall practice — tap any hidden word to peek.</string>
 </resources>
+

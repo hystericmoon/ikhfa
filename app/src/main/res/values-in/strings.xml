@@ -700,4 +700,30 @@
     <string name="mushaf_style_15line_short">15 Baris</string>
     <string name="mushaf_style_flow_short">Alir</string>
     <string name="settings_reminder_permission_denied">Izin notifikasi ditolak. Aktifkan notifikasi di pengaturan sistem untuk menerima pengingat harian.</string>
+
+    <!-- Antrean Multi-Surah, Pemutar Mini, Tab Tampilan & Poles Mushaf -->
+    <string name="action_clear">Hapus</string>
+    <string name="action_listen">Dengar</string>
+    <string name="cd_multi_surah_listen">Pilih beberapa Surah untuk didengarkan</string>
+    <string name="cd_loop_mode">Ubah mode ulang</string>
+    <string name="cd_prev_surah">Surah sebelumnya</string>
+    <string name="surah_queue_select_title">Pilih Surah</string>
+    <string name="surah_queue_selected_count">%1$d dipilih</string>
+    <string name="surah_queue_select_hint">Ketuk Surah sesuai urutan yang ingin didengarkan.</string>
+    <string name="surah_queue_play_action">Dengar (%1$d)</string>
+    <string name="audio_loop_off">Ulang Mati</string>
+    <string name="audio_loop_surah">Ulang Surah</string>
+    <string name="audio_loop_all">Ulang Semua</string>
+    <string name="display_tab_font_script">Huruf &amp; Gaya</string>
+    <string name="display_tab_layout">Tata Letak</string>
+    <string name="display_tab_reading">Bacaan</string>
+    <string name="setting_translation_sample">Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.</string>
+    <string name="setting_script_and_tajweed_title">Gaya Teks Arab &amp; Tajwid</string>
+    <string name="setting_ayah_numeral_style">Gaya Angka Ayat</string>
+    <string name="translation_source_prefix">Sumber</string>
+    <string name="translation_report_issue_short">Laporkan masalah</string>
+    <string name="mushaf_anchor_hint_read">Pilih Jangkar untuk menandai patokan halaman, atau Uji untuk menyembunyikan kata di antaranya.</string>
+    <string name="mushaf_anchor_hint_highlight">Menyorot patokan awal, tengah, dan akhir halaman untuk menguatkan hafalan visual.</string>
+    <string name="mushaf_anchor_hint_recall">Menyembunyikan kata di antara patokan untuk latihan muraja\'ah — ketuk kata untuk mengintip.</string>
 </resources>
+

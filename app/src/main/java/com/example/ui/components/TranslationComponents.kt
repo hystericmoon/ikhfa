@@ -183,15 +183,16 @@ fun AyahTranslationBlock(
             if (showAttribution) {
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Mandatory QuranEnc attribution under translation
+                // Mandatory QuranEnc attribution under translation (deduplicated publisher)
+                val (titleLine, captionLine) = formatTranslationAttributionLines(
+                    title = meta.title,
+                    publisher = meta.publisher,
+                    source = meta.source,
+                    version = meta.version,
+                    sourcePrefix = lString(R.string.translation_source_prefix)
+                )
                 Text(
-                    text = lString(
-                        R.string.translation_source_line,
-                        meta.title,
-                        meta.publisher,
-                        meta.source,
-                        meta.version
-                    ),
+                    text = listOfNotNull(titleLine.takeIf { it.isNotBlank() }, captionLine).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -260,10 +261,40 @@ fun AyahTranslationBlock(
 }
 
 /**
+ * Formats QuranEnc attribution into a clean primary title line and a concise metadata caption,
+ * omitting redundant publisher repetition when [title] already contains [publisher].
+ */
+fun formatTranslationAttributionLines(
+    title: String,
+    publisher: String,
+    source: String,
+    version: String,
+    sourcePrefix: String = "Source"
+): Pair<String, String?> {
+    val cleanTitle = title.trim()
+    val cleanPublisher = publisher.trim()
+    val cleanSource = source.trim()
+    val cleanVersion = version.trim()
+
+    val includePublisher = cleanPublisher.isNotBlank() &&
+        !cleanTitle.contains(cleanPublisher, ignoreCase = true)
+
+    val captionParts = listOfNotNull(
+        cleanPublisher.takeIf { includePublisher },
+        cleanSource.takeIf { it.isNotBlank() }?.let { "$sourcePrefix: $it" },
+        cleanVersion.takeIf { it.isNotBlank() }?.let {
+            if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+        }
+    )
+
+    val caption = captionParts.joinToString(" · ").takeIf { it.isNotBlank() }
+    return cleanTitle to caption
+}
+
+/**
  * Single Surah-level QuranEnc attribution and feedback card rendered cleanly once at the end
  * of a Surah instead of repeating action buttons on every verse.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SurahTranslationFooterCard(
     meta: TranslationMeta,
@@ -272,6 +303,15 @@ fun SurahTranslationFooterCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val sourcePrefix = lString(R.string.translation_source_prefix)
+    val (titleLine, captionLine) = formatTranslationAttributionLines(
+        title = meta.title,
+        publisher = meta.publisher,
+        source = meta.source,
+        version = meta.version,
+        sourcePrefix = sourcePrefix
+    )
+
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -279,48 +319,77 @@ fun SurahTranslationFooterCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag("surah_translation_footer_card")
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = lString(
-                    R.string.translation_source_line,
-                    meta.title,
-                    meta.publisher,
-                    meta.source,
-                    meta.version
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                TextButton(
-                    onClick = { onOpenAboutTranslation(meta) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("about_translation_btn_surah")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = titleLine,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (captionLine != null) {
                     Text(
-                        text = lString(R.string.translation_about_btn),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
+                        text = captionLine,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
 
-                TextButton(
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = { onOpenAboutTranslation(meta) },
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("about_translation_btn_surah")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = lString(R.string.translation_about_btn),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Surface(
                     onClick = {
                         val url = FootnoteParser.reportIssueUrl(
                             translationKey = meta.key,
@@ -332,23 +401,35 @@ fun SurahTranslationFooterCard(
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                         }
                     },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
+                        .weight(1f)
                         .minimumInteractiveComponentSize()
                         .testTag("report_translation_btn_surah")
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Flag,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        text = lString(R.string.translation_report_issue),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Flag,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = lString(R.string.translation_report_issue_short),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

@@ -2,6 +2,7 @@ package com.example.ui.hadith
 
 import android.content.Intent
 import android.net.Uri
+import com.example.ui.LocalBottomDockClearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -265,12 +266,18 @@ fun HadithScreen(
                     }
 
                     else -> {
+                        val bottomDockClearance = LocalBottomDockClearance.current
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .testTag("hadith_list"),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = bottomDockClearance + 16.dp
+                            ),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(state.filteredHadiths, key = { it.id }) { summary ->

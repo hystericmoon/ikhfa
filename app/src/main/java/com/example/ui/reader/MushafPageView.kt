@@ -417,6 +417,21 @@ private fun MushafSinglePage(
                             onSelect = { anchorMode = it }
                         )
 
+                        Text(
+                            text = when (anchorMode) {
+                                PageAnchorViewMode.READ -> lString(R.string.mushaf_anchor_hint_read)
+                                PageAnchorViewMode.HIGHLIGHT -> lString(R.string.mushaf_anchor_hint_highlight)
+                                PageAnchorViewMode.RECALL -> lString(R.string.mushaf_anchor_hint_recall)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = surfaceColors.secondaryInk,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                                .testTag("mushaf_anchor_helper_hint")
+                        )
+
                         if (anchorMode != PageAnchorViewMode.READ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -542,6 +557,9 @@ private fun MushafSinglePage(
                                         }
 
                                         is QuranScriptFormatter.MushafLineItem.TextLine -> {
+                                            val tokenClusters = remember(lineItem.tokens) {
+                                                groupMushafLineTokens(lineItem.tokens)
+                                            }
                                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                                 FlowRow(
                                                     horizontalArrangement = Arrangement.spacedBy(
@@ -551,9 +569,11 @@ private fun MushafSinglePage(
                                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                                     modifier = Modifier.fillMaxWidth()
                                                 ) {
-                                                    lineItem.tokens.forEach { token ->
-                                                        when (token) {
-                                                            is QuranScriptFormatter.MushafLineToken.Word -> {
+                                                    tokenClusters.forEach { cluster ->
+                                                        when (cluster) {
+                                                            is MushafRenderCluster.WordWithOptionalMarker -> {
+                                                                val token = cluster.word
+                                                                val marker = cluster.marker
                                                                 val isPlayingThis = playingSurah == token.ayah.surah &&
                                                                     playingAyah == token.ayah.ayah
                                                                 val styled = remember(
@@ -569,33 +589,80 @@ private fun MushafSinglePage(
                                                                         enabledRules = enabledRules
                                                                     )
                                                                 }
-                                                                Text(
-                                                                    text = styled,
-                                                                    fontFamily = fontFamily,
-                                                                    fontSize = lineFontSize.sp,
-                                                                    lineHeight = (lineFontSize * 1.85f).sp,
-                                                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                                                        fontWeight = FontWeight.Normal,
-                                                                        letterSpacing = 0.sp,
-                                                                        localeList = LocaleList("ar")
-                                                                    ),
-                                                                    color = if (isPlayingThis) {
-                                                                        surfaceColors.ornamentAccent
-                                                                    } else {
-                                                                        surfaceColors.primaryInk
-                                                                    },
-                                                                    modifier = Modifier
-                                                                        .clip(RoundedCornerShape(6.dp))
-                                                                        .clickable { onTapWord(token.ayah, token.wordIndex) }
-                                                                        .padding(horizontal = 2.dp)
-                                                                )
+                                                                if (marker != null) {
+                                                                    val markerText = formatArabicAyahMarker(
+                                                                        marker.ayah.ayah,
+                                                                        preferences.ayahNumberStyle
+                                                                    ) + if (marker.isSajdah) " ۩" else ""
+                                                                    // Bind ayah marker to its preceding word so it never orphans onto a new line
+                                                                    Row(
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                                    ) {
+                                                                        Text(
+                                                                            text = styled,
+                                                                            fontFamily = fontFamily,
+                                                                            fontSize = lineFontSize.sp,
+                                                                            lineHeight = (lineFontSize * 1.85f).sp,
+                                                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                                                fontWeight = FontWeight.Normal,
+                                                                                letterSpacing = 0.sp,
+                                                                                localeList = LocaleList("ar")
+                                                                            ),
+                                                                            color = if (isPlayingThis) {
+                                                                                surfaceColors.ornamentAccent
+                                                                            } else {
+                                                                                surfaceColors.primaryInk
+                                                                            },
+                                                                            modifier = Modifier
+                                                                                .clip(RoundedCornerShape(6.dp))
+                                                                                .clickable { onTapWord(token.ayah, token.wordIndex) }
+                                                                                .padding(horizontal = 2.dp)
+                                                                        )
+                                                                        Text(
+                                                                            text = markerText,
+                                                                            fontFamily = fontFamily,
+                                                                            fontSize = (lineFontSize * 0.80f).sp,
+                                                                            lineHeight = (lineFontSize * 1.85f).sp,
+                                                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                                                fontWeight = FontWeight.Normal,
+                                                                                letterSpacing = 0.sp,
+                                                                                localeList = LocaleList("ar")
+                                                                            ),
+                                                                            color = surfaceColors.ornamentAccent,
+                                                                            modifier = Modifier.padding(horizontal = 1.dp)
+                                                                        )
+                                                                    }
+                                                                } else {
+                                                                    Text(
+                                                                        text = styled,
+                                                                        fontFamily = fontFamily,
+                                                                        fontSize = lineFontSize.sp,
+                                                                        lineHeight = (lineFontSize * 1.85f).sp,
+                                                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                                                            fontWeight = FontWeight.Normal,
+                                                                            letterSpacing = 0.sp,
+                                                                            localeList = LocaleList("ar")
+                                                                        ),
+                                                                        color = if (isPlayingThis) {
+                                                                            surfaceColors.ornamentAccent
+                                                                        } else {
+                                                                            surfaceColors.primaryInk
+                                                                        },
+                                                                        modifier = Modifier
+                                                                            .clip(RoundedCornerShape(6.dp))
+                                                                            .clickable { onTapWord(token.ayah, token.wordIndex) }
+                                                                            .padding(horizontal = 2.dp)
+                                                                    )
+                                                                }
                                                             }
 
-                                                            is QuranScriptFormatter.MushafLineToken.AyahMarker -> {
+                                                            is MushafRenderCluster.StandaloneMarker -> {
+                                                                val marker = cluster.marker
                                                                 val markerText = formatArabicAyahMarker(
-                                                                    token.ayah.ayah,
+                                                                    marker.ayah.ayah,
                                                                     preferences.ayahNumberStyle
-                                                                ) + if (token.isSajdah) " ۩" else ""
+                                                                ) + if (marker.isSajdah) " ۩" else ""
                                                                 Text(
                                                                     text = markerText,
                                                                     fontFamily = fontFamily,
@@ -1189,3 +1256,42 @@ private fun AnchorLegendChip(
         )
     }
 }
+
+internal sealed class MushafRenderCluster {
+    data class WordWithOptionalMarker(
+        val word: QuranScriptFormatter.MushafLineToken.Word,
+        val marker: QuranScriptFormatter.MushafLineToken.AyahMarker? = null
+    ) : MushafRenderCluster()
+
+    data class StandaloneMarker(
+        val marker: QuranScriptFormatter.MushafLineToken.AyahMarker
+    ) : MushafRenderCluster()
+}
+
+internal fun groupMushafLineTokens(
+    tokens: List<QuranScriptFormatter.MushafLineToken>
+): List<MushafRenderCluster> {
+    if (tokens.isEmpty()) return emptyList()
+    val clusters = ArrayList<MushafRenderCluster>(tokens.size)
+    var i = 0
+    while (i < tokens.size) {
+        when (val current = tokens[i]) {
+            is QuranScriptFormatter.MushafLineToken.Word -> {
+                val nextMarker = tokens.getOrNull(i + 1) as? QuranScriptFormatter.MushafLineToken.AyahMarker
+                if (nextMarker != null) {
+                    clusters += MushafRenderCluster.WordWithOptionalMarker(word = current, marker = nextMarker)
+                    i += 2
+                } else {
+                    clusters += MushafRenderCluster.WordWithOptionalMarker(word = current, marker = null)
+                    i += 1
+                }
+            }
+            is QuranScriptFormatter.MushafLineToken.AyahMarker -> {
+                clusters += MushafRenderCluster.StandaloneMarker(current)
+                i += 1
+            }
+        }
+    }
+    return clusters
+}
+

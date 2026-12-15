@@ -150,6 +150,7 @@ class AudioPlaybackService : Service() {
     private fun notificationKey(state: AudioPlaybackState): String =
         "${state.surah}:${state.currentAyah}:${state.isPlaying}:${state.isLoading}:${state.isInShadowPause}:" +
             "${state.reciter.id}:${state.rangeStartAyah}:${state.rangeEndAyah}:${state.playbackSpeed}:" +
+            "${state.surahQueueIndex}:${state.surahQueue.size}:${state.loopMode.name}:" +
             "${state.durationMs}:${state.positionMs}:${state.positionUpdatedAtMs}"
 
     private fun getOrCreateSurahArtwork(surahNum: Int, surahName: String): Bitmap {
@@ -259,7 +260,11 @@ class AudioPlaybackService : Service() {
         } else {
             state.reciter.displayName
         }
-        val albumLabel = "${getString(R.string.app_name)} · ${state.rangeStartAyah}–${state.rangeEndAyah}"
+        val albumLabel = if (state.isMultiSurahQueue) {
+            "${getString(R.string.app_name)} · ${state.surahQueueIndex + 1}/${state.surahQueue.size} · ${state.rangeStartAyah}–${state.rangeEndAyah}"
+        } else {
+            "${getString(R.string.app_name)} · ${state.rangeStartAyah}–${state.rangeEndAyah}"
+        }
         val artwork = getOrCreateSurahArtwork(surahNum, surahName)
 
         val effectiveDuration = when {
@@ -376,7 +381,13 @@ class AudioPlaybackService : Service() {
             .setColorized(true)
             .setContentTitle(title)
             .setContentText(subtitle)
-            .setSubText("${state.rangeStartAyah}–${state.rangeEndAyah}")
+            .setSubText(
+                if (state.isMultiSurahQueue) {
+                    "${state.surahQueueIndex + 1}/${state.surahQueue.size} · ${state.rangeStartAyah}–${state.rangeEndAyah}"
+                } else {
+                    "${state.rangeStartAyah}–${state.rangeEndAyah}"
+                }
+            )
             .setContentIntent(openAppIntent)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)

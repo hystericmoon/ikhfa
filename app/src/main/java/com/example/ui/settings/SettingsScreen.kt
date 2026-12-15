@@ -1,6 +1,7 @@
 package com.example.ui.settings
 
 import android.Manifest
+import com.example.ui.LocalBottomDockClearance
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -295,12 +296,18 @@ fun SettingsScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             val chipColors = ikhfaFilterChipColors()
+            val bottomDockClearance = LocalBottomDockClearance.current
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 760.dp)
                     .testTag("settings_list"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = bottomDockClearance + 20.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when (selectedCategory) {

@@ -1,5 +1,6 @@
 package com.example.ui.memorization
 
+import com.example.ui.LocalBottomDockClearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -163,12 +164,18 @@ fun MemorizationScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
+            val bottomDockClearance = LocalBottomDockClearance.current
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 840.dp)
                     .testTag("memorization_screen_list"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = bottomDockClearance + 16.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 1. Streak & totals overview

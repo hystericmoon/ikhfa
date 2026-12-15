@@ -3,15 +3,26 @@ package com.example.ui
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.MenuBook
@@ -23,17 +34,17 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +52,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -94,6 +118,12 @@ import com.example.ui.settings.SettingsScreen
 import com.example.ui.surahlist.SurahListScreen
 import com.example.ui.surahlist.SurahListViewModel
 import com.example.ui.theme.IkhfaTheme
+
+/**
+ * Extra bottom clearance needed by scrollable content on the 4 top-level tabs so items scroll
+ * cleanly behind and above the floating liquid-glass pill dock (plus system navigation bar).
+ */
+val LocalBottomDockClearance = compositionLocalOf { 0.dp }
 
 private data class TopLevelTab(
     val route: String,
@@ -327,73 +357,68 @@ fun IkhfaApp(
                         }
                     }
 
+                    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val bottomDockClearance = if (showTopLevelNav && !useNavRail) {
+                        navBarsBottom + 90.dp
+                    } else {
+                        navBarsBottom + 16.dp
+                    }
+                    val dockHazeState = rememberHazeState()
+
                     Scaffold(
                         containerColor = MaterialTheme.colorScheme.background,
-                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        bottomBar = {
-                            if (showTopLevelNav && !useNavRail) {
-                                NavigationBar(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    windowInsets = WindowInsets.navigationBars
-                                ) {
-                                    val barColors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    TOP_LEVEL_TABS.forEach { tab ->
-                                        val selected = currentRoute == tab.route
-                                        NavigationBarItem(
-                                            selected = selected,
-                                            onClick = { navigateToTab(tab.route) },
-                                            colors = barColors,
-                                            icon = {
-                                                Icon(
-                                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                    contentDescription = lString(tab.labelRes)
-                                                )
-                                            },
-                                            label = { Text(lString(tab.labelRes)) },
-                                            modifier = Modifier.testTag(tab.testTag)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0)
                     ) { innerPadding ->
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(innerPadding)
-                                .consumeWindowInsets(innerPadding)
                         ) {
-                            NavHost(
-                                navController = navController,
-                                startDestination = IkhfaRoutes.ROUTE_SURAH_LIST
+                            CompositionLocalProvider(
+                                LocalBottomDockClearance provides bottomDockClearance
                             ) {
-                                composable(route = IkhfaRoutes.ROUTE_SURAH_LIST) {
-                                    val listViewModel: SurahListViewModel = viewModel(
-                                        factory = remember(quranRepository) {
-                                            SurahListViewModel.Factory(quranRepository)
-                                        }
-                                    )
-                                    SurahListScreen(
-                                        viewModel = listViewModel,
-                                        bookmark = preferences.bookmark,
-                                        onOpenSurah = { surahNumber, initialAyah ->
-                                            navController.navigate(
-                                                IkhfaRoutes.readerRoute(surahNumber, initialAyah)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .hazeSource(state = dockHazeState)
+                                ) {
+                                    NavHost(
+                                        navController = navController,
+                                        startDestination = IkhfaRoutes.ROUTE_SURAH_LIST
+                                    ) {
+                                        composable(route = IkhfaRoutes.ROUTE_SURAH_LIST) {
+                                            val listViewModel: SurahListViewModel = viewModel(
+                                                factory = remember(quranRepository) {
+                                                    SurahListViewModel.Factory(quranRepository)
+                                                }
                                             )
-                                        },
-                                        onClearBookmark = preferencesViewModel::clearBookmark,
-                                        onOpenUnifiedSearch = {
-                                            navController.navigate(IkhfaRoutes.ROUTE_SEARCH)
-                                        },
-                                        onOpenAppearance = { showAppearanceSheet = true }
-                                    )
-                                }
+                                            SurahListScreen(
+                                                viewModel = listViewModel,
+                                                bookmark = preferences.bookmark,
+                                                audioState = audioPlayerState,
+                                                onOpenSurah = { surahNumber, initialAyah ->
+                                                    navController.navigate(
+                                                        IkhfaRoutes.readerRoute(surahNumber, initialAyah)
+                                                    )
+                                                },
+                                                onClearBookmark = preferencesViewModel::clearBookmark,
+                                                onOpenUnifiedSearch = {
+                                                    navController.navigate(IkhfaRoutes.ROUTE_SEARCH)
+                                                },
+                                                onOpenAppearance = { showAppearanceSheet = true },
+                                                onPlaySurahQueue = { queue, loopMode ->
+                                                    audioPlayer.playSurahQueue(
+                                                        queue = queue,
+                                                        loopMode = loopMode
+                                                    )
+                                                },
+                                                onToggleAudioPlayPause = { audioPlayer.togglePlayPause() },
+                                                onPreviousSurah = { audioPlayer.previousSurah() },
+                                                onNextSurah = { audioPlayer.nextSurah() },
+                                                onCycleLoopMode = { audioPlayer.cycleLoopMode() },
+                                                onStopAudio = { audioPlayer.stop() }
+                                            )
+                                        }
 
                                 composable(route = IkhfaRoutes.ROUTE_SEARCH) {
                                     val searchViewModel: UnifiedSearchViewModel = viewModel(
@@ -822,6 +847,22 @@ fun IkhfaApp(
                                     )
                                 }
                             }
+                                }
+                            }
+
+                            if (showTopLevelNav && !useNavRail) {
+                                FloatingLiquidGlassBottomDock(
+                                    tabs = TOP_LEVEL_TABS,
+                                    currentRoute = currentRoute,
+                                    hazeState = dockHazeState,
+                                    isDark = isDark,
+                                    onSelectTab = navigateToTab,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
 
                             AppUpdateBanner(
                                 state = appUpdateState,
@@ -864,6 +905,131 @@ fun IkhfaApp(
                 AboutDialog(
                     translations = availableTranslations,
                     onDismiss = { showAboutDialog = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingLiquidGlassBottomDock(
+    tabs: List<TopLevelTab>,
+    currentRoute: String?,
+    hazeState: HazeState,
+    isDark: Boolean,
+    onSelectTab: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dockShape = RoundedCornerShape(999.dp)
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val bgColor = MaterialTheme.colorScheme.background
+
+    val glassStyle = remember(surfaceColor, bgColor, isDark) {
+        HazeStyle(
+            backgroundColor = bgColor,
+            tint = HazeTint(
+                color = if (!isDark) {
+                    surfaceColor.copy(alpha = 0.56f)
+                } else {
+                    surfaceColor.copy(alpha = 0.60f)
+                }
+            ),
+            blurRadius = 22.dp,
+            noiseFactor = 0.04f
+        )
+    }
+
+    val specularBorder = remember(isDark) {
+        Brush.verticalGradient(
+            colors = if (!isDark) {
+                listOf(
+                    Color.White.copy(alpha = 0.88f),
+                    Color.White.copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.60f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.20f)
+                )
+            }
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .widthIn(max = 460.dp)
+            .fillMaxWidth()
+            .shadow(
+                elevation = 12.dp,
+                shape = dockShape,
+                ambientColor = Color.Black.copy(alpha = 0.14f),
+                spotColor = Color.Black.copy(alpha = 0.18f)
+            )
+            .clip(dockShape)
+            .hazeEffect(
+                state = hazeState,
+                style = glassStyle
+            )
+            .border(
+                width = 1.dp,
+                brush = specularBorder,
+                shape = dockShape
+            )
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .testTag("floating_bottom_nav_dock"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        tabs.forEach { tab ->
+            val selected = currentRoute == tab.route
+            val pillColor by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.90f else 0.92f)
+                } else {
+                    Color.Transparent
+                },
+                label = "dock_tab_pill_${tab.route}"
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                label = "dock_tab_content_${tab.route}"
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(pillColor)
+                    .clickable(
+                        role = Role.Tab,
+                        onClick = { onSelectTab(tab.route) }
+                    )
+                    .padding(horizontal = 4.dp, vertical = 8.dp)
+                    .testTag(tab.testTag),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                    contentDescription = lString(tab.labelRes),
+                    tint = contentColor,
+                    modifier = Modifier.size(21.dp)
+                )
+                Text(
+                    text = lString(tab.labelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = contentColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

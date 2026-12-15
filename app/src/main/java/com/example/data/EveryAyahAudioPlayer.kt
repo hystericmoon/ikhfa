@@ -34,6 +34,26 @@ import java.util.concurrent.TimeUnit
 
 private const val TAG = "EveryAyahPlayer"
 
+enum class AudioLoopMode {
+    OFF,
+    LOOP_CURRENT_SURAH,
+    LOOP_ALL_QUEUE
+}
+
+data class SurahQueueItem(
+    val surah: Int,
+    val ayahCount: Int
+)
+
+data class NextPlaybackStep(
+    val surah: Int,
+    val ayah: Int,
+    val repeatIteration: Int,
+    val queueIndex: Int,
+    val rangeStartAyah: Int,
+    val rangeEndAyah: Int
+)
+
 data class AudioPlaybackState(
     val isPlaying: Boolean = false,
     val isLoading: Boolean = false,
@@ -44,6 +64,9 @@ data class AudioPlaybackState(
     val repeatPerAyah: Int = 1, // 1, 2, 3, 5, 10, or 0 for infinite single-ayah repeat
     val currentRepeatIteration: Int = 1,
     val loopRange: Boolean = false,
+    val loopMode: AudioLoopMode = AudioLoopMode.OFF,
+    val surahQueue: List<SurahQueueItem> = emptyList(),
+    val surahQueueIndex: Int = 0,
     val playbackSpeed: Float = 1.0f,
     val pauseToRepeatFactor: Float = 0f, // 0f = off, 0.5f, 1.0f, 1.5f
     val shadowPauseRemainingMs: Long = 0L,
@@ -57,6 +80,9 @@ data class AudioPlaybackState(
 ) {
     val isInShadowPause: Boolean
         get() = shadowPauseTotalMs > 0L && shadowPauseRemainingMs > 0L
+
+    val isMultiSurahQueue: Boolean
+        get() = surahQueue.size > 1
 }
 
 /**
@@ -78,7 +104,7 @@ class EveryAyahAudioPlayer(
 
     private var mediaPlayer: MediaPlayer? = null
     private var nextMediaPlayer: MediaPlayer? = null
-    private var nextPreparedAyah: Int? = null
+    private var nextPreparedTarget: Pair<Int, Int>? = null
     private var playJob: Job? = null
     private var preloadJob: Job? = null
     private var shadowPauseJob: Job? = null
@@ -117,14 +143,19 @@ class EveryAyahAudioPlayer(
 
     fun setReciter(reciter: ReciterOption) {
         if (_state.value.reciter == reciter) return
-        val wasPlaying = _state.value.isPlaying
-        val surah = _state.value.surah
-        val ayah = _state.value.currentAyah
-        val start = _state.value.rangeStartAyah
-        val end = _state.value.rangeEndAyah
+        val cur = _state.value
+        val wasPlaying = cur.isPlaying
+        val surah = cur.surah
+        val ayah = cur.currentAyah
+        val start = cur.rangeStartAyah
+        val end = cur.rangeEndAyah
         _state.update { it.copy(reciter = reciter, errorMessage = null) }
         if (wasPlaying && surah != null && ayah != null) {
-            playRange(surah, start, end, startFromAyah = ayah)
+            if (cur.surahQueue.isNotEmpty()) {
+                startAyahPlayback(surah, ayah)
+            } else {
+                playRange(surah, start, end, startFromAyah = ayah)
+            }
         }
     }
 
@@ -151,8 +182,41 @@ class EveryAyahAudioPlayer(
     }
 
     fun setLoopRange(loop: Boolean) {
-        _state.update { it.copy(loopRange = loop) }
+        _state.update {
+            it.copy(
+                loopRange = loop,
+                loopMode = if (loop) AudioLoopMode.LOOP_CURRENT_SURAH else AudioLoopMode.OFF
+            )
+        }
         refreshNextPreload()
+    }
+
+    fun setLoopMode(mode: AudioLoopMode) {
+        _state.update {
+            it.copy(
+                loopMode = mode,
+                loopRange = mode == AudioLoopMode.LOOP_CURRENT_SURAH
+            )
+        }
+        refreshNextPreload()
+    }
+
+    fun cycleLoopMode() {
+        val cur = _state.value
+        val nextMode = if (cur.surahQueue.size > 1) {
+            when (cur.loopMode) {
+                AudioLoopMode.OFF -> AudioLoopMode.LOOP_CURRENT_SURAH
+                AudioLoopMode.LOOP_CURRENT_SURAH -> AudioLoopMode.LOOP_ALL_QUEUE
+                AudioLoopMode.LOOP_ALL_QUEUE -> AudioLoopMode.OFF
+            }
+        } else {
+            when (cur.loopMode) {
+                AudioLoopMode.OFF -> AudioLoopMode.LOOP_CURRENT_SURAH
+                AudioLoopMode.LOOP_CURRENT_SURAH,
+                AudioLoopMode.LOOP_ALL_QUEUE -> AudioLoopMode.OFF
+            }
+        }
+        setLoopMode(nextMode)
     }
 
     fun playSingleAyah(surah: Int, ayah: Int, totalAyatInSurah: Int) {
@@ -262,11 +326,20 @@ class EveryAyahAudioPlayer(
         val safeCurrent = startFromAyah.coerceIn(safeStart, safeEnd)
 
         _state.update {
+            val normalizedLoopMode = if (it.loopMode == AudioLoopMode.LOOP_ALL_QUEUE) {
+                if (it.loopRange) AudioLoopMode.LOOP_CURRENT_SURAH else AudioLoopMode.OFF
+            } else {
+                it.loopMode
+            }
             it.copy(
                 surah = surah,
                 currentAyah = safeCurrent,
                 rangeStartAyah = safeStart,
                 rangeEndAyah = safeEnd,
+                surahQueue = emptyList(),
+                surahQueueIndex = 0,
+                loopMode = normalizedLoopMode,
+                loopRange = normalizedLoopMode == AudioLoopMode.LOOP_CURRENT_SURAH,
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
@@ -274,6 +347,45 @@ class EveryAyahAudioPlayer(
             )
         }
         startAyahPlayback(surah, safeCurrent)
+        startMediaService()
+    }
+
+    fun playSurahQueue(
+        queue: List<SurahQueueItem>,
+        loopMode: AudioLoopMode = AudioLoopMode.LOOP_ALL_QUEUE,
+        startIndex: Int = 0
+    ) {
+        val validQueue = queue.filter { it.surah in 1..114 && it.ayahCount > 0 }
+        if (validQueue.isEmpty()) return
+        shadowPauseJob?.cancel()
+        val safeIndex = startIndex.coerceIn(0, validQueue.lastIndex)
+        val first = validQueue[safeIndex]
+        val effectiveLoopMode = if (validQueue.size == 1 && loopMode == AudioLoopMode.LOOP_ALL_QUEUE) {
+            AudioLoopMode.LOOP_CURRENT_SURAH
+        } else {
+            loopMode
+        }
+
+        _state.update {
+            it.copy(
+                surah = first.surah,
+                currentAyah = 1,
+                rangeStartAyah = 1,
+                rangeEndAyah = first.ayahCount,
+                surahQueue = validQueue,
+                surahQueueIndex = safeIndex,
+                loopMode = effectiveLoopMode,
+                loopRange = effectiveLoopMode == AudioLoopMode.LOOP_CURRENT_SURAH,
+                currentRepeatIteration = 1,
+                shadowPauseRemainingMs = 0L,
+                shadowPauseTotalMs = 0L,
+                errorMessage = null,
+                durationMs = 0L,
+                positionMs = 0L,
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
+            )
+        }
+        startAyahPlayback(first.surah, 1)
         startMediaService()
     }
 
@@ -351,17 +463,57 @@ class EveryAyahAudioPlayer(
         val cur = _state.value
         val surah = cur.surah ?: return
         val currentAyah = cur.currentAyah ?: return
-        val next = if (currentAyah < cur.rangeEndAyah) currentAyah + 1 else cur.rangeStartAyah
+        if (currentAyah < cur.rangeEndAyah) {
+            val next = currentAyah + 1
+            _state.update {
+                it.copy(
+                    currentAyah = next,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(surah, next)
+            return
+        }
+        if (cur.surahQueue.size > 1) {
+            val nextIdx = (cur.surahQueueIndex + 1) % cur.surahQueue.size
+            val nextItem = cur.surahQueue[nextIdx]
+            _state.update {
+                it.copy(
+                    surah = nextItem.surah,
+                    currentAyah = 1,
+                    rangeStartAyah = 1,
+                    rangeEndAyah = nextItem.ayahCount,
+                    surahQueueIndex = nextIdx,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    durationMs = 0L,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(nextItem.surah, 1)
+            return
+        }
+        val wrapped = cur.rangeStartAyah
         _state.update {
             it.copy(
-                currentAyah = next,
+                currentAyah = wrapped,
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
-                errorMessage = null
+                errorMessage = null,
+                positionMs = 0L,
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
             )
         }
-        startAyahPlayback(surah, next)
+        startAyahPlayback(surah, wrapped)
     }
 
     fun previousAyah() {
@@ -369,17 +521,137 @@ class EveryAyahAudioPlayer(
         val cur = _state.value
         val surah = cur.surah ?: return
         val currentAyah = cur.currentAyah ?: return
-        val prev = if (currentAyah > cur.rangeStartAyah) currentAyah - 1 else cur.rangeEndAyah
+        if (currentAyah > cur.rangeStartAyah) {
+            val prev = currentAyah - 1
+            _state.update {
+                it.copy(
+                    currentAyah = prev,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(surah, prev)
+            return
+        }
+        if (cur.surahQueue.size > 1) {
+            val prevIdx = if (cur.surahQueueIndex > 0) cur.surahQueueIndex - 1 else cur.surahQueue.lastIndex
+            val prevItem = cur.surahQueue[prevIdx]
+            _state.update {
+                it.copy(
+                    surah = prevItem.surah,
+                    currentAyah = prevItem.ayahCount,
+                    rangeStartAyah = 1,
+                    rangeEndAyah = prevItem.ayahCount,
+                    surahQueueIndex = prevIdx,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    durationMs = 0L,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(prevItem.surah, prevItem.ayahCount)
+            return
+        }
+        val wrapped = cur.rangeEndAyah
         _state.update {
             it.copy(
-                currentAyah = prev,
+                currentAyah = wrapped,
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
-                errorMessage = null
+                errorMessage = null,
+                positionMs = 0L,
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
             )
         }
-        startAyahPlayback(surah, prev)
+        startAyahPlayback(surah, wrapped)
+    }
+
+    fun nextSurah() {
+        shadowPauseJob?.cancel()
+        val cur = _state.value
+        if (cur.surahQueue.size > 1) {
+            val nextIdx = (cur.surahQueueIndex + 1) % cur.surahQueue.size
+            val nextItem = cur.surahQueue[nextIdx]
+            _state.update {
+                it.copy(
+                    surah = nextItem.surah,
+                    currentAyah = 1,
+                    rangeStartAyah = 1,
+                    rangeEndAyah = nextItem.ayahCount,
+                    surahQueueIndex = nextIdx,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    durationMs = 0L,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(nextItem.surah, 1)
+        } else {
+            val surah = cur.surah ?: return
+            _state.update {
+                it.copy(
+                    currentAyah = cur.rangeStartAyah,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(surah, cur.rangeStartAyah)
+        }
+    }
+
+    fun previousSurah() {
+        shadowPauseJob?.cancel()
+        val cur = _state.value
+        if (cur.surahQueue.size > 1) {
+            val prevIdx = if (cur.surahQueueIndex > 0) cur.surahQueueIndex - 1 else cur.surahQueue.lastIndex
+            val prevItem = cur.surahQueue[prevIdx]
+            _state.update {
+                it.copy(
+                    surah = prevItem.surah,
+                    currentAyah = 1,
+                    rangeStartAyah = 1,
+                    rangeEndAyah = prevItem.ayahCount,
+                    surahQueueIndex = prevIdx,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    durationMs = 0L,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(prevItem.surah, 1)
+        } else {
+            val surah = cur.surah ?: return
+            _state.update {
+                it.copy(
+                    currentAyah = cur.rangeStartAyah,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null,
+                    positionMs = 0L,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
+            startAyahPlayback(surah, cur.rangeStartAyah)
+        }
     }
 
     fun stop() {
@@ -394,6 +666,8 @@ class EveryAyahAudioPlayer(
                 isLoading = false,
                 surah = null,
                 currentAyah = null,
+                surahQueue = emptyList(),
+                surahQueueIndex = 0,
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
@@ -547,20 +821,6 @@ class EveryAyahAudioPlayer(
         }
     }
 
-    private fun computeNextAyahStep(cur: AudioPlaybackState): Pair<Int, Int>? {
-        val ayah = cur.currentAyah ?: return null
-        if (cur.repeatPerAyah == 0 || cur.currentRepeatIteration < cur.repeatPerAyah) {
-            return ayah to (cur.currentRepeatIteration + 1)
-        }
-        if (ayah < cur.rangeEndAyah) {
-            return (ayah + 1) to 1
-        }
-        if (cur.loopRange) {
-            return cur.rangeStartAyah to 1
-        }
-        return null
-    }
-
     private fun refreshNextPreload() {
         if (mediaPlayer != null && _state.value.surah != null && _state.value.currentAyah != null) {
             scheduleNextAyahPreload()
@@ -572,13 +832,14 @@ class EveryAyahAudioPlayer(
         val cur = _state.value
         val surah = cur.surah ?: return
         val currentAyah = cur.currentAyah ?: return
-        val nextStep = computeNextAyahStep(cur) ?: return
-        val targetAyah = nextStep.first
+        val nextStep = computeNextStep(cur) ?: return
+        val targetSurah = nextStep.surah
+        val targetAyah = nextStep.ayah
         val reciter = cur.reciter
 
         preloadJob = scope.launch {
             try {
-                val file = ensureCachedAudioFile(reciter, surah, targetAyah)
+                val file = ensureCachedAudioFile(reciter, targetSurah, targetAyah)
                 if (!isActive || _state.value.pauseToRepeatFactor > 0f) return@launch
 
                 val nextMp = createPreparedPlayer(file)
@@ -599,14 +860,14 @@ class EveryAyahAudioPlayer(
                 val attached = runCatching { activeMp.setNextMediaPlayer(nextMp) }.isSuccess
                 if (attached) {
                     nextMediaPlayer = nextMp
-                    nextPreparedAyah = targetAyah
+                    nextPreparedTarget = targetSurah to targetAyah
                 } else {
                     runCatching { nextMp.release() }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.d(TAG, "Next ayah preload skipped for $surah:$targetAyah: ${e.message}")
+                Log.d(TAG, "Next ayah preload skipped for $targetSurah:$targetAyah: ${e.message}")
             }
         }
     }
@@ -614,7 +875,7 @@ class EveryAyahAudioPlayer(
     private fun clearNextPreload() {
         preloadJob?.cancel()
         preloadJob = null
-        nextPreparedAyah = null
+        nextPreparedTarget = null
         mediaPlayer?.let { active ->
             runCatching { active.setNextMediaPlayer(null) }
         }
@@ -645,11 +906,11 @@ class EveryAyahAudioPlayer(
             }
             shadowPauseJob?.cancel()
             shadowPauseJob = scope.launch {
-                val nextStep = computeNextAyahStep(_state.value)
-                if (nextStep != null && _state.value.surah != null) {
+                val nextStep = computeNextStep(_state.value)
+                if (nextStep != null) {
                     launch {
                         runCatching {
-                            ensureCachedAudioFile(_state.value.reciter, _state.value.surah!!, nextStep.first)
+                            ensureCachedAudioFile(_state.value.reciter, nextStep.surah, nextStep.ayah)
                         }
                     }
                 }
@@ -672,20 +933,27 @@ class EveryAyahAudioPlayer(
 
     private fun advanceAfterCompletion(completedMp: MediaPlayer?) {
         val cur = _state.value
-        val surah = cur.surah ?: return
-        val nextStep = computeNextAyahStep(cur)
+        val nextStep = computeNextStep(cur)
         if (nextStep == null) {
             releasePlayer()
-            _state.update { it.copy(isPlaying = false, isLoading = false, currentRepeatIteration = 1) }
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    isLoading = false,
+                    currentRepeatIteration = 1,
+                    positionMs = it.durationMs,
+                    positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                )
+            }
             return
         }
 
-        val (nextAyah, nextRepeatIter) = nextStep
         val preloaded = nextMediaPlayer
-        if (preloaded != null && nextPreparedAyah == nextAyah && completedMp != null) {
+        val expectedTarget = nextStep.surah to nextStep.ayah
+        if (preloaded != null && nextPreparedTarget == expectedTarget && completedMp != null) {
             // Android already started `preloaded` seamlessly via setNextMediaPlayer
             nextMediaPlayer = null
-            nextPreparedAyah = null
+            nextPreparedTarget = null
             mediaPlayer = preloaded
             scope.launch(Dispatchers.IO) {
                 runCatching { completedMp.release() }
@@ -697,8 +965,12 @@ class EveryAyahAudioPlayer(
             lastAyahDurationMs = rawNextDurationMs.coerceIn(1_500L, 45_000L)
             _state.update {
                 it.copy(
-                    currentAyah = nextAyah,
-                    currentRepeatIteration = nextRepeatIter,
+                    surah = nextStep.surah,
+                    currentAyah = nextStep.ayah,
+                    rangeStartAyah = nextStep.rangeStartAyah,
+                    rangeEndAyah = nextStep.rangeEndAyah,
+                    surahQueueIndex = nextStep.queueIndex,
+                    currentRepeatIteration = nextStep.repeatIteration,
                     isPlaying = true,
                     isLoading = false,
                     errorMessage = null,
@@ -711,8 +983,20 @@ class EveryAyahAudioPlayer(
             return
         }
 
-        _state.update { it.copy(currentAyah = nextAyah, currentRepeatIteration = nextRepeatIter) }
-        startAyahPlayback(surah, nextAyah)
+        _state.update {
+            it.copy(
+                surah = nextStep.surah,
+                currentAyah = nextStep.ayah,
+                rangeStartAyah = nextStep.rangeStartAyah,
+                rangeEndAyah = nextStep.rangeEndAyah,
+                surahQueueIndex = nextStep.queueIndex,
+                currentRepeatIteration = nextStep.repeatIteration,
+                durationMs = 0L,
+                positionMs = 0L,
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
+            )
+        }
+        startAyahPlayback(nextStep.surah, nextStep.ayah)
     }
 
     private suspend fun ensureCachedAudioFile(
@@ -860,6 +1144,72 @@ class EveryAyahAudioPlayer(
     }
 
     companion object {
+        /**
+         * Pure transition resolver for ayah repeats, single-Surah loops, and multi-Surah queues.
+         */
+        fun computeNextStep(cur: AudioPlaybackState): NextPlaybackStep? {
+            val surah = cur.surah ?: return null
+            val ayah = cur.currentAyah ?: return null
+            if (cur.repeatPerAyah == 0 || cur.currentRepeatIteration < cur.repeatPerAyah) {
+                return NextPlaybackStep(
+                    surah = surah,
+                    ayah = ayah,
+                    repeatIteration = cur.currentRepeatIteration + 1,
+                    queueIndex = cur.surahQueueIndex,
+                    rangeStartAyah = cur.rangeStartAyah,
+                    rangeEndAyah = cur.rangeEndAyah
+                )
+            }
+            if (ayah < cur.rangeEndAyah) {
+                return NextPlaybackStep(
+                    surah = surah,
+                    ayah = ayah + 1,
+                    repeatIteration = 1,
+                    queueIndex = cur.surahQueueIndex,
+                    rangeStartAyah = cur.rangeStartAyah,
+                    rangeEndAyah = cur.rangeEndAyah
+                )
+            }
+            val shouldLoopCurrentSurah = cur.loopMode == AudioLoopMode.LOOP_CURRENT_SURAH ||
+                (cur.surahQueue.isEmpty() && cur.loopRange)
+            if (shouldLoopCurrentSurah) {
+                return NextPlaybackStep(
+                    surah = surah,
+                    ayah = cur.rangeStartAyah,
+                    repeatIteration = 1,
+                    queueIndex = cur.surahQueueIndex,
+                    rangeStartAyah = cur.rangeStartAyah,
+                    rangeEndAyah = cur.rangeEndAyah
+                )
+            }
+            if (cur.surahQueue.isNotEmpty()) {
+                val nextIndex = cur.surahQueueIndex + 1
+                if (nextIndex < cur.surahQueue.size) {
+                    val nextItem = cur.surahQueue[nextIndex]
+                    return NextPlaybackStep(
+                        surah = nextItem.surah,
+                        ayah = 1,
+                        repeatIteration = 1,
+                        queueIndex = nextIndex,
+                        rangeStartAyah = 1,
+                        rangeEndAyah = nextItem.ayahCount
+                    )
+                }
+                if (cur.loopMode == AudioLoopMode.LOOP_ALL_QUEUE) {
+                    val firstItem = cur.surahQueue.first()
+                    return NextPlaybackStep(
+                        surah = firstItem.surah,
+                        ayah = 1,
+                        repeatIteration = 1,
+                        queueIndex = 0,
+                        rangeStartAyah = 1,
+                        rangeEndAyah = firstItem.ayahCount
+                    )
+                }
+            }
+            return null
+        }
+
         fun reciterCacheDir(context: Context, reciter: ReciterOption): File =
             File(context.filesDir, "audio/${reciter.everyAyahFolder}")
 
