@@ -64,7 +64,8 @@ jobs:
           if [ -n "$GEMINI_API_KEY" ]; then
             printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > .env
           fi
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon --console=plain
+          rm -rf app/build/outputs/apk/release dist
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --no-configuration-cache --console=plain
 
       - name: Prepare release artifacts
         id: artifacts
@@ -73,12 +74,12 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
           mkdir -p dist
-          APK_SRC=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
-          if [ -z "$APK_SRC" ]; then
-            echo "Release APK not found" >&2
+          APK_SRC=$(find app/build/outputs/apk/release -maxdepth 2 -name '*.apk' | head -n 1)
+          if [ -z "$APK_SRC" ] || [ ! -s "$APK_SRC" ]; then
+            echo "Release APK not found or empty" >&2
             exit 1
           fi
-          APK_OUT="dist/ikhfa-v${VERSION_NAME}.apk"
+          APK_OUT="dist/ikhfa-v${VERSION_NAME}-b${VERSION_CODE}.apk"
           cp "$APK_SRC" "$APK_OUT"
           COMMIT_MSG=$(git log -1 --pretty=%s)
           cat > dist/version.json <<EOF
@@ -104,10 +105,13 @@ jobs:
           NOTES="Automatic build from \`main\` (${GITHUB_SHA::7}): ${COMMIT_MSG}"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$APK_PATH" dist/version.json --clobber
+            gh release edit "$TAG_NAME" --notes "$NOTES" --latest
           else
             gh release create "$TAG_NAME" "$APK_PATH" dist/version.json \
+              --target "$GITHUB_SHA" \
               --title "Ikhfa v${VERSION_NAME} (build ${VERSION_CODE})" \
-              --notes "$NOTES"
+              --notes "$NOTES" \
+              --latest
           fi
 
       - name: Clean up temporary keystore

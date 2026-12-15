@@ -28,8 +28,10 @@ class AppUpdateControllerTest {
                   "browser_download_url": "https://github.com/hystericmoon/ikhfa/releases/download/v1.0.3-b103/version.json"
                 },
                 {
+                  "id": 987654321,
                   "name": "ikhfa-v1.0.3.apk",
                   "size": 12345678,
+                  "updated_at": "2026-12-15T10:00:00Z",
                   "browser_download_url": "https://github.com/hystericmoon/ikhfa/releases/download/v1.0.3-b103/ikhfa-v1.0.3.apk"
                 }
               ]
@@ -41,6 +43,8 @@ class AppUpdateControllerTest {
         assertEquals(103, parsed!!.versionCode)
         assertEquals("1.0.3", parsed.versionName)
         assertEquals(12345678L, parsed.apkSizeBytes)
+        assertEquals(987654321L, parsed.assetId)
+        assertEquals("2026-12-15T10:00:00Z", parsed.assetUpdatedAt)
         assertEquals(
             "https://github.com/hystericmoon/ikhfa/releases/download/v1.0.3-b103/ikhfa-v1.0.3.apk",
             parsed.apkUrl

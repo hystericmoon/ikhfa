@@ -162,4 +162,37 @@ class UxAndQueueUpdatesTest {
         assertEquals(6, lastCluster.marker!!.ayah.ayah)
         assertTrue(clusters.none { it is MushafRenderCluster.StandaloneMarker })
     }
+
+    @Test
+    fun `updater cache file naming isolates re-uploaded assets and validates archive version`() {
+        assertEquals(
+            "ikhfa-b108-a991122.apk",
+            com.example.update.AppUpdateController.cachedApkFileName(108, 991122L)
+        )
+        assertEquals(
+            "ikhfa-b108.apk",
+            com.example.update.AppUpdateController.cachedApkFileName(108, 0L)
+        )
+        assertTrue(
+            com.example.update.AppUpdateController.isArchiveVersionValid(
+                installedVersionCode = 107L,
+                archiveVersionCode = 108L,
+                expectedVersionCode = 108
+            )
+        )
+        assertTrue(
+            !com.example.update.AppUpdateController.isArchiveVersionValid(
+                installedVersionCode = 108L,
+                archiveVersionCode = 108L,
+                expectedVersionCode = 108
+            )
+        )
+        assertTrue(
+            !com.example.update.AppUpdateController.isArchiveVersionValid(
+                installedVersionCode = 107L,
+                archiveVersionCode = 108L,
+                expectedVersionCode = 109
+            )
+        )
+    }
 }

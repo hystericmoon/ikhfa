@@ -47,7 +47,9 @@ data class GithubReleaseInfo(
     val versionName: String,
     val apkUrl: String,
     val apkSizeBytes: Long,
-    val releasePageUrl: String
+    val releasePageUrl: String,
+    val assetId: Long = 0L,
+    val assetUpdatedAt: String = ""
 )
 
 sealed interface AppUpdateUiState {
@@ -312,6 +314,7 @@ class AppUpdateController(
                 val request = Request.Builder()
                     .url(GITHUB_LATEST_RELEASE_URL)
                     .header("Accept", "application/vnd.github+json")
+                    .header("Cache-Control", "no-cache, no-store")
                     .header("User-Agent", "Ikhfa-Android/${BuildConfig.VERSION_NAME}")
                     .get()
                     .build()
@@ -357,13 +360,14 @@ class AppUpdateController(
                                 val release = outcome.release
                                 if (release.versionCode > BuildConfig.VERSION_CODE) {
                                     pendingGithubRelease = release
-                                    val cachedApk = cachedApkFileFor(release.versionCode)
+                                    val cachedApk = cachedApkFileFor(release.versionCode, release.assetId)
                                     val isAlreadyDownloaded = cachedApk.exists() &&
                                         cachedApk.length() > 0L &&
                                         (release.apkSizeBytes <= 0L || cachedApk.length() == release.apkSizeBytes) &&
-                                        verifyApkCompatibleWithInstalled(cachedApk)
-                                    if (cachedApk.exists() && !isAlreadyDownloaded) {
-                                        cachedApk.delete()
+                                        verifyApkCompatibleWithInstalled(cachedApk, release.versionCode)
+                                    if (!isAlreadyDownloaded) {
+                                        downloadedApkFile = null
+                                        cleanupUpdateCache()
                                     }
 
                                     _bannerDismissed.value = false
@@ -468,12 +472,13 @@ class AppUpdateController(
         activeDownloadJob = ioScope.launch {
             val result = runCatching {
                 val updatesDir = File(appContext.cacheDir, UPDATES_DIR).apply { mkdirs() }
-                val finalFile = cachedApkFileFor(release.versionCode)
+                val finalFile = cachedApkFileFor(release.versionCode, release.assetId)
                 val partFile = File(updatesDir, "${finalFile.name}.part")
                 if (partFile.exists()) partFile.delete()
 
                 val request = Request.Builder()
                     .url(release.apkUrl)
+                    .header("Cache-Control", "no-cache, no-store")
                     .header("User-Agent", "Ikhfa-Android/${BuildConfig.VERSION_NAME}")
                     .get()
                     .build()
@@ -559,11 +564,12 @@ class AppUpdateController(
             return
         }
 
-        if (!verifyApkCompatibleWithInstalled(apkFile)) {
+        val expectedVersionCode = pendingGithubRelease?.versionCode
+        if (!verifyApkCompatibleWithInstalled(apkFile, expectedVersionCode)) {
             downloadedApkFile = null
             runCatching { apkFile.delete() }
             _uiState.value = AppUpdateUiState.Error(
-                "Update APK signing certificate does not match this installed build. Uninstall this build before installing a release APK."
+                "Update APK signing certificate or version does not match this installed build. Uninstall this build before installing a release APK."
             )
             return
         }
@@ -605,7 +611,10 @@ class AppUpdateController(
         }
     }
 
-    private fun verifyApkCompatibleWithInstalled(apkFile: File): Boolean {
+    private fun verifyApkCompatibleWithInstalled(
+        apkFile: File,
+        expectedVersionCode: Int? = null
+    ): Boolean {
         return runCatching {
             val pm = appContext.packageManager
             val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -638,10 +647,25 @@ class AppUpdateController(
                 pm.getPackageInfo(appContext.packageName, flags)
             }
 
+            val installedVersionCode = extractLongVersionCode(installedInfo)
+            val archiveVersionCode = extractLongVersionCode(archiveInfo)
+            if (!isArchiveVersionValid(installedVersionCode, archiveVersionCode, expectedVersionCode)) {
+                return@runCatching false
+            }
+
             val installedDigests = extractSignatureDigests(installedInfo)
             val archiveDigests = extractSignatureDigests(archiveInfo)
             haveMatchingSignatureDigests(installedDigests, archiveDigests)
         }.getOrDefault(false)
+    }
+
+    private fun extractLongVersionCode(info: PackageInfo): Long {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
     }
 
     private fun extractSignatureDigests(info: PackageInfo): Set<String> {
@@ -664,8 +688,8 @@ class AppUpdateController(
         }.toSet()
     }
 
-    private fun cachedApkFileFor(versionCode: Int): File {
-        return File(File(appContext.cacheDir, UPDATES_DIR), "ikhfa-b$versionCode.apk")
+    private fun cachedApkFileFor(versionCode: Int, assetId: Long = 0L): File {
+        return File(File(appContext.cacheDir, UPDATES_DIR), cachedApkFileName(versionCode, assetId))
     }
 
     private fun cleanupUpdateCache() {
@@ -742,6 +766,26 @@ class AppUpdateController(
             return installedDigests.any { it in archiveDigests }
         }
 
+        fun cachedApkFileName(versionCode: Int, assetId: Long = 0L): String {
+            return if (assetId > 0L) {
+                "ikhfa-b$versionCode-a$assetId.apk"
+            } else {
+                "ikhfa-b$versionCode.apk"
+            }
+        }
+
+        fun isArchiveVersionValid(
+            installedVersionCode: Long,
+            archiveVersionCode: Long,
+            expectedVersionCode: Int? = null
+        ): Boolean {
+            if (archiveVersionCode <= installedVersionCode) return false
+            if (expectedVersionCode != null && archiveVersionCode != expectedVersionCode.toLong()) {
+                return false
+            }
+            return true
+        }
+
         fun parseGithubReleaseJson(jsonText: String): GithubReleaseInfo? {
             if (jsonText.isBlank()) return null
             return runCatching {
@@ -769,6 +813,8 @@ class AppUpdateController(
                 val assets = root.optJSONArray("assets") ?: return@runCatching null
                 var apkUrl: String? = null
                 var apkSize = 0L
+                var assetId = 0L
+                var assetUpdatedAt = ""
                 for (i in 0 until assets.length()) {
                     val asset = assets.optJSONObject(i) ?: continue
                     val assetName = asset.optString("name", "")
@@ -776,6 +822,8 @@ class AppUpdateController(
                     if (assetName.endsWith(".apk", ignoreCase = true) && downloadUrl.isNotBlank()) {
                         apkUrl = downloadUrl
                         apkSize = asset.optLong("size", 0L)
+                        assetId = asset.optLong("id", 0L)
+                        assetUpdatedAt = asset.optString("updated_at", "").trim()
                         break
                     }
                 }
@@ -786,7 +834,9 @@ class AppUpdateController(
                     versionName = versionName,
                     apkUrl = finalApkUrl,
                     apkSizeBytes = apkSize,
-                    releasePageUrl = releaseUrl
+                    releasePageUrl = releaseUrl,
+                    assetId = assetId,
+                    assetUpdatedAt = assetUpdatedAt
                 )
             }.getOrNull()
         }
