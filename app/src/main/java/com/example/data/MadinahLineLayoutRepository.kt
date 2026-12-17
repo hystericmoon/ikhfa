@@ -46,6 +46,7 @@ class DefaultMadinahLineLayoutRepository(
     private val memoryCache = ConcurrentHashMap<Int, MadinahPageLineMap>()
     private val assetLoadMutex = Mutex()
     private val imlaeiAssetMutex = Mutex()
+    private val indopakAssetMutex = Mutex()
 
     @Volatile
     private var bundledMapChecked = false
@@ -59,6 +60,12 @@ class DefaultMadinahLineLayoutRepository(
     @Volatile
     private var bundledImlaeiByAyah: Map<Pair<Int, Int>, List<String>> = emptyMap()
 
+    @Volatile
+    private var bundledIndopakChecked = false
+
+    @Volatile
+    private var bundledIndopakByAyah: Map<Pair<Int, Int>, List<String>> = emptyMap()
+
     private val cacheDir: File by lazy {
         File(context.filesDir, CACHE_DIR_NAME).apply { mkdirs() }
     }
@@ -69,7 +76,7 @@ class DefaultMadinahLineLayoutRepository(
 
         ensureBundledLineMapChecked()
         bundledPageMaps[clamped]?.let { assetMap ->
-            val enriched = enrichWithBundledImlaei(assetMap)
+            val enriched = enrichWithBundledScripts(assetMap)
             memoryCache[clamped] = enriched
             return enriched
         }
@@ -80,7 +87,7 @@ class DefaultMadinahLineLayoutRepository(
                 runCatching { parseCachedPageLineMap(diskFile.readText()) }.getOrNull()
             }
             if (parsed != null && parsed.wordLineNumbers.isNotEmpty()) {
-                val enriched = enrichWithBundledImlaei(parsed)
+                val enriched = enrichWithBundledScripts(parsed)
                 memoryCache[clamped] = enriched
                 return enriched
             }
@@ -91,7 +98,7 @@ class DefaultMadinahLineLayoutRepository(
             fetchAndCacheFromQuranCom(clamped, diskFile)
         }
         if (fetched != null && fetched.wordLineNumbers.isNotEmpty()) {
-            val enriched = enrichWithBundledImlaei(fetched)
+            val enriched = enrichWithBundledScripts(fetched)
             memoryCache[clamped] = enriched
             return enriched
         }
@@ -104,20 +111,28 @@ class DefaultMadinahLineLayoutRepository(
         return bundledImlaeiByAyah[surah to ayah]
     }
 
-    private suspend fun enrichWithBundledImlaei(map: MadinahPageLineMap): MadinahPageLineMap {
+    private suspend fun enrichWithBundledScripts(map: MadinahPageLineMap): MadinahPageLineMap {
         ensureBundledImlaeiChecked()
-        if (bundledImlaeiByAyah.isEmpty()) return map
+        ensureBundledIndopakChecked()
+        if (bundledImlaeiByAyah.isEmpty() && bundledIndopakByAyah.isEmpty()) return map
+
         val mergedImlaei = LinkedHashMap(map.imlaeiWords)
+        val mergedIndopak = LinkedHashMap(map.indopakWords)
         val ayahsOnPage = map.wordLineNumbers.keys.map { it.first to it.second }.toSet()
+
         for ((s, a) in ayahsOnPage) {
-            val words = bundledImlaeiByAyah[s to a] ?: continue
-            words.forEachIndexed { idx, w ->
-                if (w.isNotBlank()) {
-                    mergedImlaei[Triple(s, a, idx)] = w
-                }
+            bundledImlaeiByAyah[s to a]?.forEachIndexed { idx, w ->
+                if (w.isNotBlank()) mergedImlaei[Triple(s, a, idx)] = w
+            }
+            bundledIndopakByAyah[s to a]?.forEachIndexed { idx, w ->
+                if (w.isNotBlank()) mergedIndopak[Triple(s, a, idx)] = w
             }
         }
-        return if (mergedImlaei.size == map.imlaeiWords.size) map else map.copy(imlaeiWords = mergedImlaei)
+        return if (mergedImlaei.size == map.imlaeiWords.size && mergedIndopak.size == map.indopakWords.size) {
+            map
+        } else {
+            map.copy(imlaeiWords = mergedImlaei, indopakWords = mergedIndopak)
+        }
     }
 
     private suspend fun ensureBundledLineMapChecked() {
@@ -139,16 +154,28 @@ class DefaultMadinahLineLayoutRepository(
         if (bundledImlaeiChecked) return
         imlaeiAssetMutex.withLock {
             if (bundledImlaeiChecked) return
-            bundledImlaeiByAyah = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.assets.open(BUNDLED_IMLAEI_ASSET).bufferedReader().use { reader ->
-                        parseBundledImlaeiJson(reader.readText())
-                    }
-                }.getOrDefault(emptyMap())
-            }
+            bundledImlaeiByAyah = loadBundledWordAsset(BUNDLED_IMLAEI_ASSET)
             bundledImlaeiChecked = true
         }
     }
+
+    private suspend fun ensureBundledIndopakChecked() {
+        if (bundledIndopakChecked) return
+        indopakAssetMutex.withLock {
+            if (bundledIndopakChecked) return
+            bundledIndopakByAyah = loadBundledWordAsset(BUNDLED_INDOPAK_ASSET)
+            bundledIndopakChecked = true
+        }
+    }
+
+    private suspend fun loadBundledWordAsset(assetName: String): Map<Pair<Int, Int>, List<String>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open(assetName).bufferedReader().use { reader ->
+                    parseBundledImlaeiJson(reader.readText())
+                }
+            }.getOrDefault(emptyMap())
+        }
 
     private fun fetchAndCacheFromQuranCom(pageNumber: Int, diskFile: File): MadinahPageLineMap? {
         val url = "https://api.quran.com/api/v4/verses/by_page/$pageNumber" +
@@ -176,6 +203,7 @@ class DefaultMadinahLineLayoutRepository(
     companion object {
         const val BUNDLED_LINE_MAP_ASSET = "madinah_15line_map.json"
         const val BUNDLED_IMLAEI_ASSET = "quran_imlaei.json"
+        const val BUNDLED_INDOPAK_ASSET = "quran_indopak.json"
         private const val CACHE_DIR_NAME = "madinah_15line_cache"
 
         /**
