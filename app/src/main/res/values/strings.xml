@@ -725,5 +725,50 @@
     <string name="mushaf_anchor_hint_read">Switch to Anchors to highlight page landmarks, or Recall to hide words between them.</string>
     <string name="mushaf_anchor_hint_highlight">Highlights top, middle, and bottom page landmarks to anchor visual memory.</string>
     <string name="mushaf_anchor_hint_recall">Hides words between landmarks for recall practice — tap any hidden word to peek.</string>
+
+    <!-- Latin Transliteration & Kemenag RI Translation -->
+    <string name="setting_latin_transliteration">Latin Transliteration</string>
+    <string name="setting_latin_transliteration_desc">Show ayah-by-ayah Latin reading beneath Arabic text</string>
+    <string name="setting_latin_sample">Bismillāhir-raḥmānir-raḥīm(i).</string>
+    <string name="setting_translation_sample_kemenag">Dengan nama Allah Yang Maha Pengasih lagi Maha Penyayang.</string>
+
+    <!-- Juz 30 Surah Puzzle (Kid Mode) -->
+    <string name="puzzle_entry_card_title">Surah Puzzle (Juz 30)</string>
+    <string name="puzzle_entry_card_subtitle">Word &amp; ayah puzzle for all 37 Juz 30 Surahs · %1$d/%2$d ★</string>
+    <string name="puzzle_fab_label">Surah Puzzle</string>
+    <string name="puzzle_map_title">Surah Puzzle · Juz 30</string>
+    <string name="puzzle_hero_title">Juz 30 Adventure</string>
+    <string name="puzzle_hero_subtitle">All 37 Surahs open — earn 3 stars on every Surah!</string>
+    <string name="puzzle_hero_mastered_count">%1$d of %2$d Surahs with 3 stars</string>
+    <string name="puzzle_sort_shortest">Shortest → Longest</string>
+    <string name="puzzle_sort_surah_order">Surah Order</string>
+    <string name="puzzle_stages_progress">%1$d/%2$d stages</string>
+    <string name="puzzle_full_surah_round">Full Surah</string>
+    <string name="puzzle_stage_picker_subtitle">%1$d bite-size stages · %2$d ayat</string>
+    <string name="puzzle_stage_label">Stage %1$d</string>
+    <string name="puzzle_type_fill_words">Fill Missing Words</string>
+    <string name="puzzle_instruction_fill_words">Tap the missing Arabic words in order</string>
+    <string name="puzzle_type_continue_ayah">Continue the Ayah</string>
+    <string name="puzzle_instruction_continue_ayah">Pick the matching continuation of this ayah</string>
+    <string name="puzzle_type_missing_ayah">Fill the Missing Ayah</string>
+    <string name="puzzle_instruction_missing_ayah">Choose the ayah that completes the sequence</string>
+    <string name="puzzle_cd_listen_ayah">Play ayah recitation</string>
+    <string name="puzzle_cd_toggle_hint">Show Latin and translation hint</string>
+    <string name="puzzle_hint_label">Hint · Latin &amp; Meaning</string>
+    <string name="puzzle_word_tray_label">Tap Arabic words to fill the blanks:</string>
+    <string name="puzzle_missing_ayah_placeholder">Missing Ayah %1$d — pick below</string>
+    <string name="puzzle_feedback_correct">Awesome! MashaaAllah, that\'s right!</string>
+    <string name="puzzle_feedback_try_again">Almost! Try again or tap the speaker or bulb for a hint.</string>
+    <string name="puzzle_action_continue">Continue</string>
+    <string name="puzzle_action_finish">See Results</string>
+    <string name="puzzle_summary_title_3_stars">MashaaAllah! Perfect!</string>
+    <string name="puzzle_summary_title_2_stars">Great Job!</string>
+    <string name="puzzle_summary_title_1_star">Good Effort! Keep Practicing!</string>
+    <string name="puzzle_stat_best_streak">Best Streak</string>
+    <string name="puzzle_stat_stars">Stars</string>
+    <string name="puzzle_action_next_stage">Next Stage</string>
+    <string name="puzzle_action_next_surah">Next Surah</string>
+    <string name="puzzle_action_play_again">Play Again</string>
+    <string name="puzzle_action_back_to_map">Back to Juz 30 Map</string>
 </resources>
 

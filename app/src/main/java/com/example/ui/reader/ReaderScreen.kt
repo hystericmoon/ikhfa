@@ -123,6 +123,7 @@ import com.example.memorization.AyahNoteEntity
 import com.example.memorization.MemorizationStatus
 import com.example.recognition.TajweedCoachEngine
 import com.example.ui.components.AboutTranslationSheet
+import com.example.ui.components.AyahLatinTransliterationBlock
 import com.example.ui.components.AyahNoteSheet
 import com.example.ui.components.AyahTranslationBlock
 import com.example.ui.components.ExpressiveLoadingBox
@@ -563,6 +564,7 @@ fun ReaderScreen(
                                         memorizationStatus = memStatus,
                                         similarCount = similarCount,
                                         ayahNote = state.ayahNotes[ayah.ayah],
+                                        latinTransliteration = state.latinTransliterations[ayah.ayah],
                                         translation = state.translations[ayah.ayah],
                                         translationMeta = state.translationMeta,
                                         onTapWord = { wordIdx ->
@@ -1037,6 +1039,7 @@ private fun AyahReaderItem(
     memorizationStatus: MemorizationStatus,
     similarCount: Int,
     ayahNote: AyahNoteEntity?,
+    latinTransliteration: String?,
     translation: AyahTranslation?,
     translationMeta: TranslationMeta?,
     onTapWord: (Int) -> Unit,
@@ -1291,7 +1294,17 @@ private fun AyahReaderItem(
             }
         }
 
-        // Quieter LTR QuranEnc translation below the Arabic hero (when enabled in Reader)
+        // Optional LTR Latin transliteration neatly below Arabic hero and above translation
+        if (preferences.showLatinTransliteration && !latinTransliteration.isNullOrBlank()) {
+            AyahLatinTransliterationBlock(
+                latinText = latinTransliteration,
+                fontSizeSp = (preferences.translationFontSizeSp - 0.5f).coerceAtLeast(12f),
+                textColor = surfaceColors.ornamentAccent,
+                modifier = Modifier.testTag("latin_ayah_${ayah.ayah}")
+            )
+        }
+
+        // Quieter LTR QuranEnc / Kemenag translation below the Arabic hero (when enabled in Reader)
         if (translation != null && translationMeta != null) {
             AyahTranslationBlock(
                 translation = translation,

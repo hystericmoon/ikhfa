@@ -71,6 +71,8 @@ import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.ReadingSurfacePreset
 import com.example.data.ScriptStyle
+import com.example.data.TranslationKeys
+import com.example.data.TranslationMeta
 import com.example.ui.localization.lString
 import com.example.ui.theme.LocalTajweedColors
 import com.example.ui.theme.resolveReadingSurfaceColors
@@ -86,6 +88,7 @@ private enum class DisplaySettingsTab {
 @Composable
 fun DisplaySettingsSheet(
     preferences: ReaderPreferences,
+    availableTranslations: List<TranslationMeta> = emptyList(),
     onFontSizeChange: (Float) -> Unit,
     onArabicFontOptionChange: (ArabicFontOption) -> Unit,
     onScriptStyleChange: (ScriptStyle) -> Unit,
@@ -97,6 +100,8 @@ fun DisplaySettingsSheet(
     onAyahNumberStyleChange: (AyahNumberStyle) -> Unit,
     onTajweedColorsChange: (Boolean) -> Unit,
     onTajweedRuleToggle: (TajweedRule, Boolean) -> Unit,
+    onShowLatinTransliterationChange: (Boolean) -> Unit = {},
+    onTranslationChange: (String) -> Unit = {},
     onMutashabihatAlertsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -260,13 +265,37 @@ fun DisplaySettingsSheet(
                         }
                     }
 
+                    if (preferences.showLatinTransliteration) {
+                        Text(
+                            text = lString(R.string.setting_latin_sample),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = (preferences.translationFontSizeSp - 0.5f).coerceAtLeast(11.5f).sp,
+                                lineHeight = (preferences.translationFontSizeSp * 1.35f).sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = surfaceColors.ornamentAccent,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("display_preview_latin_sample")
+                        )
+                    }
+
                     HorizontalDivider(
                         thickness = 0.75.dp,
                         color = surfaceColors.hairlineBorder.copy(alpha = 0.65f)
                     )
 
+                    val previewTranslationSample = if (preferences.selectedTranslationKey == TranslationKeys.INDONESIAN_KEMENAG) {
+                        lString(R.string.setting_translation_sample_kemenag)
+                    } else {
+                        lString(R.string.setting_translation_sample)
+                    }
+
                     Text(
-                        text = lString(R.string.setting_translation_sample),
+                        text = previewTranslationSample,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = preferences.translationFontSizeSp.sp,
                             lineHeight = (preferences.translationFontSizeSp * 1.4f).sp
@@ -785,6 +814,22 @@ fun DisplaySettingsSheet(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 SheetToggleRow(
+                                    label = lString(R.string.setting_latin_transliteration),
+                                    checked = preferences.showLatinTransliteration,
+                                    onCheckedChange = onShowLatinTransliterationChange,
+                                    testTag = "sheet_latin_transliteration_switch"
+                                )
+                                Text(
+                                    text = lString(R.string.setting_latin_transliteration_desc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                                HorizontalDivider(
+                                    thickness = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                                SheetToggleRow(
                                     label = lString(R.string.setting_mutashabihat_alerts),
                                     checked = preferences.mutashabihatAlertsEnabled,
                                     onCheckedChange = onMutashabihatAlertsChange,
@@ -800,6 +845,34 @@ fun DisplaySettingsSheet(
                                     onCheckedChange = onKeepScreenOnChange,
                                     testTag = "sheet_keep_screen_switch"
                                 )
+                            }
+                        }
+
+                        if (availableTranslations.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = lString(R.string.translation_section_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SheetTranslationOptionCard(
+                                    title = lString(R.string.translation_off),
+                                    subtitle = null,
+                                    selected = preferences.selectedTranslationKey.isBlank(),
+                                    onClick = { onTranslationChange(TranslationKeys.OFF) },
+                                    testTag = "sheet_translation_opt_off"
+                                )
+                                availableTranslations.forEach { meta ->
+                                    SheetTranslationOptionCard(
+                                        title = meta.title,
+                                        subtitle = "${meta.publisher} · ${meta.source}",
+                                        selected = preferences.selectedTranslationKey == meta.key,
+                                        onClick = { onTranslationChange(meta.key) },
+                                        testTag = "sheet_translation_opt_${meta.key}"
+                                    )
+                                }
                             }
                         }
                     }
@@ -1059,5 +1132,71 @@ private fun SheetToggleRow(
                 .minimumInteractiveComponentSize()
                 .testTag(testTag)
         )
+    }
+}
+
+@Composable
+private fun SheetTranslationOptionCard(
+    title: String,
+    subtitle: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
     }
 }

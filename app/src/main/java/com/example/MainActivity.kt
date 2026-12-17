@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.example.data.AssetLatinTransliterationRepository
 import com.example.data.AssetQuranRepository
 import com.example.data.AudioDownloadManager
 import com.example.data.AudioServiceBridge
@@ -21,6 +22,7 @@ import com.example.data.MutashabihatRepository
 import com.example.data.QuranEncTranslationRepository
 import com.example.data.RecognitionEngineMode
 import com.example.data.TafsirRepository
+import com.example.puzzle.DataStorePuzzleProgressRepository
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.example.memorization.MemorizationDatabase
@@ -42,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var sharedHttpClient: OkHttpClient
     private lateinit var quranRepository: AssetQuranRepository
     private lateinit var translationRepository: QuranEncTranslationRepository
+    private lateinit var latinTransliterationRepository: AssetLatinTransliterationRepository
+    private lateinit var puzzleProgressRepository: DataStorePuzzleProgressRepository
     private lateinit var hadithRepository: HadithRepository
     private lateinit var tafsirRepository: TafsirRepository
     private lateinit var memorizationRepository: MemorizationRepository
@@ -71,6 +75,8 @@ class MainActivity : ComponentActivity() {
 
         quranRepository = AssetQuranRepository(applicationContext)
         translationRepository = QuranEncTranslationRepository(applicationContext, sharedHttpClient)
+        latinTransliterationRepository = AssetLatinTransliterationRepository(applicationContext)
+        puzzleProgressRepository = DataStorePuzzleProgressRepository(applicationContext)
         hadithRepository = HadithRepository(applicationContext, sharedHttpClient)
         tafsirRepository = TafsirRepository(applicationContext, sharedHttpClient)
         memorizationRepository = MemorizationRepository(
@@ -102,6 +108,8 @@ class MainActivity : ComponentActivity() {
                 appContext = applicationContext,
                 quranRepository = quranRepository,
                 translationRepository = translationRepository,
+                latinTransliterationRepository = latinTransliterationRepository,
+                puzzleProgressRepository = puzzleProgressRepository,
                 hadithRepository = hadithRepository,
                 tafsirRepository = tafsirRepository,
                 memorizationRepository = memorizationRepository,

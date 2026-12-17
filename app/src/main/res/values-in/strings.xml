@@ -725,5 +725,50 @@
     <string name="mushaf_anchor_hint_read">Pilih Jangkar untuk menandai patokan halaman, atau Uji untuk menyembunyikan kata di antaranya.</string>
     <string name="mushaf_anchor_hint_highlight">Menyorot patokan awal, tengah, dan akhir halaman untuk menguatkan hafalan visual.</string>
     <string name="mushaf_anchor_hint_recall">Menyembunyikan kata di antara patokan untuk latihan muraja\'ah — ketuk kata untuk mengintip.</string>
+
+    <!-- Bacaan Latin & Terjemahan Kemenag RI -->
+    <string name="setting_latin_transliteration">Bacaan Latin</string>
+    <string name="setting_latin_transliteration_desc">Tampilkan bacaan Latin per ayat di bawah teks Arab</string>
+    <string name="setting_latin_sample">Bismillāhir-raḥmānir-raḥīm(i).</string>
+    <string name="setting_translation_sample_kemenag">Dengan nama Allah Yang Maha Pengasih lagi Maha Penyayang.</string>
+
+    <!-- Teka-Teki Surah Juz 30 (Mode Anak) -->
+    <string name="puzzle_entry_card_title">Teka-Teki Surah (Juz 30)</string>
+    <string name="puzzle_entry_card_subtitle">Susun kata &amp; ayat untuk 37 Surah Juz 30 · %1$d/%2$d ★</string>
+    <string name="puzzle_fab_label">Teka-Teki Surah</string>
+    <string name="puzzle_map_title">Teka-Teki Surah · Juz 30</string>
+    <string name="puzzle_hero_title">Petualangan Juz 30</string>
+    <string name="puzzle_hero_subtitle">Semua 37 Surah terbuka — raih 3 bintang di tiap Surah!</string>
+    <string name="puzzle_hero_mastered_count">%1$d dari %2$d Surah meraih 3 bintang</string>
+    <string name="puzzle_sort_shortest">Terpendek → Terpanjang</string>
+    <string name="puzzle_sort_surah_order">Urutan Surah</string>
+    <string name="puzzle_stages_progress">%1$d/%2$d tahap</string>
+    <string name="puzzle_full_surah_round">Surah Penuh</string>
+    <string name="puzzle_stage_picker_subtitle">%1$d tahap ringkas · %2$d ayat</string>
+    <string name="puzzle_stage_label">Tahap %1$d</string>
+    <string name="puzzle_type_fill_words">Lengkapi Kata</string>
+    <string name="puzzle_instruction_fill_words">Ketuk kata Arab yang hilang secara berurutan</string>
+    <string name="puzzle_type_continue_ayah">Lanjutkan Ayat</string>
+    <string name="puzzle_instruction_continue_ayah">Pilih lanjutan yang tepat untuk ayat ini</string>
+    <string name="puzzle_type_missing_ayah">Lengkapi Ayat Hilang</string>
+    <string name="puzzle_instruction_missing_ayah">Pilih ayat yang melengkapi urutan surah</string>
+    <string name="puzzle_cd_listen_ayah">Putar bacaan ayat</string>
+    <string name="puzzle_cd_toggle_hint">Tampilkan petunjuk Latin &amp; arti</string>
+    <string name="puzzle_hint_label">Petunjuk · Bacaan Latin &amp; Arti</string>
+    <string name="puzzle_word_tray_label">Ketuk kata Arab untuk mengisi bagian kosong:</string>
+    <string name="puzzle_missing_ayah_placeholder">Ayat %1$d hilang — pilih di bawah</string>
+    <string name="puzzle_feedback_correct">Hebat! MasyaAllah, jawaban benar!</string>
+    <string name="puzzle_feedback_try_again">Sedikit lagi! Coba lagi atau ketuk speaker atau lampu untuk bantuan.</string>
+    <string name="puzzle_action_continue">Lanjut</string>
+    <string name="puzzle_action_finish">Lihat Hasil</string>
+    <string name="puzzle_summary_title_3_stars">MasyaAllah! Sempurna!</string>
+    <string name="puzzle_summary_title_2_stars">Kerja Bagus!</string>
+    <string name="puzzle_summary_title_1_star">Usaha Bagus! Terus Berlatih!</string>
+    <string name="puzzle_stat_best_streak">Beruntun</string>
+    <string name="puzzle_stat_stars">Bintang</string>
+    <string name="puzzle_action_next_stage">Tahap Berikutnya</string>
+    <string name="puzzle_action_next_surah">Surah Berikutnya</string>
+    <string name="puzzle_action_play_again">Main Lagi</string>
+    <string name="puzzle_action_back_to_map">Kembali ke Peta Juz 30</string>
 </resources>
 

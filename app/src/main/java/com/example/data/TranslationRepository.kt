@@ -98,8 +98,13 @@ class QuranEncTranslationRepository(
 
     override suspend fun getSurahTranslations(key: String, surah: Int): Map<Int, AyahTranslation> {
         if (key.isBlank()) return emptyMap()
-        val bundle = ensureLoaded(key) ?: return emptyMap()
-        return bundle.bySurah[surah].orEmpty()
+        val bundle = ensureLoaded(key)
+        val fromBundle = bundle?.bySurah?.get(surah)
+        if (!fromBundle.isNullOrEmpty()) return fromBundle
+        if (key == TranslationKeys.INDONESIAN_KEMENAG && surah in 1..114) {
+            return fetchOrLoadKemenagSurahFallback(surah)
+        }
+        return emptyMap()
     }
 
     override suspend fun getAyahTranslation(key: String, surah: Int, ayah: Int): AyahTranslation? {
@@ -117,6 +122,23 @@ class QuranEncTranslationRepository(
         if (key.isBlank()) return TranslationUpdateResult.Failed("No translation selected")
         val currentMeta = getTranslationMeta(key)
             ?: return TranslationUpdateResult.Failed("Unknown translation key: $key")
+
+        if (key == TranslationKeys.INDONESIAN_KEMENAG) {
+            return withContext(Dispatchers.IO) {
+                try {
+                    val verifyJson = httpGet("https://equran.id/api/v2/surat/1")
+                    val parsed = parseEquranSurahTranslations(verifyJson, 1)
+                    if (parsed.isEmpty()) {
+                        TranslationUpdateResult.Failed("Unexpected response from EQuran.id")
+                    } else {
+                        TranslationUpdateResult.UpToDate(currentMeta.version)
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Kemenag RI translation check failed", e)
+                    TranslationUpdateResult.Failed(e.localizedMessage ?: "Network error")
+                }
+            }
+        }
 
         return withContext(Dispatchers.IO) {
             try {
@@ -276,6 +298,41 @@ class QuranEncTranslationRepository(
         return parsed
     }
 
+    private fun kemenagFallbackCacheFile(surah: Int): File {
+        val dir = File(context.filesDir, "translations/kemenag_cache")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "surah_$surah.json")
+    }
+
+    private suspend fun fetchOrLoadKemenagSurahFallback(surah: Int): Map<Int, AyahTranslation> {
+        return withContext(Dispatchers.IO) {
+            val cacheFile = kemenagFallbackCacheFile(surah)
+            if (cacheFile.exists()) {
+                val cached = runCatching {
+                    parseEquranSurahTranslations(cacheFile.readText(StandardCharsets.UTF_8), surah)
+                }.getOrNull()
+                if (!cached.isNullOrEmpty()) return@withContext cached
+            }
+            runCatching {
+                val raw = httpGet("https://equran.id/api/v2/surat/$surah")
+                val parsed = parseEquranSurahTranslations(raw, surah)
+                if (parsed.isNotEmpty()) {
+                    val tmp = File(cacheFile.parentFile, "${cacheFile.name}.tmp")
+                    try {
+                        tmp.writeText(raw, StandardCharsets.UTF_8)
+                        if (!tmp.renameTo(cacheFile)) {
+                            tmp.copyTo(cacheFile, overwrite = true)
+                            tmp.delete()
+                        }
+                    } catch (_: Exception) {
+                        runCatching { tmp.delete() }
+                    }
+                }
+                parsed
+            }.getOrDefault(emptyMap())
+        }
+    }
+
     private fun parseIndex(stream: InputStream): List<TranslationMeta> {
         val result = mutableListOf<TranslationMeta>()
         JsonReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { reader ->
@@ -413,6 +470,27 @@ class QuranEncTranslationRepository(
     }
 
     companion object {
+        internal fun parseEquranSurahTranslations(rawJson: String, surah: Int): Map<Int, AyahTranslation> {
+            val result = LinkedHashMap<Int, AyahTranslation>()
+            val root = JSONObject(rawJson)
+            val data = root.optJSONObject("data") ?: return result
+            val ayat = data.optJSONArray("ayat") ?: return result
+            for (i in 0 until ayat.length()) {
+                val item = ayat.optJSONObject(i) ?: continue
+                val ayahNum = item.optInt("nomorAyat", 0)
+                val text = item.optString("teksIndonesia", "").trim()
+                if (ayahNum > 0 && text.isNotEmpty()) {
+                    result[ayahNum] = AyahTranslation(
+                        surah = surah,
+                        ayah = ayahNum,
+                        text = text,
+                        footnotes = ""
+                    )
+                }
+            }
+            return result
+        }
+
         internal fun isNewerVersion(current: String, remote: String): Boolean {
             val cParts = current.split(".").mapNotNull { it.toIntOrNull() }
             val rParts = remote.split(".").mapNotNull { it.toIntOrNull() }

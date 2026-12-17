@@ -261,7 +261,7 @@ enum class AppLanguage(val code: String) {
     INDONESIAN("in");
 
     fun defaultTranslationKey(): String = when (this) {
-        INDONESIAN -> TranslationKeys.INDONESIAN_COMPLEX
+        INDONESIAN -> TranslationKeys.INDONESIAN_KEMENAG
         ENGLISH -> TranslationKeys.ENGLISH_ROWWAD
     }
 
@@ -373,6 +373,7 @@ enum class ReciterOption(
 }
 
 object TranslationKeys {
+    const val INDONESIAN_KEMENAG = "indonesian_kemenag"
     const val INDONESIAN_COMPLEX = "indonesian_complex"
     const val INDONESIAN_SABIQ = "indonesian_sabiq"
     const val ENGLISH_ROWWAD = "english_rwwad"
@@ -418,6 +419,7 @@ data class ReaderPreferences(
     val language: AppLanguage = AppLanguage.ENGLISH,
     val bookmark: ReadingBookmark? = null,
     val selectedTranslationKey: String = TranslationKeys.ENGLISH_ROWWAD,
+    val showLatinTransliteration: Boolean = false,
     val defaultHideMode: HideMode = HideMode.HIDE_UPCOMING,
     val selectedReciter: ReciterOption = ReciterOption.ALAFASY,
     val onboardingCompleted: Boolean = false,

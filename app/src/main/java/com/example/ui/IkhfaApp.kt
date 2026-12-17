@@ -82,6 +82,7 @@ import com.example.data.AppThemeMode
 import com.example.data.AudioDownloadManager
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HadithRepository
+import com.example.data.LatinTransliterationRepository
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranRepository
 import com.example.data.RecognitionEngineMode
@@ -91,6 +92,9 @@ import com.example.data.TranslationRepository
 import com.example.data.UserPreferencesRepository
 import com.example.memorization.MemorizationRepository
 import com.example.memorization.MemorizationStatus
+import com.example.puzzle.PuzzleProgressRepository
+import com.example.puzzle.PuzzleProgressSnapshot
+import com.example.puzzle.SurahPuzzleEngine
 import com.example.recognition.RecognitionEngine
 import com.example.recognition.TajweedCoachEngine
 import com.example.ui.components.AboutDialog
@@ -107,6 +111,8 @@ import com.example.ui.memorization.MemorizationScreen
 import com.example.ui.memorization.MemorizationViewModel
 import com.example.ui.navigation.IkhfaRoutes
 import com.example.ui.onboarding.OnboardingScreen
+import com.example.ui.puzzle.SurahPuzzleScreen
+import com.example.ui.puzzle.SurahPuzzleViewModel
 import com.example.ui.reader.ReaderScreen
 import com.example.ui.reader.ReaderViewModel
 import com.example.ui.recite.CommuteMurajaahScreen
@@ -169,6 +175,8 @@ fun IkhfaApp(
     appContext: Context,
     quranRepository: QuranRepository,
     translationRepository: TranslationRepository,
+    latinTransliterationRepository: LatinTransliterationRepository,
+    puzzleProgressRepository: PuzzleProgressRepository,
     hadithRepository: HadithRepository,
     tafsirRepository: TafsirRepository,
     memorizationRepository: MemorizationRepository,
@@ -199,12 +207,20 @@ fun IkhfaApp(
     val backupState by preferencesViewModel.backupState.collectAsStateWithLifecycle()
     val audioDownloadState by audioDownloadManager.state.collectAsStateWithLifecycle()
     val allMemorization by memorizationRepository.allMemorization.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val puzzleProgress by puzzleProgressRepository.progress.collectAsStateWithLifecycle(initialValue = PuzzleProgressSnapshot())
     val appUpdateState by appUpdateController.uiState.collectAsStateWithLifecycle()
     val appUpdateBannerDismissed by appUpdateController.bannerDismissed.collectAsStateWithLifecycle()
 
     var allSurahs by remember { mutableStateOf<List<SurahInfo>>(emptyList()) }
     LaunchedEffect(quranRepository) {
         allSurahs = runCatching { quranRepository.getSurahs() }.getOrDefault(emptyList())
+    }
+    val juz30PuzzleStars = remember(allSurahs, puzzleProgress) {
+        allSurahs.filter { it.number in SurahPuzzleEngine.JUZ_30_SURAH_RANGE }
+            .sumOf { surah ->
+                val stages = SurahPuzzleEngine.computeStages(surah.number, surah.ayahCount)
+                puzzleProgress.starsForSurah(surah.number, stages.size)
+            }
     }
     LaunchedEffect(preferences.audioDownloadWifiOnly) {
         audioDownloadManager.setWifiOnly(preferences.audioDownloadWifiOnly)
@@ -500,7 +516,41 @@ fun IkhfaApp(
                                         },
                                         onOpenMasteryMap = {
                                             navController.navigate(IkhfaRoutes.ROUTE_MASTERY_MAP)
+                                        },
+                                        juz30PuzzleStars = juz30PuzzleStars,
+                                        onOpenSurahPuzzle = {
+                                            audioPlayer.stop()
+                                            navController.navigate(IkhfaRoutes.ROUTE_SURAH_PUZZLE)
                                         }
+                                    )
+                                }
+
+                                composable(route = IkhfaRoutes.ROUTE_SURAH_PUZZLE) {
+                                    val puzzleViewModel: SurahPuzzleViewModel = viewModel(
+                                        factory = remember(
+                                            quranRepository,
+                                            translationRepository,
+                                            latinTransliterationRepository,
+                                            puzzleProgressRepository,
+                                            audioPlayer
+                                        ) {
+                                            SurahPuzzleViewModel.Factory(
+                                                quranRepository = quranRepository,
+                                                translationRepository = translationRepository,
+                                                latinTransliterationRepository = latinTransliterationRepository,
+                                                puzzleProgressRepository = puzzleProgressRepository,
+                                                audioPlayer = audioPlayer,
+                                                activeTranslationKeyProvider = {
+                                                    preferencesViewModel.preferences.value.selectedTranslationKey
+                                                }
+                                            )
+                                        }
+                                    )
+                                    SurahPuzzleScreen(
+                                        viewModel = puzzleViewModel,
+                                        audioPlayer = audioPlayer,
+                                        preferences = preferences,
+                                        onNavigateBack = { navController.popBackStack() }
                                     )
                                 }
 
@@ -647,6 +697,7 @@ fun IkhfaApp(
                                             initialAyah,
                                             quranRepository,
                                             translationRepository,
+                                            latinTransliterationRepository,
                                             memorizationRepository,
                                             mutashabihatRepository,
                                             preferencesRepository
@@ -656,6 +707,7 @@ fun IkhfaApp(
                                                 initialAyah = initialAyah,
                                                 quranRepository = quranRepository,
                                                 translationRepository = translationRepository,
+                                                latinTransliterationRepository = latinTransliterationRepository,
                                                 memorizationRepository = memorizationRepository,
                                                 mutashabihatRepository = mutashabihatRepository,
                                                 preferencesRepository = preferencesRepository
@@ -884,6 +936,7 @@ fun IkhfaApp(
             if (showAppearanceSheet) {
                 DisplaySettingsSheet(
                     preferences = preferences,
+                    availableTranslations = availableTranslations,
                     onFontSizeChange = preferencesViewModel::setArabicFontSize,
                     onArabicFontOptionChange = preferencesViewModel::setArabicFontOption,
                     onScriptStyleChange = preferencesViewModel::setScriptStyle,
@@ -896,6 +949,8 @@ fun IkhfaApp(
                     onTajweedColorsChange = preferencesViewModel::setTajweedColorsEnabled,
                     onTajweedRuleToggle = preferencesViewModel::setTajweedRuleEnabled,
                     onMutashabihatAlertsChange = preferencesViewModel::setMutashabihatAlertsEnabled,
+                    onShowLatinTransliterationChange = preferencesViewModel::setShowLatinTransliteration,
+                    onTranslationChange = preferencesViewModel::setSelectedTranslationKey,
                     onKeepScreenOnChange = preferencesViewModel::setKeepScreenOn,
                     onDismiss = { showAppearanceSheet = false }
                 )

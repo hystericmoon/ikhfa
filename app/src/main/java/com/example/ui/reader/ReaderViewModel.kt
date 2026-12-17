@@ -9,6 +9,7 @@ import com.example.align.WordOccurrenceIndex
 import com.example.align.WordOccurrenceResult
 import com.example.data.Ayah
 import com.example.data.AyahTranslation
+import com.example.data.LatinTransliterationRepository
 import com.example.data.MushafPageContent
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranRepository
@@ -41,6 +42,7 @@ sealed interface ReaderUiState {
         val hasNextSurah: Boolean,
         val translations: Map<Int, AyahTranslation>,
         val translationMeta: TranslationMeta?,
+        val latinTransliterations: Map<Int, String> = emptyMap(),
         val memorizationStatuses: Map<Int, MemorizationStatus>,
         val wordHeatmaps: Map<Pair<Int, Int>, WordHeatmapEntity>,
         val similarCountsByAyah: Map<Int, Int>,
@@ -54,6 +56,7 @@ class ReaderViewModel(
     private val initialAyah: Int,
     private val quranRepository: QuranRepository,
     private val translationRepository: TranslationRepository,
+    private val latinTransliterationRepository: LatinTransliterationRepository,
     private val memorizationRepository: MemorizationRepository,
     private val mutashabihatRepository: MutashabihatRepository,
     private val preferencesRepository: UserPreferencesRepository
@@ -63,6 +66,7 @@ class ReaderViewModel(
     private val translationState = MutableStateFlow<Pair<TranslationMeta?, Map<Int, AyahTranslation>>>(
         null to emptyMap()
     )
+    private val latinState = MutableStateFlow<Map<Int, String>>(emptyMap())
     private val similarCountsState = MutableStateFlow<Map<Int, Int>>(emptyMap())
     private val mushafPageState = MutableStateFlow<MushafPageContent?>(null)
     private val activeMutashabihat = MutableStateFlow<Pair<Ayah, List<MutashabihMatch>>?>(null)
@@ -79,6 +83,7 @@ class ReaderViewModel(
 
     private val metaAndPageFlow = combine(
         translationState,
+        latinState,
         surahMemStatuses,
         surahWordHeatmaps,
         similarCountsState,
@@ -88,17 +93,20 @@ class ReaderViewModel(
         @Suppress("UNCHECKED_CAST")
         val trans = values[0] as Pair<TranslationMeta?, Map<Int, AyahTranslation>>
         @Suppress("UNCHECKED_CAST")
-        val mem = values[1] as Map<Int, MemorizationStatus>
+        val latin = values[1] as Map<Int, String>
         @Suppress("UNCHECKED_CAST")
-        val heat = values[2] as Map<Pair<Int, Int>, WordHeatmapEntity>
+        val mem = values[2] as Map<Int, MemorizationStatus>
         @Suppress("UNCHECKED_CAST")
-        val simCounts = values[3] as Map<Int, Int>
+        val heat = values[3] as Map<Pair<Int, Int>, WordHeatmapEntity>
         @Suppress("UNCHECKED_CAST")
-        val notes = values[4] as Map<Int, AyahNoteEntity>
-        val page = values[5] as MushafPageContent?
+        val simCounts = values[4] as Map<Int, Int>
+        @Suppress("UNCHECKED_CAST")
+        val notes = values[5] as Map<Int, AyahNoteEntity>
+        val page = values[6] as MushafPageContent?
         ReaderAuxData(
             translationMeta = trans.first,
             translations = trans.second,
+            latinTransliterations = latin,
             memorizationStatuses = mem,
             wordHeatmaps = heat,
             similarCountsByAyah = simCounts,
@@ -123,6 +131,7 @@ class ReaderViewModel(
                 hasNextSurah = surahNumber < 114,
                 translations = aux.translations,
                 translationMeta = aux.translationMeta,
+                latinTransliterations = aux.latinTransliterations,
                 memorizationStatuses = aux.memorizationStatuses,
                 wordHeatmaps = aux.wordHeatmaps,
                 similarCountsByAyah = aux.similarCountsByAyah,
@@ -162,6 +171,13 @@ class ReaderViewModel(
                 launch {
                     val pageNum = quranRepository.getPageNumberForAyah(surahNumber, safeInitialAyah)
                     mushafPageState.value = quranRepository.getMushafPage(pageNum)
+                }
+
+                // Load offline Latin transliteration for this surah
+                launch {
+                    runCatching {
+                        latinState.value = latinTransliterationRepository.getSurahTransliterations(surahNumber)
+                    }
                 }
 
                 // Compute whole-Quran Mutashabihat counts in background
@@ -329,6 +345,7 @@ class ReaderViewModel(
     private data class ReaderAuxData(
         val translationMeta: TranslationMeta?,
         val translations: Map<Int, AyahTranslation>,
+        val latinTransliterations: Map<Int, String>,
         val memorizationStatuses: Map<Int, MemorizationStatus>,
         val wordHeatmaps: Map<Pair<Int, Int>, WordHeatmapEntity>,
         val similarCountsByAyah: Map<Int, Int>,
@@ -352,6 +369,7 @@ class ReaderViewModel(
         private val initialAyah: Int,
         private val quranRepository: QuranRepository,
         private val translationRepository: TranslationRepository,
+        private val latinTransliterationRepository: LatinTransliterationRepository,
         private val memorizationRepository: MemorizationRepository,
         private val mutashabihatRepository: MutashabihatRepository,
         private val preferencesRepository: UserPreferencesRepository
@@ -363,6 +381,7 @@ class ReaderViewModel(
                 initialAyah = initialAyah,
                 quranRepository = quranRepository,
                 translationRepository = translationRepository,
+                latinTransliterationRepository = latinTransliterationRepository,
                 memorizationRepository = memorizationRepository,
                 mutashabihatRepository = mutashabihatRepository,
                 preferencesRepository = preferencesRepository

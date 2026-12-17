@@ -214,7 +214,7 @@ class UnifiedSearchViewModel(
                     (a.surah to a.ayah) to ArabicNormalizer.normalize(a.matchWords.joinToString(" "))
                 }
                 val effKey = activeTranslationKey.ifBlank {
-                    if (language == AppLanguage.INDONESIAN) "indonesian_complex" else "english_rwwad"
+                    language.defaultTranslationKey()
                 }
                 translationsByKey = translationRepository.getAllTranslationsFlat(effKey)
                     .associateBy { it.surah to it.ayah }

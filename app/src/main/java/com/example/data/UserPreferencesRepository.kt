@@ -55,6 +55,7 @@ interface UserPreferencesRepository {
     suspend fun saveBookmark(surahNumber: Int, ayahNumber: Int)
     suspend fun clearBookmark()
     suspend fun setSelectedTranslationKey(key: String)
+    suspend fun setShowLatinTransliteration(enabled: Boolean)
     suspend fun setDefaultHideMode(mode: HideMode)
     suspend fun setSelectedReciter(reciter: ReciterOption)
     suspend fun setOnboardingCompleted(completed: Boolean)
@@ -151,6 +152,7 @@ class DataStoreUserPreferencesRepository(
                 language = language,
                 bookmark = bookmark,
                 selectedTranslationKey = translationKey,
+                showLatinTransliteration = prefs[KEY_SHOW_LATIN_TRANSLITERATION] ?: false,
                 defaultHideMode = HideMode.fromKey(prefs[KEY_DEFAULT_HIDE_MODE]),
                 selectedReciter = ReciterOption.fromId(prefs[KEY_SELECTED_RECITER]),
                 onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
@@ -400,7 +402,8 @@ class DataStoreUserPreferencesRepository(
             val currentTrans = prefs[KEY_TRANSLATION_KEY]
             if (currentTrans == null ||
                 currentTrans == TranslationKeys.ENGLISH_ROWWAD ||
-                currentTrans == TranslationKeys.INDONESIAN_COMPLEX
+                currentTrans == TranslationKeys.INDONESIAN_COMPLEX ||
+                currentTrans == TranslationKeys.INDONESIAN_KEMENAG
             ) {
                 prefs[KEY_TRANSLATION_KEY] = language.defaultTranslationKey()
             }
@@ -425,6 +428,10 @@ class DataStoreUserPreferencesRepository(
 
     override suspend fun setSelectedTranslationKey(key: String) {
         context.ikhfaDataStore.edit { it[KEY_TRANSLATION_KEY] = key }
+    }
+
+    override suspend fun setShowLatinTransliteration(enabled: Boolean) {
+        context.ikhfaDataStore.edit { it[KEY_SHOW_LATIN_TRANSLITERATION] = enabled }
     }
 
     override suspend fun setDefaultHideMode(mode: HideMode) {
@@ -510,6 +517,7 @@ class DataStoreUserPreferencesRepository(
         val KEY_BOOKMARK_AYAH = intPreferencesKey("bookmark_ayah")
         val KEY_BOOKMARK_UPDATED_AT = longPreferencesKey("bookmark_updated_at")
         val KEY_TRANSLATION_KEY = stringPreferencesKey("selected_translation_key")
+        val KEY_SHOW_LATIN_TRANSLITERATION = booleanPreferencesKey("show_latin_transliteration")
         val KEY_DEFAULT_HIDE_MODE = stringPreferencesKey("default_hide_mode")
         val KEY_SELECTED_RECITER = stringPreferencesKey("selected_reciter")
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

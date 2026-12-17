@@ -281,6 +281,10 @@ class PreferencesViewModel(
         }
     }
 
+    fun setShowLatinTransliteration(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setShowLatinTransliteration(enabled) }
+    }
+
     fun setDefaultHideMode(mode: HideMode) {
         viewModelScope.launch { preferencesRepository.setDefaultHideMode(mode) }
     }

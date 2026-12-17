@@ -27,10 +27,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -115,7 +117,9 @@ fun MemorizationScreen(
     onStartReviewRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenCommuteReview: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenImamTest: () -> Unit,
-    onOpenMasteryMap: () -> Unit
+    onOpenMasteryMap: () -> Unit,
+    juz30PuzzleStars: Int = 0,
+    onOpenSurahPuzzle: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showCreatePlanDialog by rememberSaveable { mutableStateOf(false) }
@@ -311,6 +315,71 @@ fun MemorizationScreen(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = lString(R.string.mastery_map_title),
                                 tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 1d. Juz 30 Surah Puzzle (Duolingo-Style Kid Mode) Entry Card
+                item(key = "surah_puzzle_entry_card") {
+                    Surface(
+                        onClick = onOpenSurahPuzzle,
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("open_surah_puzzle_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Extension,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = lString(R.string.puzzle_entry_card_title),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        text = lString(
+                                            R.string.puzzle_entry_card_subtitle,
+                                            juz30PuzzleStars,
+                                            37 * 3
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = lString(R.string.puzzle_entry_card_title),
+                                tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -666,6 +735,14 @@ fun MemorizationScreen(
                     },
                     icon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
                     text = { Text(lString(R.string.commute_mode_short)) }
+                )
+                FloatingActionButtonMenuItem(
+                    onClick = {
+                        fabMenuExpanded = false
+                        onOpenSurahPuzzle()
+                    },
+                    icon = { Icon(Icons.Filled.Extension, contentDescription = null) },
+                    text = { Text(lString(R.string.puzzle_fab_label)) }
                 )
                 FloatingActionButtonMenuItem(
                     onClick = {

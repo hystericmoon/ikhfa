@@ -52,6 +52,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import com.example.R
 import com.example.data.AyahTranslation
 import com.example.data.FootnoteEntry
@@ -60,6 +62,35 @@ import com.example.data.TranslationMeta
 import com.example.ui.localization.lString
 import java.text.DateFormat
 import java.util.Date
+
+/**
+ * Displays ayah-by-ayah Latin transliteration in LTR neatly beneath the Arabic ayah
+ * and above the Indonesian/English translation.
+ */
+@Composable
+fun AyahLatinTransliterationBlock(
+    latinText: String,
+    modifier: Modifier = Modifier,
+    fontSizeSp: Float = 14f,
+    textColor: Color = MaterialTheme.colorScheme.primary
+) {
+    if (latinText.isBlank()) return
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Text(
+            text = latinText,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = fontSizeSp.sp,
+                lineHeight = (fontSizeSp * 1.45f).sp,
+                fontStyle = FontStyle.Italic,
+                fontWeight = FontWeight.Medium
+            ),
+            color = textColor,
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 2.dp)
+        )
+    }
+}
 
 /**
  * Displays an unmodified QuranEnc.com verse translation in LTR with proper locale for TalkBack,

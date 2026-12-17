@@ -71,6 +71,9 @@ object FootnoteParser {
     }
 
     fun reportIssueUrl(translationKey: String, surah: Int, ayah: Int, language: String): String {
+        if (translationKey == TranslationKeys.INDONESIAN_KEMENAG) {
+            return "https://equran.id/surat/$surah"
+        }
         val langSegment = if (language == "id" || language == "in") "id" else "en"
         return "https://quranenc.com/$langSegment/browse/$translationKey/$surah#$ayah"
     }
