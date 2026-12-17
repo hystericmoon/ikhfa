@@ -38,18 +38,36 @@ object QuranScriptFormatter {
         page.ayat.any { isSajdahAyah(it.surah, it.ayah) }
 
     /**
+     * Words where Indonesian / Iqro' / Kemenag Rasm Imla'i traditionally preserves the dagger alif
+     * (fathah berdiri U+0670) rather than expanding to an explicit Alif.
+     */
+    private val IMLAEI_KEEP_DAGGER_ALIF_ROOTS = setOf(
+        "الله", "لله", "بالله", "تالله", "والله", "فالله",
+        "الرحمن", "رحمن",
+        "هذا", "هذه", "هذان", "هذين", "هؤلاء", "ههنا",
+        "ذلك", "ذلكم", "ذلكما", "ذلكن", "كذلك", "فذلك", "ولذلك",
+        "لكن", "ولكن", "لكنهم", "لكنه", "لكني",
+        "اله", "الها", "الهكم", "الهنا", "الهك", "الهه", "الهين", "الاله",
+        "طه", "يس", "اولئك", "فاولئك", "واولئك", "السموات"
+    )
+
+    /**
      * Formats a single Quran display word according to [style] while strictly guaranteeing
      * a non-empty 1:1 token mapping with the original Uthmani word list.
      */
     fun formatWord(uthmaniWord: String, style: ScriptStyle): String {
-        if (uthmaniWord.isEmpty() || style == ScriptStyle.UTHMANI || style == ScriptStyle.TAJWEED) {
+        if (uthmaniWord.isEmpty() ||
+            style == ScriptStyle.UTHMANI ||
+            style == ScriptStyle.SHEMERLY ||
+            style == ScriptStyle.TAJWEED
+        ) {
             return uthmaniWord
         }
         return when (style) {
-            ScriptStyle.UTHMANI, ScriptStyle.TAJWEED -> uthmaniWord
+            ScriptStyle.UTHMANI, ScriptStyle.SHEMERLY, ScriptStyle.TAJWEED -> uthmaniWord
             ScriptStyle.UTHMANI_REGULAR -> toUthmaniRegularDisplay(uthmaniWord)
             ScriptStyle.INDO_PAK -> toIndoPakDisplay(uthmaniWord)
-            ScriptStyle.LPMQ -> toLpmqDisplay(uthmaniWord)
+            ScriptStyle.LPMQ -> toImlaeiIqroDisplay(uthmaniWord)
         }.ifBlank { uthmaniWord }
     }
 
@@ -57,7 +75,13 @@ object QuranScriptFormatter {
      * Formats an Arabic phrase or single word according to [style] cleanly.
      */
     fun format(text: String, style: ScriptStyle): String {
-        if (text.isBlank() || style == ScriptStyle.UTHMANI || style == ScriptStyle.TAJWEED) return text
+        if (text.isBlank() ||
+            style == ScriptStyle.UTHMANI ||
+            style == ScriptStyle.SHEMERLY ||
+            style == ScriptStyle.TAJWEED
+        ) {
+            return text
+        }
         return text.split(" ").joinToString(" ") { token ->
             if (token.isBlank()) token else formatWord(token, style)
         }
@@ -66,17 +90,37 @@ object QuranScriptFormatter {
     /**
      * Formats all display words of an [Ayah] while preserving exact 1:1 indices
      * with [Ayah.displayWords] and [Ayah.matchWords].
+     * When [lineMap] carries exact 1:1 word-aligned Imla'i or Indo-Pak forms (from bundled
+     * `assets/quran_imlaei.json` or cached Quran.com v4 words), those exact words are preferred.
      */
-    fun formatDisplayWords(ayah: Ayah, style: ScriptStyle): List<String> {
-        if (style == ScriptStyle.UTHMANI || style == ScriptStyle.TAJWEED) return ayah.displayWords
-        return ayah.displayWords.map { formatWord(it, style) }
+    fun formatDisplayWords(
+        ayah: Ayah,
+        style: ScriptStyle,
+        lineMap: MadinahPageLineMap? = null
+    ): List<String> {
+        if (style == ScriptStyle.UTHMANI || style == ScriptStyle.SHEMERLY || style == ScriptStyle.TAJWEED) {
+            return ayah.displayWords
+        }
+        return ayah.displayWords.mapIndexed { idx, uthmaniWord ->
+            val coord = Triple(ayah.surah, ayah.ayah, idx)
+            val exactOverride = when (style) {
+                ScriptStyle.LPMQ -> lineMap?.imlaeiWords?.get(coord)
+                ScriptStyle.INDO_PAK -> lineMap?.indopakWords?.get(coord)
+                else -> null
+            }
+            if (!exactOverride.isNullOrBlank()) {
+                exactOverride
+            } else {
+                formatWord(uthmaniWord, style)
+            }
+        }
     }
 
     /**
-     * Adapts Tanzil Uthmani display text into Usmani Regular:
+     * Adapts Tanzil Uthmani display text into Classic Madani (1405) / Usmani Regular:
      * preserves classic Uthmani word spelling & dagger alif while converting
      * Madinah-specific small high sukun/wasla marks to standard regular Arabic diacritics
-     * and trimming marginal pause dots for clean, uncluttered reading.
+     * and trimming marginal pause dots for crisp classic print legibility.
      */
     private fun toUthmaniRegularDisplay(word: String): String {
         val sb = StringBuilder(word.length)
@@ -94,20 +138,28 @@ object QuranScriptFormatter {
     }
 
     /**
-     * Adapts Tanzil Uthmani orthographic marks to Indo-Pak (Subcontinent / Naskh-Nastaliq)
-     * conventions: standard jazm sukun (U+0652), inverted damma / khada zabar preservation,
-     * traditional waqf stop marks (ط ج م قلى صلى لا), and standard Alif Wasla rendering.
+     * Adapts Tanzil Uthmani orthographic marks to Indo-Pak (Subcontinent / Nastaliq)
+     * conventions: standard jazm sukun (U+0652), ulta pesh / khadi zer (U+0657 / U+0656),
+     * Alif-Maddah normalization (ءَا -> آ), traditional waqf stop marks, and standard Alif.
      */
     private fun toIndoPakDisplay(word: String): String {
         val sb = StringBuilder(word.length + 4)
-        for (ch in word) {
+        var i = 0
+        while (i < word.length) {
+            val ch = word[i]
+            // Uthmani separate hamza + fathah + alif (ءَا) -> Indo-Pak Alif Maddah (آ)
+            if (ch == '\u0621' && i + 2 < word.length && word[i + 1] == '\u064E' && word[i + 2] == '\u0627') {
+                sb.append('\u0622')
+                i += 3
+                continue
+            }
             when (ch) {
-                '\u06E1' -> sb.append('\u0652') // Small high dotless head of khah -> standard Jazm sukun
-                '\u06DF' -> sb.append('\u0652') // Small high rounded zero -> standard Jazm sukun
+                '\u06E1' -> sb.append('\u0652') // Small high dotless head of khah -> Jazm sukun
+                '\u06DF' -> sb.append('\u0652') // Small high rounded zero -> Jazm sukun
                 '\u0671' -> sb.append('\u0627') // Alif Wasla -> standard Alif for Indo-Pak legibility
                 '\u06E5' -> sb.append('\u0657') // Small Waw -> inverted damma (ulta pesh)
                 '\u06E6' -> sb.append('\u0656') // Small Yeh -> subscript alef (khadi zer)
-                '\u06D6' -> sb.append(" \u06D6") // Waqf Sila (صلى) with clean spacing
+                '\u06D6' -> sb.append(" \u06D6") // Waqf Sila (صلى)
                 '\u06D7' -> sb.append(" \u06D7") // Waqf Qila (قلى)
                 '\u06D8' -> sb.append(" \u06D8") // Waqf Lazim (م)
                 '\u06D9' -> sb.append(" \u06D9") // Waqf La (لا)
@@ -117,28 +169,79 @@ object QuranScriptFormatter {
                 '\u06E0', '\u06EC', '\u06ED', '\u06EA', '\u06EB' -> Unit // Strip Madinah-specific small dots
                 else -> sb.append(ch)
             }
+            i++
         }
-        return sb.toString().trim()
+        return sb.toString().trim().ifEmpty { word }
     }
 
     /**
-     * Adapts Tanzil Uthmani display text to Indonesian Standard Mushaf (Kemenag LPMQ) conventions:
-     * standard round sukun (U+0652), clear Alif, fathah berdiri (dagger alif U+0670),
-     * kasrah berdiri (U+0656), dammah terbalik (U+0657), and Indonesian waqf markers
-     * while removing Madinah-specific small high circle/dot annotations.
+     * Adapts Tanzil Uthmani display text to Rasm Imla'i (Iqro' / Indonesian Kemenag LPMQ) conventions,
+     * clearly separated from Rasm Uthmani:
+     * - Standard round sukun (U+0652) & plain Alif (U+0627) instead of Uthmani sukun/Alif Wasla
+     * - Converts Uthmani ءَا -> آ (Alif Maddah) and strips Uthmani silent circle (U+06DF) after plural waw
+     * - Expands Uthmani وٰ (e.g. ٱلصَّلَوٰةَ -> الصَّلَاةَ) and medial dagger alif (ٱلْكِتَٰبُ -> الْكِتَابُ)
+     *   into explicit Alif per Iqro' / Imla'i spelling while preserving fathah berdiri on Allah/Ar-Rahman/demonstratives
+     * - Converts small waw/yeh to dammah terbalik (U+0657) & kasrah berdiri (U+0656)
      */
-    private fun toLpmqDisplay(word: String): String {
-        val sb = StringBuilder(word.length + 2)
-        for (ch in word) {
+    private fun toImlaeiIqroDisplay(word: String): String {
+        val skeleton = buildString {
+            for (c in word) {
+                when (c) {
+                    '\u0671', '\u0623', '\u0625', '\u0622' -> append('\u0627')
+                    in '\u0621'..'\u064A' -> if (c != '\u0640') append(c)
+                }
+            }
+        }
+        val preserveDaggerAlif = skeleton in IMLAEI_KEEP_DAGGER_ALIF_ROOTS
+
+        val sb = StringBuilder(word.length + 4)
+        var i = 0
+        while (i < word.length) {
+            val ch = word[i]
+            // 1. Uthmani ءَا -> Imla'i آ
+            if (ch == '\u0621' && i + 2 < word.length && word[i + 1] == '\u064E' && word[i + 2] == '\u0627') {
+                sb.append('\u0622')
+                i += 3
+                continue
+            }
+            // 2. Uthmani وٰ (waw + dagger alif, e.g., الصَّلَوٰةَ / الزَّكَوٰةَ / الْحَيَوٰةَ) -> ا (explicit Alif)
+            if (ch == '\u0648' && i + 1 < word.length && word[i + 1] == '\u0670') {
+                sb.append('\u0627')
+                i += 2
+                continue
+            }
+            // 3. Medial Uthmani dagger alif on standard words (e.g., الْكِتَٰبُ -> الْكِتَابُ)
+            if (ch == '\u0670' && !preserveDaggerAlif) {
+                val prev = if (sb.isNotEmpty()) sb[sb.length - 1] else '\u0000'
+                val isAfterAlifOrMaksura = prev == '\u0627' || prev == '\u0649' || prev == '\u064A'
+                if (!isAfterAlifOrMaksura) {
+                    sb.append('\u0627')
+                    i++
+                    continue
+                }
+            }
+            // 4. Silent Uthmani zero circle (U+06DF) after Alif/Waw (e.g. آمَنُوا۟ -> آمَنُوا)
+            if (ch == '\u06DF') {
+                val prev = if (sb.isNotEmpty()) sb[sb.length - 1] else '\u0000'
+                if (prev == '\u0627' || prev == '\u0648' || prev == '\u064A') {
+                    i++
+                    continue
+                }
+                sb.append('\u0652')
+                i++
+                continue
+            }
+
             when (ch) {
                 '\u0671' -> sb.append('\u0627') // Alif Wasla -> clear Alif
-                '\u06E1', '\u06DF' -> sb.append('\u0652') // Standard round sukun (tanda sukun LPMQ)
+                '\u06E1' -> sb.append('\u0652') // Standard round sukun (tanda sukun Iqro'/LPMQ)
                 '\u06E5' -> sb.append('\u0657') // Small Waw -> dammah terbalik
                 '\u06E6' -> sb.append('\u0656') // Small Yeh -> kasrah berdiri
                 '\u06E0', '\u06EA', '\u06EB', '\u06EC', '\u06ED' -> Unit // Strip Madinah-only dots
                 '\u0640' -> Unit // Clean join without forced tatweel
                 else -> sb.append(ch)
             }
+            i++
         }
         val cleaned = sb.toString().trim()
         return cleaned.ifEmpty { word }
@@ -167,6 +270,100 @@ object QuranScriptFormatter {
     }
 
     /**
+     * Builds exact printed Madinah 15-line [MushafLineItem] rows from a verified [MadinahPageLineMap]
+     * (loaded from `assets/madinah_15line_map.json` or cached Quran.com API v4 page-line data).
+     * Automatically falls back to [partitionIntoMadinahLines] if [lineMap] is null or incomplete.
+     */
+    fun buildLinesFromExactMap(
+        page: MushafPageContent,
+        surahMap: Map<Int, SurahInfo>,
+        scriptStyle: ScriptStyle,
+        lineMap: MadinahPageLineMap?
+    ): List<MushafLineItem> {
+        if (page.ayat.isEmpty()) return emptyList()
+        if (lineMap == null || lineMap.wordLineNumbers.isEmpty()) {
+            return partitionIntoMadinahLines(page, surahMap, scriptStyle, lineMap)
+        }
+
+        // Verify at least 85% of words on this page match exact coordinates; otherwise gracefully fall back
+        var totalWords = 0
+        var matchedWords = 0
+        for (ayah in page.ayat) {
+            totalWords += ayah.displayWords.size
+            for (wIdx in ayah.displayWords.indices) {
+                if (lineMap.wordLineNumbers.containsKey(Triple(ayah.surah, ayah.ayah, wIdx))) {
+                    matchedWords++
+                }
+            }
+        }
+        if (totalWords == 0 || matchedWords < (totalWords * 0.85)) {
+            return partitionIntoMadinahLines(page, surahMap, scriptStyle, lineMap)
+        }
+
+        // Bucket tokens into their exact 1..15 printed lines while preserving surah-start headers
+        val lineBuckets = LinkedHashMap<Int, MutableList<MushafLineToken>>()
+        val surahStartLine = LinkedHashMap<Int, Int>() // first text line of each Surah starting at Ayah 1
+
+        var lastAssignedLine = 1
+        for (ayah in page.ayat) {
+            val formattedWords = formatDisplayWords(ayah, scriptStyle, lineMap)
+            var ayahFirstLine: Int? = null
+            var ayahLastLine = lastAssignedLine
+
+            formattedWords.forEachIndexed { wIdx, wordText ->
+                val exactLine = lineMap.wordLineNumbers[Triple(ayah.surah, ayah.ayah, wIdx)] ?: ayahLastLine
+                val clampedLine = exactLine.coerceIn(1, 15)
+                if (ayahFirstLine == null) ayahFirstLine = clampedLine
+                ayahLastLine = clampedLine
+                lastAssignedLine = clampedLine
+                lineBuckets.getOrPut(clampedLine) { mutableListOf() }.add(
+                    MushafLineToken.Word(
+                        ayah = ayah,
+                        wordIndex = wIdx,
+                        displayText = wordText
+                    )
+                )
+            }
+
+            if (ayah.ayah == 1 && ayahFirstLine != null) {
+                surahStartLine[ayah.surah] = ayahFirstLine!!
+            }
+
+            val markerLine = (lineMap.ayahMarkerLines[ayah.surah to ayah.ayah] ?: ayahLastLine).coerceIn(1, 15)
+            lineBuckets.getOrPut(markerLine) { mutableListOf() }.add(
+                MushafLineToken.AyahMarker(
+                    ayah = ayah,
+                    isSajdah = isSajdahAyah(ayah.surah, ayah.ayah)
+                )
+            )
+        }
+
+        // Emit Surah banners & Bismillah lines right before the first text line of each starting surah
+        val surahsStartingBeforeLine = LinkedHashMap<Int, MutableList<Int>>()
+        surahStartLine.forEach { (surahNum, firstLine) ->
+            surahsStartingBeforeLine.getOrPut(firstLine) { mutableListOf() }.add(surahNum)
+        }
+
+        val result = mutableListOf<MushafLineItem>()
+        val sortedLineNumbers = lineBuckets.keys.sorted()
+        for (lineNum in sortedLineNumbers) {
+            surahsStartingBeforeLine[lineNum]?.forEach { surahNum ->
+                val surahInfo = surahMap[surahNum]
+                result.add(MushafLineItem.SurahBanner(surahNum, surahInfo))
+                if (!surahInfo?.bismillah.isNullOrBlank()) {
+                    val formattedBismillah = format(surahInfo!!.bismillah!!, scriptStyle)
+                    result.add(MushafLineItem.BismillahLine(surahNum, formattedBismillah))
+                }
+            }
+            val tokens = lineBuckets[lineNum].orEmpty()
+            if (tokens.isNotEmpty()) {
+                result.add(MushafLineItem.TextLine(lineNumber = lineNum, tokens = tokens))
+            }
+        }
+        return result
+    }
+
+    /**
      * Partitions a [MushafPageContent] into authentic Madinah Mushaf lines:
      * - Pages 1 & 2 (Al-Fatihah & opening of Al-Baqarah) use the classic 8-line framed layout.
      * - Pages 3..604 target 15 balanced visual lines, with Surah banners and Bismillah rows
@@ -175,7 +372,8 @@ object QuranScriptFormatter {
     fun partitionIntoMadinahLines(
         page: MushafPageContent,
         surahMap: Map<Int, SurahInfo>,
-        scriptStyle: ScriptStyle
+        scriptStyle: ScriptStyle,
+        lineMap: MadinahPageLineMap? = null
     ): List<MushafLineItem> {
         if (page.ayat.isEmpty()) return emptyList()
         val targetTotalLines = if (page.pageNumber <= 2) 8 else 15
@@ -206,7 +404,7 @@ object QuranScriptFormatter {
         val blockTokens = blocks.map { (_, ayat) ->
             buildList {
                 for (ayah in ayat) {
-                    val formatted = formatDisplayWords(ayah, scriptStyle)
+                    val formatted = formatDisplayWords(ayah, scriptStyle, lineMap)
                     formatted.forEachIndexed { idx, w ->
                         add(MushafLineToken.Word(ayah = ayah, wordIndex = idx, displayText = w))
                     }
@@ -249,9 +447,7 @@ object QuranScriptFormatter {
                 result.add(MushafLineItem.SurahBanner(surahNum, surahInfo))
             }
             if (hasBismillah && !surahInfo?.bismillah.isNullOrBlank()) {
-                val formattedBismillah = surahInfo!!.bismillah!!
-                    .split(" ")
-                    .joinToString(" ") { formatWord(it, scriptStyle) }
+                val formattedBismillah = format(surahInfo!!.bismillah!!, scriptStyle)
                 result.add(MushafLineItem.BismillahLine(surahNum, formattedBismillah))
             }
             val linesForBlock = splitTokensIntoBalancedLines(

@@ -83,6 +83,7 @@ import com.example.data.AudioDownloadManager
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HadithRepository
 import com.example.data.LatinTransliterationRepository
+import com.example.data.MadinahLineLayoutRepository
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranRepository
 import com.example.data.RecognitionEngineMode
@@ -174,6 +175,7 @@ private val TOP_LEVEL_TABS = listOf(
 fun IkhfaApp(
     appContext: Context,
     quranRepository: QuranRepository,
+    madinahLineLayoutRepository: MadinahLineLayoutRepository? = null,
     translationRepository: TranslationRepository,
     latinTransliterationRepository: LatinTransliterationRepository,
     puzzleProgressRepository: PuzzleProgressRepository,
@@ -696,6 +698,7 @@ fun IkhfaApp(
                                             surahNumber,
                                             initialAyah,
                                             quranRepository,
+                                            madinahLineLayoutRepository,
                                             translationRepository,
                                             latinTransliterationRepository,
                                             memorizationRepository,
@@ -706,6 +709,7 @@ fun IkhfaApp(
                                                 surahNumber = surahNumber,
                                                 initialAyah = initialAyah,
                                                 quranRepository = quranRepository,
+                                                madinahLineLayoutRepository = madinahLineLayoutRepository,
                                                 translationRepository = translationRepository,
                                                 latinTransliterationRepository = latinTransliterationRepository,
                                                 memorizationRepository = memorizationRepository,

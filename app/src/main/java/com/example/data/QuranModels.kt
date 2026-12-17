@@ -130,20 +130,41 @@ enum class ArabicFontOption(val key: String) {
 
     companion object {
         fun fromKey(key: String?): ArabicFontOption =
-            entries.firstOrNull { it.key == key } ?: AMIRI_QURAN
+            entries.firstOrNull { it.key == key } ?: KFGQPC_HAFS
     }
 }
 
 enum class ScriptStyle(val key: String) {
+    /** Madani Mushaf (1421) — Rasm Uthmani with muted sage-teal & soft gold edition accents. */
     UTHMANI("uthmani"),
+    /** Classic Madani Mushaf (1405) — Rasm Uthmani with crisp ink-black / charcoal edition styling. */
     UTHMANI_REGULAR("uthmani_regular"),
+    /** Shemerly Mushaf — Rasm Uthmani with warm terracotta & amber-gold edition styling. */
+    SHEMERLY("shemerly"),
+    /** Indo-Pak script — South Asian Nastaliq / Indo-Pak orthographic conventions. */
     INDO_PAK("indo_pak"),
+    /** Rasm Imla'i (Iqro' / Kemenag LPMQ) — Indonesian & Iqro' phonetic spelling conventions, distinct from Rasm Uthmani. */
     LPMQ("lpmq"),
+    /** Legacy key preserved for preference migration; Tajweed colors are toggled independently. */
     TAJWEED("tajweed");
+
+    val isRasmUthmani: Boolean
+        get() = this == UTHMANI || this == UTHMANI_REGULAR || this == SHEMERLY || this == TAJWEED
+
+    val isImlaeiOrIndoPak: Boolean
+        get() = this == INDO_PAK || this == LPMQ
+
+    fun recommendedFont(): ArabicFontOption = when (this) {
+        UTHMANI, UTHMANI_REGULAR, SHEMERLY, TAJWEED -> ArabicFontOption.KFGQPC_HAFS
+        INDO_PAK -> ArabicFontOption.INDOPAK_NASTALIQ
+        LPMQ -> ArabicFontOption.NOTO_NASKH_ARABIC
+    }
 
     companion object {
         fun fromKey(key: String?): ScriptStyle = when (key) {
-            "simple_imlai" -> UTHMANI_REGULAR
+            "simple_imlai", "imlaei" -> LPMQ
+            "madani_1421" -> UTHMANI
+            "madani_1405", "classic_madani" -> UTHMANI_REGULAR
             else -> entries.firstOrNull { it.key == key } ?: UTHMANI
         }
     }
@@ -384,7 +405,7 @@ data class ReaderPreferences(
     val arabicFontSizeSp: Float = DEFAULT_ARABIC_FONT_SP,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val colorPalette: AppColorPalette = AppColorPalette.CEDAR_FOREST,
-    val arabicFontOption: ArabicFontOption = ArabicFontOption.AMIRI_QURAN,
+    val arabicFontOption: ArabicFontOption = ArabicFontOption.KFGQPC_HAFS,
     val scriptStyle: ScriptStyle = ScriptStyle.UTHMANI,
     val readingSurface: ReadingSurfacePreset = ReadingSurfacePreset.APP_THEME,
     val mushafDisplayStyle: MushafDisplayStyle = MushafDisplayStyle.FIXED_15_LINE,

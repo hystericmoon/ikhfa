@@ -16,8 +16,10 @@ import com.example.data.AssetQuranRepository
 import com.example.data.AudioDownloadManager
 import com.example.data.AudioServiceBridge
 import com.example.data.DataStoreUserPreferencesRepository
+import com.example.data.DefaultMadinahLineLayoutRepository
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HadithRepository
+import com.example.data.MadinahLineLayoutRepository
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranEncTranslationRepository
 import com.example.data.RecognitionEngineMode
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var sharedHttpClient: OkHttpClient
     private lateinit var quranRepository: AssetQuranRepository
+    private lateinit var madinahLineLayoutRepository: MadinahLineLayoutRepository
     private lateinit var translationRepository: QuranEncTranslationRepository
     private lateinit var latinTransliterationRepository: AssetLatinTransliterationRepository
     private lateinit var puzzleProgressRepository: DataStorePuzzleProgressRepository
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
             .build()
 
         quranRepository = AssetQuranRepository(applicationContext)
+        madinahLineLayoutRepository = DefaultMadinahLineLayoutRepository(applicationContext, sharedHttpClient)
         translationRepository = QuranEncTranslationRepository(applicationContext, sharedHttpClient)
         latinTransliterationRepository = AssetLatinTransliterationRepository(applicationContext)
         puzzleProgressRepository = DataStorePuzzleProgressRepository(applicationContext)
@@ -107,6 +111,7 @@ class MainActivity : ComponentActivity() {
             IkhfaApp(
                 appContext = applicationContext,
                 quranRepository = quranRepository,
+                madinahLineLayoutRepository = madinahLineLayoutRepository,
                 translationRepository = translationRepository,
                 latinTransliterationRepository = latinTransliterationRepository,
                 puzzleProgressRepository = puzzleProgressRepository,

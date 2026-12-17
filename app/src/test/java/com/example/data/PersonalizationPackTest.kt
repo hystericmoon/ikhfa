@@ -43,7 +43,7 @@ class PersonalizationPackTest {
             matchWords = listOf("بسم", "الله", "الرحمن", "الرحيم")
         )
 
-        assertEquals(5, ScriptStyle.entries.size)
+        assertEquals(6, ScriptStyle.entries.size)
         ScriptStyle.entries.forEach { style ->
             assertEquals(style, ScriptStyle.fromKey(style.key))
             val formatted = QuranScriptFormatter.formatDisplayWords(sampleAyah, style)
@@ -52,8 +52,8 @@ class PersonalizationPackTest {
             assertTrue(formatted.all { it.isNotBlank() })
         }
 
-        // Legacy simple_imlai key migrates cleanly to UTHMANI_REGULAR
-        assertEquals(ScriptStyle.UTHMANI_REGULAR, ScriptStyle.fromKey("simple_imlai"))
+        // Legacy simple_imlai key migrates cleanly to LPMQ (Rasm Imla'i / Iqro')
+        assertEquals(ScriptStyle.LPMQ, ScriptStyle.fromKey("simple_imlai"))
 
         // Indo-Pak converts Uthmani sukun (U+06E1) -> Jazm sukun (U+0652) and Alif Wasla -> Alif
         val indoPakFirst = QuranScriptFormatter.formatWord("بِسۡمِ", ScriptStyle.INDO_PAK)

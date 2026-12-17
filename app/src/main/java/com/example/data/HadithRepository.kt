@@ -19,8 +19,12 @@ data class HadithCategory(
     val id: String,
     val titleEn: String,
     val titleId: String,
-    val hadeethsCount: Int
+    val hadeethsCount: Int,
+    val parentId: String? = null
 ) {
+    val isRoot: Boolean
+        get() = parentId.isNullOrBlank()
+
     fun localizedTitle(language: AppLanguage): String =
         if (language == AppLanguage.INDONESIAN) titleId.ifBlank { titleEn } else titleEn
 }
@@ -28,7 +32,16 @@ data class HadithCategory(
 data class HadithSummary(
     val id: String,
     val title: String,
-    val isOfflineCached: Boolean
+    val isOfflineCached: Boolean,
+    val attribution: String = "",
+    val grade: String = ""
+)
+
+data class HadithPageResult(
+    val items: List<HadithSummary>,
+    val currentPage: Int,
+    val lastPage: Int,
+    val hasMore: Boolean
 )
 
 data class HadithWordMeaning(
@@ -53,8 +66,9 @@ data class HadithDetail(
 }
 
 /**
- * Repository for IslamHouse's HadeethEnc.com API with bundled offline starter hadiths
- * and persistent on-device caching of every viewed hadith.
+ * Repository for IslamHouse's HadeethEnc.com API with bundled offline starter hadiths,
+ * cached subcategories (`categories/list`), paginated category browsing, and persistent
+ * on-device caching of every viewed hadith.
  * Never edits or re-words authentic Arabic text or translations.
  */
 class HadithRepository(
@@ -130,6 +144,12 @@ class HadithRepository(
         val hintsId: List<String>,
         val wordsMeanings: List<HadithWordMeaning>
     ) {
+        fun localizedAttribution(language: AppLanguage): String =
+            if (language == AppLanguage.INDONESIAN) attributionId.ifBlank { attributionEn } else attributionEn
+
+        fun localizedGrade(language: AppLanguage): String =
+            if (language == AppLanguage.INDONESIAN) gradeId.ifBlank { gradeEn } else gradeEn
+
         fun toDetail(language: AppLanguage): HadithDetail {
             val isId = language == AppLanguage.INDONESIAN
             return HadithDetail(
@@ -137,8 +157,8 @@ class HadithRepository(
                 title = if (isId) titleId.ifBlank { titleEn } else titleEn,
                 arabicText = arabicText,
                 translationText = if (isId) hadeethId.ifBlank { hadeethEn } else hadeethEn,
-                attribution = if (isId) attributionId.ifBlank { attributionEn } else attributionEn,
-                grade = if (isId) gradeId.ifBlank { gradeEn } else gradeEn,
+                attribution = localizedAttribution(language),
+                grade = localizedGrade(language),
                 explanation = if (isId) explanationId.ifBlank { explanationEn } else explanationEn,
                 hints = if (isId) hintsId.ifEmpty { hintsEn } else hintsEn,
                 wordsMeanings = wordsMeanings,
@@ -156,64 +176,65 @@ class HadithRepository(
                 val raw = context.assets.open("hadith_starter.json").bufferedReader().use { it.readText() }
                 val root = JSONObject(raw)
 
-        val cats = mutableListOf<HadithCategory>()
-        val catArr = root.optJSONArray("categories") ?: JSONArray()
-        for (i in 0 until catArr.length()) {
-            val o = catArr.getJSONObject(i)
-            cats.add(
-                HadithCategory(
-                    id = o.getString("id"),
-                    titleEn = o.optString("titleEn"),
-                    titleId = o.optString("titleId"),
-                    hadeethsCount = o.optInt("hadeethsCount", 0)
-                )
-            )
-        }
-
-        val hadiths = mutableListOf<StarterHadithRecord>()
-        val hArr = root.optJSONArray("hadiths") ?: JSONArray()
-        for (i in 0 until hArr.length()) {
-            val o = hArr.getJSONObject(i)
-            val cIds = mutableListOf<String>()
-            o.optJSONArray("categoryIds")?.let { a ->
-                for (j in 0 until a.length()) cIds.add(a.getString(j))
-            }
-            val hintsEn = mutableListOf<String>()
-            o.optJSONArray("hintsEn")?.let { a ->
-                for (j in 0 until a.length()) hintsEn.add(a.getString(j))
-            }
-            val hintsId = mutableListOf<String>()
-            o.optJSONArray("hintsId")?.let { a ->
-                for (j in 0 until a.length()) hintsId.add(a.getString(j))
-            }
-            val wm = mutableListOf<HadithWordMeaning>()
-            o.optJSONArray("wordsMeanings")?.let { a ->
-                for (j in 0 until a.length()) {
-                    val w = a.getJSONObject(j)
-                    wm.add(HadithWordMeaning(w.optString("word"), w.optString("meaning")))
+                val cats = mutableListOf<HadithCategory>()
+                val catArr = root.optJSONArray("categories") ?: JSONArray()
+                for (i in 0 until catArr.length()) {
+                    val o = catArr.getJSONObject(i)
+                    cats.add(
+                        HadithCategory(
+                            id = o.getString("id"),
+                            titleEn = o.optString("titleEn"),
+                            titleId = o.optString("titleId"),
+                            hadeethsCount = o.optInt("hadeethsCount", 0),
+                            parentId = normalizeParentId(o.opt("parentId"))
+                        )
+                    )
                 }
-            }
-            hadiths.add(
-                StarterHadithRecord(
-                    id = o.getString("id"),
-                    categoryIds = cIds,
-                    arabicText = o.optString("arabicText"),
-                    titleEn = o.optString("titleEn"),
-                    hadeethEn = o.optString("hadeethEn"),
-                    explanationEn = o.optString("explanationEn"),
-                    attributionEn = o.optString("attributionEn"),
-                    gradeEn = o.optString("gradeEn"),
-                    hintsEn = hintsEn,
-                    titleId = o.optString("titleId"),
-                    hadeethId = o.optString("hadeethId"),
-                    explanationId = o.optString("explanationId"),
-                    attributionId = o.optString("attributionId"),
-                    gradeId = o.optString("gradeId"),
-                    hintsId = hintsId,
-                    wordsMeanings = wm
-                )
-            )
-        }
+
+                val hadiths = mutableListOf<StarterHadithRecord>()
+                val hArr = root.optJSONArray("hadiths") ?: JSONArray()
+                for (i in 0 until hArr.length()) {
+                    val o = hArr.getJSONObject(i)
+                    val cIds = mutableListOf<String>()
+                    o.optJSONArray("categoryIds")?.let { a ->
+                        for (j in 0 until a.length()) cIds.add(a.getString(j))
+                    }
+                    val hintsEn = mutableListOf<String>()
+                    o.optJSONArray("hintsEn")?.let { a ->
+                        for (j in 0 until a.length()) hintsEn.add(a.getString(j))
+                    }
+                    val hintsId = mutableListOf<String>()
+                    o.optJSONArray("hintsId")?.let { a ->
+                        for (j in 0 until a.length()) hintsId.add(a.getString(j))
+                    }
+                    val wm = mutableListOf<HadithWordMeaning>()
+                    o.optJSONArray("wordsMeanings")?.let { a ->
+                        for (j in 0 until a.length()) {
+                            val w = a.getJSONObject(j)
+                            wm.add(HadithWordMeaning(w.optString("word"), w.optString("meaning")))
+                        }
+                    }
+                    hadiths.add(
+                        StarterHadithRecord(
+                            id = o.getString("id"),
+                            categoryIds = cIds,
+                            arabicText = o.optString("arabicText"),
+                            titleEn = o.optString("titleEn"),
+                            hadeethEn = o.optString("hadeethEn"),
+                            explanationEn = o.optString("explanationEn"),
+                            attributionEn = o.optString("attributionEn"),
+                            gradeEn = o.optString("gradeEn"),
+                            hintsEn = hintsEn,
+                            titleId = o.optString("titleId"),
+                            hadeethId = o.optString("hadeethId"),
+                            explanationId = o.optString("explanationId"),
+                            attributionId = o.optString("attributionId"),
+                            gradeId = o.optString("gradeId"),
+                            hintsId = hintsId,
+                            wordsMeanings = wm
+                        )
+                    )
+                }
 
                 starterCategories = cats
                 starterHadiths = hadiths
@@ -226,13 +247,52 @@ class HadithRepository(
         return starterCategories.orEmpty()
     }
 
+    /**
+     * Fetches the full HadeethEnc category tree (root categories + subcategories with `parent_id`)
+     * from `categories/list/?language=...` and caches it locally per language for offline browsing.
+     */
+    suspend fun getAllCategoriesWithSubcategories(language: AppLanguage): List<HadithCategory> =
+        withContext(Dispatchers.IO) {
+            ensureStarterLoaded()
+            val langParam = if (language == AppLanguage.INDONESIAN) "id" else "en"
+            val cacheFile = File(ensureCacheDir(), "categories_${langParam}.json")
+            val starterById = starterCategories.orEmpty().associateBy { it.id }
+
+            val networkParsed = runCatching {
+                val url = "$BASE_URL/categories/list/?language=$langParam"
+                val req = Request.Builder().url(url).header("User-Agent", "IkhfaAndroid/1.2").build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    val body = resp.body?.string().orEmpty()
+                    val parsed = parseCategoriesListJson(body, language, starterById)
+                    if (parsed.isNotEmpty()) {
+                        runCatching { writeTextAtomically(cacheFile, body) }
+                    }
+                    parsed
+                }
+            }.getOrNull()
+
+            if (!networkParsed.isNullOrEmpty()) return@withContext networkParsed
+
+            if (cacheFile.exists()) {
+                val cached = runCatching {
+                    parseCategoriesListJson(cacheFile.readText(), language, starterById)
+                }.getOrNull()
+                if (!cached.isNullOrEmpty()) return@withContext cached
+            }
+
+            starterCategories.orEmpty()
+        }
+
     suspend fun getStarterHadiths(language: AppLanguage): List<HadithSummary> {
         ensureStarterLoaded()
         return starterHadiths.orEmpty().map { rec ->
             HadithSummary(
                 id = rec.id,
                 title = if (language == AppLanguage.INDONESIAN) rec.titleId.ifBlank { rec.titleEn } else rec.titleEn,
-                isOfflineCached = true
+                isOfflineCached = true,
+                attribution = rec.localizedAttribution(language),
+                grade = rec.localizedGrade(language)
             )
         }
     }
@@ -262,20 +322,27 @@ class HadithRepository(
         categoryId: String,
         language: AppLanguage,
         page: Int = 1
-    ): Result<List<HadithSummary>> = withContext(Dispatchers.IO) {
+    ): Result<List<HadithSummary>> = getCategoryHadithsPage(categoryId, language, page).map { it.items }
+
+    suspend fun getCategoryHadithsPage(
+        categoryId: String,
+        language: AppLanguage,
+        page: Int = 1
+    ): Result<HadithPageResult> = withContext(Dispatchers.IO) {
         ensureStarterLoaded()
+        val safePage = page.coerceAtLeast(1)
         val langParam = if (language == AppLanguage.INDONESIAN) "id" else "en"
         val safeCatId = sanitizeKey(categoryId)
-        val cacheFile = File(ensureCacheDir(), "list_${safeCatId}_${langParam}_p${page}.json")
+        val cacheFile = File(ensureCacheDir(), "list_${safeCatId}_${langParam}_p${safePage}.json")
 
         val networkResult = runCatching {
-            val url = "$BASE_URL/hadeeths/list/?language=$langParam&category_id=$safeCatId&page=$page&per_page=20"
+            val url = "$BASE_URL/hadeeths/list/?language=$langParam&category_id=$safeCatId&page=$safePage&per_page=$PAGE_SIZE"
             val req = Request.Builder().url(url).header("User-Agent", "IkhfaAndroid/1.2").build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) error("HTTP ${resp.code}")
                 val body = resp.body?.string().orEmpty()
-                val parsed = parseListJson(body, langParam)
-                if (parsed.isNotEmpty()) {
+                val parsed = parseListPageWithLocalMetadata(body, language, langParam, safePage)
+                if (parsed.items.isNotEmpty()) {
                     runCatching { writeTextAtomically(cacheFile, body) }
                 }
                 parsed
@@ -284,19 +351,29 @@ class HadithRepository(
 
         if (networkResult.isSuccess) return@withContext networkResult
 
-        // Fallback to cached list if available
+        // Fallback to cached page if available
         if (cacheFile.exists()) {
-            val cached = runCatching { parseListJson(cacheFile.readText(), langParam) }
+            val cached = runCatching {
+                parseListPageWithLocalMetadata(cacheFile.readText(), language, langParam, safePage)
+            }
             if (cached.isSuccess) return@withContext cached
         }
 
-        // Final fallback to bundled starter hadiths
-        val starterFallback = getStarterHadiths(language)
-        if (starterFallback.isNotEmpty()) {
-            Result.success(starterFallback)
-        } else {
-            networkResult
+        // Page 1 offline fallback to bundled starter hadiths; never dump starter items onto page > 1
+        if (safePage == 1) {
+            val starterFallback = getStarterHadiths(language)
+            if (starterFallback.isNotEmpty()) {
+                return@withContext Result.success(
+                    HadithPageResult(
+                        items = starterFallback,
+                        currentPage = 1,
+                        lastPage = 1,
+                        hasMore = false
+                    )
+                )
+            }
         }
+        networkResult
     }
 
     suspend fun getHadithDetail(
@@ -362,24 +439,40 @@ class HadithRepository(
         }
     }.getOrDefault(emptySet())
 
-    private fun parseListJson(raw: String, langParam: String): List<HadithSummary> {
-        val root = JSONObject(raw)
-        val arr = root.optJSONArray("data") ?: return emptyList()
-        val starterIds = starterHadiths?.map { it.id }?.toSet().orEmpty()
-        return buildList {
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                val hid = o.getString("id")
-                val cached = hid in starterIds || File(ensureCacheDir(), "detail_${sanitizeKey(hid)}_${langParam}.json").exists()
-                add(
-                    HadithSummary(
-                        id = hid,
-                        title = o.optString("title"),
-                        isOfflineCached = cached
+    private fun parseListPageWithLocalMetadata(
+        raw: String,
+        language: AppLanguage,
+        langParam: String,
+        requestedPage: Int
+    ): HadithPageResult {
+        val starterById = starterHadiths.orEmpty().associateBy { it.id }
+        val cacheDir = ensureCacheDir()
+        return parseListPageJson(
+            raw = raw,
+            requestedPage = requestedPage,
+            localMetadataProvider = { hid ->
+                val starter = starterById[hid]
+                if (starter != null) {
+                    LocalHadithMetadata(
+                        isOfflineCached = true,
+                        attribution = starter.localizedAttribution(language),
+                        grade = starter.localizedGrade(language)
                     )
-                )
+                } else {
+                    val detailFile = File(cacheDir, "detail_${sanitizeKey(hid)}_${langParam}.json")
+                    if (detailFile.exists()) {
+                        val parsedDetail = runCatching { parseDetailJson(detailFile.readText(), langParam) }.getOrNull()
+                        LocalHadithMetadata(
+                            isOfflineCached = true,
+                            attribution = parsedDetail?.attribution.orEmpty(),
+                            grade = parsedDetail?.grade.orEmpty()
+                        )
+                    } else {
+                        LocalHadithMetadata(isOfflineCached = false)
+                    }
+                }
             }
-        }
+        )
     }
 
     private fun parseDetailJson(raw: String, langParam: String): HadithDetail {
@@ -412,8 +505,106 @@ class HadithRepository(
         )
     }
 
+    internal data class LocalHadithMetadata(
+        val isOfflineCached: Boolean,
+        val attribution: String = "",
+        val grade: String = ""
+    )
+
     companion object {
         private const val BASE_URL = "https://hadeethenc.com/api/v1"
         const val CATEGORY_STARTER = "starter"
+        const val PAGE_SIZE = 20
+
+        internal fun normalizeParentId(rawValue: Any?): String? {
+            if (rawValue == null || rawValue === JSONObject.NULL) return null
+            val text = rawValue.toString().trim()
+            if (text.isEmpty() || text.equals("null", ignoreCase = true) || text == "0") return null
+            return text
+        }
+
+        internal fun parseCategoriesListJson(
+            raw: String,
+            language: AppLanguage,
+            starterById: Map<String, HadithCategory> = emptyMap()
+        ): List<HadithCategory> {
+            val arr = JSONArray(raw)
+            return buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id").trim()
+                    if (id.isEmpty()) continue
+                    val title = o.optString("title").trim()
+                    if (title.isEmpty()) continue
+                    val count = o.optString("hadeeths_count").toIntOrNull()
+                        ?: o.optInt("hadeeths_count", 0)
+                    val parentId = normalizeParentId(o.opt("parent_id"))
+                    val fallback = starterById[id]
+                    val titleEn = if (language == AppLanguage.ENGLISH) {
+                        title
+                    } else {
+                        fallback?.titleEn?.ifBlank { title } ?: title
+                    }
+                    val titleId = if (language == AppLanguage.INDONESIAN) {
+                        title
+                    } else {
+                        fallback?.titleId?.ifBlank { title } ?: title
+                    }
+                    add(
+                        HadithCategory(
+                            id = id,
+                            titleEn = titleEn,
+                            titleId = titleId,
+                            hadeethsCount = count,
+                            parentId = parentId
+                        )
+                    )
+                }
+            }
+        }
+
+        internal fun parseListPageJson(
+            raw: String,
+            requestedPage: Int,
+            localMetadataProvider: (String) -> LocalHadithMetadata = { LocalHadithMetadata(false) }
+        ): HadithPageResult {
+            val root = JSONObject(raw)
+            val arr = root.optJSONArray("data") ?: JSONArray()
+            val items = buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val hid = o.optString("id").trim()
+                    if (hid.isEmpty()) continue
+                    val meta = localMetadataProvider(hid)
+                    add(
+                        HadithSummary(
+                            id = hid,
+                            title = o.optString("title"),
+                            isOfflineCached = meta.isOfflineCached,
+                            attribution = meta.attribution.ifBlank { o.optString("attribution") },
+                            grade = meta.grade.ifBlank { o.optString("grade") }
+                        )
+                    )
+                }
+            }
+
+            val metaObj = root.optJSONObject("meta")
+            val currentPage = metaObj?.optString("current_page")?.toIntOrNull()
+                ?: requestedPage.coerceAtLeast(1)
+            val lastPage = metaObj?.optString("last_page")?.toIntOrNull()
+                ?: if (items.size >= PAGE_SIZE) currentPage + 1 else currentPage
+            val hasMore = if (metaObj != null && metaObj.has("last_page")) {
+                currentPage < lastPage
+            } else {
+                items.size >= PAGE_SIZE
+            }
+
+            return HadithPageResult(
+                items = items,
+                currentPage = currentPage,
+                lastPage = lastPage.coerceAtLeast(currentPage),
+                hasMore = hasMore
+            )
+        }
     }
 }

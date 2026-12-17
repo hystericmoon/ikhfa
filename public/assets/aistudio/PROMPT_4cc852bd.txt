@@ -1,0 +1,43 @@
+Apply the following UI/UX and Option B Mushaf upgrades to the Ikhfa Android app (Jetpack Compose / Material 3). Keep `metadata.json`, `signingConfigs`, `applicationId`, `compileSdk = 36.1`, `firebase_applet_config.xml`, `Ayah.matchWords`, and `RecitationAligner` 100% intact. IMPORTANT: Never invent or generate Quranic Arabic text or 604-page line breaks from memory.
+
+1. Full-Screen Text / Display Settings (`DisplaySettingsSheet.kt` & `IkhfaApp.kt`):
+   - Replace the `ModalBottomSheet` (`heightIn(max = 420.dp)`) with a full-screen settings view/dialog (top bar with Close/Done button, pinned live Quran preview card at the top, 3-tab switcher, and full-height scrollable body).
+   - Compact **Jenis Huruf Arab (Arabic Font Family)**: Replace the 6 tall vertical stacked cards with a compact horizontal `LazyRow` carousel of font preview cards (or a compact 2-column grid) to cut vertical space by ~70% while still showing a live Arabic sample inside each card.
+   - Replace Tag/Chip UI for **Gaya Teks Arab (Script Style)** & **Tajwid**:
+     * Remove `FilterChip` pill tags from `ScriptStyle` and `TajweedRuleSelectorAndLegend`.
+     * For **Gaya Teks Arab / Mushaf Style**, use a visual horizontal card carousel (matching the attached Madani 1421, Classic Madani 1405, Shemerly, and IndoPak/Imla'i screenshots: page preview thumbnail + title + 1-line description + circular checkmark) or clean radio-list rows.
+     * For **Tajwid**, replace chip tags with clean toggle rows featuring a colored circle swatch, rule name, info icon for examples, and a compact switch.
+
+2. Line-Exact 15-Line Mushaf Page View (`MushafPageView.kt` & `QuranScriptFormatter.kt`):
+   - Keep `quran_pages.json` exact page start/end boundaries (1–604) and preserve interactive word-tap, recitation alignment, audio highlighting, and Tajwid coloring.
+   - Add a `MadinahLineLayoutRepository` (loading `assets/madinah_15line_map.json` if present, or caching Quran.com API v4 page-line word numbers locally with a graceful offline fallback to `partitionIntoMadinahLines`) so every page can render **exact printed Madinah 15-line word breaks** without blank pages offline.
+   - Render each line edge-to-edge **justified** across the full manuscript width (no ragged `FlowRow` wrapping), defaulting Madani mode to `kfgqpc_uthmanic_hafs.ttf` (Uthman Taha calligraphy).
+   - Scale line font size & spacing responsively so all 15 lines fit comfortably inside the viewport horizontally without vertical scrolling.
+   - Support non-reflowing **Recall / Hide mode** inside 15-line Mushaf view: concealed words keep their exact measured width (hidden behind a subtle blank/underline mask) so lines never shift or jump when memorizing.
+
+3. Authentic Printed-Quran Borders & Huffaz Left/Right Page Cues (`MushafPageView.kt`):
+   - Replace the rounded `RoundedCornerShape(22.dp)` card frame in `drawIlluminatedManuscriptFrame` with an **authentic printed Mushaf rectangular manuscript border**:
+     * Sharp/stepped rectangular outer frame + inner double-hairline border enclosing the 15 lines, accented with detailed **Islamic geometric corner rosettes / stepped corner brackets** (and a richer double-banded ceremonial illuminated border for **Pages 1 & 2** Al-Fatihah and Al-Baqarah opening).
+     * Replace `MushafSurahCartouche` (`RoundedCornerShape(14.dp)` pill) with a **full-width rectangular Surah header banner** matching the attached screenshots: intricate arabesque/geometric side medallions flanking a centered calligraphic Surah title cartouche.
+     * Match border & banner color palettes to the selected Mushaf edition (respecting Light/Dark & paper presets): **Madani 1421** (muted sage-teal & soft gold), **Classic Madani 1405** (crisp ink-black / warm charcoal), **Shemerly** (warm terracotta / amber-gold), and **IndoPak / Imla'i** (classic emerald & gold).
+   - Mirror **Left vs. Right page-side cues** automatically between **Odd pages (right-hand)** and **Even pages (left-hand)**:
+     * **Outer margin:** draw realistic **stacked paper-edge lines** (multi-layer page thickness along the outer edge) and place the **Juz / Hizb / Sajdah 8-point star rosette** in the outer margin outside the text frame (right side on odd pages, left side on even pages).
+     * **Inner binding side:** draw a subtle vertical **book-spine / gutter shadow** (left side on odd pages, right side on even pages).
+     * Keep a clean top running header (Surah name + Juz') and bottom folio number aligned toward the outer corner.
+
+4. Individual Ayah Selection & Floating Action Bar (`MushafPageView.kt` & `ReaderScreen.kt`):
+   - Match the attached screenshot showing an individual ayah selected inside the Mushaf page:
+     * Tapping or long-pressing an ayah in Mushaf mode selects that **entire ayah** (highlighting all of its words + ayah marker across multiple lines with a soft translucent selection tint) and shows a sleek **floating action popover bar** anchored near the selected ayah (with a small pointer caret).
+     * Include quick action buttons in the floating bar wired to `ReaderScreen` / `ReaderViewModel`: **Bookmark**, **Note / Tag**, **Share**, **Translation / Word Inspector**, and **Play Audio from this Ayah** (plus dismissing selection cleanly when tapping outside or pressing an action).
+     * Keep single-word inspection accessible via the floating bar's Word/Translation button or a secondary tap on an already-selected word.
+
+5. Wide-Screen Optimization & Horizontal Two-Page Spread:
+   - On wide/tablet/landscape screens (`maxWidth >= 600.dp`), render an **open-book two-page RTL spread** side-by-side (**odd page on the right, even page on the left**) with a realistic center binding spine shadow joining both framed pages and stacked paper edges on both outer margins.
+   - Keep `HorizontalPager` in RTL direction so swiping flips 1 page on phones and 2-page spreads on wide screens, all read horizontally.
+
+6. Separate **Rasm Imla'i (Iqro' / Indonesian Method) & IndoPak** from **Rasm Uthmani**:
+   - Update `ScriptStyle` and `QuranScriptFormatter.kt` so **IndoPak / Rasm Imla'i (Iqro' method)** is clearly distinct from Rasm Uthmani:
+     * Support loading a 1:1 word-aligned `assets/quran_imlaei.json` (or cached Quran.com `text_imlaei` / `text_indopak` words) with deterministic fallback rules in `QuranScriptFormatter` when unbundled.
+     * Pair **Madani / Shemerly (Rasm Uthmani)** with `kfgqpc_uthmanic_hafs.ttf`, and **IndoPak / Rasm Imla'i (Iqro')** with `indopak_nastaliq.ttf` or clear Naskh (`noto_naskh_arabic.ttf` / `scheherazade_new.ttf`).
+     * Update `values/strings.xml` and `values-in/strings.xml` with clear explanations (e.g., that IndoPak/Imla'i follows Iqro' / Indonesian spelling conventions rather than Rasm Uthmani).
+   - Keep `Ayah.matchWords` and `RecitationAligner` untouched and ensure `./gradlew testDebugUnitTest` passes.

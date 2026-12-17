@@ -770,5 +770,66 @@
     <string name="puzzle_action_next_surah">Surah Berikutnya</string>
     <string name="puzzle_action_play_again">Main Lagi</string>
     <string name="puzzle_action_back_to_map">Kembali ke Peta Juz 30</string>
+
+    <!-- Edisi Mushaf, Rasm Imla'i (Iqro'), Bilah Aksi Ayat & Bentang 2 Halaman -->
+    <string name="mushaf_edition_section_title">Edisi Mushaf &amp; Gaya Teks Arab</string>
+    <string name="mushaf_edition_section_desc">Madinah &amp; Syamarli memakai Rasm Utsmani dengan khat Utsman Taha; Indo-Pak &amp; Rasm Imla\'i mengikuti kaidah Iqro\' / ejaan Indonesia.</string>
+    <string name="mushaf_edition_madani_1421_title">Mushaf Madinah (1421)</string>
+    <string name="mushaf_edition_madani_1421_desc">Khat Rasm Utsmani Madinah 1421 terbitan Kompleks Raja Fahd.</string>
+    <string name="mushaf_edition_classic_1405_title">Madinah Klasik (1405)</string>
+    <string name="mushaf_edition_classic_1405_desc">Cetakan Madinah klasik 1405 dengan kaligrafi hitam tajam dan tanda rapi.</string>
+    <string name="mushaf_edition_shemerly_title">Mushaf Syamarli</string>
+    <string name="mushaf_edition_shemerly_desc">Cetakan Syamarli Mesir ber-Rasm Utsmani dengan bingkai terakota hangat.</string>
+    <string name="mushaf_edition_indopak_title">Mushaf Indo-Pak</string>
+    <string name="mushaf_edition_indopak_desc">Penulisan Indo-Pak Asia Selatan berpasangan dengan khat Nastaliq.</string>
+    <string name="mushaf_edition_imlaei_iqro_title">Rasm Imla\'i (Iqro\' / Kemenag)</string>
+    <string name="mushaf_edition_imlaei_iqro_desc">Mengikuti kaidah ejaan Iqro\' &amp; standar Indonesia, bukan Rasm Utsmani.</string>
+    <string name="script_badge_rasm_uthmani">Rasm Utsmani</string>
+    <string name="script_badge_imlaei_iqro">Iqro\' / Imla\'i</string>
+    <string name="script_badge_indopak">Indo-Pak</string>
+    <string name="mushaf_action_bookmark">Tandai ayat</string>
+    <string name="mushaf_action_note">Tambah atau ubah catatan</string>
+    <string name="mushaf_action_share">Bagikan ayat</string>
+    <string name="mushaf_action_translate">Terjemahan &amp; inspektor kata</string>
+    <string name="mushaf_action_play">Putar audio mulai ayat ini</string>
+    <string name="mushaf_ayah_sheet_title">%1$s · Ayat %2$d</string>
+    <string name="mushaf_ayah_inspect_word">Periksa Kata</string>
+    <string name="mushaf_ayah_open_tafsir">Buka Tafsir</string>
+    <string name="mushaf_ayah_share_chooser">Bagikan Ayat</string>
+    <string name="mushaf_ayah_no_translation">Terjemahan sedang nonaktif. Aktifkan terjemahan di Pengaturan Tampilan untuk membacanya di sini.</string>
+    <string name="mushaf_recall_toggle">Uji Hafalan</string>
+    <string name="mushaf_recall_active_hint">Ketuk kata tertutup untuk membuka — baris tidak bergeser</string>
+    <string name="mushaf_two_page_spread_label">Halaman %1$d–%2$d</string>
+
+    <!-- Sub-Tab Muraja'ah & Ringkasan Ringkas -->
+    <string name="review_tab_today">Hari Ini</string>
+    <string name="review_tab_practice">Latihan</string>
+    <string name="review_tab_progress">Progres</string>
+    <string name="review_summary_memorized_short">%1$d hafal</string>
+    <string name="review_summary_memorizing_short">%1$d belajar</string>
+    <string name="imam_test_card_desc">Uji sambung ayat acak langsung dari hafalan Anda</string>
+
+    <!-- Subkategori Hadits, Filter Dalam Kategori & Paginasi -->
+    <string name="hadith_topic_all">Semua topik</string>
+    <string name="hadith_topic_picker_label">Topik</string>
+    <string name="hadith_topic_sheet_title">Pilih Topik</string>
+    <string name="hadith_filter_button_cd">Filter hadits</string>
+    <string name="hadith_filter_sheet_title">Filter Hadits</string>
+    <string name="hadith_filter_offline_only">Hanya Offline / Tersimpan</string>
+    <string name="hadith_filter_offline_only_desc">Tampilkan hanya hadits pilihan offline &amp; yang pernah dibuka</string>
+    <string name="hadith_filter_bookmarked_only">Hanya Ditandai</string>
+    <string name="hadith_filter_bookmarked_only_desc">Tampilkan hanya hadits yang sudah ditandai</string>
+    <string name="hadith_filter_collection_heading">Kitab / Perawi</string>
+    <string name="hadith_filter_grade_heading">Derajat Hadits</string>
+    <string name="hadith_filter_all">Semua</string>
+    <string name="hadith_filter_bukhari">Al-Bukhari</string>
+    <string name="hadith_filter_muslim">Muslim</string>
+    <string name="hadith_filter_sahih">Shahih</string>
+    <string name="hadith_filter_hasan">Hasan</string>
+    <string name="hadith_filter_reset">Reset filter</string>
+    <string name="hadith_filter_active_summary">%1$d aktif</string>
+    <string name="hadith_load_more">Muat lainnya</string>
+    <string name="hadith_loading_more">Memuat lainnya…</string>
+    <string name="hadith_no_filter_matches">Tidak ada hadits yang cocok dengan filter saat ini.</string>
 </resources>
 

@@ -201,6 +201,8 @@ class DataStoreUserPreferencesRepository(
         context.ikhfaDataStore.edit { prefs ->
             val previous = ScriptStyle.fromKey(prefs[KEY_SCRIPT_STYLE])
             prefs[KEY_SCRIPT_STYLE] = style.key
+            // Pair Madani/Shemerly (Rasm Uthmani) with KFGQPC Hafs and Indo-Pak / Rasm Imla'i with their native fonts
+            prefs[KEY_ARABIC_FONT_OPTION] = style.recommendedFont().key
             when {
                 style == ScriptStyle.TAJWEED -> prefs[KEY_TAJWEED_COLORS] = true
                 previous == ScriptStyle.TAJWEED -> prefs[KEY_TAJWEED_COLORS] = false

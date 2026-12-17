@@ -1,6 +1,7 @@
 package com.example.ui.reader
 
 import android.app.Activity
+import android.content.Intent
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -56,14 +57,17 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -75,6 +79,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -190,6 +195,7 @@ fun ReaderScreen(
     var activeTafsirAyah by remember { mutableStateOf<Ayah?>(null) }
     var activeVoiceCompareAyah by remember { mutableStateOf<Ayah?>(null) }
     var activeNoteAyah by remember { mutableStateOf<Ayah?>(null) }
+    var activeMushafAyahTranslation by remember { mutableStateOf<Pair<Ayah, Int>?>(null) }
     var showMarkSurahDialog by rememberSaveable { mutableStateOf(false) }
 
     // Keep screen awake while reading if enabled in preferences
@@ -491,11 +497,73 @@ fun ReaderScreen(
                                 playingAyah = audioState.currentAyah,
                                 bottomPaddingDp = 16.dp,
                                 loadPage = viewModel::loadMushafPage,
+                                loadPageLineMap = viewModel::loadMushafPageLineMap,
+                                bookmarkedSurah = preferences.bookmark?.surahNumber,
+                                bookmarkedAyah = preferences.bookmark?.ayahNumber,
+                                notedAyahKeys = state.allAyahNotes.keys,
                                 onNavigatePage = viewModel::navigateMushafPage,
                                 onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
                                 onTapWord = { ayah, wIdx ->
                                     activeWordInspection = WordInspectionRequest(ayah, wIdx)
                                     viewModel.inspectWordOccurrences(ayah, wIdx)
+                                },
+                                onBookmarkAyah = { ayah ->
+                                    val isBookmarked = preferences.bookmark?.surahNumber == ayah.surah &&
+                                        preferences.bookmark?.ayahNumber == ayah.ayah
+                                    val added = viewModel.toggleBookmarkForAyah(ayah.surah, ayah.ayah, isBookmarked)
+                                    val surahName = state.surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}"
+                                    val feedbackMsg = if (added) {
+                                        localizedResources.getString(R.string.reader_bookmark_saved, surahName, ayah.ayah)
+                                    } else {
+                                        localizedResources.getString(R.string.reader_bookmark_removed, surahName, ayah.ayah)
+                                    }
+                                    coroutineScope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(
+                                            message = feedbackMsg,
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
+                                },
+                                onOpenAyahNote = { ayah -> activeNoteAyah = ayah },
+                                onShareAyah = { ayah ->
+                                    val surahName = state.surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}"
+                                    val arabicText = QuranScriptFormatter.formatDisplayWords(ayah, preferences.scriptStyle)
+                                        .joinToString(" ")
+                                    val chooserTitle = localizedResources.getString(R.string.mushaf_ayah_share_chooser)
+                                    coroutineScope.launch {
+                                        val (_, trans, _) = viewModel.loadTranslationForAyah(
+                                            surah = ayah.surah,
+                                            ayahNumber = ayah.ayah,
+                                            translationKey = preferences.selectedTranslationKey
+                                        )
+                                        val shareBody = buildString {
+                                            append(arabicText)
+                                            if (!trans?.text.isNullOrBlank()) {
+                                                append("\n\n")
+                                                append(trans?.text?.trim())
+                                            }
+                                            append("\n— $surahName ${ayah.surah}:${ayah.ayah}")
+                                        }
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, shareBody)
+                                        }
+                                        runCatching {
+                                            context.startActivity(Intent.createChooser(sendIntent, chooserTitle))
+                                        }
+                                    }
+                                },
+                                onOpenAyahTranslation = { ayah, wordIdx ->
+                                    activeMushafAyahTranslation = ayah to wordIdx
+                                },
+                                onPlayFromAyah = { ayah ->
+                                    val maxAyah = state.surahMap[ayah.surah]?.ayahCount ?: ayah.ayah
+                                    audioPlayer.playRange(
+                                        surah = ayah.surah,
+                                        startAyah = ayah.ayah,
+                                        endAyah = maxAyah
+                                    )
                                 }
                             )
                         } else {
@@ -839,14 +907,45 @@ fun ReaderScreen(
 
     activeNoteAyah?.let { ayah ->
         val sName = successState?.surahMap?.get(ayah.surah)?.transliteration ?: "Surah ${ayah.surah}"
+        val existingNote = successState?.allAyahNotes?.get(ayah.surah to ayah.ayah)
+            ?: if (ayah.surah == successState?.surah?.number) successState.ayahNotes[ayah.ayah] else null
         AyahNoteSheet(
             ayah = ayah,
             surahLabel = sName,
-            existingNote = successState?.ayahNotes?.get(ayah.ayah),
+            existingNote = existingNote,
             arabicFontOption = preferences.arabicFontOption,
-            onSave = { text, tag -> viewModel.saveAyahNote(ayah.ayah, text, tag) },
-            onDelete = { viewModel.deleteAyahNote(ayah.ayah) },
+            onSave = { text, tag -> viewModel.saveAyahNoteForAyah(ayah.surah, ayah.ayah, text, tag) },
+            onDelete = { viewModel.deleteAyahNoteForAyah(ayah.surah, ayah.ayah) },
             onDismiss = { activeNoteAyah = null }
+        )
+    }
+
+    activeMushafAyahTranslation?.let { (ayah, wordIdx) ->
+        val sName = successState?.surahMap?.get(ayah.surah)?.transliteration ?: "Surah ${ayah.surah}"
+        MushafAyahTranslationSheet(
+            ayah = ayah,
+            surahName = sName,
+            preferences = preferences,
+            loadTranslation = {
+                viewModel.loadTranslationForAyah(
+                    surah = ayah.surah,
+                    ayahNumber = ayah.ayah,
+                    translationKey = preferences.selectedTranslationKey
+                )
+            },
+            onInspectWord = {
+                activeMushafAyahTranslation = null
+                activeWordInspection = WordInspectionRequest(ayah, wordIdx)
+                viewModel.inspectWordOccurrences(ayah, wordIdx)
+            },
+            onOpenTafsir = {
+                activeMushafAyahTranslation = null
+                activeTafsirAyah = ayah
+            },
+            onPlayAyah = {
+                audioPlayer.playSingleAyahOnce(ayah.surah, ayah.ayah)
+            },
+            onDismiss = { activeMushafAyahTranslation = null }
         )
     }
 
@@ -1665,5 +1764,186 @@ private fun DockActionItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MushafAyahTranslationSheet(
+    ayah: Ayah,
+    surahName: String,
+    preferences: ReaderPreferences,
+    loadTranslation: suspend () -> Triple<TranslationMeta?, AyahTranslation?, String?>,
+    onInspectWord: () -> Unit,
+    onOpenTafsir: () -> Unit,
+    onPlayAyah: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var loading by remember(ayah.surah, ayah.ayah, preferences.selectedTranslationKey) { mutableStateOf(true) }
+    var meta by remember(ayah.surah, ayah.ayah, preferences.selectedTranslationKey) { mutableStateOf<TranslationMeta?>(null) }
+    var translation by remember(ayah.surah, ayah.ayah, preferences.selectedTranslationKey) { mutableStateOf<AyahTranslation?>(null) }
+    var latin by remember(ayah.surah, ayah.ayah) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(ayah.surah, ayah.ayah, preferences.selectedTranslationKey) {
+        loading = true
+        val (m, t, l) = loadTranslation()
+        meta = m
+        translation = t
+        latin = l
+        loading = false
+    }
+
+    val arabicText = remember(ayah, preferences.scriptStyle) {
+        QuranScriptFormatter.formatDisplayWords(ayah, preferences.scriptStyle).joinToString(" ")
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = lString(R.string.mushaf_ayah_sheet_title, surahName, ayah.ayah),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                ) {
+                    Text(lString(R.string.action_close))
+                }
+            }
+
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Text(
+                        text = "$arabicText ${formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle)}",
+                        fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
+                        fontSize = 24.sp,
+                        lineHeight = 40.sp,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = 0.sp,
+                            localeList = LocaleList("ar")
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp)
+                    )
+                }
+            }
+
+            if (!latin.isNullOrBlank()) {
+                Text(
+                    text = latin.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (loading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                }
+            } else if (!translation?.text.isNullOrBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    meta?.let { m ->
+                        Text(
+                            text = m.title,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = translation?.text.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = preferences.translationFontSizeSp.sp,
+                            lineHeight = (preferences.translationFontSizeSp * 1.48f).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            } else {
+                Text(
+                    text = lString(R.string.mushaf_ayah_no_translation),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = onInspectWord,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("mushaf_sheet_inspect_word_btn")
+                ) {
+                    Text(
+                        text = lString(R.string.mushaf_ayah_inspect_word),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenTafsir,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("mushaf_sheet_tafsir_btn")
+                ) {
+                    Text(
+                        text = lString(R.string.mushaf_ayah_open_tafsir),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onPlayAyah,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("mushaf_sheet_play_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = lString(R.string.mushaf_action_play),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
     }
 }

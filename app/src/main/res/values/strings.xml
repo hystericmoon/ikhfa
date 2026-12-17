@@ -770,5 +770,66 @@
     <string name="puzzle_action_next_surah">Next Surah</string>
     <string name="puzzle_action_play_again">Play Again</string>
     <string name="puzzle_action_back_to_map">Back to Juz 30 Map</string>
+
+    <!-- Mushaf Editions, Rasm Imla'i (Iqro'), Floating Ayah Bar & Two-Page Spread -->
+    <string name="mushaf_edition_section_title">Mushaf Edition &amp; Arabic Script</string>
+    <string name="mushaf_edition_section_desc">Madani &amp; Shemerly use Rasm Uthmani with Uthman Taha calligraphy; Indo-Pak &amp; Rasm Imla\'i follow Iqro\' / phonetic spelling.</string>
+    <string name="mushaf_edition_madani_1421_title">Madani Mushaf (1421)</string>
+    <string name="mushaf_edition_madani_1421_desc">The 1421 Madani Rasm Uthmani script from the King Fahd Quran Complex.</string>
+    <string name="mushaf_edition_classic_1405_title">Classic Madani (1405)</string>
+    <string name="mushaf_edition_classic_1405_desc">The 1405 classic Madani print with crisp charcoal calligraphy and clean marks.</string>
+    <string name="mushaf_edition_shemerly_title">Shemerly Mushaf</string>
+    <string name="mushaf_edition_shemerly_desc">Classic Egyptian Shemerly Rasm Uthmani print with warm terracotta illumination.</string>
+    <string name="mushaf_edition_indopak_title">Indo-Pak Script</string>
+    <string name="mushaf_edition_indopak_desc">Subcontinent Indo-Pak orthography paired with traditional Nastaliq script.</string>
+    <string name="mushaf_edition_imlaei_iqro_title">Rasm Imla\'i (Iqro\' / Kemenag)</string>
+    <string name="mushaf_edition_imlaei_iqro_desc">Follows Iqro\' &amp; Indonesian spelling conventions rather than Rasm Uthmani.</string>
+    <string name="script_badge_rasm_uthmani">Rasm Uthmani</string>
+    <string name="script_badge_imlaei_iqro">Iqro\' / Imla\'i</string>
+    <string name="script_badge_indopak">Indo-Pak</string>
+    <string name="mushaf_action_bookmark">Bookmark ayah</string>
+    <string name="mushaf_action_note">Add or edit note</string>
+    <string name="mushaf_action_share">Share ayah</string>
+    <string name="mushaf_action_translate">Translation &amp; word inspector</string>
+    <string name="mushaf_action_play">Play audio from this ayah</string>
+    <string name="mushaf_ayah_sheet_title">%1$s · Ayah %2$d</string>
+    <string name="mushaf_ayah_inspect_word">Inspect Word</string>
+    <string name="mushaf_ayah_open_tafsir">Open Tafsir</string>
+    <string name="mushaf_ayah_share_chooser">Share Ayah</string>
+    <string name="mushaf_ayah_no_translation">Translation is turned off. Enable a translation in Display Settings to read it here.</string>
+    <string name="mushaf_recall_toggle">Recall</string>
+    <string name="mushaf_recall_active_hint">Tap hidden words to reveal — lines stay locked in place</string>
+    <string name="mushaf_two_page_spread_label">Pages %1$d–%2$d</string>
+
+    <!-- Muraja'ah / Review Tab Sub-Tabs & Compact Summary -->
+    <string name="review_tab_today">Today</string>
+    <string name="review_tab_practice">Practice</string>
+    <string name="review_tab_progress">Progress</string>
+    <string name="review_summary_memorized_short">%1$d memorized</string>
+    <string name="review_summary_memorizing_short">%1$d learning</string>
+    <string name="imam_test_card_desc">Random opening verses to test continuity from memory</string>
+
+    <!-- Hadith Subcategories, In-Category Filters & Pagination -->
+    <string name="hadith_topic_all">All topics</string>
+    <string name="hadith_topic_picker_label">Topic</string>
+    <string name="hadith_topic_sheet_title">Choose Topic</string>
+    <string name="hadith_filter_button_cd">Filter hadiths</string>
+    <string name="hadith_filter_sheet_title">Filter Hadiths</string>
+    <string name="hadith_filter_offline_only">Offline / Cached only</string>
+    <string name="hadith_filter_offline_only_desc">Show only starter and previously opened hadiths</string>
+    <string name="hadith_filter_bookmarked_only">Bookmarked only</string>
+    <string name="hadith_filter_bookmarked_only_desc">Show only hadiths you have bookmarked</string>
+    <string name="hadith_filter_collection_heading">Collection</string>
+    <string name="hadith_filter_grade_heading">Grade</string>
+    <string name="hadith_filter_all">All</string>
+    <string name="hadith_filter_bukhari">Al-Bukhari</string>
+    <string name="hadith_filter_muslim">Muslim</string>
+    <string name="hadith_filter_sahih">Sahih</string>
+    <string name="hadith_filter_hasan">Hasan</string>
+    <string name="hadith_filter_reset">Reset filters</string>
+    <string name="hadith_filter_active_summary">%1$d active</string>
+    <string name="hadith_load_more">Load more</string>
+    <string name="hadith_loading_more">Loading more…</string>
+    <string name="hadith_no_filter_matches">No hadiths match your current filters.</string>
 </resources>
 

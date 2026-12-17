@@ -10,6 +10,8 @@ import com.example.align.WordOccurrenceResult
 import com.example.data.Ayah
 import com.example.data.AyahTranslation
 import com.example.data.LatinTransliterationRepository
+import com.example.data.MadinahLineLayoutRepository
+import com.example.data.MadinahPageLineMap
 import com.example.data.MushafPageContent
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranRepository
@@ -47,6 +49,7 @@ sealed interface ReaderUiState {
         val wordHeatmaps: Map<Pair<Int, Int>, WordHeatmapEntity>,
         val similarCountsByAyah: Map<Int, Int>,
         val ayahNotes: Map<Int, AyahNoteEntity>,
+        val allAyahNotes: Map<Pair<Int, Int>, AyahNoteEntity> = emptyMap(),
         val activeMushafPage: MushafPageContent?
     ) : ReaderUiState
 }
@@ -59,7 +62,8 @@ class ReaderViewModel(
     private val latinTransliterationRepository: LatinTransliterationRepository,
     private val memorizationRepository: MemorizationRepository,
     private val mutashabihatRepository: MutashabihatRepository,
-    private val preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null
 ) : ViewModel() {
 
     private val baseLoad = MutableStateFlow<BaseLoadState>(BaseLoadState.Loading)
@@ -80,6 +84,7 @@ class ReaderViewModel(
     private val surahMemStatuses = memorizationRepository.observeSurahStatuses(surahNumber)
     private val surahWordHeatmaps = memorizationRepository.observeWordHeatmapsForSurah(surahNumber)
     private val surahNotes = memorizationRepository.observeNotesForSurah(surahNumber)
+    private val allNotesFlow = memorizationRepository.allNotes
 
     private val metaAndPageFlow = combine(
         translationState,
@@ -88,6 +93,7 @@ class ReaderViewModel(
         surahWordHeatmaps,
         similarCountsState,
         surahNotes,
+        allNotesFlow,
         mushafPageState
     ) { values ->
         @Suppress("UNCHECKED_CAST")
@@ -102,7 +108,9 @@ class ReaderViewModel(
         val simCounts = values[4] as Map<Int, Int>
         @Suppress("UNCHECKED_CAST")
         val notes = values[5] as Map<Int, AyahNoteEntity>
-        val page = values[6] as MushafPageContent?
+        @Suppress("UNCHECKED_CAST")
+        val allNotesList = values[6] as List<AyahNoteEntity>
+        val page = values[7] as MushafPageContent?
         ReaderAuxData(
             translationMeta = trans.first,
             translations = trans.second,
@@ -111,6 +119,7 @@ class ReaderViewModel(
             wordHeatmaps = heat,
             similarCountsByAyah = simCounts,
             ayahNotes = notes,
+            allAyahNotes = allNotesList.associateBy { it.surah to it.ayah },
             activeMushafPage = page
         )
     }
@@ -136,6 +145,7 @@ class ReaderViewModel(
                 wordHeatmaps = aux.wordHeatmaps,
                 similarCountsByAyah = aux.similarCountsByAyah,
                 ayahNotes = aux.ayahNotes,
+                allAyahNotes = aux.allAyahNotes,
                 activeMushafPage = aux.activeMushafPage
             )
         }
@@ -213,6 +223,12 @@ class ReaderViewModel(
         )
     }
 
+    suspend fun loadMushafPageLineMap(pageNumber: Int): MadinahPageLineMap? {
+        return runCatching {
+            madinahLineLayoutRepository?.getPageLineMap(pageNumber.coerceIn(1, 604))
+        }.getOrNull()
+    }
+
     fun navigateMushafPage(pageNumber: Int) {
         viewModelScope.launch {
             runCatching {
@@ -269,15 +285,40 @@ class ReaderViewModel(
     }
 
     fun saveAyahNote(ayahNumber: Int, noteText: String, tag: String) {
+        saveAyahNoteForAyah(surahNumber, ayahNumber, noteText, tag)
+    }
+
+    fun saveAyahNoteForAyah(surah: Int, ayahNumber: Int, noteText: String, tag: String) {
         viewModelScope.launch {
-            memorizationRepository.saveAyahNote(surahNumber, ayahNumber, noteText, tag)
+            memorizationRepository.saveAyahNote(surah, ayahNumber, noteText, tag)
         }
     }
 
     fun deleteAyahNote(ayahNumber: Int) {
+        deleteAyahNoteForAyah(surahNumber, ayahNumber)
+    }
+
+    fun deleteAyahNoteForAyah(surah: Int, ayahNumber: Int) {
         viewModelScope.launch {
-            memorizationRepository.deleteAyahNote(surahNumber, ayahNumber)
+            memorizationRepository.deleteAyahNote(surah, ayahNumber)
         }
+    }
+
+    suspend fun loadTranslationForAyah(
+        surah: Int,
+        ayahNumber: Int,
+        translationKey: String
+    ): Triple<TranslationMeta?, AyahTranslation?, String?> = withContext(Dispatchers.IO) {
+        val meta = if (translationKey.isNotBlank()) {
+            runCatching { translationRepository.getTranslationMeta(translationKey) }.getOrNull()
+        } else null
+        val translation = if (translationKey.isNotBlank()) {
+            runCatching { translationRepository.getSurahTranslations(translationKey, surah)[ayahNumber] }.getOrNull()
+        } else null
+        val latin = runCatching {
+            latinTransliterationRepository.getSurahTransliterations(surah)[ayahNumber]
+        }.getOrNull()
+        Triple(meta, translation, latin)
     }
 
     fun syncTranslationKey(translationKey: String) {
@@ -310,11 +351,24 @@ class ReaderViewModel(
     }
 
     fun toggleBookmark(ayahNumber: Int, isCurrentlyBookmarked: Boolean): Boolean {
+        return toggleBookmarkForAyah(surahNumber, ayahNumber, isCurrentlyBookmarked)
+    }
+
+    fun toggleBookmarkForAyah(
+        targetSurah: Int,
+        targetAyah: Int,
+        isCurrentlyBookmarked: Boolean
+    ): Boolean {
         return if (isCurrentlyBookmarked) {
             removeBookmark()
             false
         } else {
-            bookmarkAyah(ayahNumber)
+            viewModelScope.launch {
+                preferencesRepository.saveBookmark(
+                    surahNumber = targetSurah,
+                    ayahNumber = targetAyah
+                )
+            }
             true
         }
     }
@@ -350,6 +404,7 @@ class ReaderViewModel(
         val wordHeatmaps: Map<Pair<Int, Int>, WordHeatmapEntity>,
         val similarCountsByAyah: Map<Int, Int>,
         val ayahNotes: Map<Int, AyahNoteEntity>,
+        val allAyahNotes: Map<Pair<Int, Int>, AyahNoteEntity>,
         val activeMushafPage: MushafPageContent?
     )
 
@@ -372,7 +427,8 @@ class ReaderViewModel(
         private val latinTransliterationRepository: LatinTransliterationRepository,
         private val memorizationRepository: MemorizationRepository,
         private val mutashabihatRepository: MutashabihatRepository,
-        private val preferencesRepository: UserPreferencesRepository
+        private val preferencesRepository: UserPreferencesRepository,
+        private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -384,7 +440,8 @@ class ReaderViewModel(
                 latinTransliterationRepository = latinTransliterationRepository,
                 memorizationRepository = memorizationRepository,
                 mutashabihatRepository = mutashabihatRepository,
-                preferencesRepository = preferencesRepository
+                preferencesRepository = preferencesRepository,
+                madinahLineLayoutRepository = madinahLineLayoutRepository
             ) as T
         }
     }
