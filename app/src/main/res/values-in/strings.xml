@@ -772,8 +772,12 @@
     <string name="puzzle_action_back_to_map">Kembali ke Peta Juz 30</string>
 
     <!-- Edisi Mushaf, Rasm Imla'i (Iqro'), Bilah Aksi Ayat & Bentang 2 Halaman -->
-    <string name="mushaf_edition_section_title">Edisi Mushaf &amp; Gaya Teks Arab</string>
-    <string name="mushaf_edition_section_desc">Madinah &amp; Syamarli memakai Rasm Utsmani dengan khat Utsman Taha; Indo-Pak &amp; Rasm Imla\'i mengikuti kaidah Iqro\' / ejaan Indonesia.</string>
+    <string name="mushaf_edition_section_title">Edisi Mushaf</string>
+    <string name="mushaf_edition_section_desc">Otomatis memadukan khat, bingkai halaman, dan kaidah penulisan (Madinah/Syamarli Utsmani vs. Indo-Pak &amp; Imla\'i Iqro\').</string>
+    <string name="custom_font_override_title">Khat / Jenis Huruf</string>
+    <string name="custom_font_auto_label">%1$s · Otomatis</string>
+    <string name="custom_font_override_label">%1$s · Kustom</string>
+    <string name="custom_font_reset_auto">Pakai bawaan</string>
     <string name="mushaf_edition_madani_1421_title">Mushaf Madinah (1421)</string>
     <string name="mushaf_edition_madani_1421_desc">Khat Rasm Utsmani Madinah 1421 terbitan Kompleks Raja Fahd.</string>
     <string name="mushaf_edition_classic_1405_title">Madinah Klasik (1405)</string>

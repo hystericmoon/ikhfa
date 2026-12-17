@@ -31,6 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -570,135 +572,7 @@ private fun FontAndScriptTabContent(
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    // 2. Compact Horizontal Carousel for Arabic Font Family (~70% vertical reduction vs stacked list)
-    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-        Text(
-            text = lString(R.string.setting_arabic_font_family),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = lString(R.string.setting_arabic_font_preview_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-    Spacer(modifier = Modifier.height(10.dp))
-
-    val fontEntries = listOf(
-        Triple(ArabicFontOption.KFGQPC_HAFS, R.string.font_kfgqpc_hafs, R.string.font_kfgqpc_hafs_sub),
-        Triple(ArabicFontOption.AMIRI_QURAN, R.string.font_amiri_quran, R.string.font_amiri_quran_sub),
-        Triple(ArabicFontOption.SCHEHERAZADE_NEW, R.string.font_scheherazade, R.string.font_scheherazade_sub),
-        Triple(ArabicFontOption.NOTO_NASKH_ARABIC, R.string.font_noto_naskh, R.string.font_noto_naskh_sub),
-        Triple(ArabicFontOption.INDOPAK_NASTALIQ, R.string.font_indopak_nastaliq, R.string.font_indopak_nastaliq_sub),
-        Triple(ArabicFontOption.AMIRI_CLASSIC, R.string.font_amiri_classic, R.string.font_amiri_classic_sub)
-    )
-    val shortArabicSample = remember(preferences.scriptStyle) {
-        "بِسْمِ ٱللَّهِ"
-            .split(" ")
-            .joinToString(" ") { QuranScriptFormatter.formatWord(it, preferences.scriptStyle) }
-    }
-
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("font_family_carousel")
-    ) {
-        items(fontEntries, key = { it.first.key }) { (option, titleRes, subRes) ->
-            val selected = preferences.arabicFontOption == option
-            Surface(
-                onClick = { onArabicFontOptionChange(option) },
-                shape = RoundedCornerShape(14.dp),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
-                border = BorderStroke(
-                    width = if (selected) 1.75.dp else 1.dp,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    }
-                ),
-                modifier = Modifier
-                    .width(164.dp)
-                    .minimumInteractiveComponentSize()
-                    .testTag("font_card_${option.key}")
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = lString(titleRes),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (selected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = lString(subRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Text(
-                            text = shortArabicSample,
-                            fontFamily = resolveArabicFontFamily(option),
-                            fontSize = 22.sp,
-                            lineHeight = 32.sp,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontWeight = FontWeight.Normal,
-                                letterSpacing = 0.sp,
-                                localeList = LocaleList("ar")
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    Spacer(modifier = Modifier.height(22.dp))
-
-    // 3. Visual Mushaf Edition & Arabic Script Horizontal Card Carousel (zero FilterChip pills!)
+    // 2. Primary Visual Mushaf Edition Carousel (auto-pairs font + border + Rasm spelling)
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         Text(
             text = lString(R.string.mushaf_edition_section_title),
@@ -732,7 +606,183 @@ private fun FontAndScriptTabContent(
         }
     }
 
-    Spacer(modifier = Modifier.height(22.dp))
+    Spacer(modifier = Modifier.height(14.dp))
+
+    // 3. Compact Expandable Custom Font Override Row (replaces redundant second full carousel)
+    val fontEntries = listOf(
+        Triple(ArabicFontOption.KFGQPC_HAFS, R.string.font_kfgqpc_hafs, R.string.font_kfgqpc_hafs_sub),
+        Triple(ArabicFontOption.AMIRI_QURAN, R.string.font_amiri_quran, R.string.font_amiri_quran_sub),
+        Triple(ArabicFontOption.SCHEHERAZADE_NEW, R.string.font_scheherazade, R.string.font_scheherazade_sub),
+        Triple(ArabicFontOption.NOTO_NASKH_ARABIC, R.string.font_noto_naskh, R.string.font_noto_naskh_sub),
+        Triple(ArabicFontOption.INDOPAK_NASTALIQ, R.string.font_indopak_nastaliq, R.string.font_indopak_nastaliq_sub),
+        Triple(ArabicFontOption.AMIRI_CLASSIC, R.string.font_amiri_classic, R.string.font_amiri_classic_sub)
+    )
+    val recommendedFont = preferences.scriptStyle.recommendedFont()
+    val isAutoFont = preferences.arabicFontOption == recommendedFont
+    val activeFontTitleRes = fontEntries.firstOrNull { it.first == preferences.arabicFontOption }?.second
+        ?: R.string.font_kfgqpc_hafs
+    val activeFontName = lString(activeFontTitleRes)
+    var showFontOverride by rememberSaveable { mutableStateOf(false) }
+
+    Surface(
+        onClick = { showFontOverride = !showFontOverride },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .minimumInteractiveComponentSize()
+            .testTag("custom_font_override_row")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = lString(R.string.custom_font_override_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = lString(
+                        if (isAutoFont) R.string.custom_font_auto_label else R.string.custom_font_override_label,
+                        activeFontName
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isAutoFont) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!isAutoFont) {
+                TextButton(
+                    onClick = { onArabicFontOptionChange(recommendedFont) },
+                    modifier = Modifier.testTag("custom_font_reset_btn")
+                ) {
+                    Text(
+                        text = lString(R.string.custom_font_reset_auto),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+            Icon(
+                imageVector = if (showFontOverride) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = lString(R.string.setting_arabic_font_family),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    AnimatedVisibility(visible = showFontOverride) {
+        val shortArabicSample = remember(preferences.scriptStyle) {
+            "بِسْمِ ٱللَّهِ"
+                .split(" ")
+                .joinToString(" ") { QuranScriptFormatter.formatWord(it, preferences.scriptStyle) }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("font_family_carousel")
+        ) {
+            items(fontEntries, key = { it.first.key }) { (option, titleRes, subRes) ->
+                val selected = preferences.arabicFontOption == option
+                Surface(
+                    onClick = { onArabicFontOptionChange(option) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    border = BorderStroke(
+                        width = if (selected) 1.75.dp else 1.dp,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    ),
+                    modifier = Modifier
+                        .width(164.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("font_card_${option.key}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = lString(titleRes),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (selected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = lString(subRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Text(
+                                text = shortArabicSample,
+                                fontFamily = resolveArabicFontFamily(option),
+                                fontSize = 22.sp,
+                                lineHeight = 32.sp,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.Normal,
+                                    letterSpacing = 0.sp,
+                                    localeList = LocaleList("ar")
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(20.dp))
 
     // 4. Tajwid Color Rules (clean toggle rows + expandable Quranic example — zero FilterChip pills)
     Surface(

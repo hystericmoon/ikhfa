@@ -772,8 +772,12 @@
     <string name="puzzle_action_back_to_map">Back to Juz 30 Map</string>
 
     <!-- Mushaf Editions, Rasm Imla'i (Iqro'), Floating Ayah Bar & Two-Page Spread -->
-    <string name="mushaf_edition_section_title">Mushaf Edition &amp; Arabic Script</string>
-    <string name="mushaf_edition_section_desc">Madani &amp; Shemerly use Rasm Uthmani with Uthman Taha calligraphy; Indo-Pak &amp; Rasm Imla\'i follow Iqro\' / phonetic spelling.</string>
+    <string name="mushaf_edition_section_title">Mushaf Edition</string>
+    <string name="mushaf_edition_section_desc">Auto-pairs calligraphy font, page borders, and Rasm rules (Madani/Shemerly Uthmani vs. Indo-Pak &amp; Iqro\' Imla\'i).</string>
+    <string name="custom_font_override_title">Calligraphy Font</string>
+    <string name="custom_font_auto_label">%1$s · Auto</string>
+    <string name="custom_font_override_label">%1$s · Custom</string>
+    <string name="custom_font_reset_auto">Use default</string>
     <string name="mushaf_edition_madani_1421_title">Madani Mushaf (1421)</string>
     <string name="mushaf_edition_madani_1421_desc">The 1421 Madani Rasm Uthmani script from the King Fahd Quran Complex.</string>
     <string name="mushaf_edition_classic_1405_title">Classic Madani (1405)</string>
