@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.filled.Bookmark
@@ -110,9 +111,12 @@ fun SurahListScreen(
     viewModel: SurahListViewModel,
     bookmark: ReadingBookmark?,
     audioState: AudioPlaybackState = AudioPlaybackState(),
+    isQueueSelectMode: Boolean = false,
+    onQueueSelectModeChange: (Boolean) -> Unit = {},
+    onNavigateBack: (() -> Unit)? = null,
     onOpenSurah: (surahNumber: Int, initialAyah: Int) -> Unit,
     onClearBookmark: () -> Unit,
-    onOpenUnifiedSearch: () -> Unit,
+    onOpenUnifiedSearch: () -> Unit = {},
     onOpenAppearance: () -> Unit,
     onPlaySurahQueue: (List<SurahQueueItem>, AudioLoopMode) -> Unit = { _, _ -> },
     onToggleAudioPlayPause: () -> Unit = {},
@@ -125,12 +129,20 @@ fun SurahListScreen(
     val language = LocalAppLanguage.current
     val bottomDockClearance = LocalBottomDockClearance.current
 
-    var isQueueSelectMode by rememberSaveable { mutableStateOf(false) }
     var selectedSurahNumbers by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
     var selectedQueueLoopMode by rememberSaveable { mutableStateOf(AudioLoopMode.LOOP_ALL_QUEUE) }
 
+    androidx.compose.runtime.LaunchedEffect(isQueueSelectMode) {
+        if (isQueueSelectMode && selectedSurahNumbers.isEmpty() && audioState.surahQueue.isNotEmpty()) {
+            selectedSurahNumbers = audioState.surahQueue.map { it.surah }
+            selectedQueueLoopMode = audioState.loopMode
+        } else if (!isQueueSelectMode) {
+            selectedSurahNumbers = emptyList()
+        }
+    }
+
     BackHandler(enabled = isQueueSelectMode) {
-        isQueueSelectMode = false
+        onQueueSelectModeChange(false)
         selectedSurahNumbers = emptyList()
     }
 
@@ -158,7 +170,7 @@ fun SurahListScreen(
                     navigationIcon = {
                         IconButton(
                             onClick = {
-                                isQueueSelectMode = false
+                                onQueueSelectModeChange(false)
                                 selectedSurahNumbers = emptyList()
                             },
                             modifier = Modifier
@@ -203,23 +215,35 @@ fun SurahListScreen(
                         containerColor = MaterialTheme.colorScheme.background,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     ),
+                    navigationIcon = {
+                        if (onNavigateBack != null) {
+                            IconButton(
+                                onClick = onNavigateBack,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("surah_list_back_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = lString(R.string.hub_back_to_home_cd),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    },
                     title = {
                         Text(
-                            text = lString(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
+                            text = lString(R.string.home_bento_quran_title),
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     },
                     actions = {
                         IconButton(
-                            onClick = {
-                                isQueueSelectMode = true
-                                if (selectedSurahNumbers.isEmpty() && audioState.surahQueue.isNotEmpty()) {
-                                    selectedSurahNumbers = audioState.surahQueue.map { it.surah }
-                                    selectedQueueLoopMode = audioState.loopMode
-                                }
-                            },
+                            onClick = { onQueueSelectModeChange(true) },
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("surah_queue_mode_btn")
@@ -232,18 +256,6 @@ fun SurahListScreen(
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 }
-                            )
-                        }
-                        IconButton(
-                            onClick = onOpenUnifiedSearch,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("open_unified_search_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = lString(R.string.unified_search_title),
-                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         IconButton(
@@ -449,7 +461,7 @@ fun SurahListScreen(
                         }
                         if (queue.isNotEmpty()) {
                             onPlaySurahQueue(queue, selectedQueueLoopMode)
-                            isQueueSelectMode = false
+                            onQueueSelectModeChange(false)
                             selectedSurahNumbers = emptyList()
                         }
                     }

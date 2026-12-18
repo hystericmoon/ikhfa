@@ -312,6 +312,10 @@ class HadithViewModel(
         _uiState.update { it.copy(showBookmarkedOnly = !it.showBookmarkedOnly) }
     }
 
+    fun setBookmarkedOnly(enabled: Boolean) {
+        _uiState.update { it.copy(showBookmarkedOnly = enabled) }
+    }
+
     fun setCollectionFilter(filter: HadithCollectionFilter) {
         _uiState.update { it.copy(collectionFilter = filter) }
     }

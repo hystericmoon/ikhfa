@@ -77,6 +77,7 @@ import com.example.memorization.ConsistencyHeatmapData
 import com.example.memorization.PageMasteryStatus
 import com.example.memorization.PageMasteryTile
 import com.example.memorization.SpacedRepetition
+import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.localization.lString
@@ -93,6 +94,56 @@ fun MasteryMapScreen(
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onNavigateBack: () -> Unit
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
+                navigationIcon = {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("mastery_map_back_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = lString(R.string.cd_back)
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = lString(R.string.mastery_map_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            )
+        }
+    ) { innerPadding ->
+        MasteryMapContent(
+            viewModel = viewModel,
+            streakShieldUsedEpochDay = streakShieldUsedEpochDay,
+            onOpenReader = onOpenReader,
+            onOpenRecite = onOpenRecite,
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MasteryMapContent(
+    viewModel: MemorizationViewModel,
+    streakShieldUsedEpochDay: Long = -1L,
+    onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val effectiveStreakDays = remember(
@@ -132,65 +183,34 @@ fun MasteryMapScreen(
         state.pageMasteryTiles.count { it.status == PageMasteryStatus.LEARNING }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mastery_map_back_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = lString(R.string.cd_back)
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = lString(R.string.mastery_map_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        if (state.pageMasteryTiles.isEmpty()) {
+            ExpressiveLoadingBox(
+                caption = lString(R.string.loading_quran),
+                modifier = Modifier.fillMaxSize()
             )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            if (state.pageMasteryTiles.isEmpty()) {
-                ExpressiveLoadingBox(
-                    caption = lString(R.string.loading_quran),
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                val chunkedPages = remember(filteredPages) { filteredPages.chunked(6) }
-                val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        } else {
+            val chunkedPages = remember(filteredPages) { filteredPages.chunked(6) }
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val bottomDockClearance = LocalBottomDockClearance.current
+            val effectiveBottom = if (bottomDockClearance > 0.dp) bottomDockClearance + 20.dp else navBarBottom + 24.dp
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 840.dp)
-                        .testTag("mastery_map_list"),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 12.dp,
-                        bottom = navBarBottom + 24.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 840.dp)
+                    .testTag("mastery_map_list"),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = effectiveBottom
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                     // 1. 16-Week Consistency Heatmap
                     item(key = "heatmap_card") {
                         ConsistencyHeatmapCard(
@@ -302,7 +322,6 @@ fun MasteryMapScreen(
                             repeat(6 - rowTiles.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
-                        }
                     }
                 }
             }

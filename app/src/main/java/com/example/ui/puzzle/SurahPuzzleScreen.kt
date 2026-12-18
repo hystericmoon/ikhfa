@@ -49,6 +49,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,7 @@ import com.example.data.ReaderPreferences
 import com.example.puzzle.PuzzleProgressSnapshot
 import com.example.puzzle.PuzzleSortOrder
 import com.example.puzzle.SurahPuzzleStage
+import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.ikhfaFilterChipColors
@@ -85,13 +87,21 @@ fun SurahPuzzleScreen(
     viewModel: SurahPuzzleViewModel,
     audioPlayer: EveryAyahAudioPlayer,
     preferences: ReaderPreferences,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onGameplayActiveChanged: (Boolean) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val audioState by audioPlayer.state.collectAsStateWithLifecycle()
 
+    LaunchedEffect(state.activeSession != null) {
+        onGameplayActiveChanged(state.activeSession != null)
+    }
+
     DisposableEffect(Unit) {
-        onDispose { audioPlayer.stop() }
+        onDispose {
+            audioPlayer.stop()
+            onGameplayActiveChanged(false)
+        }
     }
 
     val activeSession = state.activeSession
@@ -185,13 +195,18 @@ private fun Juz30PuzzleMapScreen(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
+                val bottomDockClearance = LocalBottomDockClearance.current
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 800.dp)
-                        .navigationBarsPadding()
                         .testTag("puzzle_map_list"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 10.dp,
+                        bottom = if (bottomDockClearance > 0.dp) bottomDockClearance + 20.dp else 24.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Hero Juz 30 Trophy & Star Progress Banner

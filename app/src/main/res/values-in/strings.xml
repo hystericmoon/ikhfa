@@ -835,5 +835,107 @@
     <string name="hadith_load_more">Muat lainnya</string>
     <string name="hadith_loading_more">Memuat lainnya…</string>
     <string name="hadith_no_filter_matches">Tidak ada hadits yang cocok dengan filter saat ini.</string>
+
+    <!-- Beranda Bento, Dock Kontekstual, Pusat Latihan & Pencarian Lanjutan -->
+    <string name="home_brand_title">Ikhfa · إخفاء</string>
+    <string name="home_brand_tagline">Al-Qur\'an, Hifz &amp; Hadits</string>
+    <string name="home_settings_cd">Setelan &amp; Gaya</string>
+    <string name="home_bento_quran_title">Al-Qur\'an &amp; Mushaf</string>
+    <string name="home_bento_quran_subtitle">5 edisi Mushaf, audio &amp; uji hafalan</string>
+    <string name="home_bento_quran_last_read">Terakhir: %1$s · %2$d</string>
+    <string name="home_bento_quran_start_fatihah">Mulai Al-Fatihah</string>
+    <string name="home_bento_quran_resume_cta">Lanjut</string>
+    <string name="home_bento_hifz_title">Hafalan &amp; Peta</string>
+    <string name="home_bento_hifz_subtitle">Antrean, rencana &amp; peta 604 hal.</string>
+    <string name="home_bento_hifz_badge">%1$d jatuh · %2$dh</string>
+    <string name="home_bento_practice_title">Latihan &amp; Setoran</string>
+    <string name="home_bento_practice_subtitle">Studio setoran, komuter &amp; shalat</string>
+    <string name="home_bento_practice_badge_whisper">%1$s · Bisik</string>
+    <string name="home_bento_games_title">Gim &amp; Ujian</string>
+    <string name="home_bento_games_subtitle">Teka-teki Juz 30 &amp; tes sambung ayat</string>
+    <string name="home_bento_games_badge">%1$d / 111 ★</string>
+    <string name="home_bento_hadith_title">Pustaka Hadits</string>
+    <string name="home_bento_hadith_subtitle">Hadits offline, simpan &amp; latihan Hifz</string>
+    <string name="home_bento_hadith_badge_saved">%1$d simpan · %2$d offline</string>
+    <string name="home_bento_hadith_badge_offline">%1$d offline</string>
+    <string name="home_search_pill_placeholder">Cari &amp; filter Qur\'an, Hadits, Catatan…</string>
+    <string name="home_search_pill_filter">Filter</string>
+    <string name="home_search_pill_cd">Buka pencarian dan filter menyeluruh</string>
+    <string name="hub_back_to_home_cd">Kembali ke Beranda</string>
+
+    <!-- Label Dock Kontekstual (1-2 kata, aman di 360dp & skala font 1.3x) -->
+    <string name="dock_quran_surahs">Surah</string>
+    <string name="dock_quran_reader">Lanjut</string>
+    <string name="dock_quran_queue">Antrean</string>
+    <string name="dock_quran_style">Tampilan</string>
+    <string name="dock_hifz_today">Hari Ini</string>
+    <string name="dock_hifz_plans">Rencana</string>
+    <string name="dock_hifz_weak">Lemah</string>
+    <string name="dock_hifz_map">Peta</string>
+    <string name="dock_practice_recite">Setoran</string>
+    <string name="dock_practice_commute">Komuter</string>
+    <string name="dock_practice_salah">Shalat</string>
+    <string name="dock_games_puzzle">Teka-teki</string>
+    <string name="dock_games_imam">Tes Imam</string>
+    <string name="dock_hadith_library">Pustaka</string>
+    <string name="dock_hadith_saved">Simpan</string>
+    <string name="dock_hadith_topics">Topik</string>
+    <string name="dock_settings_style">Gaya</string>
+    <string name="dock_settings_recite">Setoran</string>
+    <string name="dock_settings_audio">Audio</string>
+    <string name="dock_settings_system">Sistem</string>
+
+    <!-- Pusat Latihan & Setoran -->
+    <string name="practice_hub_title">Latihan &amp; Setoran</string>
+    <string name="practice_recite_hero_title">Studio Setoran Langsung</string>
+    <string name="practice_recite_hero_desc">Setor hafalan dengan pencocokan kata langsung, mode sembunyi, dan petunjuk jeda.</string>
+    <string name="practice_commute_hero_title">Mode Komuter Tanpa Layar</string>
+    <string name="practice_commute_hero_desc">Layar OLED gelap dengan panduan suara dan goyang ponsel untuk mengintip ayat.</string>
+    <string name="practice_salah_hero_title">Persiapan Bacaan Shalat</string>
+    <string name="practice_salah_hero_desc">Pasangkan Surah untuk Rakaat 1 &amp; 2, lalu latih transisi sebelum shalat.</string>
+    <string name="practice_select_surah_label">Surah Dipilih</string>
+    <string name="practice_change_surah">Ubah</string>
+    <string name="practice_pick_surah_sheet_title">Pilih Surah</string>
+    <string name="practice_search_surah_hint">Cari nama atau nomor Surah…</string>
+    <string name="practice_range_label">Rentang Ayat</string>
+    <string name="practice_range_full">Surah Penuh</string>
+    <string name="practice_range_first_ten">Ayat 1–10</string>
+    <string name="practice_range_custom">Kustom</string>
+    <string name="practice_range_from">Dari</string>
+    <string name="practice_range_to">Sampai</string>
+    <string name="practice_start_recite_cta">Mulai Studio Setoran</string>
+    <string name="practice_start_commute_cta">Mulai Mode Komuter</string>
+    <string name="practice_quick_picks_title">Pilihan Cepat</string>
+    <string name="practice_quick_last_read">Terakhir Dibaca</string>
+    <string name="practice_quick_due_review">Jatuh Tempo</string>
+    <string name="practice_active_mode_caption">Mode sembunyi aktif: %1$s</string>
+    <string name="practice_whisper_on">Bisikan Bantuan AKTIF</string>
+    <string name="practice_whisper_off">Bisikan Bantuan NONAKTIF</string>
+
+    <!-- Kartu Cepat Tampilan Mushaf di Setelan -->
+    <string name="settings_mushaf_display_card_title">Default Mushaf &amp; Bacaan</string>
+    <string name="settings_mushaf_display_card_desc">Edisi, khat kaligrafi, tata letak baris, dan tampilan terjemahan.</string>
+    <string name="settings_open_display_sheet">Atur</string>
+
+    <!-- Filter Multi-Aspek Pencarian Menyeluruh & Tab Topik Hadits -->
+    <string name="search_scope_topics">Topik</string>
+    <string name="search_filters_toggle">Filter</string>
+    <string name="search_filters_active_count">Filter (%1$d)</string>
+    <string name="search_filters_clear_all">Hapus filter</string>
+    <string name="search_filter_juz_all">Semua Juz</string>
+    <string name="search_filter_juz_value">Juz %1$d</string>
+    <string name="search_filter_juz_sheet_title">Filter menurut Juz</string>
+    <string name="search_filter_revelation_all">Semua</string>
+    <string name="search_filter_revelation_meccan">Makkiyah</string>
+    <string name="search_filter_revelation_medinan">Madaniyah</string>
+    <string name="search_filter_mem_all">Semua Hifz</string>
+    <string name="search_filter_mem_memorized">Hafal</string>
+    <string name="search_filter_mem_learning">Belajar</string>
+    <string name="search_filter_mem_weak">Titik Lemah</string>
+    <string name="search_filter_hadith_offline">Hanya offline</string>
+    <string name="search_facet_browse_hint">Menampilkan hasil yang cocok dengan filter aktif.</string>
+    <string name="search_hadith_open_detail_hint">Buka detail Hadits</string>
+    <string name="hadith_topics_tab_heading">Jelajahi menurut Topik</string>
+    <string name="hadith_topics_tab_subtitle">Pilih tema untuk memfilter pustaka secara instan.</string>
 </resources>
 

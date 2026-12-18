@@ -69,6 +69,7 @@ import com.example.data.QuranRepository
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.SurahInfo
+import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
@@ -168,6 +169,7 @@ fun ImamTestScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val bottomDockClearance = LocalBottomDockClearance.current
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -176,7 +178,7 @@ fun ImamTestScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = 12.dp,
-                    bottom = navBarBottom + 24.dp
+                    bottom = if (bottomDockClearance > 0.dp) bottomDockClearance + 20.dp else navBarBottom + 24.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

@@ -90,6 +90,7 @@ import com.example.ui.BackupOperationState
 import com.example.ui.components.AboutTranslationSheet
 import com.example.ui.components.ColorPalettePickerSection
 import com.example.ui.components.ExpressiveWavyLinearProgress
+import com.example.ui.components.SettingsHubTab
 import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
@@ -100,14 +101,6 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
-
-private enum class SettingsCategory {
-    APPEARANCE,
-    RECITATION,
-    AUDIO,
-    TRANSLATIONS,
-    SYSTEM
-}
 
 private val REMINDER_PRESETS = listOf(
     5 to 30,
@@ -169,21 +162,18 @@ fun SettingsScreen(
     onExportBackup: (suspend (String) -> Unit) -> Unit,
     onImportBackup: (suspend () -> String) -> Unit,
     onOpenAboutApp: () -> Unit,
+    activeTab: SettingsHubTab = SettingsHubTab.STYLE_PROFILES,
+    onOpenDisplaySettings: (() -> Unit)? = null,
     onNavigateBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    var selectedCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     var aboutTranslationMeta by remember { mutableStateOf<TranslationMeta?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedCategory) {
-        if (selectedCategory == null || selectedCategory == SettingsCategory.AUDIO) {
+    LaunchedEffect(activeTab) {
+        if (activeTab == SettingsHubTab.OFFLINE_AUDIO) {
             onRefreshAudioStorage()
         }
-    }
-
-    BackHandler(enabled = selectedCategory != null) {
-        selectedCategory = null
     }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -239,13 +229,11 @@ fun SettingsScreen(
     }
 
     val activeMeta = availableTranslations.firstOrNull { it.key == preferences.selectedTranslationKey }
-    val topBarTitle = when (selectedCategory) {
-        null -> lString(R.string.settings_title)
-        SettingsCategory.APPEARANCE -> lString(R.string.settings_cat_appearance)
-        SettingsCategory.RECITATION -> lString(R.string.settings_cat_recitation)
-        SettingsCategory.AUDIO -> lString(R.string.settings_cat_audio)
-        SettingsCategory.TRANSLATIONS -> lString(R.string.settings_cat_translations)
-        SettingsCategory.SYSTEM -> lString(R.string.settings_cat_system)
+    val topBarTitle = when (activeTab) {
+        SettingsHubTab.STYLE_PROFILES -> lString(R.string.settings_cat_appearance)
+        SettingsHubTab.RECITATION -> lString(R.string.settings_cat_recitation)
+        SettingsHubTab.OFFLINE_AUDIO -> lString(R.string.settings_cat_audio)
+        SettingsHubTab.SYSTEM -> lString(R.string.settings_cat_system)
     }
 
     Scaffold(
@@ -257,23 +245,16 @@ fun SettingsScreen(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 navigationIcon = {
-                    val showBack = selectedCategory != null || onNavigateBack != null
-                    if (showBack) {
+                    if (onNavigateBack != null) {
                         IconButton(
-                            onClick = {
-                                if (selectedCategory != null) {
-                                    selectedCategory = null
-                                } else {
-                                    onNavigateBack?.invoke()
-                                }
-                            },
+                            onClick = onNavigateBack,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("settings_back_button")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = lString(R.string.cd_back),
+                                contentDescription = lString(R.string.hub_back_to_home_cd),
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -310,9 +291,8 @@ fun SettingsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                when (selectedCategory) {
-                    null -> {
-                        // Clean categorized Settings Hub
+                when (activeTab) {
+                    SettingsHubTab.STYLE_PROFILES -> {
                         item(key = "cat_hub_study_profiles") {
                             StudyProfilesSection(
                                 activeProfile = preferences.activeStudyProfile,
@@ -321,122 +301,19 @@ fun SettingsScreen(
                             )
                         }
 
-                        item(key = "cat_appearance") {
-                            val themeLabel = when (preferences.themeMode) {
-                                AppThemeMode.SYSTEM -> lString(R.string.theme_system)
-                                AppThemeMode.LIGHT -> lString(R.string.theme_light)
-                                AppThemeMode.DARK -> lString(R.string.theme_dark)
+                        if (onOpenDisplaySettings != null) {
+                            item(key = "settings_mushaf_display_shortcut") {
+                                SettingsCategoryCard(
+                                    icon = Icons.Outlined.Palette,
+                                    title = lString(R.string.settings_mushaf_display_card_title),
+                                    subtitle = lString(R.string.settings_mushaf_display_card_desc),
+                                    badgeText = lString(R.string.settings_open_display_sheet),
+                                    onClick = onOpenDisplaySettings,
+                                    testTag = "settings_open_display_sheet_card"
+                                )
                             }
-                            val langLabel = when (preferences.language) {
-                                AppLanguage.ENGLISH -> lString(R.string.language_en)
-                                AppLanguage.INDONESIAN -> lString(R.string.language_id)
-                            }
-                            SettingsCategoryCard(
-                                icon = Icons.Outlined.Palette,
-                                title = lString(R.string.settings_cat_appearance),
-                                subtitle = "$themeLabel · $langLabel · ${lString(R.string.settings_cat_appearance_desc)}",
-                                onClick = { selectedCategory = SettingsCategory.APPEARANCE },
-                                testTag = "settings_cat_appearance"
-                            )
                         }
 
-                        item(key = "cat_recitation") {
-                            val hideLabel = when (preferences.defaultHideMode) {
-                                HideMode.SHOW_ALL -> lString(R.string.hide_mode_show_all)
-                                HideMode.HIDE_UPCOMING -> lString(R.string.hide_mode_upcoming)
-                                HideMode.HIDE_WHOLE_AYAH -> lString(R.string.hide_mode_whole_ayah)
-                                HideMode.FIRST_LETTER_ONLY -> lString(R.string.hide_mode_first_letter)
-                                HideMode.SMART_FADE -> lString(R.string.hide_mode_smart_fade)
-                                HideMode.TRANSITION_DRILL -> lString(R.string.hide_mode_transitions)
-                            }
-                            val strictLabel = when (preferences.alignerStrictness) {
-                                AlignerStrictness.LENIENT -> lString(R.string.strictness_lenient)
-                                AlignerStrictness.BALANCED -> lString(R.string.strictness_balanced)
-                                AlignerStrictness.STRICT -> lString(R.string.strictness_strict)
-                            }
-                            val feedbackLabel = when (preferences.mistakeFeedbackStyle) {
-                                MistakeFeedbackStyle.VIBRATION_ONLY -> lString(R.string.feedback_vibration_only)
-                                MistakeFeedbackStyle.SOFT_TONE -> lString(R.string.feedback_soft_tone)
-                                MistakeFeedbackStyle.SILENT_HIGHLIGHT -> lString(R.string.feedback_silent_highlight)
-                            }
-                            SettingsCategoryCard(
-                                icon = Icons.Outlined.RecordVoiceOver,
-                                title = lString(R.string.settings_cat_recitation),
-                                subtitle = "$hideLabel · $strictLabel · $feedbackLabel",
-                                onClick = { selectedCategory = SettingsCategory.RECITATION },
-                                testTag = "settings_cat_recitation"
-                            )
-                        }
-
-                        item(key = "cat_audio") {
-                            val totalCachedBytes = audioDownloadState.storageStats.values.sumOf { it.totalBytes }
-                            val cachedSummary = if (totalCachedBytes > 0L) {
-                                " · ${formatCompactBytes(totalCachedBytes)}"
-                            } else {
-                                ""
-                            }
-                            val downloadBadge = if (audioDownloadState.isRunning) {
-                                "${(audioDownloadState.progressFraction * 100f).roundToInt()}%"
-                            } else {
-                                null
-                            }
-                            val speedLabel = formatSpeedLabel(preferences.playbackSpeed)
-                            SettingsCategoryCard(
-                                icon = Icons.Outlined.Headphones,
-                                title = lString(R.string.settings_cat_audio),
-                                subtitle = "${preferences.selectedReciter.displayName} · $speedLabel$cachedSummary",
-                                badgeText = downloadBadge,
-                                onClick = { selectedCategory = SettingsCategory.AUDIO },
-                                testTag = "settings_cat_audio"
-                            )
-                        }
-
-                        item(key = "cat_translations") {
-                            val transLabel = activeMeta?.title ?: lString(R.string.translation_off)
-                            val reminderLabel = if (preferences.dailyReminderEnabled) {
-                                String.format(Locale.US, "%02d:%02d", preferences.dailyReminderHour, preferences.dailyReminderMinute)
-                            } else {
-                                lString(R.string.settings_reminder_off)
-                            }
-                            SettingsCategoryCard(
-                                icon = Icons.Outlined.Translate,
-                                title = lString(R.string.settings_cat_translations),
-                                subtitle = "$transLabel · $reminderLabel",
-                                onClick = { selectedCategory = SettingsCategory.TRANSLATIONS },
-                                testTag = "settings_cat_translations"
-                            )
-                        }
-
-                        item(key = "cat_system") {
-                            val updateBadge = when (appUpdateState) {
-                                is AppUpdateUiState.UpdateAvailable,
-                                AppUpdateUiState.DownloadedReadyToInstall -> lString(R.string.settings_update_badge)
-                                else -> null
-                            }
-                            SettingsCategoryCard(
-                                icon = Icons.Outlined.Tune,
-                                title = lString(R.string.settings_cat_system),
-                                subtitle = "${lString(R.string.setting_app_version_info, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)} · ${lString(R.string.settings_cat_system_desc)}",
-                                badgeText = updateBadge,
-                                onClick = { selectedCategory = SettingsCategory.SYSTEM },
-                                testTag = "settings_cat_system"
-                            )
-                        }
-
-                        item(key = "cat_footer_version") {
-                            Text(
-                                text = "${lString(R.string.app_name)} · v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp)
-                            )
-                        }
-                    }
-
-                    SettingsCategory.APPEARANCE -> {
                         item(key = "settings_theme_palette") {
                             SettingsSectionCard(title = lString(R.string.setting_theme_and_palette)) {
                                 FlowRow(
@@ -502,7 +379,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsCategory.RECITATION -> {
+                    SettingsHubTab.RECITATION -> {
                         item(key = "settings_hide_and_conceal") {
                             SettingsSectionCard(title = lString(R.string.setting_default_hide_mode)) {
                                 Text(
@@ -696,7 +573,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsCategory.AUDIO -> {
+                    SettingsHubTab.OFFLINE_AUDIO -> {
                         item(key = "settings_reciter_audio") {
                             SettingsSectionCard(title = lString(R.string.audio_mgr_title)) {
                                 AudioStorageManagerSection(
@@ -783,7 +660,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsCategory.TRANSLATIONS -> {
+                    SettingsHubTab.SYSTEM -> {
                         item(key = "settings_translations") {
                             SettingsSectionCard(title = lString(R.string.translation_section_title)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -948,9 +825,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                    }
 
-                    SettingsCategory.SYSTEM -> {
                         item(key = "settings_auto_update") {
                             SettingsSectionCard(title = lString(R.string.setting_auto_update_title)) {
                                 Text(

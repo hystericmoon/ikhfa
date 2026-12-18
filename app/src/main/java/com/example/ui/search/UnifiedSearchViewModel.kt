@@ -10,10 +10,15 @@ import com.example.data.AyahTranslation
 import com.example.data.HadithDetail
 import com.example.data.HadithRepository
 import com.example.data.QuranRepository
+import com.example.data.RevelationType
 import com.example.data.SurahInfo
 import com.example.data.TranslationRepository
 import com.example.memorization.AyahNoteEntity
 import com.example.memorization.MemorizationRepository
+import com.example.memorization.MemorizationStatus
+import com.example.ui.hadith.HadithCollectionFilter
+import com.example.ui.hadith.HadithGradeFilter
+import com.example.ui.hadith.HadithUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,7 +34,45 @@ enum class SearchScope {
     ALL,
     QURAN,
     HADITH,
-    NOTES
+    NOTES,
+    TOPICS
+}
+
+enum class SearchMemorizationFilter {
+    ALL,
+    MEMORIZED,
+    LEARNING,
+    WEAK_SPOTS
+}
+
+data class UnifiedSearchFilters(
+    val selectedJuz: Int? = null,
+    val revelationFilter: RevelationType? = null,
+    val memorizationFilter: SearchMemorizationFilter = SearchMemorizationFilter.ALL,
+    val hadithCollectionFilter: HadithCollectionFilter = HadithCollectionFilter.ALL,
+    val hadithGradeFilter: HadithGradeFilter = HadithGradeFilter.ALL,
+    val hadithOfflineOnly: Boolean = false
+) {
+    val activeCount: Int
+        get() = (if (selectedJuz != null) 1 else 0) +
+            (if (revelationFilter != null) 1 else 0) +
+            (if (memorizationFilter != SearchMemorizationFilter.ALL) 1 else 0) +
+            (if (hadithCollectionFilter != HadithCollectionFilter.ALL) 1 else 0) +
+            (if (hadithGradeFilter != HadithGradeFilter.ALL) 1 else 0) +
+            (if (hadithOfflineOnly) 1 else 0)
+
+    val hasAnyFilter: Boolean
+        get() = activeCount > 0
+
+    val hasQuranFilters: Boolean
+        get() = selectedJuz != null ||
+            revelationFilter != null ||
+            memorizationFilter != SearchMemorizationFilter.ALL
+
+    val hasHadithFilters: Boolean
+        get() = hadithCollectionFilter != HadithCollectionFilter.ALL ||
+            hadithGradeFilter != HadithGradeFilter.ALL ||
+            hadithOfflineOnly
 }
 
 data class QuranSearchHit(
@@ -37,7 +80,8 @@ data class QuranSearchHit(
     val ayah: Int,
     val surahName: String,
     val arabicText: String,
-    val translationText: String?
+    val translationText: String?,
+    val juz: Int = 1
 )
 
 data class HadithSearchHit(
@@ -45,7 +89,9 @@ data class HadithSearchHit(
     val title: String,
     val arabicSnippet: String,
     val translationSnippet: String,
-    val grade: String
+    val attribution: String = "",
+    val grade: String,
+    val isOfflineCached: Boolean = true
 )
 
 data class NoteSearchHit(
@@ -79,6 +125,7 @@ data class CuratedTopicCollection(
 data class UnifiedSearchUiState(
     val query: String = "",
     val scope: SearchScope = SearchScope.ALL,
+    val filters: UnifiedSearchFilters = UnifiedSearchFilters(),
     val isIndexing: Boolean = true,
     val isSearching: Boolean = false,
     val quranHits: List<QuranSearchHit> = emptyList(),
@@ -197,6 +244,8 @@ class UnifiedSearchViewModel(
     private var translationsByKey: Map<Pair<Int, Int>, AyahTranslation> = emptyMap()
     private var localHadiths: List<HadithDetail> = emptyList()
     private var allNotes: List<AyahNoteEntity> = emptyList()
+    private var memorizationByKey: Map<Pair<Int, Int>, MemorizationStatus> = emptyMap()
+    private var weakSpotKeys: Set<Pair<Int, Int>> = emptySet()
 
     private var searchJob: Job? = null
 
@@ -220,42 +269,109 @@ class UnifiedSearchViewModel(
                     .associateBy { it.surah to it.ayah }
                 localHadiths = hadithRepository.getAllLocalHadiths(language)
                 allNotes = memorizationRepository.allNotes.first()
+                memorizationByKey = runCatching { memorizationRepository.allMemorization.first() }.getOrDefault(emptyMap())
+                weakSpotKeys = runCatching {
+                    memorizationRepository.weakSpotAyat.first().mapTo(HashSet()) { it.surah to it.ayah }
+                }.getOrDefault(emptySet())
             }
             _uiState.update { it.copy(isIndexing = false) }
-            if (_uiState.value.query.isNotBlank()) {
-                runSearch(_uiState.value.query, _uiState.value.scope)
+            val snap = _uiState.value
+            if (snap.query.isNotBlank() || snap.filters.hasAnyFilter) {
+                runSearch(snap.query, snap.scope, snap.filters)
             }
         }
     }
 
     fun onQueryChange(newQuery: String) {
         _uiState.update { it.copy(query = newQuery) }
+        scheduleSearch(debounceMs = 150L)
+    }
+
+    fun onScopeSelected(scope: SearchScope) {
+        _uiState.update { it.copy(scope = scope) }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    fun setJuzFilter(juz: Int?) {
+        _uiState.update { it.copy(filters = it.filters.copy(selectedJuz = juz)) }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    fun setRevelationFilter(revelation: RevelationType?) {
+        _uiState.update {
+            val next = if (it.filters.revelationFilter == revelation) null else revelation
+            it.copy(filters = it.filters.copy(revelationFilter = next))
+        }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    fun setMemorizationFilter(filter: SearchMemorizationFilter) {
+        _uiState.update {
+            val next = if (it.filters.memorizationFilter == filter) SearchMemorizationFilter.ALL else filter
+            it.copy(filters = it.filters.copy(memorizationFilter = next))
+        }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    fun setHadithCollectionFilter(filter: HadithCollectionFilter) {
+        _uiState.update {
+            val next = if (it.filters.hadithCollectionFilter == filter) HadithCollectionFilter.ALL else filter
+            it.copy(filters = it.filters.copy(hadithCollectionFilter = next))
+        }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    fun setHadithGradeFilter(filter: HadithGradeFilter) {
+        _uiState.update {
+            val next = if (it.filters.hadithGradeFilter == filter) HadithGradeFilter.ALL else filter
+            it.copy(filters = it.filters.copy(hadithGradeFilter = next))
+        }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    fun toggleHadithOfflineOnly() {
+        _uiState.update {
+            it.copy(filters = it.filters.copy(hadithOfflineOnly = !it.filters.hadithOfflineOnly))
+        }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    fun clearAllFilters() {
+        _uiState.update { it.copy(filters = UnifiedSearchFilters()) }
+        scheduleSearch(debounceMs = 0L)
+    }
+
+    private fun scheduleSearch(debounceMs: Long) {
         searchJob?.cancel()
-        if (newQuery.isBlank()) {
+        val snap = _uiState.value
+        if (snap.scope == SearchScope.TOPICS || (snap.query.isBlank() && !snap.filters.hasAnyFilter)) {
+            val filteredTopics = filterTopics(snap.query)
             _uiState.update {
                 it.copy(
                     isSearching = false,
                     quranHits = emptyList(),
                     hadithHits = emptyList(),
-                    noteHits = emptyList()
+                    noteHits = emptyList(),
+                    topics = filteredTopics
                 )
             }
             return
         }
         searchJob = viewModelScope.launch {
-            delay(150L)
-            runSearch(newQuery, _uiState.value.scope)
+            if (debounceMs > 0L) delay(debounceMs)
+            val current = _uiState.value
+            runSearch(current.query, current.scope, current.filters)
         }
     }
 
-    fun onScopeSelected(scope: SearchScope) {
-        _uiState.update { it.copy(scope = scope) }
-        val q = _uiState.value.query
-        if (q.isNotBlank()) {
-            searchJob?.cancel()
-            searchJob = viewModelScope.launch {
-                runSearch(q, scope)
-            }
+    private fun filterTopics(rawQuery: String): List<CuratedTopicCollection> {
+        val trimmed = rawQuery.trim().lowercase()
+        if (trimmed.isEmpty()) return CURATED_TOPICS
+        return CURATED_TOPICS.filter { topic ->
+            topic.titleEn.lowercase().contains(trimmed) ||
+                topic.titleId.lowercase().contains(trimmed) ||
+                topic.subtitleEn.lowercase().contains(trimmed) ||
+                topic.subtitleId.lowercase().contains(trimmed)
         }
     }
 
@@ -272,15 +388,22 @@ class UnifiedSearchViewModel(
                 ayah = ayah.ayah,
                 surahName = surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}",
                 arabicText = ayah.displayText,
-                translationText = translationsByKey[ayah.surah to ayah.ayah]?.text
+                translationText = translationsByKey[ayah.surah to ayah.ayah]?.text,
+                juz = ayah.juz
             )
         }
         _uiState.update { it.copy(selectedTopicId = topicId, topicPreviewHits = hits) }
     }
 
-    private suspend fun runSearch(rawQuery: String, scope: SearchScope) {
+    private suspend fun runSearch(
+        rawQuery: String,
+        scope: SearchScope,
+        filters: UnifiedSearchFilters
+    ) {
         val trimmed = rawQuery.trim()
-        if (trimmed.isEmpty()) return
+        val hasQuery = trimmed.isNotEmpty()
+        if (!hasQuery && !filters.hasAnyFilter) return
+
         _uiState.update { it.copy(isSearching = true) }
 
         val (qHits, hHits, nHits) = withContext(Dispatchers.Default) {
@@ -288,28 +411,47 @@ class UnifiedSearchViewModel(
             val normalizedArabicQuery = ArabicNormalizer.normalize(trimmed)
             val isArabicQuery = normalizedArabicQuery.isNotEmpty()
 
-            // Refresh latest notes snapshot
+            // Refresh latest notes & memorization snapshots
             val notesSnapshot = runCatching { memorizationRepository.allNotes.first() }.getOrDefault(allNotes)
             allNotes = notesSnapshot
+            memorizationByKey = runCatching { memorizationRepository.allMemorization.first() }.getOrDefault(memorizationByKey)
+            weakSpotKeys = runCatching {
+                memorizationRepository.weakSpotAyat.first().mapTo(HashSet()) { it.surah to it.ayah }
+            }.getOrDefault(weakSpotKeys)
 
-            // 1. Quran search (coordinate surah:ayah, Arabic normalized, or EN/ID translation)
+            // 1. Quran search + multi-facet filters
             val quranResults = mutableListOf<QuranSearchHit>()
-            if (scope == SearchScope.ALL || scope == SearchScope.QURAN) {
-                val coordMatch = Regex("^(\\d{1,3})[:\\s](\\d{1,3})$").matchEntire(trimmed)
-                if (coordMatch != null) {
-                    val s = coordMatch.groupValues[1].toIntOrNull()
-                    val a = coordMatch.groupValues[2].toIntOrNull()
-                    if (s != null && a != null) {
-                        ayatByKey[s to a]?.let { ayah ->
-                            quranResults.add(
-                                QuranSearchHit(
-                                    surah = ayah.surah,
-                                    ayah = ayah.ayah,
-                                    surahName = surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}",
-                                    arabicText = ayah.displayText,
-                                    translationText = translationsByKey[ayah.surah to ayah.ayah]?.text
-                                )
-                            )
+            val runQuran = scope == SearchScope.QURAN ||
+                (scope == SearchScope.ALL && (hasQuery || filters.hasQuranFilters || !filters.hasHadithFilters))
+            if (runQuran) {
+                if (hasQuery) {
+                    val coordMatch = Regex("^(\\d{1,3})[:\\s](\\d{1,3})$").matchEntire(trimmed)
+                    if (coordMatch != null) {
+                        val s = coordMatch.groupValues[1].toIntOrNull()
+                        val a = coordMatch.groupValues[2].toIntOrNull()
+                        if (s != null && a != null) {
+                            ayatByKey[s to a]?.let { ayah ->
+                                val key = ayah.surah to ayah.ayah
+                                if (matchesQuranFacets(
+                                        ayah = ayah,
+                                        surahInfo = surahMap[ayah.surah],
+                                        status = memorizationByKey[key],
+                                        isWeakSpot = key in weakSpotKeys,
+                                        filters = filters
+                                    )
+                                ) {
+                                    quranResults.add(
+                                        QuranSearchHit(
+                                            surah = ayah.surah,
+                                            ayah = ayah.ayah,
+                                            surahName = surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}",
+                                            arabicText = ayah.displayText,
+                                            translationText = translationsByKey[key]?.text,
+                                            juz = ayah.juz
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -318,23 +460,41 @@ class UnifiedSearchViewModel(
                     for (ayah in allAyat) {
                         if (quranResults.size >= 40) break
                         val key = ayah.surah to ayah.ayah
-                        val arabicMatch = isArabicQuery &&
-                            normalizedArabicByKey[key]?.contains(normalizedArabicQuery) == true
-                        val trans = translationsByKey[key]
-                        val transMatch = !isArabicQuery && trans?.text?.lowercase()?.contains(lower) == true
-                        val surahNameMatch = !isArabicQuery && trimmed.length >= 3 &&
-                            surahMap[ayah.surah]?.transliteration?.lowercase()?.contains(lower) == true &&
-                            ayah.ayah == 1
+                        val surahInfo = surahMap[ayah.surah]
+                        if (!matchesQuranFacets(
+                                ayah = ayah,
+                                surahInfo = surahInfo,
+                                status = memorizationByKey[key],
+                                isWeakSpot = key in weakSpotKeys,
+                                filters = filters
+                            )
+                        ) continue
 
-                        if (arabicMatch || transMatch || surahNameMatch) {
+                        val trans = translationsByKey[key]
+                        val matchesText = if (!hasQuery) {
+                            // In facet-only browse mode without memorization filter, show opening ayah of each matching surah
+                            // unless a specific memorization status/weak-spot filter narrows down exact ayat.
+                            filters.memorizationFilter != SearchMemorizationFilter.ALL || ayah.ayah == 1
+                        } else {
+                            val arabicMatch = isArabicQuery &&
+                                normalizedArabicByKey[key]?.contains(normalizedArabicQuery) == true
+                            val transMatch = !isArabicQuery && trans?.text?.lowercase()?.contains(lower) == true
+                            val surahNameMatch = !isArabicQuery && trimmed.length >= 3 &&
+                                surahInfo?.transliteration?.lowercase()?.contains(lower) == true &&
+                                ayah.ayah == 1
+                            arabicMatch || transMatch || surahNameMatch
+                        }
+
+                        if (matchesText) {
                             if (quranResults.none { it.surah == ayah.surah && it.ayah == ayah.ayah }) {
                                 quranResults.add(
                                     QuranSearchHit(
                                         surah = ayah.surah,
                                         ayah = ayah.ayah,
-                                        surahName = surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}",
+                                        surahName = surahInfo?.transliteration ?: "Surah ${ayah.surah}",
                                         arabicText = ayah.displayText,
-                                        translationText = trans?.text
+                                        translationText = trans?.text,
+                                        juz = ayah.juz
                                     )
                                 )
                             }
@@ -343,26 +503,44 @@ class UnifiedSearchViewModel(
                 }
             }
 
-            // 2. Hadith search (local starter + cached HadeethEnc details)
+            // 2. Hadith search + Collection / Grade / Offline facets
             val hadithResults = mutableListOf<HadithSearchHit>()
-            if (scope == SearchScope.ALL || scope == SearchScope.HADITH) {
+            val runHadith = scope == SearchScope.HADITH ||
+                (scope == SearchScope.ALL && (hasQuery || filters.hasHadithFilters || !filters.hasQuranFilters))
+            if (runHadith) {
                 for (h in localHadiths) {
-                    if (hadithResults.size >= 20) break
-                    val matchAr = isArabicQuery &&
-                        ArabicNormalizer.normalize(h.arabicText).contains(normalizedArabicQuery)
-                    val matchText = !isArabicQuery && (
-                        h.title.lowercase().contains(lower) ||
-                            h.translationText.lowercase().contains(lower) ||
-                            h.explanation.lowercase().contains(lower)
+                    if (hadithResults.size >= 25) break
+                    if (!matchesHadithFacets(
+                            attribution = h.attribution,
+                            grade = h.grade,
+                            isOfflineCached = true,
+                            filters = filters
                         )
-                    if (matchAr || matchText) {
+                    ) continue
+
+                    val matchesText = if (!hasQuery) {
+                        true
+                    } else {
+                        val matchAr = isArabicQuery &&
+                            ArabicNormalizer.normalize(h.arabicText).contains(normalizedArabicQuery)
+                        val matchLat = !isArabicQuery && (
+                            h.title.lowercase().contains(lower) ||
+                                h.translationText.lowercase().contains(lower) ||
+                                h.explanation.lowercase().contains(lower) ||
+                                h.attribution.lowercase().contains(lower)
+                            )
+                        matchAr || matchLat
+                    }
+                    if (matchesText) {
                         hadithResults.add(
                             HadithSearchHit(
                                 id = h.id,
                                 title = h.title,
                                 arabicSnippet = h.arabicText.take(140),
                                 translationSnippet = h.translationText.take(180),
-                                grade = h.grade
+                                attribution = h.attribution,
+                                grade = h.grade,
+                                isOfflineCached = true
                             )
                         )
                     }
@@ -371,15 +549,23 @@ class UnifiedSearchViewModel(
 
             // 3. Personal Mnemonic & Tadabbur Notes search
             val noteResults = mutableListOf<NoteSearchHit>()
-            if (scope == SearchScope.ALL || scope == SearchScope.NOTES) {
+            val runNotes = scope == SearchScope.NOTES || (scope == SearchScope.ALL && hasQuery)
+            if (runNotes) {
                 for (n in notesSnapshot) {
                     if (noteResults.size >= 20) break
-                    if (n.noteText.lowercase().contains(lower) || n.tag.lowercase().contains(lower)) {
+                    val ayahObj = ayatByKey[n.surah to n.ayah]
+                    val surahInfo = surahMap[n.surah]
+                    if (filters.selectedJuz != null && ayahObj?.juz != filters.selectedJuz) continue
+                    if (filters.revelationFilter != null && surahInfo?.revelationType != filters.revelationFilter) continue
+                    val matchesNote = !hasQuery ||
+                        n.noteText.lowercase().contains(lower) ||
+                        n.tag.lowercase().contains(lower)
+                    if (matchesNote) {
                         noteResults.add(
                             NoteSearchHit(
                                 surah = n.surah,
                                 ayah = n.ayah,
-                                surahName = surahMap[n.surah]?.transliteration ?: "Surah ${n.surah}",
+                                surahName = surahInfo?.transliteration ?: "Surah ${n.surah}",
                                 tag = n.tag,
                                 noteText = n.noteText
                             )
@@ -396,8 +582,46 @@ class UnifiedSearchViewModel(
                 isSearching = false,
                 quranHits = qHits,
                 hadithHits = hHits,
-                noteHits = nHits
+                noteHits = nHits,
+                topics = filterTopics(trimmed)
             )
+        }
+    }
+
+    companion object {
+        fun matchesQuranFacets(
+            ayah: Ayah,
+            surahInfo: SurahInfo?,
+            status: MemorizationStatus?,
+            isWeakSpot: Boolean,
+            filters: UnifiedSearchFilters
+        ): Boolean {
+            if (filters.selectedJuz != null && ayah.juz != filters.selectedJuz) return false
+            if (filters.revelationFilter != null && surahInfo?.revelationType != filters.revelationFilter) {
+                return false
+            }
+            return when (filters.memorizationFilter) {
+                SearchMemorizationFilter.ALL -> true
+                SearchMemorizationFilter.MEMORIZED -> status == MemorizationStatus.MEMORIZED
+                SearchMemorizationFilter.LEARNING -> status == MemorizationStatus.MEMORIZING
+                SearchMemorizationFilter.WEAK_SPOTS -> isWeakSpot
+            }
+        }
+
+        fun matchesHadithFacets(
+            attribution: String,
+            grade: String,
+            isOfflineCached: Boolean,
+            filters: UnifiedSearchFilters
+        ): Boolean {
+            if (filters.hadithOfflineOnly && !isOfflineCached) return false
+            if (!HadithUiState.matchesCollectionFilter(attribution, filters.hadithCollectionFilter)) {
+                return false
+            }
+            if (!HadithUiState.matchesGradeFilter(grade, filters.hadithGradeFilter)) {
+                return false
+            }
+            return true
         }
     }
 

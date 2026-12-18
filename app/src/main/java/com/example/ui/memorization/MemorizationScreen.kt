@@ -22,12 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
@@ -97,19 +96,12 @@ import com.example.memorization.SabaqSabqiManzilPlan
 import com.example.memorization.SalahPresetEntity
 import com.example.memorization.SpacedRepetition
 import com.example.memorization.WeakSpotAyah
-import com.example.ui.components.ExpressiveConnectedToggleGroup
-import com.example.ui.components.ExpressiveToggleOption
 import com.example.ui.components.ExpressiveWavyLinearProgress
+import com.example.ui.components.MemorizationHubTab
 import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.localization.lString
 import com.example.ui.theme.AmiriQuranFontFamily
 import com.example.ui.theme.recitationStatusColors
-
-private enum class ReviewSubTab {
-    TODAY,
-    PRACTICE,
-    PROGRESS
-}
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -120,24 +112,19 @@ private enum class ReviewSubTab {
 fun MemorizationScreen(
     viewModel: MemorizationViewModel,
     preferences: ReaderPreferences,
+    activeTab: MemorizationHubTab = MemorizationHubTab.TODAY,
     onUpdateDailyGoal: (DailyGoalType, Int) -> Unit,
     onActivateStreakShield: () -> Unit,
     onStartReviewRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
-    onOpenCommuteReview: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
-    onOpenImamTest: () -> Unit,
-    onOpenMasteryMap: () -> Unit,
-    juz30PuzzleStars: Int = 0,
-    onOpenSurahPuzzle: () -> Unit = {}
+    onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit = { _, _ -> },
+    onNavigateBack: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var activeSubTab by rememberSaveable { mutableStateOf(ReviewSubTab.TODAY) }
     var showCreatePlanDialog by rememberSaveable { mutableStateOf(false) }
-    var showCreateSalahDialog by rememberSaveable { mutableStateOf(false) }
     var showEditGoalDialog by rememberSaveable { mutableStateOf(false) }
-    var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(activeSubTab) {
+    LaunchedEffect(activeTab) {
         if (listState.firstVisibleItemIndex > 1) {
             listState.scrollToItem(0)
         }
@@ -160,23 +147,12 @@ fun MemorizationScreen(
         }
     }
 
-    val subTabOptions = listOf(
-        ExpressiveToggleOption(
-            value = ReviewSubTab.TODAY,
-            label = lString(R.string.review_tab_today),
-            testTag = "review_tab_today"
-        ),
-        ExpressiveToggleOption(
-            value = ReviewSubTab.PRACTICE,
-            label = lString(R.string.review_tab_practice),
-            testTag = "review_tab_practice"
-        ),
-        ExpressiveToggleOption(
-            value = ReviewSubTab.PROGRESS,
-            label = lString(R.string.review_tab_progress),
-            testTag = "review_tab_progress"
-        )
-    )
+    val topBarTitle = when (activeTab) {
+        MemorizationHubTab.TODAY -> lString(R.string.review_title)
+        MemorizationHubTab.PLANS -> lString(R.string.pace_planner_heading)
+        MemorizationHubTab.WEAK_SPOTS -> lString(R.string.weak_spots_heading)
+        MemorizationHubTab.MASTERY_MAP -> lString(R.string.mastery_map_title)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -186,651 +162,350 @@ fun MemorizationScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
+                navigationIcon = {
+                    if (onNavigateBack != null) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("memorization_back_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = lString(R.string.hub_back_to_home_cd)
+                            )
+                        }
+                    }
+                },
                 title = {
                     Text(
-                        text = lString(R.string.review_title),
+                        text = topBarTitle,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             )
         }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            val bottomDockClearance = LocalBottomDockClearance.current
-            LazyColumn(
-                state = listState,
+        if (activeTab == MemorizationHubTab.MASTERY_MAP) {
+            MasteryMapContent(
+                viewModel = viewModel,
+                streakShieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
+                onOpenReader = onOpenReader,
+                onOpenRecite = onStartReviewRecite,
+                modifier = Modifier.padding(innerPadding)
+            )
+        } else {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 840.dp)
-                    .testTag("memorization_screen_list"),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = bottomDockClearance + 16.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // 1. Compact Top Summary Card (Streak + Memorized/Learning + Daily Goal + Streak Shield)
-                item(key = "daily_goal_and_shield_card") {
-                    CompactReviewSummaryCard(
-                        streakDays = effectiveStreakDays,
-                        totalMemorizedAyat = state.totalMemorizedAyat,
-                        totalMemorizingAyat = state.totalMemorizingAyat,
-                        goalType = preferences.dailyGoalType,
-                        goalTarget = preferences.dailyGoalTarget,
-                        todayAyatCount = state.todayAyatCount,
-                        todayDurationSeconds = state.todayDurationSeconds,
-                        todayEpochDay = state.todayEpochDay,
-                        shieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
-                        onEditGoal = { showEditGoalDialog = true },
-                        onActivateShield = onActivateStreakShield
-                    )
-                }
-
-                // 2. Crisp 3-Tab Switcher: Today / Practice / Progress
-                item(key = "review_sub_tabs") {
-                    ExpressiveConnectedToggleGroup(
-                        options = subTabOptions,
-                        selected = activeSubTab,
-                        onSelect = { activeSubTab = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("review_sub_tabs")
-                    )
-                }
-
-                when (activeSubTab) {
-                    ReviewSubTab.TODAY -> {
-                        // Quick "Fix Weak Spots" action when weak spots exist
-                        val topWeak = state.weakSpots.firstOrNull()
-                        if (topWeak != null) {
-                            item(key = "today_fix_weak_spots") {
-                                FilledTonalButton(
-                                    onClick = {
-                                        val maxA = state.surahMap[topWeak.surah]?.ayahCount ?: topWeak.ayah
-                                        val startA = (topWeak.ayah - 1).coerceAtLeast(1)
-                                        val endA = (topWeak.ayah + 1).coerceAtMost(maxA)
-                                        onStartReviewRecite(topWeak.surah, startA, endA)
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("fix_weak_spots_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Healing,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = lString(R.string.weak_spots_fix_btn),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        // Daily review (muraja'ah) queue
-                        item(key = "due_queue_header") {
-                            Text(
-                                text = lString(R.string.due_queue_heading),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        if (state.dueQueue.isEmpty()) {
-                            item(key = "due_queue_empty") {
-                                Surface(
-                                    shape = MaterialTheme.shapes.large,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.EventAvailable,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                        Text(
-                                            text = lString(R.string.due_queue_empty_title),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = lString(R.string.due_queue_empty_subtitle),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            items(
-                                items = state.dueQueue,
-                                key = { "due_${it.surah}_${it.startAyah}_${it.endAyah}" }
-                            ) { item ->
-                                DueReviewCard(
-                                    item = item,
-                                    surah = state.surahMap[item.surah],
-                                    onStart = {
-                                        onStartReviewRecite(item.surah, item.startAyah, item.endAyah)
-                                    }
+                val bottomDockClearance = LocalBottomDockClearance.current
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 840.dp)
+                        .testTag("memorization_screen_list"),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = bottomDockClearance + 24.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    when (activeTab) {
+                        MemorizationHubTab.TODAY -> {
+                            item(key = "daily_goal_and_shield_card") {
+                                CompactReviewSummaryCard(
+                                    streakDays = effectiveStreakDays,
+                                    totalMemorizedAyat = state.totalMemorizedAyat,
+                                    totalMemorizingAyat = state.totalMemorizingAyat,
+                                    goalType = preferences.dailyGoalType,
+                                    goalTarget = preferences.dailyGoalTarget,
+                                    todayAyatCount = state.todayAyatCount,
+                                    todayDurationSeconds = state.todayDurationSeconds,
+                                    todayEpochDay = state.todayEpochDay,
+                                    shieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
+                                    onEditGoal = { showEditGoalDialog = true },
+                                    onActivateShield = onActivateStreakShield
                                 )
                             }
-                        }
 
-                        // Sabaq / Sabqi / Manzil 3-Tier Planner
-                        item(key = "sabaq_sabqi_manzil_card") {
-                            SabaqSabqiManzilSection(
-                                plan = state.sabaqSabqiManzil,
-                                surahMap = state.surahMap,
-                                onReciteRange = onStartReviewRecite
-                            )
-                        }
-                    }
-
-                    ReviewSubTab.PRACTICE -> {
-                        // Juz 30 Surah Puzzle Entry Card
-                        item(key = "surah_puzzle_entry_card") {
-                            Surface(
-                                onClick = onOpenSurahPuzzle,
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("open_surah_puzzle_card")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.medium,
-                                            color = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(42.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Extension,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSecondary,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                        }
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                text = lString(R.string.puzzle_entry_card_title),
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                            Text(
-                                                text = lString(
-                                                    R.string.puzzle_entry_card_subtitle,
-                                                    juz30PuzzleStars,
-                                                    37 * 3
-                                                ),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                                            )
-                                        }
-                                    }
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = lString(R.string.puzzle_entry_card_title),
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Imam Test Challenge Card & Primary Button
-                        item(key = "imam_test_card") {
-                            Surface(
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.medium,
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            modifier = Modifier.size(40.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Casino,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        }
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = lString(R.string.imam_test_title),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = lString(R.string.imam_test_card_desc),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    Button(
-                                        onClick = onOpenImamTest,
+                            val topWeak = state.weakSpots.firstOrNull()
+                            if (topWeak != null) {
+                                item(key = "today_fix_weak_spots") {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val maxA = state.surahMap[topWeak.surah]?.ayahCount ?: topWeak.ayah
+                                            val startA = (topWeak.ayah - 1).coerceAtLeast(1)
+                                            val endA = (topWeak.ayah + 1).coerceAtMost(maxA)
+                                            onStartReviewRecite(topWeak.surah, startA, endA)
+                                        },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .minimumInteractiveComponentSize()
-                                            .testTag("open_imam_test_btn")
+                                            .testTag("fix_weak_spots_btn")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Casino,
+                                            imageVector = Icons.Outlined.Healing,
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = lString(R.string.imam_test_btn),
+                                            text = lString(R.string.weak_spots_fix_btn),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
-                        }
 
-                        // Salah (Prayer) Rehearsal Presets
-                        item(key = "salah_presets_header") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            item(key = "due_queue_header") {
                                 Text(
-                                    text = lString(R.string.salah_presets_heading),
+                                    text = lString(R.string.due_queue_heading),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                TextButton(
-                                    onClick = { showCreateSalahDialog = true },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("add_salah_preset_btn")
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(lString(R.string.salah_preset_add_btn))
-                                }
-                            }
-                        }
-
-                        if (state.salahPresets.isEmpty()) {
-                            item(key = "salah_presets_empty") {
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = lString(R.string.salah_presets_empty),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(16.dp)
-                                    )
-                                }
-                            }
-                        } else {
-                            items(
-                                items = state.salahPresets,
-                                key = { "salah_${it.id}" }
-                            ) { preset ->
-                                SalahPresetCard(
-                                    preset = preset,
-                                    surahMap = state.surahMap,
-                                    onRehearseRakah1 = {
-                                        onStartReviewRecite(
-                                            preset.rakah1Surah,
-                                            preset.rakah1StartAyah,
-                                            preset.rakah1EndAyah
-                                        )
-                                    },
-                                    onRehearseRakah2 = {
-                                        onStartReviewRecite(
-                                            preset.rakah2Surah,
-                                            preset.rakah2StartAyah,
-                                            preset.rakah2EndAyah
-                                        )
-                                    },
-                                    onDelete = { viewModel.deleteSalahPreset(preset.id) }
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                        }
-                    }
 
-                    ReviewSubTab.PROGRESS -> {
-                        // 604-Page Mastery Grid & Consistency Heatmap Entry Card
-                        item(key = "mastery_map_entry_card") {
-                            val solidPages = state.pageMasteryTiles.count { it.status == PageMasteryStatus.SOLID }
-                            val duePages = state.pageMasteryTiles.count { it.status == PageMasteryStatus.DUE }
-                            Surface(
-                                onClick = onOpenMasteryMap,
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("open_mastery_map_card")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        modifier = Modifier.weight(1f)
+                            if (state.dueQueue.isEmpty()) {
+                                item(key = "due_queue_empty") {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.GridView,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Column(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.EventAvailable,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(28.dp)
+                                            )
                                             Text(
-                                                text = lString(R.string.mastery_map_card_title),
+                                                text = lString(R.string.due_queue_empty_title),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
-                                                text = lString(
-                                                    R.string.mastery_map_card_subtitle,
-                                                    solidPages,
-                                                    duePages,
-                                                    state.activityHeatmap.activeDaysCount
-                                                ),
+                                                text = lString(R.string.due_queue_empty_subtitle),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = lString(R.string.mastery_map_title),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
+                                }
+                            } else {
+                                items(
+                                    items = state.dueQueue,
+                                    key = { "due_${it.surah}_${it.startAyah}_${it.endAyah}" }
+                                ) { item ->
+                                    DueReviewCard(
+                                        item = item,
+                                        surah = state.surahMap[item.surah],
+                                        onStart = {
+                                            onStartReviewRecite(item.surah, item.startAyah, item.endAyah)
+                                        }
                                     )
                                 }
                             }
-                        }
 
-                        // Adaptive Hifz & Khatam Pace Plans
-                        item(key = "pace_planner_header") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = lString(R.string.pace_planner_heading),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                            item(key = "sabaq_sabqi_manzil_card") {
+                                SabaqSabqiManzilSection(
+                                    plan = state.sabaqSabqiManzil,
+                                    surahMap = state.surahMap,
+                                    onReciteRange = onStartReviewRecite
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                TextButton(
-                                    onClick = { showCreatePlanDialog = true },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("add_pace_plan_btn")
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(lString(R.string.pace_planner_add_btn))
-                                }
                             }
                         }
 
-                        if (state.planProgressList.isEmpty()) {
-                            item(key = "pace_planner_empty") {
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier.fillMaxWidth()
+                        MemorizationHubTab.PLANS -> {
+                            item(key = "plans_goal_and_shield_card") {
+                                CompactReviewSummaryCard(
+                                    streakDays = effectiveStreakDays,
+                                    totalMemorizedAyat = state.totalMemorizedAyat,
+                                    totalMemorizingAyat = state.totalMemorizingAyat,
+                                    goalType = preferences.dailyGoalType,
+                                    goalTarget = preferences.dailyGoalTarget,
+                                    todayAyatCount = state.todayAyatCount,
+                                    todayDurationSeconds = state.todayDurationSeconds,
+                                    todayEpochDay = state.todayEpochDay,
+                                    shieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
+                                    onEditGoal = { showEditGoalDialog = true },
+                                    onActivateShield = onActivateStreakShield
+                                )
+                            }
+
+                            item(key = "pace_planner_header") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = lString(R.string.pace_planner_empty),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(16.dp)
+                                        text = lString(R.string.pace_planner_heading),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    TextButton(
+                                        onClick = { showCreatePlanDialog = true },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("add_pace_plan_btn")
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(lString(R.string.pace_planner_add_btn))
+                                    }
+                                }
+                            }
+
+                            if (state.planProgressList.isEmpty()) {
+                                item(key = "pace_planner_empty") {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = lString(R.string.pace_planner_empty),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(16.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                items(
+                                    items = state.planProgressList,
+                                    key = { "plan_${it.plan.id}" }
+                                ) { progress ->
+                                    PacePlanCard(
+                                        progress = progress,
+                                        onDelete = { viewModel.deletePlan(progress.plan.id) },
+                                        onPracticeToday = {
+                                            val targetSurah = progress.plan.targetSurah
+                                                ?: state.surahMap.values.firstOrNull {
+                                                    progress.plan.targetJuz != null && progress.plan.targetJuz in it.juzNumbers
+                                                }?.number
+                                                ?: 78
+                                            val maxA = state.surahMap[targetSurah]?.ayahCount ?: 10
+                                            val quota = progress.todayQuotaAyat.coerceIn(1, maxA)
+                                            onStartReviewRecite(targetSurah, 1, quota)
+                                        }
                                     )
                                 }
                             }
-                        } else {
-                            items(
-                                items = state.planProgressList,
-                                key = { "plan_${it.plan.id}" }
-                            ) { progress ->
-                                PacePlanCard(
-                                    progress = progress,
-                                    onDelete = { viewModel.deletePlan(progress.plan.id) },
-                                    onPracticeToday = {
-                                        val targetSurah = progress.plan.targetSurah
-                                            ?: state.surahMap.values.firstOrNull {
-                                                progress.plan.targetJuz != null && progress.plan.targetJuz in it.juzNumbers
-                                            }?.number
-                                            ?: 78
-                                        val maxA = state.surahMap[targetSurah]?.ayahCount ?: 10
-                                        val quota = progress.todayQuotaAyat.coerceIn(1, maxA)
-                                        onStartReviewRecite(targetSurah, 1, quota)
-                                    }
+
+                            item(key = "plans_sabaq_sabqi_manzil_card") {
+                                SabaqSabqiManzilSection(
+                                    plan = state.sabaqSabqiManzil,
+                                    surahMap = state.surahMap,
+                                    onReciteRange = onStartReviewRecite
                                 )
                             }
                         }
 
-                        // Mistake & Hesitation Heatmap (Weak Spots Breakdown)
-                        if (state.weakSpots.isNotEmpty()) {
-                            item(key = "weak_spots_header") {
-                                Text(
-                                    text = lString(R.string.weak_spots_heading),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            items(
-                                items = state.weakSpots.take(4),
-                                key = { "weak_${it.surah}_${it.ayah}" }
-                            ) { spot ->
-                                WeakSpotCard(
-                                    spot = spot,
-                                    surah = state.surahMap[spot.surah],
-                                    onDrill = {
-                                        val maxA = state.surahMap[spot.surah]?.ayahCount ?: spot.ayah
-                                        onStartReviewRecite(
-                                            spot.surah,
-                                            (spot.ayah - 1).coerceAtLeast(1),
-                                            (spot.ayah + 1).coerceAtMost(maxA)
+                        MemorizationHubTab.WEAK_SPOTS -> {
+                            if (state.weakSpots.isNotEmpty()) {
+                                item(key = "weak_spots_header") {
+                                    Text(
+                                        text = lString(R.string.weak_spots_heading),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                items(
+                                    items = state.weakSpots,
+                                    key = { "weak_${it.surah}_${it.ayah}" }
+                                ) { spot ->
+                                    WeakSpotCard(
+                                        spot = spot,
+                                        surah = state.surahMap[spot.surah],
+                                        onDrill = {
+                                            val maxA = state.surahMap[spot.surah]?.ayahCount ?: spot.ayah
+                                            onStartReviewRecite(
+                                                spot.surah,
+                                                (spot.ayah - 1).coerceAtLeast(1),
+                                                (spot.ayah + 1).coerceAtMost(maxA)
+                                            )
+                                        }
+                                    )
+                                }
+                            } else {
+                                item(key = "weak_spots_empty") {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = lString(R.string.due_queue_empty_subtitle),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(16.dp)
                                         )
                                     }
-                                )
+                                }
                             }
-                        }
 
-                        // Recent Sessions
-                        if (state.recentSessions.isNotEmpty()) {
-                            item(key = "recent_sessions_header") {
+                            if (state.recentSessions.isNotEmpty()) {
+                                item(key = "recent_sessions_header") {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = lString(R.string.recent_sessions_heading),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                items(
+                                    items = state.recentSessions.take(8),
+                                    key = { "sess_${it.id}" }
+                                ) { session ->
+                                    RecentSessionRow(
+                                        session = session,
+                                        surah = state.surahMap[session.surah]
+                                    )
+                                }
+                            }
+
+                            item(key = "juz_progress_header") {
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = lString(R.string.recent_sessions_heading),
+                                    text = lString(R.string.juz_progress_heading),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
+
                             items(
-                                items = state.recentSessions.take(5),
-                                key = { "sess_${it.id}" }
-                            ) { session ->
-                                RecentSessionRow(
-                                    session = session,
-                                    surah = state.surahMap[session.surah]
-                                )
+                                items = state.juzProgress,
+                                key = { "juz_prog_${it.juzNumber}" }
+                            ) { juz ->
+                                JuzProgressRow(juz = juz)
                             }
                         }
 
-                        // 30-Juz progress list
-                        item(key = "juz_progress_header") {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = lString(R.string.juz_progress_heading),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        items(
-                            items = state.juzProgress,
-                            key = { "juz_prog_${it.juzNumber}" }
-                        ) { juz ->
-                            JuzProgressRow(juz = juz)
-                        }
+                        MemorizationHubTab.MASTERY_MAP -> Unit
                     }
                 }
-
-                item(key = "bottom_spacer") {
-                    Spacer(modifier = Modifier.height(92.dp))
-                }
-            }
-
-            // Material 3 Expressive FloatingActionButtonMenu for Quick Hifz Actions
-            val fabCd = lString(R.string.cd_quick_hifz_menu)
-            FloatingActionButtonMenu(
-                expanded = fabMenuExpanded,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 8.dp, bottom = 8.dp)
-                    .testTag("memorization_fab_menu"),
-                button = {
-                    ToggleFloatingActionButton(
-                        checked = fabMenuExpanded,
-                        onCheckedChange = { fabMenuExpanded = !fabMenuExpanded },
-                        modifier = Modifier
-                            .semantics { contentDescription = fabCd }
-                            .testTag("memorization_fab_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add,
-                            contentDescription = null
-                        )
-                    }
-                }
-            ) {
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        val due = state.dueQueue.firstOrNull()
-                        if (due != null) {
-                            onOpenCommuteReview(due.surah, due.startAyah, due.endAyah)
-                        } else {
-                            onOpenCommuteReview(67, 1, 30)
-                        }
-                    },
-                    icon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
-                    text = { Text(lString(R.string.commute_mode_short)) }
-                )
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        onOpenSurahPuzzle()
-                    },
-                    icon = { Icon(Icons.Filled.Extension, contentDescription = null) },
-                    text = { Text(lString(R.string.puzzle_fab_label)) }
-                )
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        onOpenImamTest()
-                    },
-                    icon = { Icon(Icons.Outlined.Casino, contentDescription = null) },
-                    text = { Text(lString(R.string.imam_test_btn)) }
-                )
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        showCreatePlanDialog = true
-                    },
-                    icon = { Icon(Icons.Outlined.EventAvailable, contentDescription = null) },
-                    text = { Text(lString(R.string.pace_planner_add_btn)) }
-                )
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        onOpenMasteryMap()
-                    },
-                    icon = { Icon(Icons.Filled.GridView, contentDescription = null) },
-                    text = { Text(lString(R.string.mastery_map_title)) }
-                )
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        showCreateSalahDialog = true
-                    },
-                    icon = { Icon(Icons.Filled.Mic, contentDescription = null) },
-                    text = { Text(lString(R.string.salah_preset_add_btn)) }
-                )
             }
         }
     }
@@ -841,14 +516,6 @@ fun MemorizationScreen(
             onCreateJuzPlan = viewModel::createJuzPlan,
             onCreateSurahPlan = viewModel::createSurahPlan,
             onDismiss = { showCreatePlanDialog = false }
-        )
-    }
-
-    if (showCreateSalahDialog) {
-        CreateSalahPresetDialog(
-            surahMap = state.surahMap,
-            onSave = viewModel::saveSalahPreset,
-            onDismiss = { showCreateSalahDialog = false }
         )
     }
 

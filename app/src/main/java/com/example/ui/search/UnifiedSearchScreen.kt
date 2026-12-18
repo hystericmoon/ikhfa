@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,34 +22,45 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.StickyNote2
+import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -63,31 +76,35 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
+import com.example.data.RevelationType
 import com.example.data.ScriptStyle
-import com.example.ui.components.ExpressiveConnectedToggleGroup
 import com.example.ui.components.ExpressiveLoadingBox
-import com.example.ui.components.ExpressiveToggleOption
+import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.hadith.HadithCollectionFilter
+import com.example.ui.hadith.HadithGradeFilter
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
 
 /**
- * Unified Instant Search across all 6,236 Quran ayat (Arabic + active EN/ID translation),
- * cached IslamHouse Hadiths, personal Hifz notes, plus Curated Topic Collections.
+ * Super-Advanced Universal Search & Multi-Facet Filter across Quran (6,236 ayat),
+ * Hadith library (direct detail open), Personal Hifz Notes, and Curated Topics.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun UnifiedSearchScreen(
     viewModel: UnifiedSearchViewModel,
     preferences: ReaderPreferences,
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
-    onOpenHadithLibrary: () -> Unit,
+    onOpenHadith: (hadithId: String) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val language = LocalAppLanguage.current
     val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
+    val chipColors = ikhfaFilterChipColors()
+    var showJuzPickerSheet by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -116,6 +133,18 @@ fun UnifiedSearchScreen(
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
+                },
+                actions = {
+                    if (state.filters.hasAnyFilter) {
+                        TextButton(
+                            onClick = viewModel::clearAllFilters,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("search_clear_filters_btn")
+                        ) {
+                            Text(lString(R.string.search_filters_clear_all))
+                        }
+                    }
                 }
             )
         }
@@ -172,18 +201,192 @@ fun UnifiedSearchScreen(
                         .testTag("unified_search_input")
                 )
 
-                // Material 3 Expressive Scope Filter Group
-                ExpressiveConnectedToggleGroup(
-                    options = listOf(
-                        ExpressiveToggleOption(SearchScope.ALL, lString(R.string.search_scope_all)),
-                        ExpressiveToggleOption(SearchScope.QURAN, lString(R.string.search_scope_quran)),
-                        ExpressiveToggleOption(SearchScope.HADITH, lString(R.string.search_scope_hadith)),
-                        ExpressiveToggleOption(SearchScope.NOTES, lString(R.string.search_scope_notes))
-                    ),
-                    selected = state.scope,
-                    onSelect = viewModel::onScopeSelected,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                // Scope Selector Row (All / Quran / Hadith / Notes / Topics)
+                val scopes = listOf(
+                    SearchScope.ALL to R.string.search_scope_all,
+                    SearchScope.QURAN to R.string.search_scope_quran,
+                    SearchScope.HADITH to R.string.search_scope_hadith,
+                    SearchScope.NOTES to R.string.search_scope_notes,
+                    SearchScope.TOPICS to R.string.search_scope_topics
                 )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.testTag("search_scope_row")
+                ) {
+                    items(scopes, key = { it.first.name }) { (scope, labelRes) ->
+                        val selected = state.scope == scope
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.onScopeSelected(scope) },
+                            label = { Text(lString(labelRes), maxLines = 1) },
+                            leadingIcon = if (selected) {
+                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            colors = chipColors,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("search_scope_${scope.name.lowercase()}")
+                        )
+                    }
+                }
+
+                // Multi-Facet Filter Strip (adapts to selected scope)
+                if (state.scope != SearchScope.TOPICS) {
+                    val showQuranFacets = state.scope == SearchScope.ALL ||
+                        state.scope == SearchScope.QURAN ||
+                        state.scope == SearchScope.NOTES
+                    val showHadithFacets = state.scope == SearchScope.ALL ||
+                        state.scope == SearchScope.HADITH
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.testTag("search_facets_row")
+                    ) {
+                        if (showQuranFacets) {
+                            item(key = "facet_juz") {
+                                val juz = state.filters.selectedJuz
+                                FilterChip(
+                                    selected = juz != null,
+                                    onClick = { showJuzPickerSheet = true },
+                                    label = {
+                                        Text(
+                                            text = if (juz != null) {
+                                                lString(R.string.search_filter_juz_value, juz)
+                                            } else {
+                                                lString(R.string.search_filter_juz_all)
+                                            },
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_juz")
+                                )
+                            }
+                            item(key = "facet_meccan") {
+                                FilterChip(
+                                    selected = state.filters.revelationFilter == RevelationType.MECCAN,
+                                    onClick = { viewModel.setRevelationFilter(RevelationType.MECCAN) },
+                                    label = { Text(lString(R.string.search_filter_revelation_meccan), maxLines = 1) },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_meccan")
+                                )
+                            }
+                            item(key = "facet_medinan") {
+                                FilterChip(
+                                    selected = state.filters.revelationFilter == RevelationType.MEDINAN,
+                                    onClick = { viewModel.setRevelationFilter(RevelationType.MEDINAN) },
+                                    label = { Text(lString(R.string.search_filter_revelation_medinan), maxLines = 1) },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_medinan")
+                                )
+                            }
+                            if (state.scope != SearchScope.NOTES) {
+                                item(key = "facet_mem_memorized") {
+                                    FilterChip(
+                                        selected = state.filters.memorizationFilter == SearchMemorizationFilter.MEMORIZED,
+                                        onClick = { viewModel.setMemorizationFilter(SearchMemorizationFilter.MEMORIZED) },
+                                        label = { Text(lString(R.string.search_filter_mem_memorized), maxLines = 1) },
+                                        colors = chipColors,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("search_facet_memorized")
+                                    )
+                                }
+                                item(key = "facet_mem_learning") {
+                                    FilterChip(
+                                        selected = state.filters.memorizationFilter == SearchMemorizationFilter.LEARNING,
+                                        onClick = { viewModel.setMemorizationFilter(SearchMemorizationFilter.LEARNING) },
+                                        label = { Text(lString(R.string.search_filter_mem_learning), maxLines = 1) },
+                                        colors = chipColors,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("search_facet_learning")
+                                    )
+                                }
+                                item(key = "facet_mem_weak") {
+                                    FilterChip(
+                                        selected = state.filters.memorizationFilter == SearchMemorizationFilter.WEAK_SPOTS,
+                                        onClick = { viewModel.setMemorizationFilter(SearchMemorizationFilter.WEAK_SPOTS) },
+                                        label = { Text(lString(R.string.search_filter_mem_weak), maxLines = 1) },
+                                        colors = chipColors,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("search_facet_weak_spots")
+                                    )
+                                }
+                            }
+                        }
+
+                        if (showHadithFacets) {
+                            item(key = "facet_bukhari") {
+                                FilterChip(
+                                    selected = state.filters.hadithCollectionFilter == HadithCollectionFilter.BUKHARI,
+                                    onClick = { viewModel.setHadithCollectionFilter(HadithCollectionFilter.BUKHARI) },
+                                    label = { Text(lString(R.string.hadith_filter_bukhari), maxLines = 1) },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_bukhari")
+                                )
+                            }
+                            item(key = "facet_muslim") {
+                                FilterChip(
+                                    selected = state.filters.hadithCollectionFilter == HadithCollectionFilter.MUSLIM,
+                                    onClick = { viewModel.setHadithCollectionFilter(HadithCollectionFilter.MUSLIM) },
+                                    label = { Text(lString(R.string.hadith_filter_muslim), maxLines = 1) },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_muslim")
+                                )
+                            }
+                            item(key = "facet_sahih") {
+                                FilterChip(
+                                    selected = state.filters.hadithGradeFilter == HadithGradeFilter.SAHIH,
+                                    onClick = { viewModel.setHadithGradeFilter(HadithGradeFilter.SAHIH) },
+                                    label = { Text(lString(R.string.hadith_filter_sahih), maxLines = 1) },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_sahih")
+                                )
+                            }
+                            item(key = "facet_hasan") {
+                                FilterChip(
+                                    selected = state.filters.hadithGradeFilter == HadithGradeFilter.HASAN,
+                                    onClick = { viewModel.setHadithGradeFilter(HadithGradeFilter.HASAN) },
+                                    label = { Text(lString(R.string.hadith_filter_hasan), maxLines = 1) },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_hasan")
+                                )
+                            }
+                            item(key = "facet_offline") {
+                                FilterChip(
+                                    selected = state.filters.hadithOfflineOnly,
+                                    onClick = viewModel::toggleHadithOfflineOnly,
+                                    label = { Text(lString(R.string.search_filter_hadith_offline), maxLines = 1) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.CloudDone, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    colors = chipColors,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("search_facet_offline")
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (state.isIndexing) {
                     ExpressiveLoadingBox(
@@ -192,6 +395,9 @@ fun UnifiedSearchScreen(
                     )
                 } else {
                     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val showTopicsMode = state.scope == SearchScope.TOPICS ||
+                        (state.query.isBlank() && !state.filters.hasAnyFilter)
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -204,8 +410,7 @@ fun UnifiedSearchScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (state.query.isBlank()) {
-                            // Curated Topic Collections
+                        if (showTopicsMode) {
                             item(key = "topics_header") {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -288,7 +493,16 @@ fun UnifiedSearchScreen(
                                 }
                             }
                         } else {
-                            // Search results mode
+                            if (state.query.isBlank() && state.filters.hasAnyFilter) {
+                                item(key = "facet_browse_banner") {
+                                    Text(
+                                        text = lString(R.string.search_facet_browse_hint),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
                             val totalHits = state.quranHits.size + state.hadithHits.size + state.noteHits.size
                             if (!state.isSearching && totalHits == 0) {
                                 item(key = "no_hits") {
@@ -300,7 +514,7 @@ fun UnifiedSearchScreen(
                                         Column(
                                             modifier = Modifier.padding(24.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
                                                 text = lString(R.string.empty_search_title),
@@ -313,6 +527,14 @@ fun UnifiedSearchScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = TextAlign.Center
                                             )
+                                            if (state.filters.hasAnyFilter) {
+                                                OutlinedButton(
+                                                    onClick = viewModel::clearAllFilters,
+                                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                                ) {
+                                                    Text(lString(R.string.search_filters_clear_all))
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -353,11 +575,14 @@ fun UnifiedSearchScreen(
                                     key = { "hh_${it.id}" }
                                 ) { h ->
                                     Surface(
-                                        onClick = onOpenHadithLibrary,
+                                        onClick = { onOpenHadith(h.id) },
                                         shape = MaterialTheme.shapes.medium,
                                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("search_hadith_hit_${h.id}")
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(14.dp),
@@ -389,8 +614,18 @@ fun UnifiedSearchScreen(
                                                 }
                                                 Icon(
                                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                                    contentDescription = lString(R.string.nav_hadith),
-                                                    modifier = Modifier.size(16.dp)
+                                                    contentDescription = lString(R.string.search_hadith_open_detail_hint),
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            if (h.grade.isNotBlank() || h.attribution.isNotBlank()) {
+                                                Text(
+                                                    text = listOf(h.attribution, h.grade).filter { it.isNotBlank() }.joinToString(" · "),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                             if (h.translationSnippet.isNotBlank()) {
@@ -461,6 +696,57 @@ fun UnifiedSearchScreen(
             }
         }
     }
+
+    if (showJuzPickerSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showJuzPickerSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = lString(R.string.search_filter_juz_sheet_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    FilterChip(
+                        selected = state.filters.selectedJuz == null,
+                        onClick = {
+                            viewModel.setJuzFilter(null)
+                            showJuzPickerSheet = false
+                        },
+                        label = { Text(lString(R.string.search_filter_juz_all)) },
+                        colors = chipColors,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    )
+                    (1..30).forEach { juz ->
+                        FilterChip(
+                            selected = state.filters.selectedJuz == juz,
+                            onClick = {
+                                viewModel.setJuzFilter(juz)
+                                showJuzPickerSheet = false
+                            },
+                            label = { Text(lString(R.string.search_filter_juz_value, juz)) },
+                            colors = chipColors,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -472,7 +758,7 @@ private fun QuranHitCard(
     onRecite: () -> Unit
 ) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
@@ -481,11 +767,22 @@ private fun QuranHitCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "${hit.surahName} · ${hit.surah}:${hit.ayah}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${hit.surahName} · ${hit.surah}:${hit.ayah}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = lString(R.string.search_filter_juz_value, hit.juz),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
                     text = QuranScriptFormatter.format(hit.arabicText, scriptStyle),
