@@ -385,6 +385,90 @@ enum class ReciterOption(
         displayName = "Abu Bakr Al-Shatri",
         styleLabel = "Murattal · 128 kbps",
         everyAyahFolder = "Abu_Bakr_Ash-Shaatree_128kbps"
+    ),
+    ABDUL_BASIT_MUJAWWAD(
+        id = "abdul_basit_mujawwad",
+        displayName = "Abdul Basit (Mujawwad)",
+        styleLabel = "Mujawwad · 128 kbps",
+        everyAyahFolder = "Abdul_Basit_Mujawwad_128kbps"
+    ),
+    MINSHAWI_MUJAWWAD(
+        id = "minshawi_mujawwad",
+        displayName = "Mohamed Siddiq Al-Minshawi (Mujawwad)",
+        styleLabel = "Mujawwad · 192 kbps",
+        everyAyahFolder = "Minshawy_Mujawwad_192kbps"
+    ),
+    HUSARY_MUJAWWAD(
+        id = "husary_mujawwad",
+        displayName = "Mahmoud Khalil Al-Husary (Mujawwad)",
+        styleLabel = "Mujawwad · 128 kbps",
+        everyAyahFolder = "Husary_128kbps_Mujawwad"
+    ),
+    HUDHAIFY(
+        id = "hudhaify",
+        displayName = "Ali Al-Hudhaify",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Hudhaify_128kbps"
+    ),
+    MUHAMMAD_JIBREEL(
+        id = "muhammad_jibreel",
+        displayName = "Muhammad Jibreel",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Muhammad_Jibreel_128kbps"
+    ),
+    MUHAMMAD_AYYOUB(
+        id = "muhammad_ayyoub",
+        displayName = "Muhammad Ayyoub",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Muhammad_Ayyoub_128kbps"
+    ),
+    NASSER_ALQATAMI(
+        id = "nasser_alqatami",
+        displayName = "Nasser Al-Qatami",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Nasser_Alqatami_128kbps"
+    ),
+    HANI_RIFAI(
+        id = "hani_rifai",
+        displayName = "Hani Ar-Rifai",
+        styleLabel = "Murattal · 192 kbps",
+        everyAyahFolder = "Hani_Rifai_192kbps"
+    ),
+    ABDULLAH_BASFAR(
+        id = "abdullah_basfar",
+        displayName = "Abdullah Basfar",
+        styleLabel = "Murattal · 192 kbps",
+        everyAyahFolder = "Abdullah_Basfar_192kbps"
+    ),
+    MUHSIN_AL_QASIM(
+        id = "muhsin_al_qasim",
+        displayName = "Abdul Muhsin Al-Qasim",
+        styleLabel = "Murattal · 192 kbps",
+        everyAyahFolder = "Muhsin_Al_Qasim_192kbps"
+    ),
+    AHMED_AL_AJAMY(
+        id = "ahmed_al_ajamy",
+        displayName = "Ahmed ibn Ali Al-Ajamy",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "ahmed_ibn_ali_al_ajamy_128kbps"
+    ),
+    IBRAHIM_AKHDAR(
+        id = "ibrahim_akhdar",
+        displayName = "Ibrahim Al-Akhdar",
+        styleLabel = "Murattal · 32 kbps",
+        everyAyahFolder = "Ibrahim_Akhdar_32kbps"
+    ),
+    ALI_JABER(
+        id = "ali_jaber",
+        displayName = "Ali Jaber",
+        styleLabel = "Murattal · 64 kbps",
+        everyAyahFolder = "Ali_Jaber_64kbps"
+    ),
+    AYMAN_SOWAID(
+        id = "ayman_sowaid",
+        displayName = "Ayman Rushdi Suwayd",
+        styleLabel = "Teaching · 64 kbps",
+        everyAyahFolder = "Ayman_Sowaid_64kbps"
     );
 
     companion object {
@@ -439,6 +523,7 @@ data class ReaderPreferences(
     val streakShieldUsedEpochDay: Long = 0L,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val bookmark: ReadingBookmark? = null,
+    val savedBookmarks: List<ReadingBookmark> = emptyList(),
     val selectedTranslationKey: String = TranslationKeys.ENGLISH_ROWWAD,
     val showLatinTransliteration: Boolean = false,
     val defaultHideMode: HideMode = HideMode.HIDE_UPCOMING,
@@ -454,6 +539,9 @@ data class ReaderPreferences(
 ) {
     val isTranslationEnabledInReader: Boolean
         get() = selectedTranslationKey.isNotBlank()
+
+    fun isAyahBookmarked(surahNumber: Int, ayahNumber: Int): Boolean =
+        savedBookmarks.any { it.surahNumber == surahNumber && it.ayahNumber == ayahNumber }
 
     companion object {
         const val MIN_ARABIC_FONT_SP = 22f

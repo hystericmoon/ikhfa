@@ -259,6 +259,14 @@ class PreferencesViewModel(
         viewModelScope.launch { preferencesRepository.clearBookmark() }
     }
 
+    fun toggleSavedBookmark(surahNumber: Int, ayahNumber: Int) {
+        viewModelScope.launch { preferencesRepository.toggleSavedBookmark(surahNumber, ayahNumber) }
+    }
+
+    fun removeSavedBookmark(surahNumber: Int, ayahNumber: Int) {
+        viewModelScope.launch { preferencesRepository.removeSavedBookmark(surahNumber, ayahNumber) }
+    }
+
     fun setDailyGoal(type: DailyGoalType, target: Int) {
         viewModelScope.launch { preferencesRepository.setDailyGoal(type, target) }
     }

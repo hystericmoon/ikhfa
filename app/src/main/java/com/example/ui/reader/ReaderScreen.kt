@@ -3,6 +3,14 @@ package com.example.ui.reader
 import android.app.Activity
 import android.content.Intent
 import android.view.WindowManager
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,26 +33,29 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CompareArrows
@@ -55,9 +67,10 @@ import androidx.compose.material.icons.outlined.Pending
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -76,8 +89,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -103,6 +114,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
@@ -134,6 +147,7 @@ import com.example.ui.components.AyahTranslationBlock
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.FootnoteBottomSheet
 import com.example.ui.components.MutashabihatComparisonSheet
+import com.example.ui.components.SavedBookmarksSheet
 import com.example.ui.components.SurahTranslationFooterCard
 import com.example.ui.components.TafsirBottomSheet
 import com.example.ui.components.VoiceCompareSheet
@@ -196,7 +210,7 @@ fun ReaderScreen(
     var activeVoiceCompareAyah by remember { mutableStateOf<Ayah?>(null) }
     var activeNoteAyah by remember { mutableStateOf<Ayah?>(null) }
     var activeMushafAyahTranslation by remember { mutableStateOf<Pair<Ayah, Int>?>(null) }
-    var showMarkSurahDialog by rememberSaveable { mutableStateOf(false) }
+    var showBookmarksSheet by rememberSaveable { mutableStateOf(false) }
 
     // Keep screen awake while reading if enabled in preferences
     DisposableEffect(preferences.keepScreenOn) {
@@ -259,129 +273,46 @@ fun ReaderScreen(
         }
     }
 
-    val showTopBarTitle by remember(isMushafMode) {
-        derivedStateOf { isMushafMode || listState.firstVisibleItemIndex > 0 }
+    val isAtTopOfSurah by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 64
+        }
+    }
+    var isHeaderExpanded by rememberSaveable { mutableStateOf(true) }
+    var manualExpandedWhileScrolled by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isMushafMode) {
+        isHeaderExpanded = true
+        manualExpandedWhileScrolled = false
+    }
+
+    LaunchedEffect(isAtTopOfSurah, isMushafMode) {
+        if (!isMushafMode) {
+            if (isAtTopOfSurah) {
+                isHeaderExpanded = true
+                manualExpandedWhileScrolled = false
+            } else if (!manualExpandedWhileScrolled) {
+                isHeaderExpanded = false
+            }
+        }
+    }
+
+    LaunchedEffect(listState.isScrollInProgress, isAtTopOfSurah, isMushafMode) {
+        if (!isMushafMode && listState.isScrollInProgress && !isAtTopOfSurah) {
+            manualExpandedWhileScrolled = false
+            isHeaderExpanded = false
+        }
     }
 
     val surfaceColors = resolveReadingSurfaceColors(preferences.readingSurface)
+    val hazeState = rememberHazeState()
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Scaffold(
         containerColor = surfaceColors.canvasBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = surfaceColors.canvasBackground,
-                    scrolledContainerColor = surfaceColors.chromeBackground
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("reader_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = lString(R.string.cd_back),
-                            tint = surfaceColors.primaryInk
-                        )
-                    }
-                },
-                title = {
-                    if (successState != null) {
-                        AnimatedVisibility(
-                            visible = showTopBarTitle,
-                            enter = fadeIn(),
-                            exit = fadeOut()
-                        ) {
-                            val activePage = successState.activeMushafPage
-                            val activePageSurah = remember(activePage, successState.surahMap) {
-                                activePage?.let { resolveMushafPagePrimaryRange(it)?.first }
-                                    ?.let { successState.surahMap[it] }
-                            }
-                            Column {
-                                Text(
-                                    text = if (isMushafMode && activePage != null) {
-                                        activePageSurah?.transliteration ?: successState.surah.transliteration
-                                    } else {
-                                        successState.surah.transliteration
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = surfaceColors.primaryInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val subtitleText = if (isMushafMode && activePage != null) {
-                                    "${lString(R.string.mushaf_page_title, activePage.pageNumber)} · ${lString(R.string.reader_juz_badge, activePage.juz)}"
-                                } else {
-                                    val meaning = successState.surah.localizedMeaning(language)
-                                    val showMeaning = meaning.isNotBlank() &&
-                                        !meaning.equals(successState.surah.transliteration, ignoreCase = true)
-                                    val juzLabel = currentVisibleJuz?.let { lString(R.string.reader_juz_badge, it) }
-                                    listOfNotNull(
-                                        meaning.takeIf { showMeaning },
-                                        juzLabel
-                                    ).joinToString(" · ")
-                                }
-                                if (subtitleText.isNotEmpty()) {
-                                    Text(
-                                        text = subtitleText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = surfaceColors.secondaryInk,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            onToggleLayoutMode(
-                                if (isMushafMode) ReaderLayoutMode.AYAH_BY_AYAH else ReaderLayoutMode.MUSHAF_PAGE
-                            )
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("reader_toggle_mushaf_btn")
-                    ) {
-                        Icon(
-                            imageVector = if (isMushafMode) Icons.Outlined.ViewAgenda else Icons.Outlined.AutoStories,
-                            contentDescription = lString(R.string.cd_toggle_mushaf_view),
-                            tint = if (isMushafMode) surfaceColors.ornamentAccent else surfaceColors.primaryInk
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenAppearance,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("appearance_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FormatSize,
-                            contentDescription = lString(R.string.cd_appearance),
-                            tint = surfaceColors.primaryInk
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("reader_settings_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = lString(R.string.settings_title),
-                            tint = surfaceColors.primaryInk
-                        )
-                    }
-                }
-            )
-        },
         bottomBar = {
             if (isAudioActive && successState != null) {
                 val playingSurahInfo = audioState.surah?.let { successState.surahMap[it] } ?: successState.surah
@@ -407,35 +338,13 @@ fun ReaderScreen(
                         audioPlayer.playRange(playingSurahInfo.number, start, end)
                     }
                 )
-            } else if (isMushafMode && successState?.activeMushafPage != null) {
-                val pageRange = resolveMushafPagePrimaryRange(successState.activeMushafPage)
-                    ?: Triple(successState.surah.number, 1, successState.surah.ayahCount)
-                val (targetSurah, targetStart, targetEnd) = pageRange
-                MushafDockedActionBar(
-                    surfaceColors = surfaceColors,
-                    onListen = {
-                        audioPlayer.playRange(
-                            surah = targetSurah,
-                            startAyah = targetStart,
-                            endAyah = targetEnd
-                        )
-                    },
-                    onRecite = {
-                        audioPlayer.stop()
-                        onOpenRecite(targetSurah, targetStart, targetEnd)
-                    },
-                    onCommute = {
-                        audioPlayer.stop()
-                        onOpenCommuteMode(targetSurah, targetStart, targetEnd)
-                    }
-                )
             }
         }
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(bottom = innerPadding.calculateBottomPadding()),
             contentAlignment = Alignment.TopCenter
         ) {
             when (val state = uiState) {
@@ -474,12 +383,15 @@ fun ReaderScreen(
                 }
 
                 is ReaderUiState.Success -> {
-                    val hazeState = rememberHazeState()
                     val navBarBottom = if (isAudioActive) {
                         16.dp
                     } else {
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
+                        navBarInsetBottom + 104.dp
                     }
+                    val bookmarkedKeys = remember(preferences.savedBookmarks) {
+                        preferences.savedBookmarks.map { it.surahNumber to it.ayahNumber }.toSet()
+                    }
+                    val mushafBottomClearance = if (isAudioActive) 8.dp else navBarInsetBottom + 76.dp
 
                     Box(
                         modifier = Modifier
@@ -495,11 +407,13 @@ fun ReaderScreen(
                                 preferences = preferences,
                                 playingSurah = audioState.surah,
                                 playingAyah = audioState.currentAyah,
-                                bottomPaddingDp = 16.dp,
+                                topHeaderClearanceDp = 64.dp,
+                                bottomPaddingDp = mushafBottomClearance,
+                                isHeaderExpanded = isHeaderExpanded,
+                                onToggleHeader = { isHeaderExpanded = !isHeaderExpanded },
                                 loadPage = viewModel::loadMushafPage,
                                 loadPageLineMap = viewModel::loadMushafPageLineMap,
-                                bookmarkedSurah = preferences.bookmark?.surahNumber,
-                                bookmarkedAyah = preferences.bookmark?.ayahNumber,
+                                bookmarkedAyahKeys = bookmarkedKeys,
                                 notedAyahKeys = state.allAyahNotes.keys,
                                 onNavigatePage = viewModel::navigateMushafPage,
                                 onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
@@ -508,8 +422,7 @@ fun ReaderScreen(
                                     viewModel.inspectWordOccurrences(ayah, wIdx)
                                 },
                                 onBookmarkAyah = { ayah ->
-                                    val isBookmarked = preferences.bookmark?.surahNumber == ayah.surah &&
-                                        preferences.bookmark?.ayahNumber == ayah.ayah
+                                    val isBookmarked = preferences.isAyahBookmarked(ayah.surah, ayah.ayah)
                                     val added = viewModel.toggleBookmarkForAyah(ayah.surah, ayah.ayah, isBookmarked)
                                     val surahName = state.surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}"
                                     val feedbackMsg = if (added) {
@@ -567,7 +480,6 @@ fun ReaderScreen(
                                 }
                             )
                         } else {
-                            val activeBookmark = preferences.bookmark
                             val cachedCount = remember(
                                 state.surah.number,
                                 preferences.selectedReciter,
@@ -586,7 +498,10 @@ fun ReaderScreen(
                                     .fillMaxSize()
                                     .widthIn(max = 720.dp)
                                     .testTag("reader_ayah_list"),
-                                contentPadding = PaddingValues(bottom = navBarBottom)
+                                contentPadding = PaddingValues(
+                                    top = statusBarTop + 68.dp,
+                                    bottom = navBarBottom
+                                )
                             ) {
                                 item(key = "surah_header_${state.surah.number}") {
                                     SurahOpeningHeader(
@@ -602,7 +517,9 @@ fun ReaderScreen(
                                                 reciter = preferences.selectedReciter
                                             )
                                         },
-                                        onMarkSurahClick = { showMarkSurahDialog = true }
+                                        onSelectSurahStatus = { status ->
+                                            viewModel.setWholeSurahMemorization(status)
+                                        }
                                     )
                                 }
 
@@ -610,9 +527,7 @@ fun ReaderScreen(
                                     items = state.ayat,
                                     key = { "${it.surah}:${it.ayah}" }
                                 ) { ayah ->
-                                    val isBookmarked = activeBookmark != null &&
-                                        activeBookmark.surahNumber == ayah.surah &&
-                                        activeBookmark.ayahNumber == ayah.ayah
+                                    val isBookmarked = preferences.isAyahBookmarked(ayah.surah, ayah.ayah)
                                     val isPlayingThisAyah = audioState.surah == ayah.surah &&
                                         audioState.currentAyah == ayah.ayah
                                     val memStatus = state.memorizationStatuses[ayah.ayah]
@@ -691,137 +606,229 @@ fun ReaderScreen(
                                     )
                                 }
 
-                            if (state.translationMeta != null && state.translations.isNotEmpty()) {
-                                item(key = "surah_translation_attribution_${state.surah.number}") {
-                                    SurahTranslationFooterCard(
-                                        meta = state.translationMeta,
-                                        surahNumber = state.surah.number,
-                                        onOpenAboutTranslation = { meta -> activeAboutTranslation = meta }
-                                    )
-                                }
-                            }
-
-                            item(key = "surah_footer_${state.surah.number}") {
-                                SurahFooterNavigation(
-                                    hasPrevious = state.hasPreviousSurah,
-                                    hasNext = state.hasNextSurah,
-                                    onPrevious = { onNavigateToSurah(state.surah.number - 1) },
-                                    onNext = { onNavigateToSurah(state.surah.number + 1) }
-                                )
-                            }
-                        }
-                    }
-                    }
-
-                    // Liquid-glass HorizontalFloatingToolbar for Ayah-by-Ayah mode when Listen bar is collapsed
-                    if (!isAudioActive && !isMushafMode) {
-                        val toolbarNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                        val toolbarShape = FloatingToolbarDefaults.ContainerShape
-                        val surfaceColor = surfaceColors.chromeBackground
-                        val bgColor = surfaceColors.canvasBackground
-                        val isLightSurface = !surfaceColors.isDark
-                        val glassStyle = remember(surfaceColor, bgColor, isLightSurface) {
-                            HazeStyle(
-                                backgroundColor = bgColor,
-                                tint = HazeTint(
-                                    color = if (isLightSurface) {
-                                        surfaceColor.copy(alpha = 0.42f)
-                                    } else {
-                                        surfaceColor.copy(alpha = 0.48f)
+                                if (state.translationMeta != null && state.translations.isNotEmpty()) {
+                                    item(key = "surah_translation_attribution_${state.surah.number}") {
+                                        SurahTranslationFooterCard(
+                                            meta = state.translationMeta,
+                                            surahNumber = state.surah.number,
+                                            onOpenAboutTranslation = { meta -> activeAboutTranslation = meta }
+                                        )
                                     }
-                                ),
-                                blurRadius = 22.dp,
-                                noiseFactor = 0.04f
-                            )
-                        }
-                        val specularBorder = remember(isLightSurface) {
-                            Brush.verticalGradient(
-                                colors = if (isLightSurface) {
-                                    listOf(
-                                        Color.White.copy(alpha = 0.85f),
-                                        Color.White.copy(alpha = 0.30f),
-                                        Color.White.copy(alpha = 0.55f)
+                                }
+
+                                item(key = "surah_footer_${state.surah.number}") {
+                                    SurahFooterNavigation(
+                                        hasPrevious = state.hasPreviousSurah,
+                                        hasNext = state.hasNextSurah,
+                                        onPrevious = { onNavigateToSurah(state.surah.number - 1) },
+                                        onNext = { onNavigateToSurah(state.surah.number + 1) }
                                     )
-                                } else {
-                                    listOf(
-                                        Color.White.copy(alpha = 0.32f),
-                                        Color.White.copy(alpha = 0.08f),
-                                        Color.White.copy(alpha = 0.18f)
+                                }
+                            }
+                        }
+                    }
+
+                    // Liquid-glass bottom toolbar: Mushaf (with RTL page arrows) OR Ayah-by-Ayah
+                    if (!isAudioActive) {
+                        if (isMushafMode && state.activeMushafPage != null) {
+                            val activePage = state.activeMushafPage
+                            val pageRange = resolveMushafPagePrimaryRange(activePage)
+                                ?: Triple(state.surah.number, 1, state.surah.ayahCount)
+                            val (targetSurah, targetStart, targetEnd) = pageRange
+                            MushafDockedActionBar(
+                                currentPage = activePage.pageNumber,
+                                surfaceColors = surfaceColors,
+                                hazeState = hazeState,
+                                onNextPage = {
+                                    if (activePage.pageNumber < 604) {
+                                        viewModel.navigateMushafPage(activePage.pageNumber + 1)
+                                    }
+                                },
+                                onPrevPage = {
+                                    if (activePage.pageNumber > 1) {
+                                        viewModel.navigateMushafPage(activePage.pageNumber - 1)
+                                    }
+                                },
+                                onListen = {
+                                    audioPlayer.playRange(
+                                        surah = targetSurah,
+                                        startAyah = targetStart,
+                                        endAyah = targetEnd
+                                    )
+                                },
+                                onRecite = {
+                                    audioPlayer.stop()
+                                    onOpenRecite(targetSurah, targetStart, targetEnd)
+                                },
+                                onCommute = {
+                                    audioPlayer.stop()
+                                    onOpenCommuteMode(targetSurah, targetStart, targetEnd)
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = navBarInsetBottom + 12.dp)
+                            )
+                        } else if (!isMushafMode) {
+                            val toolbarShape = FloatingToolbarDefaults.ContainerShape
+                            val surfaceColor = surfaceColors.chromeBackground
+                            val bgColor = surfaceColors.canvasBackground
+                            val isLightSurface = !surfaceColors.isDark
+                            val glassStyle = remember(surfaceColor, bgColor, isLightSurface) {
+                                HazeStyle(
+                                    backgroundColor = bgColor,
+                                    tint = HazeTint(
+                                        color = if (isLightSurface) {
+                                            surfaceColor.copy(alpha = 0.42f)
+                                        } else {
+                                            surfaceColor.copy(alpha = 0.48f)
+                                        }
+                                    ),
+                                    blurRadius = 22.dp,
+                                    noiseFactor = 0.04f
+                                )
+                            }
+                            val specularBorder = remember(isLightSurface) {
+                                Brush.verticalGradient(
+                                    colors = if (isLightSurface) {
+                                        listOf(
+                                            Color.White.copy(alpha = 0.85f),
+                                            Color.White.copy(alpha = 0.30f),
+                                            Color.White.copy(alpha = 0.55f)
+                                        )
+                                    } else {
+                                        listOf(
+                                            Color.White.copy(alpha = 0.32f),
+                                            Color.White.copy(alpha = 0.08f),
+                                            Color.White.copy(alpha = 0.18f)
+                                        )
+                                    }
+                                )
+                            }
+                            HorizontalFloatingToolbar(
+                                expanded = true,
+                                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                                    toolbarContainerColor = Color.Transparent,
+                                    toolbarContentColor = surfaceColors.primaryInk
+                                ),
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = navBarInsetBottom + 16.dp)
+                                    .shadow(
+                                        elevation = 10.dp,
+                                        shape = toolbarShape,
+                                        ambientColor = Color.Black.copy(alpha = 0.14f),
+                                        spotColor = Color.Black.copy(alpha = 0.18f)
+                                    )
+                                    .clip(toolbarShape)
+                                    .hazeEffect(
+                                        state = hazeState,
+                                        style = glassStyle
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        brush = specularBorder,
+                                        shape = toolbarShape
+                                    )
+                                    .testTag("reader_floating_toolbar"),
+                                content = {
+                                    DockActionItem(
+                                        icon = Icons.Filled.PlayArrow,
+                                        label = lString(R.string.reader_listen_btn),
+                                        onClick = {
+                                            audioPlayer.playRange(
+                                                surah = state.surah.number,
+                                                startAyah = 1,
+                                                endAyah = state.surah.ayahCount
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("toolbar_listen_btn")
+                                    )
+                                    DockActionItem(
+                                        icon = Icons.Filled.Mic,
+                                        label = lString(R.string.reader_recite_btn),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        onClick = {
+                                            audioPlayer.stop()
+                                            onOpenRecite(
+                                                state.surah.number,
+                                                1,
+                                                state.surah.ayahCount
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("toolbar_recite_btn")
+                                    )
+                                    DockActionItem(
+                                        icon = Icons.Filled.Headphones,
+                                        label = lString(R.string.reader_dock_commute),
+                                        onClick = {
+                                            audioPlayer.stop()
+                                            onOpenCommuteMode(
+                                                state.surah.number,
+                                                1,
+                                                state.surah.ayahCount
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("toolbar_commute_btn")
                                     )
                                 }
                             )
                         }
-                        HorizontalFloatingToolbar(
-                            expanded = true,
-                            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                                toolbarContainerColor = Color.Transparent,
-                                toolbarContentColor = surfaceColors.primaryInk
-                            ),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = toolbarNavPadding + 16.dp)
-                                .shadow(
-                                    elevation = 10.dp,
-                                    shape = toolbarShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                                    spotColor = Color.Black.copy(alpha = 0.18f)
-                                )
-                                .clip(toolbarShape)
-                                .hazeEffect(
-                                    state = hazeState,
-                                    style = glassStyle
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    brush = specularBorder,
-                                    shape = toolbarShape
-                                )
-                                .testTag("reader_floating_toolbar"),
-                            content = {
-                                DockActionItem(
-                                    icon = Icons.Filled.PlayArrow,
-                                    label = lString(R.string.reader_listen_btn),
-                                    onClick = {
-                                        audioPlayer.playRange(
-                                            surah = state.surah.number,
-                                            startAyah = 1,
-                                            endAyah = state.surah.ayahCount
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("toolbar_listen_btn")
-                                )
-                                DockActionItem(
-                                    icon = Icons.Filled.Mic,
-                                    label = lString(R.string.reader_recite_btn),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    onClick = {
-                                        audioPlayer.stop()
-                                        onOpenRecite(
-                                            state.surah.number,
-                                            1,
-                                            state.surah.ayahCount
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("toolbar_recite_btn")
-                                )
-                                DockActionItem(
-                                    icon = Icons.Filled.Headphones,
-                                    label = lString(R.string.reader_dock_commute),
-                                    onClick = {
-                                        audioPlayer.stop()
-                                        onOpenCommuteMode(
-                                            state.surah.number,
-                                            1,
-                                            state.surah.ayahCount
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("toolbar_commute_btn")
-                                )
-                            }
-                        )
                     }
                 }
             }
+
+            // Collapsing Transparent Floating Liquid-Glass Top Header
+            val activePage = successState?.activeMushafPage
+            val activePageSurah = remember(activePage, successState?.surahMap) {
+                activePage?.let { resolveMushafPagePrimaryRange(it)?.first }
+                    ?.let { successState?.surahMap?.get(it) }
+            }
+            val headerTitle = when {
+                successState == null -> ""
+                isMushafMode && activePage != null -> activePageSurah?.transliteration ?: successState.surah.transliteration
+                else -> successState.surah.transliteration
+            }
+            val headerSubtitle = when {
+                successState == null -> ""
+                isMushafMode && activePage != null ->
+                    "${lString(R.string.mushaf_page_title, activePage.pageNumber)} · ${lString(R.string.reader_juz_badge, activePage.juz)}"
+                else -> {
+                    val meaning = successState.surah.localizedMeaning(language)
+                    val showMeaning = meaning.isNotBlank() &&
+                        !meaning.equals(successState.surah.transliteration, ignoreCase = true)
+                    val juzLabel = currentVisibleJuz?.let { lString(R.string.reader_juz_badge, it) }
+                    listOfNotNull(meaning.takeIf { showMeaning }, juzLabel).joinToString(" · ")
+                }
+            }
+
+            FloatingReaderGlassHeader(
+                expanded = isHeaderExpanded,
+                title = headerTitle,
+                subtitle = headerSubtitle,
+                isMushafMode = isMushafMode,
+                hasSavedBookmarks = preferences.savedBookmarks.isNotEmpty(),
+                surfaceColors = surfaceColors,
+                hazeState = hazeState,
+                onExpand = {
+                    isHeaderExpanded = true
+                    if (!isMushafMode && !isAtTopOfSurah) {
+                        manualExpandedWhileScrolled = true
+                    }
+                },
+                onNavigateBack = onNavigateBack,
+                onToggleMushaf = {
+                    onToggleLayoutMode(
+                        if (isMushafMode) ReaderLayoutMode.AYAH_BY_AYAH else ReaderLayoutMode.MUSHAF_PAGE
+                    )
+                },
+                onOpenBookmarks = { showBookmarksSheet = true },
+                onOpenAppearance = onOpenAppearance,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+            )
         }
     }
 
@@ -949,15 +956,234 @@ fun ReaderScreen(
         )
     }
 
-    if (showMarkSurahDialog && successState != null) {
-        MarkSurahStatusDialog(
-            surahName = successState.surah.transliteration,
-            onSelect = { status ->
-                showMarkSurahDialog = false
-                viewModel.setWholeSurahMemorization(status)
+    if (showBookmarksSheet && successState != null) {
+        SavedBookmarksSheet(
+            savedBookmarks = preferences.savedBookmarks,
+            lastReadBookmark = preferences.bookmark,
+            surahLookup = { successState.surahMap[it] },
+            onJumpToBookmark = { surahNum, ayahNum ->
+                showBookmarksSheet = false
+                onJumpToSurahAyah(surahNum, ayahNum)
             },
-            onDismiss = { showMarkSurahDialog = false }
+            onRemoveBookmark = { surahNum, ayahNum ->
+                viewModel.removeSavedBookmark(surahNum, ayahNum)
+            },
+            onDismiss = { showBookmarksSheet = false }
         )
+    }
+}
+
+@Composable
+private fun FloatingReaderGlassHeader(
+    expanded: Boolean,
+    title: String,
+    subtitle: String,
+    isMushafMode: Boolean,
+    hasSavedBookmarks: Boolean,
+    surfaceColors: ReadingSurfaceColors,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onExpand: () -> Unit,
+    onNavigateBack: () -> Unit,
+    onToggleMushaf: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pillShape = RoundedCornerShape(999.dp)
+    val surfaceColor = surfaceColors.chromeBackground
+    val bgColor = surfaceColors.canvasBackground
+    val isLightSurface = !surfaceColors.isDark
+    val glassStyle = remember(surfaceColor, bgColor, isLightSurface) {
+        HazeStyle(
+            backgroundColor = bgColor,
+            tint = HazeTint(
+                color = if (isLightSurface) {
+                    surfaceColor.copy(alpha = 0.42f)
+                } else {
+                    surfaceColor.copy(alpha = 0.48f)
+                }
+            ),
+            blurRadius = 22.dp,
+            noiseFactor = 0.04f
+        )
+    }
+    val specularBorder = remember(isLightSurface) {
+        Brush.verticalGradient(
+            colors = if (isLightSurface) {
+                listOf(
+                    Color.White.copy(alpha = 0.85f),
+                    Color.White.copy(alpha = 0.30f),
+                    Color.White.copy(alpha = 0.55f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.32f),
+                    Color.White.copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.18f)
+                )
+            }
+        )
+    }
+
+    Box(
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        AnimatedContent(
+            targetState = expanded,
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.95f, animationSpec = tween(180))) togetherWith
+                    (fadeOut(tween(140)) + scaleOut(targetScale = 0.95f, animationSpec = tween(140)))
+            },
+            label = "readerHeaderTransition",
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 720.dp)
+        ) { isExpanded ->
+            if (isExpanded) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = pillShape,
+                            ambientColor = Color.Black.copy(alpha = 0.14f),
+                            spotColor = Color.Black.copy(alpha = 0.18f)
+                        )
+                        .clip(pillShape)
+                        .hazeEffect(state = hazeState, style = glassStyle)
+                        .border(width = 1.dp, brush = specularBorder, shape = pillShape)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .testTag("reader_expanded_header_pill"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reader_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = lString(R.string.cd_back),
+                            tint = surfaceColors.primaryInk,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 2.dp)
+                    ) {
+                        if (title.isNotEmpty()) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = surfaceColors.primaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (subtitle.isNotEmpty()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = surfaceColors.secondaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onToggleMushaf,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reader_toggle_mushaf_btn")
+                    ) {
+                        Icon(
+                            imageVector = if (isMushafMode) Icons.Outlined.ViewAgenda else Icons.Outlined.AutoStories,
+                            contentDescription = lString(R.string.cd_toggle_mushaf_view),
+                            tint = if (isMushafMode) surfaceColors.ornamentAccent else surfaceColors.primaryInk,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onOpenBookmarks,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reader_bookmarks_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Bookmarks,
+                            contentDescription = lString(R.string.cd_open_saved_bookmarks),
+                            tint = if (hasSavedBookmarks) surfaceColors.ornamentAccent else surfaceColors.primaryInk,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onOpenAppearance,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("appearance_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FormatSize,
+                            contentDescription = lString(R.string.cd_appearance),
+                            tint = surfaceColors.primaryInk,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reader_settings_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = lString(R.string.settings_title),
+                            tint = surfaceColors.primaryInk,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.TopEnd
+                ) {
+                    IconButton(
+                        onClick = onExpand,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = pillShape,
+                                ambientColor = Color.Black.copy(alpha = 0.14f),
+                                spotColor = Color.Black.copy(alpha = 0.18f)
+                            )
+                            .clip(pillShape)
+                            .hazeEffect(state = hazeState, style = glassStyle)
+                            .border(width = 1.dp, brush = specularBorder, shape = pillShape)
+                            .testTag("reader_collapsed_header_pill")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = lString(R.string.cd_expand_reader_header),
+                            tint = surfaceColors.primaryInk,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -970,7 +1196,7 @@ private fun SurahOpeningHeader(
     cachedAudioCount: Int,
     downloadProgress: Pair<Int, Int>?,
     onDownloadClick: () -> Unit,
-    onMarkSurahClick: () -> Unit
+    onSelectSurahStatus: (MemorizationStatus) -> Unit
 ) {
     val language = LocalAppLanguage.current
     val revelationLabel = when (surah.revelationType) {
@@ -1039,28 +1265,91 @@ private fun SurahOpeningHeader(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Surface(
-                onClick = onMarkSurahClick,
-                shape = MaterialTheme.shapes.large,
-                color = surfaceColors.chromeBackground,
-                border = BorderStroke(1.dp, surfaceColors.hairlineBorder),
-                modifier = Modifier.testTag("header_mark_surah_btn")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+            var markMenuExpanded by remember { mutableStateOf(false) }
+            Box {
+                Surface(
+                    onClick = { markMenuExpanded = true },
+                    shape = MaterialTheme.shapes.large,
+                    color = surfaceColors.chromeBackground,
+                    border = BorderStroke(1.dp, surfaceColors.hairlineBorder),
+                    modifier = Modifier.testTag("header_mark_surah_btn")
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = surfaceColors.ornamentAccent,
-                        modifier = Modifier.size(15.dp)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = surfaceColors.ornamentAccent,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = lString(R.string.reader_mark_surah),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = surfaceColors.primaryInk
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = markMenuExpanded,
+                    onDismissRequest = { markMenuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(lString(R.string.status_memorizing)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Pending,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            markMenuExpanded = false
+                            onSelectSurahStatus(MemorizationStatus.MEMORIZING)
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("mark_surah_memorizing_item")
                     )
-                    Text(
-                        text = lString(R.string.reader_mark_surah),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = surfaceColors.primaryInk
+                    DropdownMenuItem(
+                        text = { Text(lString(R.string.status_memorized)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = recitationStatusColors.correctText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            markMenuExpanded = false
+                            onSelectSurahStatus(MemorizationStatus.MEMORIZED)
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("mark_surah_memorized_item")
+                    )
+                    DropdownMenuItem(
+                        text = { Text(lString(R.string.status_not_started)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            markMenuExpanded = false
+                            onSelectSurahStatus(MemorizationStatus.NOT_STARTED)
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("mark_surah_not_started_item")
                     )
                 }
             }
@@ -1558,52 +1847,6 @@ private fun AyahStudyActionChip(
 }
 
 @Composable
-private fun MarkSurahStatusDialog(
-    surahName: String,
-    onSelect: (MemorizationStatus) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${lString(R.string.reader_mark_surah)} · $surahName") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { onSelect(MemorizationStatus.MEMORIZING) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.status_memorizing))
-                }
-                Button(
-                    onClick = { onSelect(MemorizationStatus.MEMORIZED) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.status_memorized))
-                }
-                TextButton(
-                    onClick = { onSelect(MemorizationStatus.NOT_STARTED) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.status_not_started))
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.minimumInteractiveComponentSize()) {
-                Text(lString(R.string.action_close))
-            }
-        }
-    )
-}
-
-@Composable
 private fun SurahFooterNavigation(
     hasPrevious: Boolean,
     hasNext: Boolean,
@@ -1668,66 +1911,120 @@ private fun SurahFooterNavigation(
 
 @Composable
 private fun MushafDockedActionBar(
+    currentPage: Int,
     surfaceColors: ReadingSurfaceColors,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onNextPage: () -> Unit,
+    onPrevPage: () -> Unit,
     onListen: () -> Unit,
     onRecite: () -> Unit,
-    onCommute: () -> Unit
+    onCommute: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = surfaceColors.canvasBackground,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = surfaceColors.hairlineBorder.copy(alpha = 0.6f)
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = surfaceColors.chromeBackground,
-                    border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder),
-                    tonalElevation = 2.dp,
-                    modifier = Modifier.testTag("reader_floating_toolbar")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DockActionItem(
-                            icon = Icons.Filled.PlayArrow,
-                            label = lString(R.string.reader_listen_btn),
-                            tint = surfaceColors.primaryInk,
-                            onClick = onListen,
-                            modifier = Modifier.testTag("toolbar_listen_btn")
-                        )
-                        DockActionItem(
-                            icon = Icons.Filled.Mic,
-                            label = lString(R.string.reader_recite_btn),
-                            tint = surfaceColors.ornamentAccent,
-                            onClick = onRecite,
-                            modifier = Modifier.testTag("toolbar_recite_btn")
-                        )
-                        DockActionItem(
-                            icon = Icons.Filled.Headphones,
-                            label = lString(R.string.reader_dock_commute),
-                            tint = surfaceColors.primaryInk,
-                            onClick = onCommute,
-                            modifier = Modifier.testTag("toolbar_commute_btn")
-                        )
-                    }
+    val pillShape = RoundedCornerShape(999.dp)
+    val surfaceColor = surfaceColors.chromeBackground
+    val bgColor = surfaceColors.canvasBackground
+    val isLightSurface = !surfaceColors.isDark
+    val glassStyle = remember(surfaceColor, bgColor, isLightSurface) {
+        HazeStyle(
+            backgroundColor = bgColor,
+            tint = HazeTint(
+                color = if (isLightSurface) {
+                    surfaceColor.copy(alpha = 0.42f)
+                } else {
+                    surfaceColor.copy(alpha = 0.48f)
                 }
+            ),
+            blurRadius = 22.dp,
+            noiseFactor = 0.04f
+        )
+    }
+    val specularBorder = remember(isLightSurface) {
+        Brush.verticalGradient(
+            colors = if (isLightSurface) {
+                listOf(
+                    Color.White.copy(alpha = 0.85f),
+                    Color.White.copy(alpha = 0.30f),
+                    Color.White.copy(alpha = 0.55f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.32f),
+                    Color.White.copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.18f)
+                )
+            }
+        )
+    }
+
+    // Authentic Quran RTL navigation: Next Page (<) on LEFT, Previous Page (>) on RIGHT
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = modifier
+                .padding(horizontal = 12.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = pillShape,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.18f)
+                )
+                .clip(pillShape)
+                .hazeEffect(state = hazeState, style = glassStyle)
+                .border(width = 1.dp, brush = specularBorder, shape = pillShape)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+                .testTag("reader_floating_toolbar"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onNextPage,
+                enabled = currentPage < 604,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("mushaf_next_page_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = lString(R.string.mushaf_next_page),
+                    tint = if (currentPage < 604) surfaceColors.primaryInk else surfaceColors.hairlineBorder
+                )
+            }
+            DockActionItem(
+                icon = Icons.Filled.PlayArrow,
+                label = lString(R.string.reader_listen_btn),
+                tint = surfaceColors.primaryInk,
+                horizontalPadding = 10.dp,
+                onClick = onListen,
+                modifier = Modifier.testTag("toolbar_listen_btn")
+            )
+            DockActionItem(
+                icon = Icons.Filled.Mic,
+                label = lString(R.string.reader_recite_btn),
+                tint = surfaceColors.ornamentAccent,
+                horizontalPadding = 10.dp,
+                onClick = onRecite,
+                modifier = Modifier.testTag("toolbar_recite_btn")
+            )
+            DockActionItem(
+                icon = Icons.Filled.Headphones,
+                label = lString(R.string.reader_dock_commute),
+                tint = surfaceColors.primaryInk,
+                horizontalPadding = 10.dp,
+                onClick = onCommute,
+                modifier = Modifier.testTag("toolbar_commute_btn")
+            )
+            IconButton(
+                onClick = onPrevPage,
+                enabled = currentPage > 1,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("mushaf_prev_page_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = lString(R.string.mushaf_prev_page),
+                    tint = if (currentPage > 1) surfaceColors.primaryInk else surfaceColors.hairlineBorder
+                )
             }
         }
     }
@@ -1739,16 +2036,17 @@ private fun DockActionItem(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .minimumInteractiveComponentSize()
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = horizontalPadding, vertical = 4.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -1858,7 +2156,11 @@ private fun MushafAyahTranslationSheet(
             if (!latin.isNullOrBlank()) {
                 Text(
                     text = latin.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.SansSerif,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.Normal
+                    ),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth()
                 )

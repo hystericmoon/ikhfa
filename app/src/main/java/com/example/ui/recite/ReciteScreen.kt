@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -376,6 +377,11 @@ fun ReciteScreen(
                         listState.scrollToItem(0)
                     }
 
+                    var fallbackNoticeDismissed by remember(uiState.switchedToOnDeviceFallback) {
+                        mutableStateOf(false)
+                    }
+                    val showFallbackNotice = uiState.switchedToOnDeviceFallback && !fallbackNoticeDismissed
+
                     // Auto-scroll smoothly to keep the active recitation word in view during long passages
                     LaunchedEffect(
                         snapshot.cursor,
@@ -383,6 +389,7 @@ fun ReciteScreen(
                         ayahEntries.size,
                         uiState.hideMode,
                         uiState.handsFreeWhisperMode,
+                        showFallbackNotice,
                         micPermissionDenied,
                         uiState.recognitionStatus is RecognitionStatus.Error
                     ) {
@@ -396,6 +403,7 @@ fun ReciteScreen(
                         if (uiState.hideMode == HideMode.SMART_FADE) headerOffset++
                         if (uiState.handsFreeWhisperMode) headerOffset++
                         if (uiState.hideMode != HideMode.SHOW_ALL) headerOffset++
+                        if (showFallbackNotice) headerOffset++
                         if (micPermissionDenied || uiState.recognitionStatus is RecognitionStatus.Error) headerOffset++
 
                         val targetItemIndex = headerOffset + activeAyahIndex
@@ -499,6 +507,52 @@ fun ReciteScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+                            }
+                        }
+
+                        if (showFallbackNotice) {
+                            item(key = "gemini_fallback_notice_banner") {
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                                        .testTag("recite_gemini_fallback_banner")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = lString(R.string.recite_gemini_fallback_notice),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        IconButton(
+                                            onClick = { fallbackNoticeDismissed = true },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("recite_gemini_fallback_dismiss")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Close,
+                                                contentDescription = lString(R.string.action_close),
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

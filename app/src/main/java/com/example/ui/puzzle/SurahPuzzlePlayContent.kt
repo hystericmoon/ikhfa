@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
@@ -372,8 +373,9 @@ internal fun SurahPuzzlePlayContent(
                                 Text(
                                     text = question.latinHint.orEmpty(),
                                     style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = FontFamily.SansSerif,
                                         fontStyle = FontStyle.Italic,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Normal
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )

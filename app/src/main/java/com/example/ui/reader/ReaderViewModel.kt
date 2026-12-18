@@ -344,9 +344,9 @@ class ReaderViewModel(
         }
     }
 
-    fun removeBookmark() {
+    fun removeSavedBookmark(surahNumber: Int, ayahNumber: Int) {
         viewModelScope.launch {
-            preferencesRepository.clearBookmark()
+            preferencesRepository.removeSavedBookmark(surahNumber, ayahNumber)
         }
     }
 
@@ -359,18 +359,14 @@ class ReaderViewModel(
         targetAyah: Int,
         isCurrentlyBookmarked: Boolean
     ): Boolean {
-        return if (isCurrentlyBookmarked) {
-            removeBookmark()
-            false
-        } else {
-            viewModelScope.launch {
-                preferencesRepository.saveBookmark(
-                    surahNumber = targetSurah,
-                    ayahNumber = targetAyah
-                )
+        viewModelScope.launch {
+            if (isCurrentlyBookmarked) {
+                preferencesRepository.removeSavedBookmark(targetSurah, targetAyah)
+            } else {
+                preferencesRepository.toggleSavedBookmark(targetSurah, targetAyah)
             }
-            true
         }
+        return !isCurrentlyBookmarked
     }
 
     fun cycleAyahMemorization(ayah: Ayah, currentStatus: MemorizationStatus) {

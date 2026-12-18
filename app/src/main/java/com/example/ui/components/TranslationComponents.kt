@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import com.example.R
 import com.example.data.AyahTranslation
@@ -79,10 +80,11 @@ fun AyahLatinTransliterationBlock(
         Text(
             text = latinText,
             style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = FontFamily.SansSerif,
                 fontSize = fontSizeSp.sp,
                 lineHeight = (fontSizeSp * 1.45f).sp,
                 fontStyle = FontStyle.Italic,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Normal
             ),
             color = textColor,
             modifier = modifier

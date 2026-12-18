@@ -45,3 +45,11 @@ interface StatusAwareRecognitionEngine : RecognitionEngine {
     val status: StateFlow<RecognitionStatus>
     val audioLevel: StateFlow<Float>
 }
+
+/**
+ * Optional capability for cloud recognition engines that seamlessly switch
+ * to on-device speech recognition mid-session if cloud quota/rate limits are hit.
+ */
+interface FallbackAwareRecognitionEngine : StatusAwareRecognitionEngine {
+    val switchedToOnDeviceFallback: StateFlow<Boolean>
+}

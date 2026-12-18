@@ -227,18 +227,6 @@ private fun Juz30PuzzleMapScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             FilterChip(
-                                selected = state.sortOrder == PuzzleSortOrder.SHORTEST_FIRST,
-                                onClick = { onSortOrderChange(PuzzleSortOrder.SHORTEST_FIRST) },
-                                label = { Text(lString(R.string.puzzle_sort_shortest)) },
-                                leadingIcon = if (state.sortOrder == PuzzleSortOrder.SHORTEST_FIRST) {
-                                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null,
-                                colors = chipColors,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("puzzle_sort_shortest")
-                            )
-                            FilterChip(
                                 selected = state.sortOrder == PuzzleSortOrder.SURAH_ORDER,
                                 onClick = { onSortOrderChange(PuzzleSortOrder.SURAH_ORDER) },
                                 label = { Text(lString(R.string.puzzle_sort_surah_order)) },
@@ -249,6 +237,18 @@ private fun Juz30PuzzleMapScreen(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("puzzle_sort_surah")
+                            )
+                            FilterChip(
+                                selected = state.sortOrder == PuzzleSortOrder.SHORTEST_FIRST,
+                                onClick = { onSortOrderChange(PuzzleSortOrder.SHORTEST_FIRST) },
+                                label = { Text(lString(R.string.puzzle_sort_shortest)) },
+                                leadingIcon = if (state.sortOrder == PuzzleSortOrder.SHORTEST_FIRST) {
+                                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null,
+                                colors = chipColors,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("puzzle_sort_shortest")
                             )
                         }
                     }

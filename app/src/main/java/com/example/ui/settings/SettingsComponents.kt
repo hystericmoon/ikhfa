@@ -18,11 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -30,7 +25,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.ConcealmentStyle
 import com.example.data.HideMode
-import com.example.data.StudyProfile
 import com.example.ui.localization.lString
 import com.example.ui.theme.recitationStatusColors
 
@@ -140,143 +133,6 @@ internal fun SettingsCategoryCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp)
             )
-        }
-    }
-}
-
-@Composable
-internal fun StudyProfilesSection(
-    activeProfile: StudyProfile?,
-    onToggleProfile: (StudyProfile) -> Unit,
-    onClearProfile: () -> Unit
-) {
-    SettingsSectionCard(title = lString(R.string.setting_study_profiles)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = lString(R.string.setting_study_profiles_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            if (activeProfile != null) {
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = onClearProfile,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("study_profile_clear_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(lString(R.string.study_profile_unselect))
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        val profileItems = listOf(
-            Triple(
-                StudyProfile.COMMUTE_MODE,
-                Icons.Outlined.DirectionsCar,
-                R.string.profile_commute_title to R.string.profile_commute_desc
-            ),
-            Triple(
-                StudyProfile.DEEP_HIFZ,
-                Icons.Outlined.MenuBook,
-                R.string.profile_deep_hifz_title to R.string.profile_deep_hifz_desc
-            ),
-            Triple(
-                StudyProfile.NIGHT_READ,
-                Icons.Outlined.Bedtime,
-                R.string.profile_night_read_title to R.string.profile_night_read_desc
-            )
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            profileItems.forEach { (profile, icon, titleDesc) ->
-                val selected = activeProfile == profile
-                Surface(
-                    onClick = { onToggleProfile(profile) },
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    border = BorderStroke(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        }
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("study_profile_${profile.key}")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = lString(titleDesc.first),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (selected) {
-                                    lString(R.string.study_profile_tap_to_unselect)
-                                } else {
-                                    lString(titleDesc.second)
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = lString(R.string.study_profile_unselect),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

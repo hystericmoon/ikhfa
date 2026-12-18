@@ -302,8 +302,7 @@ fun AudioStorageManagerSection(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -313,31 +312,51 @@ fun AudioStorageManagerSection(
                 },
                 enabled = !downloadState.isRunning,
                 modifier = Modifier
+                    .fillMaxWidth()
                     .minimumInteractiveComponentSize()
                     .testTag("audio_mgr_download_whole_quran_btn")
             ) {
                 Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(lString(R.string.audio_mgr_download_whole_quran))
+                Text(
+                    text = lString(R.string.audio_mgr_download_whole_quran),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            FilledTonalButton(
-                onClick = { showJuzDialog = true },
-                enabled = !downloadState.isRunning,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("audio_mgr_download_by_juz_btn")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(lString(R.string.audio_mgr_download_by_juz))
-            }
-            OutlinedButton(
-                onClick = { showSurahDialog = true },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("audio_mgr_manage_by_surah_btn")
-            ) {
-                Text(lString(R.string.audio_mgr_manage_by_surah))
+                FilledTonalButton(
+                    onClick = { showJuzDialog = true },
+                    enabled = !downloadState.isRunning,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("audio_mgr_download_by_juz_btn")
+                ) {
+                    Icon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = lString(R.string.audio_mgr_download_by_juz),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showSurahDialog = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("audio_mgr_manage_by_surah_btn")
+                ) {
+                    Text(
+                        text = lString(R.string.audio_mgr_manage_by_surah),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 

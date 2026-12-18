@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -90,11 +92,13 @@ import com.example.data.AppLanguage
 import com.example.data.AudioLoopMode
 import com.example.data.AudioPlaybackState
 import com.example.data.JuzInfo
+import com.example.data.ReadingBookmark
 import com.example.data.RevelationType
 import com.example.data.SurahInfo
 import com.example.data.SurahQueueItem
 import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ExpressiveLoadingBox
+import com.example.ui.components.SavedBookmarksSheet
 import com.example.ui.components.ikhfaFilterChipColors
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
@@ -105,10 +109,13 @@ import com.example.ui.theme.AmiriFontFamily
 fun SurahListScreen(
     viewModel: SurahListViewModel,
     audioState: AudioPlaybackState = AudioPlaybackState(),
+    savedBookmarks: List<ReadingBookmark> = emptyList(),
+    lastReadBookmark: ReadingBookmark? = null,
     isQueueSelectMode: Boolean = false,
     onQueueSelectModeChange: (Boolean) -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
     onOpenSurah: (surahNumber: Int, initialAyah: Int) -> Unit,
+    onRemoveSavedBookmark: (surahNumber: Int, ayahNumber: Int) -> Unit = { _, _ -> },
     onPlaySurahQueue: (List<SurahQueueItem>, AudioLoopMode) -> Unit = { _, _ -> },
     onToggleAudioPlayPause: () -> Unit = {},
     onPreviousSurah: () -> Unit = {},
@@ -122,6 +129,7 @@ fun SurahListScreen(
 
     var selectedSurahNumbers by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
     var selectedQueueLoopMode by rememberSaveable { mutableStateOf(AudioLoopMode.LOOP_ALL_QUEUE) }
+    var showBookmarksSheet by rememberSaveable { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(isQueueSelectMode) {
         if (isQueueSelectMode && selectedSurahNumbers.isEmpty() && audioState.surahQueue.isNotEmpty()) {
@@ -227,6 +235,28 @@ fun SurahListScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { showBookmarksSheet = true },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("surah_list_bookmarks_btn")
+                        ) {
+                            Icon(
+                                imageVector = if (savedBookmarks.isNotEmpty()) {
+                                    Icons.Filled.Bookmark
+                                } else {
+                                    Icons.Outlined.BookmarkBorder
+                                },
+                                contentDescription = lString(R.string.cd_open_saved_bookmarks),
+                                tint = if (savedBookmarks.isNotEmpty()) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
                     }
                 )
             }
@@ -423,6 +453,17 @@ fun SurahListScreen(
             }
             }
         }
+    }
+
+    if (showBookmarksSheet) {
+        SavedBookmarksSheet(
+            savedBookmarks = savedBookmarks,
+            lastReadBookmark = lastReadBookmark,
+            surahLookup = { num -> allSurahsByNumber[num] },
+            onJumpToBookmark = { surah, ayah -> onOpenSurah(surah, ayah) },
+            onRemoveBookmark = onRemoveSavedBookmark,
+            onDismiss = { showBookmarksSheet = false }
+        )
     }
 }
 

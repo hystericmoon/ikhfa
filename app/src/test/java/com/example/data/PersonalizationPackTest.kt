@@ -1,6 +1,9 @@
 package com.example.data
 
 import com.example.memorization.SpacedRepetition
+import com.example.puzzle.PuzzleSortOrder
+import com.example.recognition.GeminiRecognitionEngine
+import com.example.ui.puzzle.SurahPuzzleUiState
 import com.example.ui.reader.resolveMushafPagePrimaryRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,9 +14,9 @@ import org.junit.Test
 class PersonalizationPackTest {
 
     @Test
-    fun reciterOptions_containsTwelveVerifiedUniqueReciters() {
+    fun reciterOptions_containsTwentySixVerifiedUniqueReciters() {
         val entries = ReciterOption.entries
-        assertEquals(12, entries.size)
+        assertEquals(26, entries.size)
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
         assertEquals(entries.size, entries.map { it.everyAyahFolder }.toSet().size)
 
@@ -219,5 +222,47 @@ class PersonalizationPackTest {
             )
         )
         assertEquals(Triple(112, 1, 4), resolveMushafPagePrimaryRange(multiSurahPage))
+    }
+
+    @Test
+    fun savedBookmarks_roundTripDeduplicateAndSortByNewest() {
+        val input = listOf(
+            ReadingBookmark(surahNumber = 2, ayahNumber = 255, updatedAtMillis = 1_000L),
+            ReadingBookmark(surahNumber = 18, ayahNumber = 10, updatedAtMillis = 3_000L),
+            ReadingBookmark(surahNumber = 2, ayahNumber = 255, updatedAtMillis = 500L),
+            ReadingBookmark(surahNumber = 67, ayahNumber = 1, updatedAtMillis = 2_000L)
+        )
+        val encoded = DataStoreUserPreferencesRepository.encodeSavedBookmarks(input)
+        val parsed = DataStoreUserPreferencesRepository.parseSavedBookmarks(encoded)
+
+        assertEquals(3, parsed.size)
+        assertEquals(18 to 10, parsed[0].surahNumber to parsed[0].ayahNumber)
+        assertEquals(67 to 1, parsed[1].surahNumber to parsed[1].ayahNumber)
+        assertEquals(2 to 255, parsed[2].surahNumber to parsed[2].ayahNumber)
+
+        val prefs = ReaderPreferences(savedBookmarks = parsed)
+        assertTrue(prefs.isAyahBookmarked(18, 10))
+        assertTrue(prefs.isAyahBookmarked(2, 255))
+        assertFalse(prefs.isAyahBookmarked(1, 1))
+    }
+
+    @Test
+    fun surahPuzzleUiState_defaultsToSurahOrder() {
+        val defaultState = SurahPuzzleUiState()
+        assertEquals(PuzzleSortOrder.SURAH_ORDER, defaultState.sortOrder)
+    }
+
+    @Test
+    fun geminiQuotaClassifier_detectsQuotaAndRateLimitFailuresOnly() {
+        assertTrue(GeminiRecognitionEngine.isQuotaOrRateLimitFailure(RuntimeException("HTTP 429 Too Many Requests")))
+        assertTrue(GeminiRecognitionEngine.isQuotaOrRateLimitFailure(RuntimeException("RESOURCE_EXHAUSTED: quota exceeded")))
+        assertTrue(GeminiRecognitionEngine.isQuotaOrRateLimitFailure(IllegalStateException("Rate limit hit for project")))
+        assertTrue(
+            GeminiRecognitionEngine.isQuotaOrRateLimitFailure(
+                RuntimeException("wrapper", IllegalStateException("429 quota"))
+            )
+        )
+        assertFalse(GeminiRecognitionEngine.isQuotaOrRateLimitFailure(RuntimeException("HTTP 500 Internal Server Error")))
+        assertFalse(GeminiRecognitionEngine.isQuotaOrRateLimitFailure(RuntimeException("Network unreachable")))
     }
 }

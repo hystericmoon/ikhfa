@@ -75,7 +75,7 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
 class GeminiRecognitionEngine(
     private val context: Context,
     private val httpClient: OkHttpClient? = null
-) : StatusAwareRecognitionEngine {
+) : FallbackAwareRecognitionEngine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -88,9 +88,14 @@ class GeminiRecognitionEngine(
     private val _audioLevel = MutableStateFlow(0f)
     override val audioLevel: StateFlow<Float> = _audioLevel.asStateFlow()
 
+    private val _switchedToOnDeviceFallback = MutableStateFlow(false)
+    override val switchedToOnDeviceFallback: StateFlow<Boolean> = _switchedToOnDeviceFallback.asStateFlow()
+
     private var captureJob: Job? = null
     private var transcribeJob: Job? = null
     private var chunkChannel: Channel<ByteArray>? = null
+    private var fallbackOnDeviceEngine: OnDeviceRecognitionEngine? = null
+    private var fallbackForwardJobs: List<Job> = emptyList()
 
     private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
         Firebase.ai.generativeModel(
@@ -117,6 +122,7 @@ class GeminiRecognitionEngine(
     @SuppressLint("MissingPermission")
     override fun start() {
         stop()
+        _switchedToOnDeviceFallback.value = false
 
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
@@ -278,6 +284,10 @@ class GeminiRecognitionEngine(
     }
 
     override fun stop() {
+        fallbackForwardJobs.forEach { it.cancel() }
+        fallbackForwardJobs = emptyList()
+        fallbackOnDeviceEngine?.stop()
+        fallbackOnDeviceEngine = null
         captureJob?.cancel()
         captureJob = null
         transcribeJob?.cancel()
@@ -303,6 +313,36 @@ class GeminiRecognitionEngine(
         chunkChannel?.close()
         chunkChannel = null
         _audioLevel.value = 0f
+    }
+
+    private suspend fun switchToOnDeviceFallback() {
+        if (_switchedToOnDeviceFallback.value) return
+        _switchedToOnDeviceFallback.value = true
+
+        // Stop and release AudioRecord cleanly before starting SpeechRecognizer
+        val jobToRelease = captureJob
+        captureJob = null
+        chunkChannel?.close()
+        chunkChannel = null
+        jobToRelease?.cancel()
+        runCatching { jobToRelease?.join() }
+        _audioLevel.value = 0f
+
+        val fallback = OnDeviceRecognitionEngine(context, preferOffline = false)
+        fallbackOnDeviceEngine = fallback
+        fallbackForwardJobs = listOf(
+            scope.launch {
+                fallback.words.collect { word -> _words.tryEmit(word) }
+            },
+            scope.launch {
+                fallback.status.collect { st -> _status.value = st }
+            },
+            scope.launch {
+                fallback.audioLevel.collect { lvl -> _audioLevel.value = lvl }
+            }
+        )
+        _status.value = RecognitionStatus.Listening
+        fallback.start()
     }
 
     private suspend fun transcribePcmChunk(pcmBytes: ByteArray) {
@@ -361,6 +401,11 @@ class GeminiRecognitionEngine(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (isQuotaOrRateLimitFailure(e)) {
+                Log.w(TAG, "Gemini Cloud quota/rate limit reached; switching seamlessly to On-Device speech engine", e)
+                switchToOnDeviceFallback()
+                return
+            }
             Log.e(TAG, "Gemini audio transcription failed", e)
             failRecognition(
                 RecognitionErrorType.TRANSCRIPTION_FAILED,
@@ -514,6 +559,33 @@ class GeminiRecognitionEngine(
             return trimmed
                 .split(Regex("\\s+"))
                 .filter { tok -> tok.any { it.code in 0x0600..0x06FF } }
+        }
+
+        private val QUOTA_HTTP_429_REGEX = Regex("\\b429\\b")
+        private val QUOTA_ERROR_PHRASES = listOf(
+            "resource_exhausted",
+            "resource exhausted",
+            "quota",
+            "rate limit",
+            "rate_limit",
+            "too many requests"
+        )
+
+        internal fun isQuotaOrRateLimitFailure(error: Throwable): Boolean {
+            var current: Throwable? = error
+            var depth = 0
+            while (current != null && depth < 4) {
+                if (current is QuotaExceededException) return true
+                val message = current.message.orEmpty().lowercase()
+                if (QUOTA_HTTP_429_REGEX.containsMatchIn(message) ||
+                    QUOTA_ERROR_PHRASES.any { phrase -> phrase in message }
+                ) {
+                    return true
+                }
+                current = current.cause
+                depth++
+            }
+            return false
         }
     }
 }

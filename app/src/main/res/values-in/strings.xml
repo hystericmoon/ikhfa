@@ -633,17 +633,7 @@
     <string name="tajweed_ikhfa_desc">Menyamarkan Nun Sukun atau Tanwin disertai dengung sebelum 15 huruf ikhfa.</string>
     <string name="tajweed_idgham_desc">Meleburkan Nun Sukun atau Tanwin ke dalam huruf ي ر م ل و ن.</string>
 
-    <!-- Profil Belajar, Umpan Balik Kesalahan & Gulir Otomatis -->
-    <string name="setting_study_profiles">Profil Belajar 1-Ketuk</string>
-    <string name="setting_study_profiles_desc">Terapkan kombinasi qari, font, mode sembunyi, ketelitian, dan tema sekaligus</string>
-    <string name="study_profile_unselect">Batal pilih</string>
-    <string name="study_profile_tap_to_unselect">Aktif · Ketuk untuk batal memilih</string>
-    <string name="profile_commute_title">Mode Perjalanan</string>
-    <string name="profile_commute_desc">Husary Muallim · Bisikan Bebas-Genggam · Longgar · Nada Lembut</string>
-    <string name="profile_deep_hifz_title">Tahfizh Mendalam</string>
-    <string name="profile_deep_hifz_desc">KFGQPC Hafs · Mushaf 15 Baris · Smart Fade · Ketat</string>
-    <string name="profile_night_read_title">Baca Malam</string>
-    <string name="profile_night_read_desc">Alafasy · Scheherazade New · Hitam OLED · Sorotan Senyap</string>
+    <!-- Umpan Balik Kesalahan & Gulir Otomatis -->
     <string name="setting_mistake_feedback">Gaya Umpan Balik Kesalahan</string>
     <string name="setting_mistake_feedback_desc">Pilih cara Ikhfa memberi tanda saat kata keliru atau terlewat</string>
     <string name="feedback_vibration_only">Getar saja</string>
@@ -918,5 +908,16 @@
     <string name="search_hadith_open_detail_hint">Buka detail Hadits</string>
     <string name="hadith_topics_tab_heading">Jelajahi menurut Topik</string>
     <string name="hadith_topics_tab_subtitle">Pilih tema untuk memfilter pustaka secara instan.</string>
+
+    <!-- Markah Al-Qur'an Tersimpan, Header Bacaan & Cadangan Suara -->
+    <string name="bookmarks_sheet_title">Markah Tersimpan</string>
+    <string name="bookmarks_last_read_label">Terakhir Dibaca</string>
+    <string name="bookmarks_empty_title">Belum ada markah tersimpan</string>
+    <string name="bookmarks_empty_desc">Ketuk ikon markah pada ayat mana saja di Pembaca atau Mushaf untuk menyimpannya di sini.</string>
+    <string name="bookmarks_ayah_ref">Surah %1$d · Ayat %2$d</string>
+    <string name="cd_open_saved_bookmarks">Buka markah tersimpan</string>
+    <string name="cd_expand_reader_header">Tampilkan kontrol pembaca</string>
+    <string name="cd_collapse_reader_header">Sembunyikan kontrol pembaca</string>
+    <string name="recite_gemini_fallback_notice">Kuota Gemini Cloud penuh — otomatis beralih ke pengenalan suara di perangkat untuk sesi ini.</string>
 </resources>
 

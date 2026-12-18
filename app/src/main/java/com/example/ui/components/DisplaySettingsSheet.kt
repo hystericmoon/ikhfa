@@ -66,6 +66,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
@@ -371,9 +373,11 @@ fun DisplaySettingsSheet(
                                 Text(
                                     text = lString(R.string.setting_latin_sample),
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = FontFamily.SansSerif,
                                         fontSize = (preferences.translationFontSizeSp - 0.5f).coerceAtLeast(11.5f).sp,
                                         lineHeight = (preferences.translationFontSizeSp * 1.35f).sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontStyle = FontStyle.Italic,
+                                        fontWeight = FontWeight.Normal
                                     ),
                                     color = editionPalette.borderPrimary,
                                     textAlign = TextAlign.Center,

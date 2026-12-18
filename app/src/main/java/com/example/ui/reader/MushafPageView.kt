@@ -1,5 +1,11 @@
 package com.example.ui.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -15,12 +21,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,8 +37,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.UnfoldMore
@@ -41,7 +47,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -141,11 +146,13 @@ fun MushafPageView(
     preferences: ReaderPreferences,
     playingSurah: Int?,
     playingAyah: Int?,
+    topHeaderClearanceDp: Dp = 0.dp,
     bottomPaddingDp: Dp,
+    isHeaderExpanded: Boolean = true,
+    onToggleHeader: () -> Unit = {},
     loadPage: suspend (Int) -> MushafPageContent,
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap? = { null },
-    bookmarkedSurah: Int? = null,
-    bookmarkedAyah: Int? = null,
+    bookmarkedAyahKeys: Set<Pair<Int, Int>> = emptySet(),
     notedAyahKeys: Set<Pair<Int, Int>> = emptySet(),
     onNavigatePage: (Int) -> Unit,
     onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
@@ -177,11 +184,13 @@ fun MushafPageView(
                 editionPalette = editionPalette,
                 playingSurah = playingSurah,
                 playingAyah = playingAyah,
+                topHeaderClearanceDp = topHeaderClearanceDp,
                 bottomPaddingDp = bottomPaddingDp,
+                isHeaderExpanded = isHeaderExpanded,
+                onToggleHeader = onToggleHeader,
                 loadPage = loadPage,
                 loadPageLineMap = loadPageLineMap,
-                bookmarkedSurah = bookmarkedSurah,
-                bookmarkedAyah = bookmarkedAyah,
+                bookmarkedAyahKeys = bookmarkedAyahKeys,
                 notedAyahKeys = notedAyahKeys,
                 onNavigatePage = onNavigatePage,
                 onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
@@ -201,11 +210,13 @@ fun MushafPageView(
                 editionPalette = editionPalette,
                 playingSurah = playingSurah,
                 playingAyah = playingAyah,
+                topHeaderClearanceDp = topHeaderClearanceDp,
                 bottomPaddingDp = bottomPaddingDp,
+                isHeaderExpanded = isHeaderExpanded,
+                onToggleHeader = onToggleHeader,
                 loadPage = loadPage,
                 loadPageLineMap = loadPageLineMap,
-                bookmarkedSurah = bookmarkedSurah,
-                bookmarkedAyah = bookmarkedAyah,
+                bookmarkedAyahKeys = bookmarkedAyahKeys,
                 notedAyahKeys = notedAyahKeys,
                 onNavigatePage = onNavigatePage,
                 onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
@@ -229,11 +240,13 @@ private fun MushafSinglePagePager(
     editionPalette: MushafEditionPalette,
     playingSurah: Int?,
     playingAyah: Int?,
+    topHeaderClearanceDp: Dp,
     bottomPaddingDp: Dp,
+    isHeaderExpanded: Boolean,
+    onToggleHeader: () -> Unit,
     loadPage: suspend (Int) -> MushafPageContent,
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap?,
-    bookmarkedSurah: Int?,
-    bookmarkedAyah: Int?,
+    bookmarkedAyahKeys: Set<Pair<Int, Int>>,
     notedAyahKeys: Set<Pair<Int, Int>>,
     onNavigatePage: (Int) -> Unit,
     onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
@@ -306,9 +319,11 @@ private fun MushafSinglePagePager(
                         editionPalette = editionPalette,
                         playingSurah = playingSurah,
                         playingAyah = playingAyah,
+                        topHeaderClearanceDp = topHeaderClearanceDp,
                         bottomPaddingDp = bottomPaddingDp,
-                        bookmarkedSurah = bookmarkedSurah,
-                        bookmarkedAyah = bookmarkedAyah,
+                        isHeaderExpanded = isHeaderExpanded,
+                        onToggleHeader = onToggleHeader,
+                        bookmarkedAyahKeys = bookmarkedAyahKeys,
                         notedAyahKeys = notedAyahKeys,
                         onNavigatePage = { destPage ->
                             val safeDest = destPage.coerceIn(1, 604)
@@ -340,11 +355,13 @@ private fun MushafTwoPageSpreadPager(
     editionPalette: MushafEditionPalette,
     playingSurah: Int?,
     playingAyah: Int?,
+    topHeaderClearanceDp: Dp,
     bottomPaddingDp: Dp,
+    isHeaderExpanded: Boolean,
+    onToggleHeader: () -> Unit,
     loadPage: suspend (Int) -> MushafPageContent,
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap?,
-    bookmarkedSurah: Int?,
-    bookmarkedAyah: Int?,
+    bookmarkedAyahKeys: Set<Pair<Int, Int>>,
     notedAyahKeys: Set<Pair<Int, Int>>,
     onNavigatePage: (Int) -> Unit,
     onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
@@ -430,24 +447,35 @@ private fun MushafTwoPageSpreadPager(
                         QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah)
                     }
                 }
+                val animatedTopClearance by animateDpAsState(
+                    targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
+                    label = "mushafSpreadTopClearance"
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = bottomPaddingDp)
+                        .statusBarsPadding()
+                        .padding(start = 12.dp, end = 12.dp, top = animatedTopClearance, bottom = bottomPaddingDp)
                         .testTag("mushaf_two_page_spread"),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    MushafTopEditorialRibbon(
-                        pageBadgeLabel = lString(R.string.mushaf_two_page_spread_label, oddPageNum, evenPageNum),
-                        hasSajdah = hasSajdah,
-                        isFixed15Line = isFixed15Line,
-                        recall15LineEnabled = recall15LineEnabled,
-                        surfaceColors = surfaceColors,
-                        editionPalette = editionPalette,
-                        onOpenJumpDialog = { showJumpDialog = true },
-                        onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
-                        onToggleMushafDisplayStyle = onToggleMushafDisplayStyle
-                    )
+                    AnimatedVisibility(
+                        visible = isHeaderExpanded,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        MushafTopEditorialRibbon(
+                            pageBadgeLabel = lString(R.string.mushaf_two_page_spread_label, oddPageNum, evenPageNum),
+                            hasSajdah = hasSajdah,
+                            isFixed15Line = isFixed15Line,
+                            recall15LineEnabled = recall15LineEnabled,
+                            surfaceColors = surfaceColors,
+                            editionPalette = editionPalette,
+                            onOpenJumpDialog = { showJumpDialog = true },
+                            onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
+                            onToggleMushafDisplayStyle = onToggleMushafDisplayStyle
+                        )
+                    }
 
                     // Open-book two-page spread: Even page on LEFT, Odd page on RIGHT
                     Row(
@@ -478,17 +506,9 @@ private fun MushafTwoPageSpreadPager(
                                     recall15LineEnabled = recall15LineEnabled,
                                     playingSurah = playingSurah,
                                     playingAyah = playingAyah,
-                                    bookmarkedSurah = bookmarkedSurah,
-                                    bookmarkedAyah = bookmarkedAyah,
+                                    bookmarkedAyahKeys = bookmarkedAyahKeys,
                                     notedAyahKeys = notedAyahKeys,
-                                    onOpenJumpDialog = { showJumpDialog = true },
-                                    onNavigatePage = { dest ->
-                                        val safeDest = dest.coerceIn(1, 604)
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage((safeDest - 1) / 2)
-                                        }
-                                        onNavigatePage(safeDest)
-                                    },
+                                    onToggleHeader = onToggleHeader,
                                     onTapWord = onTapWord,
                                     onBookmarkAyah = onBookmarkAyah,
                                     onOpenAyahNote = onOpenAyahNote,
@@ -537,17 +557,9 @@ private fun MushafTwoPageSpreadPager(
                                     recall15LineEnabled = recall15LineEnabled,
                                     playingSurah = playingSurah,
                                     playingAyah = playingAyah,
-                                    bookmarkedSurah = bookmarkedSurah,
-                                    bookmarkedAyah = bookmarkedAyah,
+                                    bookmarkedAyahKeys = bookmarkedAyahKeys,
                                     notedAyahKeys = notedAyahKeys,
-                                    onOpenJumpDialog = { showJumpDialog = true },
-                                    onNavigatePage = { dest ->
-                                        val safeDest = dest.coerceIn(1, 604)
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage((safeDest - 1) / 2)
-                                        }
-                                        onNavigatePage(safeDest)
-                                    },
+                                    onToggleHeader = onToggleHeader,
                                     onTapWord = onTapWord,
                                     onBookmarkAyah = onBookmarkAyah,
                                     onOpenAyahNote = onOpenAyahNote,
@@ -589,9 +601,11 @@ private fun MushafSinglePageScreen(
     editionPalette: MushafEditionPalette,
     playingSurah: Int?,
     playingAyah: Int?,
+    topHeaderClearanceDp: Dp,
     bottomPaddingDp: Dp,
-    bookmarkedSurah: Int?,
-    bookmarkedAyah: Int?,
+    isHeaderExpanded: Boolean,
+    onToggleHeader: () -> Unit,
+    bookmarkedAyahKeys: Set<Pair<Int, Int>>,
     notedAyahKeys: Set<Pair<Int, Int>>,
     onNavigatePage: (Int) -> Unit,
     onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
@@ -610,32 +624,43 @@ private fun MushafSinglePageScreen(
     val hasSajdah = remember(page.ayat) {
         page.ayat.any { QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah) }
     }
+    val animatedTopClearance by animateDpAsState(
+        targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
+        label = "mushafSingleTopClearance"
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(surfaceColors.canvasBackground)
+            .statusBarsPadding()
             .padding(
                 start = 8.dp,
                 end = 8.dp,
-                top = 4.dp,
-                bottom = bottomPaddingDp.coerceAtMost(10.dp)
+                top = animatedTopClearance,
+                bottom = bottomPaddingDp
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        MushafTopEditorialRibbon(
-            pageBadgeLabel = "${page.pageNumber} / 604",
-            hasSajdah = hasSajdah,
-            isFixed15Line = isFixed15Line,
-            recall15LineEnabled = recall15LineEnabled,
-            surfaceColors = surfaceColors,
-            editionPalette = editionPalette,
-            onOpenJumpDialog = { showJumpDialog = true },
-            onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
-            onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
-            modifier = Modifier.widthIn(max = 720.dp)
-        )
+        AnimatedVisibility(
+            visible = isHeaderExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            MushafTopEditorialRibbon(
+                pageBadgeLabel = "${page.pageNumber} / 604",
+                hasSajdah = hasSajdah,
+                isFixed15Line = isFixed15Line,
+                recall15LineEnabled = recall15LineEnabled,
+                surfaceColors = surfaceColors,
+                editionPalette = editionPalette,
+                onOpenJumpDialog = { showJumpDialog = true },
+                onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
+                onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
+                modifier = Modifier.widthIn(max = 720.dp)
+            )
+        }
 
         if (isFixed15Line && recall15LineEnabled) {
             Text(
@@ -670,11 +695,9 @@ private fun MushafSinglePageScreen(
                 recall15LineEnabled = recall15LineEnabled,
                 playingSurah = playingSurah,
                 playingAyah = playingAyah,
-                bookmarkedSurah = bookmarkedSurah,
-                bookmarkedAyah = bookmarkedAyah,
+                bookmarkedAyahKeys = bookmarkedAyahKeys,
                 notedAyahKeys = notedAyahKeys,
-                onOpenJumpDialog = { showJumpDialog = true },
-                onNavigatePage = onNavigatePage,
+                onToggleHeader = onToggleHeader,
                 onTapWord = onTapWord,
                 onBookmarkAyah = onBookmarkAyah,
                 onOpenAyahNote = onOpenAyahNote,
@@ -712,11 +735,9 @@ private fun MushafPrintedPagePanel(
     recall15LineEnabled: Boolean,
     playingSurah: Int?,
     playingAyah: Int?,
-    bookmarkedSurah: Int?,
-    bookmarkedAyah: Int?,
+    bookmarkedAyahKeys: Set<Pair<Int, Int>>,
     notedAyahKeys: Set<Pair<Int, Int>>,
-    onOpenJumpDialog: () -> Unit,
-    onNavigatePage: (Int) -> Unit,
+    onToggleHeader: () -> Unit,
     onTapWord: (Ayah, Int) -> Unit,
     onBookmarkAyah: (Ayah) -> Unit,
     onOpenAyahNote: (Ayah) -> Unit,
@@ -858,7 +879,11 @@ private fun MushafPrintedPagePanel(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
-                if (selectedAyah != null) selectedAyah = null
+                if (selectedAyah != null) {
+                    selectedAyah = null
+                } else {
+                    onToggleHeader()
+                }
             }
             .padding(start = startPad, end = endPad, top = 6.dp, bottom = 6.dp)
     ) {
@@ -904,12 +929,12 @@ private fun MushafPrintedPagePanel(
                         )
                     }
                     .padding(
-                        horizontal = if (isCeremonialOpeningPage) 16.dp else 10.dp,
-                        vertical = if (isCeremonialOpeningPage) 14.dp else 8.dp
+                        horizontal = if (isCeremonialOpeningPage) 14.dp else 10.dp,
+                        vertical = if (isCeremonialOpeningPage) 10.dp else 6.dp
                     )
             ) {
                 if (isFixed15Line) {
-                    // Viewport-fitted 15-Line Justified Madinah Layout (zero vertical scrolling!)
+                    // Viewport-fitted 15-Line Justified Madinah Layout (zero vertical scrolling, zero bottom clipping)
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxSize()
@@ -918,8 +943,9 @@ private fun MushafPrintedPagePanel(
                         val density = LocalDensity.current
                         val availableWidthPx = with(density) { maxWidth.roundToPx() }
                         val availableHeightDp = maxHeight.value
+                        val fontScale = density.fontScale.coerceAtLeast(1f)
 
-                        // Calculate effective line weight so Banners + Bismillah + 15 TextLines fit cleanly
+                        // Calculate effective slots + exact fixed overhead for banners, spacing gaps, and font scaling
                         val effectiveSlots = remember(madinahLines, isCeremonialOpeningPage) {
                             val sum = madinahLines.sumOf { line ->
                                 when (line) {
@@ -930,20 +956,43 @@ private fun MushafPrintedPagePanel(
                             }.toFloat()
                             if (isCeremonialOpeningPage) sum.coerceAtLeast(8.5f) else sum.coerceAtLeast(15f)
                         }
-
-                        // Responsive font size that honors user preference yet fits all 15 lines inside viewport
-                        val userPreferredSp = if (isCeremonialOpeningPage) {
-                            (preferences.arabicFontSizeSp * 0.96f).coerceIn(19f, 32f)
-                        } else {
-                            (preferences.arabicFontSizeSp * 0.86f).coerceIn(16f, 28f)
+                        val bannerCount = remember(madinahLines) {
+                            madinahLines.count { it is QuranScriptFormatter.MushafLineItem.SurahBanner }
                         }
-                        val heightFittedSp = (availableHeightDp / (effectiveSlots * 1.66f)).coerceIn(12.5f, 32f)
+                        val bismillahCount = remember(madinahLines) {
+                            madinahLines.count { it is QuranScriptFormatter.MushafLineItem.BismillahLine }
+                        }
+                        val textLineCount = remember(madinahLines) {
+                            madinahLines.count { it is QuranScriptFormatter.MushafLineItem.TextLine }
+                        }
+                        val isCompactBanner = !isCeremonialOpeningPage && effectiveSlots > 14f
+                        val bannerHeightDp = if (isCompactBanner) 42f else 66f
+                        val gapDp = if (isCeremonialOpeningPage) 6f else 1.5f
+                        val totalGapsDp = (madinahLines.size - 1).coerceAtLeast(0) * gapDp
+                        val safetyHeadroomDp = if (isCeremonialOpeningPage) 22f else 16f
+                        val usableForTextDp = (
+                            availableHeightDp -
+                                (bannerCount * bannerHeightDp * fontScale) -
+                                totalGapsDp -
+                                safetyHeadroomDp
+                            ).coerceAtLeast(80f)
+                        val textLineSlots = (textLineCount + bismillahCount * 1.15f).coerceAtLeast(1f)
+                        val perLineFactor = if (isCeremonialOpeningPage) 1.88f else 1.78f
+
+                        // Responsive font size that honors user preference yet guarantees every line fits inside border
+                        val userPreferredSp = if (isCeremonialOpeningPage) {
+                            (preferences.arabicFontSizeSp * 0.96f).coerceIn(18f, 32f)
+                        } else {
+                            (preferences.arabicFontSizeSp * 0.86f).coerceIn(15f, 28f)
+                        }
+                        val heightFittedSp = (usableForTextDp / (textLineSlots * perLineFactor * fontScale))
+                            .coerceIn(11.5f, 32f)
                         val baseLineFontSizeSp = minOf(userPreferredSp, heightFittedSp)
 
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = if (isCeremonialOpeningPage) {
-                                Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                                Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
                             } else {
                                 Arrangement.SpaceBetween
                             },
@@ -1254,68 +1303,13 @@ private fun MushafPrintedPagePanel(
                 }
             }
 
-            // Bottom Printed Folio Number Footer (aligned cleanly; with subtle prev/next in phone mode)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = if (isTwoPageSpread) {
-                    if (isOddPage) Arrangement.End else Arrangement.Start
-                } else {
-                    Arrangement.SpaceBetween
-                },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!isTwoPageSpread) {
-                    IconButton(
-                        onClick = { onNavigatePage((page.pageNumber - 1).coerceAtLeast(1)) },
-                        enabled = page.pageNumber > 1,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mushaf_prev_page_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = lString(R.string.mushaf_prev_page),
-                            tint = if (page.pageNumber > 1) editionPalette.borderPrimary else surfaceColors.hairlineBorder
-                        )
-                    }
-                }
-
-                Text(
-                    text = page.pageNumber.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = surfaceColors.secondaryInk,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = onOpenJumpDialog)
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-
-                if (!isTwoPageSpread) {
-                    IconButton(
-                        onClick = { onNavigatePage((page.pageNumber + 1).coerceAtMost(604)) },
-                        enabled = page.pageNumber < 604,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mushaf_next_page_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = lString(R.string.mushaf_next_page),
-                            tint = if (page.pageNumber < 604) editionPalette.borderPrimary else surfaceColors.hairlineBorder
-                        )
-                    }
-                }
-            }
         }
 
         // Floating Action Popover Bar anchored to the selected Ayah (matching 06_ayah_press_floating_bar)
         val activeSelection = selectedAyah
         if (activeSelection != null && pageWidthPx > 0 && pageHeightPx > 0) {
             val selAyah = activeSelection.ayah
-            val isBookmarked = bookmarkedSurah == selAyah.surah && bookmarkedAyah == selAyah.ayah
+            val isBookmarked = (selAyah.surah to selAyah.ayah) in bookmarkedAyahKeys
             val hasNote = (selAyah.surah to selAyah.ayah) in notedAyahKeys
 
             MushafAyahActionPopover(
@@ -1363,6 +1357,7 @@ private fun MushafTopEditorialRibbon(
     onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val pillVisualHeight = 34.dp
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1374,39 +1369,49 @@ private fun MushafTopEditorialRibbon(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                onClick = onOpenJumpDialog,
-                shape = RoundedCornerShape(999.dp),
-                color = surfaceColors.chromeBackground,
-                border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder),
+            Box(
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("mushaf_jump_page_btn")
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onOpenJumpDialog
+                    )
+                    .testTag("mushaf_jump_page_btn"),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = surfaceColors.chromeBackground,
+                    border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder),
+                    modifier = Modifier.height(pillVisualHeight)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.MenuBook,
-                        contentDescription = null,
-                        tint = editionPalette.borderPrimary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = pageBadgeLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = surfaceColors.primaryInk,
-                        maxLines = 1
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.UnfoldMore,
-                        contentDescription = lString(R.string.mushaf_jump_page),
-                        tint = surfaceColors.secondaryInk,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.MenuBook,
+                            contentDescription = null,
+                            tint = editionPalette.borderPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = pageBadgeLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = surfaceColors.primaryInk,
+                            maxLines = 1
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.UnfoldMore,
+                            contentDescription = lString(R.string.mushaf_jump_page),
+                            tint = surfaceColors.secondaryInk,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                 }
             }
 
@@ -1415,15 +1420,21 @@ private fun MushafTopEditorialRibbon(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)),
-                    modifier = Modifier.testTag("mushaf_sajdah_badge")
+                    modifier = Modifier
+                        .height(pillVisualHeight)
+                        .testTag("mushaf_sajdah_badge")
                 ) {
-                    Text(
-                        text = "۩",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        maxLines = 1
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "۩",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -1433,40 +1444,50 @@ private fun MushafTopEditorialRibbon(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isFixed15Line) {
-                Surface(
-                    onClick = onToggleRecall,
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (recall15LineEnabled) {
-                        editionPalette.borderPrimary.copy(alpha = 0.18f)
-                    } else {
-                        surfaceColors.chromeBackground
-                    },
-                    border = BorderStroke(
-                        width = if (recall15LineEnabled) 1.dp else 0.75.dp,
-                        color = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.hairlineBorder
-                    ),
+                Box(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mushaf_recall_toggle_btn")
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onToggleRecall
+                        )
+                        .testTag("mushaf_recall_toggle_btn"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (recall15LineEnabled) {
+                            editionPalette.borderPrimary.copy(alpha = 0.18f)
+                        } else {
+                            surfaceColors.chromeBackground
+                        },
+                        border = BorderStroke(
+                            width = if (recall15LineEnabled) 1.dp else 0.75.dp,
+                            color = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.hairlineBorder
+                        ),
+                        modifier = Modifier.height(pillVisualHeight)
                     ) {
-                        Icon(
-                            imageVector = if (recall15LineEnabled) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = null,
-                            tint = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.secondaryInk,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = lString(R.string.mushaf_recall_toggle),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (recall15LineEnabled) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.secondaryInk,
-                            maxLines = 1
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (recall15LineEnabled) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = null,
+                                tint = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.secondaryInk,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = lString(R.string.mushaf_recall_toggle),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (recall15LineEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.secondaryInk,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -1475,6 +1496,7 @@ private fun MushafTopEditorialRibbon(
                 isFixed15Line = isFixed15Line,
                 surfaceColors = surfaceColors,
                 accentColor = editionPalette.borderPrimary,
+                pillVisualHeight = pillVisualHeight,
                 onSelect = onToggleMushafDisplayStyle
             )
         }
@@ -1546,36 +1568,43 @@ private fun MushafLayoutSegmentedPill(
     isFixed15Line: Boolean,
     surfaceColors: ReadingSurfaceColors,
     accentColor: Color,
+    pillVisualHeight: Dp,
     onSelect: (MushafDisplayStyle) -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = surfaceColors.chromeBackground,
-        border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder)
+    Box(
+        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = surfaceColors.chromeBackground,
+            border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder),
+            modifier = Modifier.height(pillVisualHeight)
         ) {
-            MushafLayoutSegmentItem(
-                icon = Icons.Outlined.GridOn,
-                label = lString(R.string.mushaf_style_15line_short),
-                selected = isFixed15Line,
-                surfaceColors = surfaceColors,
-                accentColor = accentColor,
-                onClick = { onSelect(MushafDisplayStyle.FIXED_15_LINE) },
-                testTag = "mushaf_style_15line"
-            )
-            MushafLayoutSegmentItem(
-                icon = Icons.Outlined.ViewStream,
-                label = lString(R.string.mushaf_style_flow_short),
-                selected = !isFixed15Line,
-                surfaceColors = surfaceColors,
-                accentColor = accentColor,
-                onClick = { onSelect(MushafDisplayStyle.FLOW) },
-                testTag = "mushaf_style_flow"
-            )
+            Row(
+                modifier = Modifier.padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MushafLayoutSegmentItem(
+                    icon = Icons.Outlined.GridOn,
+                    label = lString(R.string.mushaf_style_15line_short),
+                    selected = isFixed15Line,
+                    surfaceColors = surfaceColors,
+                    accentColor = accentColor,
+                    onClick = { onSelect(MushafDisplayStyle.FIXED_15_LINE) },
+                    testTag = "mushaf_style_15line"
+                )
+                MushafLayoutSegmentItem(
+                    icon = Icons.Outlined.ViewStream,
+                    label = lString(R.string.mushaf_style_flow_short),
+                    selected = !isFixed15Line,
+                    surfaceColors = surfaceColors,
+                    accentColor = accentColor,
+                    onClick = { onSelect(MushafDisplayStyle.FLOW) },
+                    testTag = "mushaf_style_flow"
+                )
+            }
         }
     }
 }
@@ -1591,15 +1620,16 @@ private fun MushafLayoutSegmentItem(
     testTag: String
 ) {
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(999.dp),
         color = if (selected) accentColor.copy(alpha = 0.18f) else Color.Transparent,
         modifier = Modifier
-            .minimumInteractiveComponentSize()
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(role = Role.Tab, onClick = onClick)
             .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {

@@ -492,6 +492,8 @@ fun IkhfaApp(
                                             SurahListScreen(
                                                 viewModel = listViewModel,
                                                 audioState = audioPlayerState,
+                                                savedBookmarks = preferences.savedBookmarks,
+                                                lastReadBookmark = preferences.bookmark,
                                                 isQueueSelectMode = quranQueueSelectMode,
                                                 onQueueSelectModeChange = { quranQueueSelectMode = it },
                                                 onNavigateBack = navigateBackToHome,
@@ -500,6 +502,7 @@ fun IkhfaApp(
                                                         IkhfaRoutes.readerRoute(surahNumber, initialAyah)
                                                     )
                                                 },
+                                                onRemoveSavedBookmark = preferencesViewModel::removeSavedBookmark,
                                                 onPlaySurahQueue = { queue, loopMode ->
                                                     audioPlayer.playSurahQueue(
                                                         queue = queue,
@@ -713,8 +716,6 @@ fun IkhfaApp(
                                                 backupState = backupState,
                                                 audioDownloadState = audioDownloadState,
                                                 surahs = allSurahs,
-                                                onApplyStudyProfile = preferencesViewModel::applyStudyProfile,
-                                                onClearStudyProfile = preferencesViewModel::clearStudyProfile,
                                                 onThemeModeChange = preferencesViewModel::setThemeMode,
                                                 onColorPaletteChange = preferencesViewModel::setColorPalette,
                                                 onConcealmentStyleChange = preferencesViewModel::setConcealmentStyle,

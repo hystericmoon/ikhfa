@@ -67,7 +67,7 @@ data class ActivePuzzleSession(
 
 data class SurahPuzzleUiState(
     val isLoading: Boolean = true,
-    val sortOrder: PuzzleSortOrder = PuzzleSortOrder.SHORTEST_FIRST,
+    val sortOrder: PuzzleSortOrder = PuzzleSortOrder.SURAH_ORDER,
     val mapItems: List<Juz30SurahMapItem> = emptyList(),
     val progress: PuzzleProgressSnapshot = PuzzleProgressSnapshot(),
     val totalEarnedStars: Int = 0,

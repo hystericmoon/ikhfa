@@ -54,6 +54,8 @@ interface UserPreferencesRepository {
     suspend fun setLanguage(language: AppLanguage)
     suspend fun saveBookmark(surahNumber: Int, ayahNumber: Int)
     suspend fun clearBookmark()
+    suspend fun toggleSavedBookmark(surahNumber: Int, ayahNumber: Int): Boolean
+    suspend fun removeSavedBookmark(surahNumber: Int, ayahNumber: Int)
     suspend fun setSelectedTranslationKey(key: String)
     suspend fun setShowLatinTransliteration(enabled: Boolean)
     suspend fun setDefaultHideMode(mode: HideMode)
@@ -91,6 +93,12 @@ class DataStoreUserPreferencesRepository(
                 )
             } else {
                 null
+            }
+
+            val savedBookmarks = if (prefs.contains(KEY_SAVED_BOOKMARKS)) {
+                parseSavedBookmarks(prefs[KEY_SAVED_BOOKMARKS].orEmpty())
+            } else {
+                listOfNotNull(bookmark)
             }
 
             val translationKey = if (prefs.contains(KEY_TRANSLATION_KEY)) {
@@ -151,6 +159,7 @@ class DataStoreUserPreferencesRepository(
                 streakShieldUsedEpochDay = prefs[KEY_STREAK_SHIELD_EPOCH_DAY] ?: 0L,
                 language = language,
                 bookmark = bookmark,
+                savedBookmarks = savedBookmarks,
                 selectedTranslationKey = translationKey,
                 showLatinTransliteration = prefs[KEY_SHOW_LATIN_TRANSLITERATION] ?: false,
                 defaultHideMode = HideMode.fromKey(prefs[KEY_DEFAULT_HIDE_MODE]),
@@ -428,6 +437,50 @@ class DataStoreUserPreferencesRepository(
         }
     }
 
+    override suspend fun toggleSavedBookmark(surahNumber: Int, ayahNumber: Int): Boolean {
+        var added = false
+        context.ikhfaDataStore.edit { prefs ->
+            val existing = readCurrentBookmarks(prefs).toMutableList()
+            val idx = existing.indexOfFirst { it.surahNumber == surahNumber && it.ayahNumber == ayahNumber }
+            if (idx >= 0) {
+                existing.removeAt(idx)
+                added = false
+            } else {
+                val now = System.currentTimeMillis()
+                existing.add(0, ReadingBookmark(surahNumber = surahNumber, ayahNumber = ayahNumber, updatedAtMillis = now))
+                prefs[KEY_BOOKMARK_SURAH] = surahNumber
+                prefs[KEY_BOOKMARK_AYAH] = ayahNumber
+                prefs[KEY_BOOKMARK_UPDATED_AT] = now
+                added = true
+            }
+            prefs[KEY_SAVED_BOOKMARKS] = encodeSavedBookmarks(existing)
+        }
+        return added
+    }
+
+    override suspend fun removeSavedBookmark(surahNumber: Int, ayahNumber: Int) {
+        context.ikhfaDataStore.edit { prefs ->
+            val updated = readCurrentBookmarks(prefs).filterNot {
+                it.surahNumber == surahNumber && it.ayahNumber == ayahNumber
+            }
+            prefs[KEY_SAVED_BOOKMARKS] = encodeSavedBookmarks(updated)
+        }
+    }
+
+    private fun readCurrentBookmarks(prefs: androidx.datastore.preferences.core.Preferences): List<ReadingBookmark> {
+        return if (prefs.contains(KEY_SAVED_BOOKMARKS)) {
+            parseSavedBookmarks(prefs[KEY_SAVED_BOOKMARKS].orEmpty())
+        } else {
+            val s = prefs[KEY_BOOKMARK_SURAH]
+            val a = prefs[KEY_BOOKMARK_AYAH]
+            if (s != null && a != null && s in 1..114 && a >= 1) {
+                listOf(ReadingBookmark(s, a, prefs[KEY_BOOKMARK_UPDATED_AT] ?: 0L))
+            } else {
+                emptyList()
+            }
+        }
+    }
+
     override suspend fun setSelectedTranslationKey(key: String) {
         context.ikhfaDataStore.edit { it[KEY_TRANSLATION_KEY] = key }
     }
@@ -478,7 +531,7 @@ class DataStoreUserPreferencesRepository(
         context.ikhfaDataStore.edit { it[KEY_LAST_APP_UPDATE_CHECK] = timestampMillis }
     }
 
-    private companion object {
+    internal companion object {
         val KEY_ARABIC_FONT_SP = floatPreferencesKey("arabic_font_sp")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_COLOR_PALETTE = stringPreferencesKey("color_palette")
@@ -518,6 +571,7 @@ class DataStoreUserPreferencesRepository(
         val KEY_BOOKMARK_SURAH = intPreferencesKey("bookmark_surah")
         val KEY_BOOKMARK_AYAH = intPreferencesKey("bookmark_ayah")
         val KEY_BOOKMARK_UPDATED_AT = longPreferencesKey("bookmark_updated_at")
+        val KEY_SAVED_BOOKMARKS = stringPreferencesKey("saved_quran_bookmarks")
         val KEY_TRANSLATION_KEY = stringPreferencesKey("selected_translation_key")
         val KEY_SHOW_LATIN_TRANSLITERATION = booleanPreferencesKey("show_latin_transliteration")
         val KEY_DEFAULT_HIDE_MODE = stringPreferencesKey("default_hide_mode")
@@ -530,5 +584,30 @@ class DataStoreUserPreferencesRepository(
         val KEY_AUTO_UPDATE_ENABLED = booleanPreferencesKey("auto_update_enabled")
         val KEY_AUTO_UPDATE_WIFI_ONLY = booleanPreferencesKey("auto_update_wifi_only")
         val KEY_LAST_APP_UPDATE_CHECK = longPreferencesKey("last_app_update_check_ms")
+
+        internal fun parseSavedBookmarks(raw: String): List<ReadingBookmark> {
+            if (raw.isBlank()) return emptyList()
+            val seen = LinkedHashSet<Pair<Int, Int>>()
+            val parsed = mutableListOf<ReadingBookmark>()
+            raw.split("|").forEach { entry ->
+                val parts = entry.split(":")
+                if (parts.size >= 2) {
+                    val surah = parts[0].toIntOrNull()
+                    val ayah = parts[1].toIntOrNull()
+                    val ts = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+                    if (surah != null && ayah != null && surah in 1..114 && ayah >= 1 && seen.add(surah to ayah)) {
+                        parsed.add(ReadingBookmark(surahNumber = surah, ayahNumber = ayah, updatedAtMillis = ts))
+                    }
+                }
+            }
+            return parsed.sortedByDescending { it.updatedAtMillis }
+        }
+
+        internal fun encodeSavedBookmarks(bookmarks: List<ReadingBookmark>): String {
+            return bookmarks
+                .distinctBy { it.surahNumber to it.ayahNumber }
+                .sortedByDescending { it.updatedAtMillis }
+                .joinToString("|") { "${it.surahNumber}:${it.ayahNumber}:${it.updatedAtMillis}" }
+        }
     }
 }

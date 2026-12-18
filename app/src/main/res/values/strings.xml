@@ -633,17 +633,7 @@
     <string name="tajweed_ikhfa_desc">Light nasal concealment of Noon Sakinah or Tanween before 15 letters.</string>
     <string name="tajweed_idgham_desc">Smooth merging of Noon Sakinah or Tanween into ي ر م ل و ن.</string>
 
-    <!-- Study Profiles, Mistake Feedback & Recite Auto-Scroll -->
-    <string name="setting_study_profiles">1-Tap Study Profiles</string>
-    <string name="setting_study_profiles_desc">Apply curated combinations of reciter, font, hide mode, strictness, and surface</string>
-    <string name="study_profile_unselect">Unselect</string>
-    <string name="study_profile_tap_to_unselect">Active · Tap to unselect</string>
-    <string name="profile_commute_title">Commute Mode</string>
-    <string name="profile_commute_desc">Husary Muallim · Hands-Free Whisper · Lenient · Soft Tone</string>
-    <string name="profile_deep_hifz_title">Deep Hifz</string>
-    <string name="profile_deep_hifz_desc">KFGQPC Hafs · 15-Line Mushaf · Smart Fade · Strict</string>
-    <string name="profile_night_read_title">Night Read</string>
-    <string name="profile_night_read_desc">Alafasy · Scheherazade New · True Black OLED · Silent</string>
+    <!-- Mistake Feedback & Recite Auto-Scroll -->
     <string name="setting_mistake_feedback">Mistake Feedback Style</string>
     <string name="setting_mistake_feedback_desc">Choose how Ikhfa alerts you when a recited word differs or is skipped</string>
     <string name="feedback_vibration_only">Vibration only</string>
@@ -918,5 +908,16 @@
     <string name="search_hadith_open_detail_hint">Opens Hadith details</string>
     <string name="hadith_topics_tab_heading">Browse by Topic</string>
     <string name="hadith_topics_tab_subtitle">Pick a theme to filter the library instantly.</string>
+
+    <!-- Saved Quran Bookmarks Sheet, Collapsing Reader Header & Speech Fallback -->
+    <string name="bookmarks_sheet_title">Saved Bookmarks</string>
+    <string name="bookmarks_last_read_label">Last Read</string>
+    <string name="bookmarks_empty_title">No saved bookmarks yet</string>
+    <string name="bookmarks_empty_desc">Tap the bookmark icon on any ayah in the Reader or Mushaf to save it here.</string>
+    <string name="bookmarks_ayah_ref">Surah %1$d · Ayah %2$d</string>
+    <string name="cd_open_saved_bookmarks">Open saved bookmarks</string>
+    <string name="cd_expand_reader_header">Show reader controls</string>
+    <string name="cd_collapse_reader_header">Hide reader controls</string>
+    <string name="recite_gemini_fallback_notice">Gemini Cloud limit reached — switched automatically to On-Device speech recognition for this session.</string>
 </resources>
 

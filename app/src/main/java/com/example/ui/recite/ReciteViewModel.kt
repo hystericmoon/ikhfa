@@ -17,6 +17,7 @@ import com.example.data.SurahInfo
 import com.example.data.TranslationMeta
 import com.example.data.TranslationRepository
 import com.example.memorization.MemorizationRepository
+import com.example.recognition.FallbackAwareRecognitionEngine
 import com.example.recognition.RecognitionEngine
 import com.example.recognition.RecognitionStatus
 import com.example.recognition.StatusAwareRecognitionEngine
@@ -45,6 +46,7 @@ data class ReciteUiState(
     val handsFreeWhisperMode: Boolean = false,
     val snapshot: AlignmentSnapshot? = null,
     val recognitionStatus: RecognitionStatus = RecognitionStatus.Idle,
+    val switchedToOnDeviceFallback: Boolean = false,
     val audioLevel: Float = 0f,
     val elapsedSeconds: Long = 0L,
     val showSummary: Boolean = false,
@@ -144,6 +146,14 @@ class ReciteViewModel(
             viewModelScope.launch {
                 recognitionEngine.audioLevel.collect { level ->
                     _uiState.update { it.copy(audioLevel = level) }
+                }
+            }
+        }
+
+        if (recognitionEngine is FallbackAwareRecognitionEngine) {
+            viewModelScope.launch {
+                recognitionEngine.switchedToOnDeviceFallback.collect { fellBack ->
+                    _uiState.update { it.copy(switchedToOnDeviceFallback = fellBack) }
                 }
             }
         }

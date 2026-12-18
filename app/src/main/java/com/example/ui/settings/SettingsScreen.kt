@@ -81,7 +81,6 @@ import com.example.data.MistakeFeedbackStyle
 import com.example.data.ReaderPreferences
 import com.example.data.ReciterOption
 import com.example.data.RecognitionEngineMode
-import com.example.data.StudyProfile
 import com.example.data.SurahInfo
 import com.example.data.TranslationKeys
 import com.example.data.TranslationMeta
@@ -123,8 +122,6 @@ fun SettingsScreen(
     backupState: BackupOperationState,
     audioDownloadState: BatchAudioDownloadState,
     surahs: List<SurahInfo>,
-    onApplyStudyProfile: (StudyProfile) -> Unit,
-    onClearStudyProfile: () -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onColorPaletteChange: (AppColorPalette) -> Unit,
     onConcealmentStyleChange: (ConcealmentStyle) -> Unit,
@@ -293,14 +290,6 @@ fun SettingsScreen(
             ) {
                 when (activeTab) {
                     SettingsHubTab.STYLE_PROFILES -> {
-                        item(key = "cat_hub_study_profiles") {
-                            StudyProfilesSection(
-                                activeProfile = preferences.activeStudyProfile,
-                                onToggleProfile = onApplyStudyProfile,
-                                onClearProfile = onClearStudyProfile
-                            )
-                        }
-
                         if (onOpenDisplaySettings != null) {
                             item(key = "settings_mushaf_display_shortcut") {
                                 SettingsCategoryCard(
