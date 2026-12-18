@@ -5,30 +5,62 @@ Reconstruct Ikhfa's top-level navigation and home architecture from a Surah-firs
 
 ---
 
-## 1. Home Screen (`ROUTE_HOME` — New `startDestination`)
+## 1. Visual Design System & Bento Card Craft
 
-### Sticky Top Bar
-- **Left:** Ikhfa emblem icon + `Ikhfa · إخفاء` title & short subtitle (`Calm Quran & Hifz` / `Al-Qur'an & Hafalan`).
-- **Right:** `Settings` icon button (pinned sticky on top row; opens the unified Settings & Style hub).
-- **No top search bar** on Home.
+Build strictly on top of existing `IkhfaTheme` tokens (`Palettes603010.kt`, `IkhfaTypography`, `IkhfaShapes`, and `Haze` liquid glass in `IkhfaApp.kt`) so all 10 `60:30:10` Light & Dark palettes look intentional, balanced, and non-uniform.
 
-### Bento Grid (`2 columns` on phone `< 600.dp`, `3 columns` on tablet `>= 600.dp`)
-Every card uses the **`Icon + Live Item Badge + Title + Subtitle`** anatomy, backed by live repository/preference state (zero placeholder stats) and `>= 48.dp` tap targets:
+### Sticky Top Bar (Home)
+- **Surface:** `MaterialTheme.colorScheme.background` with a subtle `1.dp` bottom hairline (`outlineVariant.copy(alpha = 0.45f)`).
+- **Left (Brand Anchor):** `38.dp` rounded-square badge (`RoundedCornerShape(12.dp)`, `primary` fill, `onPrimary` vector mark) + `Ikhfa · إخفاء` (`titleMedium`, `FontWeight.Bold`) + concise tagline (`labelMedium`, `onSurfaceVariant`).
+- **Right (Settings Anchor):** `40.dp` circular surface (`surfaceContainerLow` fill, `1.dp` `outlineVariant` border, `onSurface` settings icon) wrapped in `minimumInteractiveComponentSize()` (`>= 48.dp` touch target).
+- **No search input** in the top bar.
 
-| Card | Grid Span | Title | Subtitle | Live `Item` Source | Opens |
-| :--- | :---: | :--- | :--- | :--- | :--- |
-| **1. Quran & Mushaf** *(Hero)* | `2 cols` (Phone & Tablet) | Quran & Mushaf | 114 Surahs · 604-Page Mushaf · Audio Queue | Bookmark (`Last read: Surah · Ayah`) or `Start Al-Fatihah` + `Resume` CTA | Quran Hub (`ROUTE_SURAH_LIST` / `ROUTE_READER`) |
-| **2. Memorization & Map** | `1 col` | Memorization | Daily Muraja'ah, Pace Plans & 604-Page Map | Due count & streak (`4 due · 7d streak` / `All caught up`) | Memorization Hub (`ROUTE_REVIEW`) |
-| **3. Practice & Recite** | `1 col` | Practice & Recite | Recite Studio, Commute Mode & Salah Prep | Active hide mode & whisper status (`Smart Fade · Commute`) | Practice Hub |
-| **4. Games & Test** | `1 col` | Games & Test | Juz 30 Surah Puzzle & Imam Test quiz | Earned Puzzle stars (`X / 111 ★`) | Games Hub (`ROUTE_SURAH_PUZZLE` / `ROUTE_IMAM_TEST`) |
-| **5. Hadith Library** | `1 col` | Hadith Library | Authentic collection, Topics & Hadith Hifz | Offline/cached + bookmarked count | Hadith Hub (`ROUTE_HADITH`) |
+### Bento Grid Layout & Proportions
+- **Columns:** `2` equal columns on phones (`maxWidth < 600.dp`), `3` equal columns on tablets (`maxWidth >= 600.dp`, centered `widthIn(max = 840.dp)`).
+- **Grid Gaps:** `12.dp` horizontal and `12.dp` vertical spacing between all cards.
+- **Outer Padding:** `16.dp` horizontal, `12.dp` top, `navBarsPadding + 96.dp` bottom clearance so cards scroll freely behind/above the floating Search pill.
+- **Card Geometry:** `RoundedCornerShape(24.dp)` on all Bento tiles, `16.dp` internal padding (`18.dp` on Hero), `1.dp` border stroke.
+- **Press Feedback:** Gentle scale-to-`0.97f` press response (honoring system animation preferences).
 
-> **Grid symmetry:** 2 + 1 + 1 + 1 + 1 fills Phone `2×3` and Tablet (`2+1`, `1+1+1`) with zero empty cells.
+### 60:30:10 Color Role Assignment Across the 5 Bento Cards
+Give the Bento grid clear visual hierarchy instead of five identical neutral cards:
 
-### Home Bottom Area (No Tab Bar on Home)
-- Remove the 4-tab main navigation bar from Home (`ROUTE_HOME`).
-- Dock a single **floating liquid-glass Search pill** (`Haze` blur + specular border matching `FloatingLiquidGlassBottomDock`) in the thumb zone at the bottom of Home.
-- Tapping the Search pill navigates directly to `ROUTE_SEARCH` (`UnifiedSearchScreen`).
+1. **Quran & Mushaf (Hero, spans 2 cols on both Phone & Tablet):**
+   - Container: `primaryContainer` · Border: `1.dp` `primary.copy(alpha = 0.45f)` · Content: `onPrimaryContainer`
+   - Icon box (`40.dp`, `RoundedCornerShape(12.dp)`): `primary` fill, `onPrimary` icon
+   - Live `Item` pill: `surfaceContainerLowest` fill, `onPrimaryContainer` text, `1.dp` `outlineVariant` border
+   - Right CTA button: `Resume` pill (`RoundedCornerShape(14.dp)`, `primary` fill, `onPrimary` bold label + forward arrow)
+2. **Memorization & Map (1 col — Secondary Tonal):**
+   - Container: `secondaryContainer` · Border: `1.dp` `outlineVariant` · Content: `onSecondaryContainer`
+   - Icon box (`40.dp`, `12.dp` radius): `surfaceContainerLowest` fill, `primary` icon
+   - Live `Item` pill: `surfaceContainerLowest` fill, `onSecondaryContainer` text
+3. **Practice & Recite (1 col — Quiet Neutral Surface):**
+   - Container: `surfaceContainerLow` · Border: `1.dp` `outlineVariant` · Content: `onSurface`
+   - Icon box (`40.dp`, `12.dp` radius): `primaryContainer` fill, `onPrimaryContainer` icon
+   - Live `Item` pill: `surfaceContainerLowest` fill, `primary` text
+4. **Games & Test (1 col — 10% Accent Highlight):**
+   - Container: `tertiaryContainer` · Border: `1.dp` `tertiary.copy(alpha = 0.45f)` · Content: `onTertiaryContainer`
+   - Icon box (`40.dp`, `12.dp` radius): `tertiary` fill, `onTertiary` icon
+   - Live `Item` pill: `surfaceContainerLowest` fill, `onTertiaryContainer` text
+5. **Hadith Library (1 col — Quiet Neutral Surface):**
+   - Container: `surfaceContainerLow` · Border: `1.dp` `outlineVariant` · Content: `onSurface`
+   - Icon box (`40.dp`, `12.dp` radius): `primaryContainer` fill, `onPrimaryContainer` icon
+   - Live `Item` pill: `surfaceContainerLowest` fill, `primary` text
+
+> **Grid symmetry:** `2 + 1 + 1 + 1 + 1` fills Phone `2×3` and Tablet (`2+1`, `1+1+1`) with zero empty cells.
+
+### Internal Card Anatomy (`Icon + Live Item + Title + Subtitle`)
+- **Top row:** `40.dp` rounded-square icon badge (left) + pill-shaped `Live Item` badge (`RoundedCornerShape(999.dp)`, `labelMedium` semi-bold, single line with ellipsis, `maxWidth` safe for `font_scale = 1.3`) on the right.
+- **Bottom block (`>= 14.dp` below top row):**
+  - `Title`: `titleSmall` / `titleMedium` (`FontWeight.Bold`, max 2 lines)
+  - `Subtitle`: `bodySmall` (`>= 12.sp`, `onSurfaceVariant` or container text at `0.85f` alpha, max 2 lines)
+
+### Bottom-Docked Floating Liquid-Glass Search Pill (Home)
+- **NO bottom navigation tabs on Home (`ROUTE_HOME`).**
+- Render one floating liquid-glass Search pill anchored `BottomCenter` (`widthIn(max = 460.dp)`, `navigationBarsPadding()`, `padding(horizontal = 16.dp, vertical = 12.dp)`).
+- Reuse `FloatingLiquidGlassBottomDock`'s exact `HazeStyle` (`blurRadius = 22.dp`, `noiseFactor = 0.04f`, `surfaceContainerLow` translucent tint, `RoundedCornerShape(999.dp)`, `1.dp` vertical specular white gradient border, `shadow(elevation = 12.dp)`).
+- Inside pill: Search icon (`primary`) + concise prompt (`Search & filter Quran, Hadith, Notes…`, `bodySmall`, `onSurfaceVariant`, 1 line ellipsis) + right `Filter` badge (`primaryContainer` fill, `onPrimaryContainer` `labelMedium` bold text).
+- Tapping opens `ROUTE_SEARCH` (`UnifiedSearchScreen`).
 
 ---
 
@@ -42,7 +74,7 @@ Inside each grouped feature hub, show a contextual `FloatingLiquidGlassBottomDoc
    - Full-screen `ReaderScreen` keeps its existing reading/listening toolbars unobstructed.
 2. **Memorization & Map Hub**
    - Contextual tabs: **`Today`** *(Due Queue + Sabaq/Sabqi/Manzil)* · **`Plans`** *(Pace Plans + Daily Goal + Streak Shield)* · **`Weak Spots`** *(Mistake Heatmap + Recent Sessions + Juz Progress)* · **`Mastery Map`** *(604-Page Grid + 16-Week Heatmap)*
-   - Remove the redundant 6-item `FloatingActionButtonMenu` and remove buried Games/Imam cards from `MemorizationScreen`.
+   - Remove the redundant 6-item `FloatingActionButtonMenu` and remove buried Puzzle/Imam cards from `MemorizationScreen`.
    - Keep `IkhfaWidgetProvider` (`EXTRA_OPEN_REVIEW`) deep-linking cleanly into Memorization `Today` with Back returning to `ROUTE_HOME`.
 3. **Practice & Recite Hub**
    - Groups all 3 oral recitation workflows: **`Recite Studio`** · **`Commute Mode`** *(eyes-closed OLED + shake-to-peek)* · **`Salah Prep`** *(Rak'ah 1 & 2 presets)*
