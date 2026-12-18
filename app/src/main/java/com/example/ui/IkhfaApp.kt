@@ -75,7 +75,6 @@ import com.example.ui.home.BentoHomeScreen
 import com.example.ui.home.BentoHomeUiState
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.memorization.ImamTestScreen
-import com.example.ui.memorization.MasteryMapScreen
 import com.example.ui.memorization.MemorizationScreen
 import com.example.ui.memorization.MemorizationViewModel
 import com.example.ui.navigation.ActiveHub
@@ -492,7 +491,6 @@ fun IkhfaApp(
                                             )
                                             SurahListScreen(
                                                 viewModel = listViewModel,
-                                                bookmark = preferences.bookmark,
                                                 audioState = audioPlayerState,
                                                 isQueueSelectMode = quranQueueSelectMode,
                                                 onQueueSelectModeChange = { quranQueueSelectMode = it },
@@ -502,8 +500,6 @@ fun IkhfaApp(
                                                         IkhfaRoutes.readerRoute(surahNumber, initialAyah)
                                                     )
                                                 },
-                                                onClearBookmark = preferencesViewModel::clearBookmark,
-                                                onOpenAppearance = { showAppearanceSheet = true },
                                                 onPlaySurahQueue = { queue, loopMode ->
                                                     audioPlayer.playSurahQueue(
                                                         queue = queue,
@@ -685,27 +681,6 @@ fun IkhfaApp(
                                             )
                                         }
 
-                                        // Standalone Mastery Map route (preserved for direct navigation)
-                                        composable(route = IkhfaRoutes.ROUTE_MASTERY_MAP) {
-                                            val mapViewModel: MemorizationViewModel = viewModel(
-                                                factory = remember(quranRepository, memorizationRepository) {
-                                                    MemorizationViewModel.Factory(quranRepository, memorizationRepository)
-                                                }
-                                            )
-                                            MasteryMapScreen(
-                                                viewModel = mapViewModel,
-                                                streakShieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
-                                                onOpenReader = { s, a ->
-                                                    navController.navigate(IkhfaRoutes.readerRoute(s, a))
-                                                },
-                                                onOpenRecite = { s, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(IkhfaRoutes.reciteRoute(s, start, end))
-                                                },
-                                                onNavigateBack = { navController.popBackStack() }
-                                            )
-                                        }
-
                                         // 7b. Games & Test Hub: Imam Test
                                         composable(route = IkhfaRoutes.ROUTE_IMAM_TEST) {
                                             val memorizedPairs = remember(allMemorization) {
@@ -810,7 +785,7 @@ fun IkhfaApp(
                                         }
 
                                         composable(route = IkhfaRoutes.ROUTE_READER_SETTINGS) {
-                                            renderSettings(SettingsHubTab.STYLE_PROFILES) {
+                                            renderSettings(settingsTab) {
                                                 navController.popBackStack()
                                             }
                                         }
@@ -887,6 +862,7 @@ fun IkhfaApp(
                                                 },
                                                 onOpenAppearance = { showAppearanceSheet = true },
                                                 onOpenSettings = {
+                                                    settingsTab = SettingsHubTab.STYLE_PROFILES
                                                     navController.navigate(IkhfaRoutes.ROUTE_READER_SETTINGS)
                                                 }
                                             )
@@ -1101,7 +1077,24 @@ fun IkhfaApp(
                     onTajweedRuleToggle = preferencesViewModel::setTajweedRuleEnabled,
                     onMutashabihatAlertsChange = preferencesViewModel::setMutashabihatAlertsEnabled,
                     onShowLatinTransliterationChange = preferencesViewModel::setShowLatinTransliteration,
-                    onTranslationChange = preferencesViewModel::setSelectedTranslationKey,
+                    onOpenTranslationSettings = {
+                        showAppearanceSheet = false
+                        settingsTab = SettingsHubTab.SYSTEM
+                        when {
+                            currentRoute == IkhfaRoutes.ROUTE_SETTINGS ||
+                                currentRoute == IkhfaRoutes.ROUTE_READER_SETTINGS -> Unit
+                            currentRoute == IkhfaRoutes.ROUTE_READER -> {
+                                navController.navigate(IkhfaRoutes.ROUTE_READER_SETTINGS) {
+                                    launchSingleTop = true
+                                }
+                            }
+                            else -> {
+                                navController.navigate(IkhfaRoutes.ROUTE_SETTINGS) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    },
                     onKeepScreenOnChange = preferencesViewModel::setKeepScreenOn,
                     onDismiss = { showAppearanceSheet = false }
                 )

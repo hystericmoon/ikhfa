@@ -243,7 +243,8 @@ object ContextualDockCatalog {
             }
             currentRoute == IkhfaRoutes.ROUTE_IMAM_TEST -> ActiveHub.GAMES
             currentRoute.startsWith(IkhfaRoutes.ROUTE_HADITH_BASE) -> ActiveHub.HADITH
-            currentRoute == IkhfaRoutes.ROUTE_SETTINGS -> ActiveHub.SETTINGS
+            currentRoute == IkhfaRoutes.ROUTE_SETTINGS ||
+                currentRoute == IkhfaRoutes.ROUTE_READER_SETTINGS -> ActiveHub.SETTINGS
             else -> null
         }
     }

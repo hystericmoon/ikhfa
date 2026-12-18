@@ -214,6 +214,10 @@ class HadithViewModel(
         loadCategoryPage(rootCategoryId = categoryId, subcategoryId = null)
     }
 
+    fun selectCategoryAndSubcategory(rootCategoryId: String, subcategoryId: String?) {
+        loadCategoryPage(rootCategoryId = rootCategoryId, subcategoryId = subcategoryId)
+    }
+
     fun selectSubcategory(subcategoryId: String?) {
         val rootId = _uiState.value.selectedCategoryId
         loadCategoryPage(rootCategoryId = rootId, subcategoryId = subcategoryId)
@@ -324,11 +328,11 @@ class HadithViewModel(
         _uiState.update { it.copy(gradeFilter = filter) }
     }
 
-    fun resetFilters() {
+    fun resetFilters(preserveBookmarked: Boolean = false) {
         _uiState.update {
             it.copy(
                 showOfflineOnly = false,
-                showBookmarkedOnly = false,
+                showBookmarkedOnly = if (preserveBookmarked) it.showBookmarkedOnly else false,
                 collectionFilter = HadithCollectionFilter.ALL,
                 gradeFilter = HadithGradeFilter.ALL
             )

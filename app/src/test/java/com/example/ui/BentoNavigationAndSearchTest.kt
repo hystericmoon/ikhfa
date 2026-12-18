@@ -116,6 +116,10 @@ class BentoNavigationAndSearchTest {
             ActiveHub.SETTINGS,
             ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SETTINGS, false)
         )
+        assertEquals(
+            ActiveHub.SETTINGS,
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_READER_SETTINGS, false)
+        )
         assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.SETTINGS).size)
 
         // Every hub destination has unique ids and testTags

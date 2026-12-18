@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -41,15 +40,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -86,56 +81,6 @@ import com.example.ui.theme.recitationStatusColors
 /**
  * Visual 604-Page Madani Mushaf Mastery Grid & 16-Week Recitation Consistency Heatmap.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MasteryMapScreen(
-    viewModel: MemorizationViewModel,
-    streakShieldUsedEpochDay: Long = -1L,
-    onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
-    onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
-    onNavigateBack: () -> Unit
-) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mastery_map_back_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = lString(R.string.cd_back)
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = lString(R.string.mastery_map_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-            )
-        }
-    ) { innerPadding ->
-        MasteryMapContent(
-            viewModel = viewModel,
-            streakShieldUsedEpochDay = streakShieldUsedEpochDay,
-            onOpenReader = onOpenReader,
-            onOpenRecite = onOpenRecite,
-            modifier = Modifier.padding(innerPadding)
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MasteryMapContent(

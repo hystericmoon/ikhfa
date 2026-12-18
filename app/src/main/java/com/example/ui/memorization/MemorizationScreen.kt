@@ -23,20 +23,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.School
@@ -44,11 +36,8 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +48,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -73,8 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,11 +75,9 @@ import com.example.data.ReaderPreferences
 import com.example.data.SurahInfo
 import com.example.memorization.AdaptivePlanProgress
 import com.example.memorization.JuzProgress
-import com.example.memorization.PageMasteryStatus
 import com.example.memorization.RecitationSessionEntity
 import com.example.memorization.ReviewQueueItem
 import com.example.memorization.SabaqSabqiManzilPlan
-import com.example.memorization.SalahPresetEntity
 import com.example.memorization.SpacedRepetition
 import com.example.memorization.WeakSpotAyah
 import com.example.ui.components.ExpressiveWavyLinearProgress
@@ -105,8 +89,7 @@ import com.example.ui.theme.recitationStatusColors
 
 @OptIn(
     ExperimentalMaterial3Api::class,
-    ExperimentalLayoutApi::class,
-    ExperimentalMaterial3ExpressiveApi::class
+    ExperimentalLayoutApi::class
 )
 @Composable
 fun MemorizationScreen(
@@ -237,36 +220,6 @@ fun MemorizationScreen(
                                 )
                             }
 
-                            val topWeak = state.weakSpots.firstOrNull()
-                            if (topWeak != null) {
-                                item(key = "today_fix_weak_spots") {
-                                    FilledTonalButton(
-                                        onClick = {
-                                            val maxA = state.surahMap[topWeak.surah]?.ayahCount ?: topWeak.ayah
-                                            val startA = (topWeak.ayah - 1).coerceAtLeast(1)
-                                            val endA = (topWeak.ayah + 1).coerceAtMost(maxA)
-                                            onStartReviewRecite(topWeak.surah, startA, endA)
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("fix_weak_spots_btn")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Healing,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = lString(R.string.weak_spots_fix_btn),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-
                             item(key = "due_queue_header") {
                                 Text(
                                     text = lString(R.string.due_queue_heading),
@@ -331,22 +284,6 @@ fun MemorizationScreen(
                         }
 
                         MemorizationHubTab.PLANS -> {
-                            item(key = "plans_goal_and_shield_card") {
-                                CompactReviewSummaryCard(
-                                    streakDays = effectiveStreakDays,
-                                    totalMemorizedAyat = state.totalMemorizedAyat,
-                                    totalMemorizingAyat = state.totalMemorizingAyat,
-                                    goalType = preferences.dailyGoalType,
-                                    goalTarget = preferences.dailyGoalTarget,
-                                    todayAyatCount = state.todayAyatCount,
-                                    todayDurationSeconds = state.todayDurationSeconds,
-                                    todayEpochDay = state.todayEpochDay,
-                                    shieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
-                                    onEditGoal = { showEditGoalDialog = true },
-                                    onActivateShield = onActivateStreakShield
-                                )
-                            }
-
                             item(key = "pace_planner_header") {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -411,14 +348,6 @@ fun MemorizationScreen(
                                         }
                                     )
                                 }
-                            }
-
-                            item(key = "plans_sabaq_sabqi_manzil_card") {
-                                SabaqSabqiManzilSection(
-                                    plan = state.sabaqSabqiManzil,
-                                    surahMap = state.surahMap,
-                                    onReciteRange = onStartReviewRecite
-                                )
                             }
                         }
 
@@ -993,84 +922,6 @@ private fun PacePlanCard(
                 Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(lString(R.string.pace_planner_recite_quota, progress.todayQuotaAyat))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SalahPresetCard(
-    preset: SalahPresetEntity,
-    surahMap: Map<Int, SurahInfo>,
-    onRehearseRakah1: () -> Unit,
-    onRehearseRakah2: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val s1 = surahMap[preset.rakah1Surah]?.transliteration ?: "Surah ${preset.rakah1Surah}"
-    val s2 = surahMap[preset.rakah2Surah]?.transliteration ?: "Surah ${preset.rakah2Surah}"
-
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = preset.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = lString(R.string.action_delete),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = onRehearseRakah1,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                ) {
-                    Text(
-                        text = "R1 · $s1 ${preset.rakah1StartAyah}–${preset.rakah1EndAyah}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                FilledTonalButton(
-                    onClick = onRehearseRakah2,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                ) {
-                    Text(
-                        text = "R2 · $s2 ${preset.rakah2StartAyah}–${preset.rakah2EndAyah}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         }
     }

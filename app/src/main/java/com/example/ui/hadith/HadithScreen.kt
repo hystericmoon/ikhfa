@@ -35,12 +35,10 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -53,6 +51,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -88,8 +87,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.data.AppLanguage
-import com.example.data.HadithCategory
 import com.example.data.HadithDetail
 import com.example.data.HadithRepository
 import com.example.data.HadithSummary
@@ -120,7 +117,12 @@ fun HadithScreen(
     val language = LocalAppLanguage.current
     var activeHifzHadith by remember { mutableStateOf<HadithDetail?>(null) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
-    var showTopicSheet by rememberSaveable { mutableStateOf(false) }
+
+    val sheetFilterCount = remember(state.showOfflineOnly, state.collectionFilter, state.gradeFilter) {
+        (if (state.showOfflineOnly) 1 else 0) +
+            (if (state.collectionFilter != HadithCollectionFilter.ALL) 1 else 0) +
+            (if (state.gradeFilter != HadithGradeFilter.ALL) 1 else 0)
+    }
 
     LaunchedEffect(language) {
         viewModel.onLanguageChanged(language)
@@ -175,30 +177,6 @@ fun HadithScreen(
                             text = lString(R.string.hadith_source_subtitle),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            if (activeTab == HadithHubTab.SAVED) {
-                                onSelectTab(HadithHubTab.LIBRARY)
-                            } else {
-                                onSelectTab(HadithHubTab.SAVED)
-                            }
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("hadith_bookmark_filter_btn")
-                    ) {
-                        Icon(
-                            imageVector = if (state.showBookmarkedOnly) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                            contentDescription = lString(R.string.hadith_bookmarks_only),
-                            tint = if (state.showBookmarkedOnly) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
                         )
                     }
                 }
@@ -333,12 +311,11 @@ fun HadithScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        subs.take(6).forEach { sub ->
+                                        subs.forEach { sub ->
                                             FilterChip(
                                                 selected = state.selectedSubcategoryId == sub.id,
                                                 onClick = {
-                                                    viewModel.selectCategory(cat.id)
-                                                    viewModel.selectSubcategory(sub.id)
+                                                    viewModel.selectCategoryAndSubcategory(cat.id, sub.id)
                                                     onSelectTab(HadithHubTab.LIBRARY)
                                                 },
                                                 label = {
@@ -392,19 +369,19 @@ fun HadithScreen(
 
                     BadgedBox(
                         badge = {
-                            if (state.activeFilterCount > 0) {
+                            if (sheetFilterCount > 0) {
                                 Badge(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 ) {
-                                    Text(state.activeFilterCount.toString())
+                                    Text(sheetFilterCount.toString())
                                 }
                             }
                         }
                     ) {
                         FilledTonalIconButton(
                             onClick = { showFilterSheet = true },
-                            colors = if (state.activeFilterCount > 0) {
+                            colors = if (sheetFilterCount > 0) {
                                 IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -461,77 +438,35 @@ fun HadithScreen(
                     }
                 }
 
-                // Compact Subcategory / Topic picker (shown only when selected root has subcategories)
-                val subcategories = state.subcategoriesForSelectedRoot
-                if (subcategories.isNotEmpty()) {
-                    val selectedSub = state.selectedSubcategory
-                    val topicLabel = selectedSub?.let { sub ->
-                        "${sub.localizedTitle(language)} (${sub.hadeethsCount})"
-                    } ?: lString(R.string.hadith_topic_all)
-
-                    Surface(
-                        onClick = { showTopicSheet = true },
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (selectedSub != null) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (selectedSub != null) {
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            }
-                        ),
+                // Dismissible active-topic pill when filtered from Topics tab
+                state.selectedSubcategory?.let { selectedSub ->
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .minimumInteractiveComponentSize()
-                            .testTag("hadith_subcategory_picker")
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.FolderOpen,
-                                    contentDescription = null,
-                                    tint = if (selectedSub != null) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                    modifier = Modifier.size(18.dp)
-                                )
+                        InputChip(
+                            selected = true,
+                            onClick = { viewModel.selectSubcategory(null) },
+                            label = {
                                 Text(
-                                    text = "${lString(R.string.hadith_topic_picker_label)}: $topicLabel",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (selectedSub != null) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    text = "${selectedSub.localizedTitle(language)} (${selectedSub.hadeethsCount})",
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                            Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = lString(R.string.hadith_topic_sheet_title),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = lString(R.string.action_clear),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("hadith_active_topic_chip")
+                        )
                     }
                 }
 
@@ -586,7 +521,7 @@ fun HadithScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = if (state.activeFilterCount > 0) {
+                                    text = if (sheetFilterCount > 0) {
                                         lString(R.string.hadith_no_filter_matches)
                                     } else {
                                         lString(R.string.hadith_empty_state)
@@ -595,9 +530,9 @@ fun HadithScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
-                                if (state.activeFilterCount > 0) {
+                                if (sheetFilterCount > 0) {
                                     OutlinedButton(
-                                        onClick = viewModel::resetFilters,
+                                        onClick = { viewModel.resetFilters(preserveBookmarked = activeTab == HadithHubTab.SAVED) },
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .testTag("hadith_reset_filters_btn")
@@ -692,31 +627,16 @@ fun HadithScreen(
         }
     }
 
-    if (showTopicSheet && state.subcategoriesForSelectedRoot.isNotEmpty()) {
-        HadithSubcategoryPickerSheet(
-            subcategories = state.subcategoriesForSelectedRoot,
-            selectedSubcategoryId = state.selectedSubcategoryId,
-            language = language,
-            onSelect = { subId ->
-                showTopicSheet = false
-                viewModel.selectSubcategory(subId)
-            },
-            onDismiss = { showTopicSheet = false }
-        )
-    }
-
     if (showFilterSheet) {
         HadithFilterBottomSheet(
             showOfflineOnly = state.showOfflineOnly,
-            showBookmarkedOnly = state.showBookmarkedOnly,
             collectionFilter = state.collectionFilter,
             gradeFilter = state.gradeFilter,
-            activeFilterCount = state.activeFilterCount,
+            activeFilterCount = sheetFilterCount,
             onToggleOfflineOnly = viewModel::toggleOfflineOnly,
-            onToggleBookmarkedOnly = viewModel::toggleBookmarkedOnly,
             onSelectCollection = viewModel::setCollectionFilter,
             onSelectGrade = viewModel::setGradeFilter,
-            onReset = viewModel::resetFilters,
+            onReset = { viewModel.resetFilters(preserveBookmarked = activeTab == HadithHubTab.SAVED) },
             onDismiss = { showFilterSheet = false }
         )
     }
@@ -761,130 +681,12 @@ fun HadithScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HadithSubcategoryPickerSheet(
-    subcategories: List<HadithCategory>,
-    selectedSubcategoryId: String?,
-    language: AppLanguage,
-    onSelect: (String?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 20.dp)
-                .testTag("hadith_subcategory_sheet"),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = lString(R.string.hadith_topic_sheet_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                item(key = "topic_all") {
-                    TopicOptionRow(
-                        title = lString(R.string.hadith_topic_all),
-                        count = null,
-                        selected = selectedSubcategoryId == null,
-                        onClick = { onSelect(null) },
-                        modifier = Modifier.testTag("hadith_topic_option_all")
-                    )
-                }
-                items(subcategories, key = { it.id }) { sub ->
-                    TopicOptionRow(
-                        title = sub.localizedTitle(language),
-                        count = sub.hadeethsCount,
-                        selected = selectedSubcategoryId == sub.id,
-                        onClick = { onSelect(sub.id) },
-                        modifier = Modifier.testTag("hadith_topic_option_${sub.id}")
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopicOptionRow(
-    title: String,
-    count: Int?,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = if (count != null) "$title ($count)" else title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                ),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (selected) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 private fun HadithFilterBottomSheet(
     showOfflineOnly: Boolean,
-    showBookmarkedOnly: Boolean,
     collectionFilter: HadithCollectionFilter,
     gradeFilter: HadithGradeFilter,
     activeFilterCount: Int,
     onToggleOfflineOnly: () -> Unit,
-    onToggleBookmarkedOnly: () -> Unit,
     onSelectCollection: (HadithCollectionFilter) -> Unit,
     onSelectGrade: (HadithGradeFilter) -> Unit,
     onReset: () -> Unit,
@@ -985,32 +787,6 @@ private fun HadithFilterBottomSheet(
                     checked = showOfflineOnly,
                     onCheckedChange = { onToggleOfflineOnly() },
                     modifier = Modifier.testTag("hadith_filter_offline_switch")
-                )
-            }
-
-            // Bookmarked only toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = lString(R.string.hadith_filter_bookmarked_only),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = lString(R.string.hadith_filter_bookmarked_only_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Switch(
-                    checked = showBookmarkedOnly,
-                    onCheckedChange = { onToggleBookmarkedOnly() },
-                    modifier = Modifier.testTag("hadith_filter_bookmarked_switch")
                 )
             }
 

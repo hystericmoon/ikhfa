@@ -175,7 +175,7 @@ fun DisplaySettingsSheet(
     onTajweedColorsChange: (Boolean) -> Unit,
     onTajweedRuleToggle: (TajweedRule, Boolean) -> Unit,
     onShowLatinTransliterationChange: (Boolean) -> Unit = {},
-    onTranslationChange: (String) -> Unit = {},
+    onOpenTranslationSettings: (() -> Unit)? = null,
     onMutashabihatAlertsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -482,7 +482,7 @@ fun DisplaySettingsSheet(
                                     onShowLatinTransliterationChange = onShowLatinTransliterationChange,
                                     onMutashabihatAlertsChange = onMutashabihatAlertsChange,
                                     onKeepScreenOnChange = onKeepScreenOnChange,
-                                    onTranslationChange = onTranslationChange
+                                    onOpenTranslationSettings = onOpenTranslationSettings
                                 )
                             }
                         }
@@ -1262,8 +1262,17 @@ private fun ReadingTabContent(
     onShowLatinTransliterationChange: (Boolean) -> Unit,
     onMutashabihatAlertsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
-    onTranslationChange: (String) -> Unit
+    onOpenTranslationSettings: (() -> Unit)?
 ) {
+    val activeTranslationLabel = if (preferences.selectedTranslationKey.isBlank()) {
+        lString(R.string.translation_off)
+    } else {
+        availableTranslations
+            .firstOrNull { it.key == preferences.selectedTranslationKey }
+            ?.title
+            ?: preferences.selectedTranslationKey
+    }
+
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         Surface(
             shape = MaterialTheme.shapes.large,
@@ -1312,29 +1321,49 @@ private fun ReadingTabContent(
             }
         }
 
-        if (availableTranslations.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = lString(R.string.translation_section_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SheetTranslationOptionCard(
-                    title = lString(R.string.translation_off),
-                    subtitle = null,
-                    selected = preferences.selectedTranslationKey.isBlank(),
-                    onClick = { onTranslationChange(TranslationKeys.OFF) },
-                    testTag = "sheet_translation_opt_off"
-                )
-                availableTranslations.forEach { meta ->
-                    SheetTranslationOptionCard(
-                        title = meta.title,
-                        subtitle = "${meta.publisher} · ${meta.source}",
-                        selected = preferences.selectedTranslationKey == meta.key,
-                        onClick = { onTranslationChange(meta.key) },
-                        testTag = "sheet_translation_opt_${meta.key}"
+        if (onOpenTranslationSettings != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                onClick = onOpenTranslationSettings,
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("sheet_translation_settings_shortcut")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = lString(R.string.translation_section_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = activeTranslationLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = lString(R.string.practice_change_surah),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -1617,71 +1646,5 @@ private fun SheetToggleRow(
                 .minimumInteractiveComponentSize()
                 .testTag(testTag)
         )
-    }
-}
-
-@Composable
-private fun SheetTranslationOptionCard(
-    title: String,
-    subtitle: String?,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
     }
 }

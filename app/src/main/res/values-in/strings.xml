@@ -5,8 +5,6 @@
 
     <!-- Bottom Navigation / Rail -->
     <string name="nav_read">Baca</string>
-    <string name="nav_review">Muraja\'ah</string>
-    <string name="nav_settings">Pengaturan</string>
 
     <!-- Navigation & Top Bar Content Descriptions -->
     <string name="cd_back">Kembali</string>
@@ -254,7 +252,6 @@
     <string name="mushaf_jump_page_title">Lompat ke Halaman Mushaf (1–604)</string>
     <string name="mushaf_prev_page">Sebelumnya</string>
     <string name="mushaf_next_page">Berikutnya</string>
-    <string name="mushaf_recite_page">Setor Halaman Ini</string>
 
     <!-- Inspektor Kata & Mutasyabihat -->
     <string name="word_inspector_title">Kata ke-%1$d</string>
@@ -391,15 +388,12 @@
     <string name="widget_tap_review">Ketuk untuk buka Muraja\'ah</string>
 
     <!-- Navigasi & Kontrol Ekspresif -->
-    <string name="nav_hadith">Hadits</string>
     <string name="action_stop">Berhenti</string>
     <string name="recite_listening">Mendengarkan…</string>
     <string name="cd_navigate_back">Kembali</string>
     <string name="cd_open_tafsir">Buka Tafsir ayat %1$d</string>
     <string name="cd_voice_compare_ayah">Bandingkan bacaan Anda dengan Qari untuk ayat %1$d</string>
     <string name="cd_peek_hidden_word">Ketuk untuk mengintip kata tersembunyi</string>
-    <string name="cd_quick_hifz_menu">Menu cepat latihan hafalan</string>
-    <string name="cd_recite_options">Opsi setoran lainnya</string>
 
     <!-- Perpustakaan Hadits IslamHouse & Hafalan Hadits (HadeethEnc.com) -->
     <string name="hadith_title">Pustaka Hadits</string>
@@ -443,7 +437,6 @@
 
     <!-- Mode Muraja'ah Tanpa Layar (Perjalanan) -->
     <string name="commute_mode_title">Muraja\'ah Tanpa Layar</string>
-    <string name="commute_mode_short">Mode Perjalanan</string>
     <string name="reader_dock_commute">Perjalanan</string>
     <string name="commute_tap_or_shake_peek">Ketuk di sini atau goyangkan ponsel untuk bisikan kata</string>
     <string name="commute_tap_to_peek">Ketuk di sini untuk intip &amp; bisikan kata berikutnya</string>
@@ -686,14 +679,9 @@
 
     <!-- Pengaturan Terkategori & Hapus Penanda -->
     <string name="settings_cat_appearance">Tampilan &amp; Bahasa</string>
-    <string name="settings_cat_appearance_desc">Tema &amp; palet warna</string>
     <string name="settings_cat_recitation">Setoran &amp; Hafalan</string>
     <string name="settings_cat_audio">Audio &amp; Penyimpanan Offline</string>
-    <string name="settings_cat_translations">Terjemahan &amp; Pengingat</string>
     <string name="settings_cat_system">Cadangan, Pembaruan &amp; Tentang</string>
-    <string name="settings_cat_system_desc">Cadangan &amp; pembaruan</string>
-    <string name="settings_reminder_off">Pengingat nonaktif</string>
-    <string name="settings_update_badge">Baru</string>
     <string name="reader_bookmark_removed">Penanda %1$s · Ayat %2$d dihapus</string>
     <string name="cd_remove_bookmark_ayah">Hapus penanda ayat %1$d</string>
     <string name="cd_remove_bookmark">Hapus penanda</string>
@@ -733,9 +721,6 @@
     <string name="setting_translation_sample_kemenag">Dengan nama Allah Yang Maha Pengasih lagi Maha Penyayang.</string>
 
     <!-- Teka-Teki Surah Juz 30 (Mode Anak) -->
-    <string name="puzzle_entry_card_title">Teka-Teki Surah (Juz 30)</string>
-    <string name="puzzle_entry_card_subtitle">Susun kata &amp; ayat untuk 37 Surah Juz 30 · %1$d/%2$d ★</string>
-    <string name="puzzle_fab_label">Teka-Teki Surah</string>
     <string name="puzzle_map_title">Teka-Teki Surah · Juz 30</string>
     <string name="puzzle_hero_title">Petualangan Juz 30</string>
     <string name="puzzle_hero_subtitle">Semua 37 Surah terbuka — raih 3 bintang di tiap Surah!</string>
@@ -805,13 +790,9 @@
     <string name="mushaf_recall_active_hint">Ketuk kata tertutup untuk membuka — baris tidak bergeser</string>
     <string name="mushaf_two_page_spread_label">Halaman %1$d–%2$d</string>
 
-    <!-- Sub-Tab Muraja'ah & Ringkasan Ringkas -->
-    <string name="review_tab_today">Hari Ini</string>
-    <string name="review_tab_practice">Latihan</string>
-    <string name="review_tab_progress">Progres</string>
+    <!-- Ringkasan Muraja'ah Ringkas -->
     <string name="review_summary_memorized_short">%1$d hafal</string>
     <string name="review_summary_memorizing_short">%1$d belajar</string>
-    <string name="imam_test_card_desc">Uji sambung ayat acak langsung dari hafalan Anda</string>
 
     <!-- Subkategori Hadits, Filter Dalam Kategori & Paginasi -->
     <string name="hadith_topic_all">Semua topik</string>
