@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -65,10 +66,15 @@ import com.example.ui.components.DisplaySettingsSheet
 import com.example.ui.components.DockDestination
 import com.example.ui.components.FloatingLiquidGlassBottomDock
 import com.example.ui.components.FloatingLiquidGlassSearchPill
+import com.example.ui.components.GlassTunerPanel
 import com.example.ui.components.HadithHubTab
+import com.example.ui.components.LocalGlassTunerState
 import com.example.ui.components.MemorizationHubTab
 import com.example.ui.components.PracticeHubTab
 import com.example.ui.components.SettingsHubTab
+import com.example.ui.components.opticalGlassBackdropSource
+import com.example.ui.components.rememberGlassTunerState
+import com.example.ui.components.rememberOpticalGlassBackdrop
 import com.example.ui.hadith.HadithScreen
 import com.example.ui.hadith.HadithViewModel
 import com.example.ui.home.BentoHomeScreen
@@ -274,7 +280,8 @@ fun IkhfaApp(
                 currentRoute = currentRoute,
                 isPuzzleGameplayActive = isPuzzleGameplayActive
             )
-            val isOnHome = currentRoute == IkhfaRoutes.ROUTE_HOME
+            val isOnHome = currentRoute == null || currentRoute == IkhfaRoutes.ROUTE_HOME
+            val glassTunerState = rememberGlassTunerState()
 
             val navigateBackToHome: () -> Unit = {
                 val popped = navController.popBackStack(IkhfaRoutes.ROUTE_HOME, inclusive = false)
@@ -396,6 +403,7 @@ fun IkhfaApp(
                         navBarsBottom + 16.dp
                     }
                     val dockHazeState = rememberHazeState()
+                    val contentGlassBackdrop = rememberOpticalGlassBackdrop()
 
                     Scaffold(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -407,11 +415,13 @@ fun IkhfaApp(
                                 .padding(innerPadding)
                         ) {
                             CompositionLocalProvider(
-                                LocalBottomDockClearance provides bottomDockClearance
+                                LocalBottomDockClearance provides bottomDockClearance,
+                                LocalGlassTunerState provides glassTunerState
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
+                                        .opticalGlassBackdropSource(contentGlassBackdrop)
                                         .hazeSource(state = dockHazeState)
                                 ) {
                                     NavHost(
@@ -1021,27 +1031,69 @@ fun IkhfaApp(
                             }
 
                             // Home: bottom-docked floating liquid-glass Search pill (NO bottom nav tabs)
-                            if (isOnHome) {
-                                FloatingLiquidGlassSearchPill(
-                                    hazeState = dockHazeState,
-                                    onClick = {
-                                        navController.navigate(IkhfaRoutes.ROUTE_SEARCH) {
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                )
+                            if (isOnHome && !glassTunerState.showPanel) {
+                                CompositionLocalProvider(
+                                    LocalGlassTunerState provides glassTunerState
+                                ) {
+                                    FloatingLiquidGlassSearchPill(
+                                        hazeState = dockHazeState,
+                                        backdrop = contentGlassBackdrop,
+                                        onClick = {
+                                            navController.navigate(IkhfaRoutes.ROUTE_SEARCH) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                    )
+                                }
                             }
 
                             // Inner Hubs (< 600.dp): Dynamic Contextual Liquid-Glass Bottom Dock
-                            if (showFloatingDock) {
-                                FloatingLiquidGlassBottomDock(
-                                    destinations = dockDestinations,
-                                    selectedId = selectedDockId,
-                                    hazeState = dockHazeState,
-                                    onSelect = onSelectContextualDock,
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                )
+                            if (showFloatingDock && !glassTunerState.showPanel) {
+                                CompositionLocalProvider(
+                                    LocalGlassTunerState provides glassTunerState
+                                ) {
+                                    FloatingLiquidGlassBottomDock(
+                                        destinations = dockDestinations,
+                                        selectedId = selectedDockId,
+                                        hazeState = dockHazeState,
+                                        backdrop = contentGlassBackdrop,
+                                        onSelect = onSelectContextualDock,
+                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                    )
+                                }
+                            }
+
+                            if (glassTunerState.showPanel) {
+                                Column(
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    if (isOnHome) {
+                                        CompositionLocalProvider(
+                                            LocalGlassTunerState provides glassTunerState
+                                        ) {
+                                            FloatingLiquidGlassSearchPill(
+                                                hazeState = dockHazeState,
+                                                backdrop = contentGlassBackdrop,
+                                                applyBottomPadding = false,
+                                                onClick = {
+                                                    navController.navigate(IkhfaRoutes.ROUTE_SEARCH) {
+                                                        launchSingleTop = true
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    GlassTunerPanel(
+                                        tuner = glassTunerState,
+                                        themeMode = preferences.themeMode,
+                                        colorPalette = preferences.colorPalette,
+                                        onThemeModeChange = preferencesViewModel::setThemeMode,
+                                        onColorPaletteChange = preferencesViewModel::setColorPalette,
+                                        onDismiss = { glassTunerState.showPanel = false }
+                                    )
+                                }
                             }
 
                             AppUpdateBanner(

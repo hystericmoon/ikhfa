@@ -89,61 +89,31 @@ fun FloatingLiquidGlassBottomDock(
     selectedId: String,
     hazeState: HazeState,
     onSelect: (DockDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: OpticalGlassBackdrop? = LocalContentGlassBackdrop.current
 ) {
     if (destinations.isEmpty()) return
 
     val colorScheme = MaterialTheme.colorScheme
-    val isDark = colorScheme.surface.luminance() < 0.5f
     val dockShape = RoundedCornerShape(999.dp)
 
-    val glassTint = if (isDark) {
-        colorScheme.surfaceContainerLow.copy(alpha = 0.68f)
-    } else {
-        colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
-    }
-    val hazeStyle = remember(glassTint, colorScheme.surfaceContainerLow) {
-        HazeStyle(
-            backgroundColor = colorScheme.surfaceContainerLow,
-            tint = HazeTint(color = glassTint),
-            blurRadius = 22.dp,
-            noiseFactor = 0.04f
-        )
-    }
-    val borderBrush = Brush.verticalGradient(
-        colors = if (isDark) {
-            listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.06f)
-            )
-        } else {
-            listOf(
-                Color.White.copy(alpha = 0.85f),
-                colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
-        }
-    )
-
-    Box(
+    OpticalGlassSurface(
+        shape = dockShape,
+        cornerRadius = 32.dp,
+        preset = OpticalGlassPreset.CRYSTAL,
+        backdrop = backdrop,
+        hazeState = hazeState,
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .widthIn(max = 460.dp)
             .fillMaxWidth()
-            .shadow(
-                elevation = if (isDark) 14.dp else 12.dp,
-                shape = dockShape,
-                ambientColor = colorScheme.scrim.copy(alpha = 0.22f),
-                spotColor = colorScheme.scrim.copy(alpha = 0.28f)
-            )
-            .clip(dockShape)
-            .hazeEffect(state = hazeState, style = hazeStyle)
-            .border(width = 1.dp, brush = borderBrush, shape = dockShape)
-            .padding(horizontal = 6.dp, vertical = 6.dp)
             .testTag("floating_bottom_nav_dock")
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -287,38 +257,41 @@ fun ContextualNavigationRail(
 fun FloatingLiquidGlassSearchPill(
     hazeState: HazeState,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: OpticalGlassBackdrop? = LocalContentGlassBackdrop.current,
+    applyBottomPadding: Boolean = true
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val isDark = colorScheme.surface.luminance() < 0.5f
-    val pillShape = RoundedCornerShape(999.dp)
-
-    val glassTint = if (isDark) {
-        colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
-    } else {
-        colorScheme.surfaceContainerLow.copy(alpha = 0.78f)
-    }
-    val hazeStyle = remember(glassTint, colorScheme.surfaceContainerLow) {
-        HazeStyle(
-            backgroundColor = colorScheme.surfaceContainerLow,
-            tint = HazeTint(color = glassTint),
-            blurRadius = 22.dp,
-            noiseFactor = 0.04f
-        )
-    }
-    val borderBrush = Brush.verticalGradient(
-        colors = if (isDark) {
-            listOf(
-                Color.White.copy(alpha = 0.26f),
-                Color.White.copy(alpha = 0.08f)
-            )
-        } else {
-            listOf(
-                Color.White.copy(alpha = 0.90f),
-                colorScheme.outlineVariant.copy(alpha = 0.50f)
-            )
-        }
+    val inkColors = rememberIkhfaInkColors(colorScheme)
+    val tuner = LocalGlassTunerState.current
+    val searchSpec = tuner?.toSearchSpec(inkColors.isDark) ?: OpticalGlassSpec(
+        refractionDp = 12.dp,
+        frost = 0.64f,
+        dispersion = 0.19f,
+        bevelDp = 6.dp,
+        tintAlpha = 0.00f,
+        elevationDp = 0.dp,
+        borderWidthDp = 0.dp,
+        borderAlpha = 0.00f,
+        rimLight = 0.51f,
+        sheen = 0.00f,
+        isDarkGlass = inkColors.isDark,
+        tintColorOverride = GlassTintTone.BLACK.color
     )
+    val searchUseLightInk = when {
+        searchSpec.tintColorOverride == GlassTintTone.WHITE.color && searchSpec.tintAlpha >= 0.42f -> false
+        searchSpec.tintColorOverride == GlassTintTone.BLACK.color && searchSpec.tintAlpha >= 0.42f -> true
+        else -> inkColors.isDark
+    }
+    val searchPrimaryInk = if (searchUseLightInk) Color.White else Color(0xFF141619)
+    val searchMutedInk = if (searchUseLightInk) Color.White.copy(alpha = 0.78f) else Color(0xFF141619).copy(alpha = 0.68f)
+    val filterBgColor = if (searchUseLightInk) {
+        Color.Black.copy(alpha = 0.30f)
+    } else {
+        androidx.compose.ui.graphics.lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.14f)
+    }
+    val filterContentColor = if (searchUseLightInk) Color.White else Color(0xFF141619)
+    val pillShape = RoundedCornerShape(999.dp)
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -332,48 +305,52 @@ fun FloatingLiquidGlassSearchPill(
     )
     val searchCd = lString(R.string.home_search_pill_cd)
 
-    Box(
+    OpticalGlassSurface(
+        shape = pillShape,
+        cornerRadius = 28.dp,
+        preset = OpticalGlassPreset.CRYSTAL,
+        backdrop = backdrop,
+        hazeState = hazeState,
+        specOverride = searchSpec,
         modifier = modifier
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .then(
+                if (applyBottomPadding) {
+                    Modifier
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                } else {
+                    Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                }
+            )
             .widthIn(max = 460.dp)
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(
-                elevation = if (isDark) 14.dp else 12.dp,
-                shape = pillShape,
-                ambientColor = colorScheme.scrim.copy(alpha = 0.22f),
-                spotColor = colorScheme.scrim.copy(alpha = 0.28f)
-            )
-            .clip(pillShape)
-            .hazeEffect(state = hazeState, style = hazeStyle)
-            .border(width = 1.dp, brush = borderBrush, shape = pillShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = colorScheme.primary),
-                role = Role.Button,
-                onClick = onClick
-            )
-            .semantics {
-                contentDescription = searchCd
-            }
-            .heightIn(min = 56.dp)
-            .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-            .testTag("home_floating_search_pill"),
-        contentAlignment = Alignment.CenterStart
+            .testTag("home_floating_search_pill")
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true, color = colorScheme.primary),
+                    role = Role.Button,
+                    onClick = onClick
+                )
+                .semantics {
+                    contentDescription = searchCd
+                }
+                .heightIn(min = 56.dp)
+                .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
-                tint = colorScheme.primary,
+                tint = searchPrimaryInk,
                 modifier = Modifier.size(22.dp)
             )
             Text(
@@ -382,15 +359,15 @@ fun FloatingLiquidGlassSearchPill(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 ),
-                color = colorScheme.onSurfaceVariant,
+                color = searchMutedInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = colorScheme.primaryContainer,
-                contentColor = colorScheme.onPrimaryContainer
+                color = filterBgColor,
+                contentColor = filterContentColor
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,12 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +61,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.HideMode
+import com.example.ui.components.BentoWatermarkIcon
+import com.example.ui.components.BentoWatermarkKind
+import com.example.ui.components.GlassTintTone
+import com.example.ui.components.LocalGlassTunerState
+import com.example.ui.components.OpticalGlassBackdrop
+import com.example.ui.components.OpticalGlassPreset
+import com.example.ui.components.OpticalGlassSurface
+import com.example.ui.components.PaperBackgroundStyle
+import com.example.ui.components.PaperGrainBackground
+import com.example.ui.components.SquircleShape
+import com.example.ui.components.opticalGlassBackdropSource
+import com.example.ui.components.rememberIkhfaInkColors
+import com.example.ui.components.rememberOpticalGlassBackdrop
 import com.example.ui.localization.lString
 
 data class BentoHomeUiState(
@@ -92,20 +102,68 @@ fun BentoHomeScreen(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val inkColors = rememberIkhfaInkColors(colorScheme)
+    val paperBackdrop = rememberOpticalGlassBackdrop()
+    val tuner = LocalGlassTunerState.current
+    val bgStyle = tuner?.backgroundStyle ?: PaperBackgroundStyle.CLEAN_PAPER
+    val useLightInk = inkColors.isDark || bgStyle == PaperBackgroundStyle.NOIR_MIST
+    val primaryInk = if (useLightInk) Color.White else inkColors.ink
+    val mutedInk = if (useLightInk) Color.White.copy(alpha = 0.78f) else inkColors.inkMuted
+    val hairlineInk = if (useLightInk) Color.White.copy(alpha = 0.16f) else inkColors.inkRule
+    val cardUseLightInk = tuner?.cardUsesLightInk(useLightInk) ?: useLightInk
+    val cardPrimaryInk = if (cardUseLightInk) Color.White else Color(0xFF141619)
+    val cardMutedInk = if (cardUseLightInk) Color.White.copy(alpha = 0.78f) else Color(0xFF141619).copy(alpha = 0.68f)
+    val cardHairlineInk = if (cardUseLightInk) Color.White.copy(alpha = 0.16f) else Color(0xFF141619).copy(alpha = 0.14f)
+    val cardWatermarkTint = if (cardUseLightInk) Color.White else Color(0xFF141619)
+    val cardButtonFill = if (cardUseLightInk) {
+        Color.Black.copy(alpha = 0.30f)
+    } else {
+        androidx.compose.ui.graphics.lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.14f)
+    }
+    val cardButtonContent = if (cardUseLightInk) Color.White else Color(0xFF141619)
+    val cardButtonBorder = if (cardUseLightInk) {
+        Color.White.copy(alpha = 0.18f)
+    } else {
+        colorScheme.primary.copy(alpha = 0.20f)
+    }
+    val cornerDp = (tuner?.cornerRadiusDp ?: 61f).dp
+    val bgIconSizeDp = 80.dp
+    val bgIconAlpha = 0f
+    val bgIconStrokeDp = 5.2.dp
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("bento_home_screen")
     ) {
-        BentoStickyTopBar(onOpenSettings = onOpenSettingsHub)
-
-        BoxWithConstraints(
+        // Grainy mushaf/rag paper surface recorded for sibling glass refraction
+        PaperGrainBackground(
+            style = bgStyle,
+            grainAlpha = tuner?.grainAlpha ?: 0.45f,
+            showWatermark = tuner?.showWatermark ?: false,
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter
-        ) {
+                .fillMaxSize()
+                .opticalGlassBackdropSource(paperBackdrop)
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            BentoStickyTopBar(
+                backdrop = paperBackdrop,
+                inkColor = primaryInk,
+                mutedInkColor = mutedInk,
+                hairlineColor = hairlineInk,
+                iconFill = Color.Black.copy(alpha = 0.50f),
+                orbIconTint = cardPrimaryInk,
+                onToggleTuner = tuner?.let { t -> { t.showPanel = !t.showPanel } },
+                onOpenSettings = onOpenSettingsHub
+            )
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter
+            ) {
             val isTablet = maxWidth >= 600.dp
             val scrollState = rememberScrollState()
 
@@ -158,6 +216,16 @@ fun BentoHomeScreen(
                         ) {
                             BentoQuranHeroCard(
                                 liveItem = quranLiveItem,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                buttonFill = cardButtonFill,
+                                buttonContent = cardButtonContent,
+                                buttonBorder = cardButtonBorder,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onCardClick = onOpenQuranHub,
                                 onResumeClick = onResumeReading,
                                 modifier = Modifier
@@ -168,14 +236,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_hifz_title),
                                 subtitle = lString(R.string.home_bento_hifz_subtitle),
                                 liveItem = hifzLiveItem,
-                                icon = Icons.Rounded.GridView,
-                                containerColor = colorScheme.secondaryContainer,
-                                borderColor = colorScheme.outlineVariant,
-                                contentColor = colorScheme.onSecondaryContainer,
-                                subtitleColor = colorScheme.onSecondaryContainer.copy(alpha = 0.82f),
-                                iconBoxColor = colorScheme.surfaceContainerLowest,
-                                iconTint = colorScheme.primary,
-                                badgeTextColor = colorScheme.primary,
+                                watermarkKind = BentoWatermarkKind.MEMORIZATION,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenMemorizationHub,
                                 testTag = "bento_card_memorization",
                                 modifier = Modifier
@@ -195,14 +266,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_practice_title),
                                 subtitle = lString(R.string.home_bento_practice_subtitle),
                                 liveItem = practiceLiveItem,
-                                icon = Icons.Rounded.Mic,
-                                containerColor = colorScheme.surfaceContainerLow,
-                                borderColor = colorScheme.outlineVariant,
-                                contentColor = colorScheme.onSurface,
-                                subtitleColor = colorScheme.onSurfaceVariant,
-                                iconBoxColor = colorScheme.primaryContainer,
-                                iconTint = colorScheme.onPrimaryContainer,
-                                badgeTextColor = colorScheme.primary,
+                                watermarkKind = BentoWatermarkKind.PRACTICE,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenPracticeHub,
                                 testTag = "bento_card_practice",
                                 modifier = Modifier
@@ -213,14 +287,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_games_title),
                                 subtitle = lString(R.string.home_bento_games_subtitle),
                                 liveItem = gamesLiveItem,
-                                icon = Icons.Rounded.Extension,
-                                containerColor = colorScheme.tertiaryContainer,
-                                borderColor = colorScheme.tertiary.copy(alpha = 0.45f),
-                                contentColor = colorScheme.onTertiaryContainer,
-                                subtitleColor = colorScheme.onTertiaryContainer.copy(alpha = 0.82f),
-                                iconBoxColor = colorScheme.tertiary,
-                                iconTint = colorScheme.onTertiary,
-                                badgeTextColor = colorScheme.onTertiaryContainer,
+                                watermarkKind = BentoWatermarkKind.GAMES,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenGamesHub,
                                 testTag = "bento_card_games",
                                 modifier = Modifier
@@ -231,14 +308,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_hadith_title),
                                 subtitle = lString(R.string.home_bento_hadith_subtitle),
                                 liveItem = hadithLiveItem,
-                                icon = Icons.Rounded.AutoStories,
-                                containerColor = colorScheme.surfaceContainerLow,
-                                borderColor = colorScheme.outlineVariant,
-                                contentColor = colorScheme.onSurface,
-                                subtitleColor = colorScheme.onSurfaceVariant,
-                                iconBoxColor = colorScheme.primaryContainer,
-                                iconTint = colorScheme.onPrimaryContainer,
-                                badgeTextColor = colorScheme.primary,
+                                watermarkKind = BentoWatermarkKind.HADITH,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenHadithHub,
                                 testTag = "bento_card_hadith",
                                 modifier = Modifier
@@ -250,6 +330,16 @@ fun BentoHomeScreen(
                         // Phone (< 600.dp): 2-column grid — Hero (2 cols), then 2×2 balanced pairs
                         BentoQuranHeroCard(
                             liveItem = quranLiveItem,
+                            contentColor = cardPrimaryInk,
+                            subtitleColor = cardMutedInk,
+                            buttonFill = cardButtonFill,
+                            buttonContent = cardButtonContent,
+                            buttonBorder = cardButtonBorder,
+                            cornerRadius = cornerDp,
+                            bgIconSize = bgIconSizeDp,
+                            bgIconAlpha = bgIconAlpha,
+                            bgIconStroke = bgIconStrokeDp,
+                            backdrop = paperBackdrop,
                             onCardClick = onOpenQuranHub,
                             onResumeClick = onResumeReading,
                             modifier = Modifier.fillMaxWidth()
@@ -265,14 +355,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_hifz_title),
                                 subtitle = lString(R.string.home_bento_hifz_subtitle),
                                 liveItem = hifzLiveItem,
-                                icon = Icons.Rounded.GridView,
-                                containerColor = colorScheme.secondaryContainer,
-                                borderColor = colorScheme.outlineVariant,
-                                contentColor = colorScheme.onSecondaryContainer,
-                                subtitleColor = colorScheme.onSecondaryContainer.copy(alpha = 0.82f),
-                                iconBoxColor = colorScheme.surfaceContainerLowest,
-                                iconTint = colorScheme.primary,
-                                badgeTextColor = colorScheme.primary,
+                                watermarkKind = BentoWatermarkKind.MEMORIZATION,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenMemorizationHub,
                                 testTag = "bento_card_memorization",
                                 modifier = Modifier
@@ -283,14 +376,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_practice_title),
                                 subtitle = lString(R.string.home_bento_practice_subtitle),
                                 liveItem = practiceLiveItem,
-                                icon = Icons.Rounded.Mic,
-                                containerColor = colorScheme.surfaceContainerLow,
-                                borderColor = colorScheme.outlineVariant,
-                                contentColor = colorScheme.onSurface,
-                                subtitleColor = colorScheme.onSurfaceVariant,
-                                iconBoxColor = colorScheme.primaryContainer,
-                                iconTint = colorScheme.onPrimaryContainer,
-                                badgeTextColor = colorScheme.primary,
+                                watermarkKind = BentoWatermarkKind.PRACTICE,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenPracticeHub,
                                 testTag = "bento_card_practice",
                                 modifier = Modifier
@@ -309,14 +405,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_games_title),
                                 subtitle = lString(R.string.home_bento_games_subtitle),
                                 liveItem = gamesLiveItem,
-                                icon = Icons.Rounded.Extension,
-                                containerColor = colorScheme.tertiaryContainer,
-                                borderColor = colorScheme.tertiary.copy(alpha = 0.45f),
-                                contentColor = colorScheme.onTertiaryContainer,
-                                subtitleColor = colorScheme.onTertiaryContainer.copy(alpha = 0.82f),
-                                iconBoxColor = colorScheme.tertiary,
-                                iconTint = colorScheme.onTertiary,
-                                badgeTextColor = colorScheme.onTertiaryContainer,
+                                watermarkKind = BentoWatermarkKind.GAMES,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenGamesHub,
                                 testTag = "bento_card_games",
                                 modifier = Modifier
@@ -327,14 +426,17 @@ fun BentoHomeScreen(
                                 title = lString(R.string.home_bento_hadith_title),
                                 subtitle = lString(R.string.home_bento_hadith_subtitle),
                                 liveItem = hadithLiveItem,
-                                icon = Icons.Rounded.AutoStories,
-                                containerColor = colorScheme.surfaceContainerLow,
-                                borderColor = colorScheme.outlineVariant,
-                                contentColor = colorScheme.onSurface,
-                                subtitleColor = colorScheme.onSurfaceVariant,
-                                iconBoxColor = colorScheme.primaryContainer,
-                                iconTint = colorScheme.onPrimaryContainer,
-                                badgeTextColor = colorScheme.primary,
+                                watermarkKind = BentoWatermarkKind.HADITH,
+                                hairlineColor = cardHairlineInk,
+                                contentColor = cardPrimaryInk,
+                                subtitleColor = cardMutedInk,
+                                iconTint = cardWatermarkTint,
+                                badgeTextColor = cardPrimaryInk,
+                                cornerRadius = cornerDp,
+                                bgIconSize = bgIconSizeDp,
+                                bgIconAlpha = bgIconAlpha,
+                                bgIconStroke = bgIconStrokeDp,
+                                backdrop = paperBackdrop,
                                 onClick = onOpenHadithHub,
                                 testTag = "bento_card_hadith",
                                 modifier = Modifier
@@ -343,21 +445,30 @@ fun BentoHomeScreen(
                             )
                         }
                     }
+
                 }
             }
         }
+    }
     }
 }
 
 @Composable
 private fun BentoStickyTopBar(
+    backdrop: OpticalGlassBackdrop,
+    inkColor: Color,
+    mutedInkColor: Color,
+    hairlineColor: Color,
+    iconFill: Color,
+    orbIconTint: Color = Color.White,
+    onToggleTuner: (() -> Unit)?,
     onOpenSettings: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val settingsCd = lString(R.string.home_settings_cd)
 
     Surface(
-        color = colorScheme.background,
+        color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("home_sticky_top_bar")
@@ -378,14 +489,14 @@ private fun BentoStickyTopBar(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = colorScheme.primary,
+                        color = iconFill,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_notification_ikhfa),
                                 contentDescription = null,
-                                tint = colorScheme.onPrimary,
+                                tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -396,58 +507,105 @@ private fun BentoStickyTopBar(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = colorScheme.onBackground,
+                            color = inkColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = lString(R.string.home_brand_tagline),
                             style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.onSurfaceVariant,
+                            color = mutedInkColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
-                // 40.dp visible circular icon button inside >= 48.dp interactive touch target
-                val settingsInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = settingsInteraction,
-                            indication = ripple(bounded = true, color = colorScheme.primary),
-                            role = Role.Button,
-                            onClick = onOpenSettings
-                        )
-                        .semantics { contentDescription = settingsCd }
-                        .testTag("home_settings_button"),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = null,
-                                tint = colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp)
+                    if (onToggleTuner != null) {
+                        val tunerInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = tunerInteraction,
+                                    indication = ripple(bounded = true, color = Color.White),
+                                    role = Role.Button,
+                                    onClick = onToggleTuner
+                                )
+                                .semantics { contentDescription = "Glass Style" }
+                                .testTag("home_glass_tuner_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            OpticalGlassSurface(
+                                shape = CircleShape,
+                                cornerRadius = 20.dp,
+                                preset = OpticalGlassPreset.CRYSTAL,
+                                backdrop = backdrop,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = null,
+                                        tint = orbIconTint,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 40.dp Crystal optical-glass Settings orb inside >= 48.dp touch target
+                    val settingsInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = settingsInteraction,
+                                indication = ripple(bounded = true, color = colorScheme.primary),
+                                role = Role.Button,
+                                onClick = onOpenSettings
                             )
+                            .semantics { contentDescription = settingsCd }
+                            .testTag("home_settings_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OpticalGlassSurface(
+                            shape = CircleShape,
+                            cornerRadius = 20.dp,
+                            preset = OpticalGlassPreset.CRYSTAL,
+                            backdrop = backdrop,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = null,
+                                    tint = orbIconTint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
             HorizontalDivider(
                 thickness = 1.dp,
-                color = colorScheme.outlineVariant.copy(alpha = 0.45f)
+                color = hairlineColor
             )
         }
     }
@@ -456,12 +614,21 @@ private fun BentoStickyTopBar(
 @Composable
 private fun BentoQuranHeroCard(
     liveItem: String,
+    contentColor: Color,
+    subtitleColor: Color,
+    buttonFill: Color,
+    buttonContent: Color = Color.White,
+    buttonBorder: Color = Color.White.copy(alpha = 0.22f),
+    cornerRadius: androidx.compose.ui.unit.Dp,
+    bgIconSize: androidx.compose.ui.unit.Dp,
+    bgIconAlpha: Float,
+    bgIconStroke: androidx.compose.ui.unit.Dp,
+    backdrop: OpticalGlassBackdrop,
     onCardClick: () -> Unit,
     onResumeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val cardShape = RoundedCornerShape(24.dp)
+    val cardShape = remember(cornerRadius) { SquircleShape(cornerRadius) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -473,124 +640,113 @@ private fun BentoQuranHeroCard(
         label = "bentoHeroScale"
     )
 
-    Surface(
+    OpticalGlassSurface(
         shape = cardShape,
-        color = colorScheme.primaryContainer,
-        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)),
+        cornerRadius = cornerRadius,
+        preset = OpticalGlassPreset.VELLUM,
+        accentTint = null,
+        borderTint = null,
+        backdrop = backdrop,
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(cardShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = colorScheme.primary),
-                role = Role.Button,
-                onClick = onCardClick
-            )
             .testTag("bento_card_quran")
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colorScheme.primary,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                            contentDescription = null,
-                            tint = colorScheme.onPrimary,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                BentoLiveItemPill(
-                    text = liveItem,
-                    textColor = colorScheme.primary,
-                    modifier = Modifier.weight(1f, fill = false)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true, color = Color.White),
+                    role = Role.Button,
+                    onClick = onCardClick
                 )
-            }
+        ) {
+            // Watermark icons intentionally removed for clean minimalist Bento cards
 
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = lString(R.string.home_bento_quran_title),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = colorScheme.onPrimaryContainer,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = lString(R.string.home_bento_quran_subtitle),
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = colorScheme.onPrimaryContainer.copy(alpha = 0.84f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                    BentoLiveItemPill(
+                        text = liveItem,
+                        textColor = contentColor
                     )
                 }
 
-                // Resume CTA Pill (>= 48.dp touch target)
-                val resumeInteraction = remember { MutableInteractionSource() }
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colorScheme.primary,
-                    contentColor = colorScheme.onPrimary,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(
-                            interactionSource = resumeInteraction,
-                            indication = ripple(bounded = true, color = colorScheme.onPrimary),
-                            role = Role.Button,
-                            onClick = onResumeClick
-                        )
-                        .testTag("bento_quran_resume_btn")
+                Spacer(modifier = Modifier.height(26.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 42.dp)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = lString(R.string.home_bento_quran_resume_cta),
-                            style = MaterialTheme.typography.labelLarge.copy(
+                            text = lString(R.string.home_bento_quran_title),
+                            style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold
                             ),
-                            maxLines = 1
+                            color = contentColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            text = lString(R.string.home_bento_quran_subtitle),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = subtitleColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+
+                    // Resume Circular Orb (>= 48.dp touch target) — translucent glass fill matching top-bar orbs
+                    val resumeInteraction = remember { MutableInteractionSource() }
+                    val resumeCd = lString(R.string.home_bento_quran_resume_cta)
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = resumeInteraction,
+                                indication = ripple(bounded = true, color = buttonContent),
+                                role = Role.Button,
+                                onClick = onResumeClick
+                            )
+                            .semantics { contentDescription = resumeCd }
+                            .testTag("bento_quran_resume_btn"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = buttonFill,
+                            contentColor = buttonContent,
+                            border = BorderStroke(0.9.dp, buttonBorder),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -603,20 +759,22 @@ private fun BentoFeatureCard(
     title: String,
     subtitle: String,
     liveItem: String,
-    icon: ImageVector,
-    containerColor: Color,
-    borderColor: Color,
+    watermarkKind: BentoWatermarkKind,
+    hairlineColor: Color,
     contentColor: Color,
     subtitleColor: Color,
-    iconBoxColor: Color,
     iconTint: Color,
     badgeTextColor: Color,
+    cornerRadius: androidx.compose.ui.unit.Dp,
+    bgIconSize: androidx.compose.ui.unit.Dp,
+    bgIconAlpha: Float,
+    bgIconStroke: androidx.compose.ui.unit.Dp,
+    backdrop: OpticalGlassBackdrop,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val cardShape = RoundedCornerShape(24.dp)
+    val cardShape = remember(cornerRadius) { SquircleShape(cornerRadius) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -628,88 +786,82 @@ private fun BentoFeatureCard(
         label = "bentoCardScale"
     )
 
-    Surface(
+    OpticalGlassSurface(
         shape = cardShape,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        cornerRadius = cornerRadius,
+        preset = OpticalGlassPreset.VELLUM,
+        accentTint = null,
+        borderTint = null,
+        backdrop = backdrop,
         modifier = modifier
-            .heightIn(min = 160.dp)
+            .heightIn(min = 158.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(cardShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = colorScheme.primary),
-                role = Role.Button,
-                onClick = onClick
-            )
             .testTag(testTag)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true, color = Color.White),
+                    role = Role.Button,
+                    onClick = onClick
+                )
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = iconBoxColor,
-                modifier = Modifier.size(40.dp)
+            // Watermark icons intentionally removed for clean minimalist Bento cards
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.height(34.dp))
+
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = contentColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = subtitleColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                HorizontalDivider(
+                    thickness = 0.75.dp,
+                    color = hairlineColor
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = liveItem,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp
+                    ),
+                    color = badgeTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold
-                ),
-                color = contentColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                color = subtitleColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.height(12.dp))
-
-            HorizontalDivider(
-                thickness = 0.75.dp,
-                color = borderColor.copy(alpha = 0.7f)
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = liveItem,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.5.sp
-                ),
-                color = badgeTextColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
@@ -721,10 +873,18 @@ private fun BentoLiveItemPill(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val inkColors = rememberIkhfaInkColors(colorScheme)
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+        color = if (inkColors.isDark) {
+            Color.Black.copy(alpha = 0.26f)
+        } else {
+            androidx.compose.ui.graphics.lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.11f)
+        },
+        border = BorderStroke(
+            0.8.dp,
+            if (inkColors.isDark) Color.White.copy(alpha = 0.14f) else colorScheme.primary.copy(alpha = 0.16f)
+        ),
         modifier = modifier
     ) {
         Text(
