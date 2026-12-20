@@ -35,17 +35,12 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.Pending
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,7 +69,12 @@ import com.example.memorization.PageMasteryTile
 import com.example.memorization.SpacedRepetition
 import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ExpressiveLoadingBox
-import com.example.ui.components.ikhfaFilterChipColors
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassChromeTokens
+import com.example.ui.components.GlassPillBadge
+import com.example.ui.components.GlassPillButton
+import com.example.ui.components.SquircleShape
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.localization.lString
 import com.example.ui.theme.recitationStatusColors
 
@@ -91,6 +91,7 @@ fun MasteryMapContent(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val tokens = rememberGlassChromeTokens()
     val effectiveStreakDays = remember(
         state.activeSessionDays,
         state.todayEpochDay,
@@ -154,119 +155,116 @@ fun MasteryMapContent(
                     top = 12.dp,
                     bottom = effectiveBottom
                 ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                    // 1. 16-Week Consistency Heatmap
-                    item(key = "heatmap_card") {
-                        ConsistencyHeatmapCard(
-                            heatmap = state.activityHeatmap,
-                            streakDays = effectiveStreakDays
-                        )
-                    }
+                // 1. 16-Week Consistency Heatmap
+                item(key = "heatmap_card") {
+                    ConsistencyHeatmapCard(
+                        heatmap = state.activityHeatmap,
+                        streakDays = effectiveStreakDays,
+                        tokens = tokens
+                    )
+                }
 
-                    // 2. 604-Page Mastery Summary & Legend
-                    item(key = "mosaic_header") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.GridView,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = lString(R.string.mastery_grid_heading),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            // Accessible Legend (never color-only: icon/symbol + count + label)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                MasteryLegendPill(
-                                    symbol = "✓",
-                                    label = "${lString(R.string.mastery_legend_solid)} ($solidCount)",
-                                    containerColor = recitationStatusColors.correctContainer,
-                                    contentColor = recitationStatusColors.correctText,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                MasteryLegendPill(
-                                    symbol = "!",
-                                    label = "${lString(R.string.mastery_legend_due)} ($dueCount)",
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                MasteryLegendPill(
-                                    symbol = "•",
-                                    label = "${lString(R.string.mastery_legend_learning)} ($learningCount)",
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-
-                    // 3. Juz Filter Row
-                    item(key = "juz_filter_row") {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                // 2. 604-Page Mastery Summary & Legend
+                item(key = "mosaic_header") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            item(key = "all_juz") {
-                                FilterChip(
-                                    selected = selectedJuz == null,
-                                    onClick = { selectedJuz = null },
-                                    label = { Text(lString(R.string.filter_all_juz)) },
-                                    leadingIcon = if (selectedJuz == null) {
-                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                    } else null,
-                                    colors = ikhfaFilterChipColors(),
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                )
-                            }
-                            items((1..30).toList(), key = { "map_juz_$it" }) { juz ->
-                                val isSel = selectedJuz == juz
-                                FilterChip(
-                                    selected = isSel,
-                                    onClick = { selectedJuz = juz },
-                                    label = { Text(lString(R.string.filter_juz_label, juz)) },
-                                    leadingIcon = if (isSel) {
-                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                    } else null,
-                                    colors = ikhfaFilterChipColors(),
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.GridView,
+                                contentDescription = null,
+                                tint = tokens.accentInk,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = lString(R.string.mastery_grid_heading),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.primaryInk
+                            )
                         }
-                    }
 
-                    // 4. 604-Page Mosaic Grid (6 pages per row, minimum 48dp touch target)
-                    items(
-                        items = chunkedPages,
-                        key = { row -> "page_row_${row.first().pageNumber}" }
-                    ) { rowTiles ->
+                        // Accessible Legend (icon/symbol + count + label)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            rowTiles.forEach { tile ->
-                                PageTileCell(
-                                    tile = tile,
-                                    onClick = { selectedPageTile = tile },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            repeat(6 - rowTiles.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+                            MasteryLegendPill(
+                                symbol = "✓",
+                                label = "${lString(R.string.mastery_legend_solid)} ($solidCount)",
+                                containerColor = recitationStatusColors.correctContainer.copy(alpha = 0.85f),
+                                contentColor = recitationStatusColors.correctText,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MasteryLegendPill(
+                                symbol = "!",
+                                label = "${lString(R.string.mastery_legend_due)} ($dueCount)",
+                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MasteryLegendPill(
+                                symbol = "•",
+                                label = "${lString(R.string.mastery_legend_learning)} ($learningCount)",
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // 3. Juz Filter Row
+                item(key = "juz_filter_row") {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        item(key = "all_juz") {
+                            GlassPillButton(
+                                text = lString(R.string.filter_all_juz),
+                                leadingIcon = if (selectedJuz == null) Icons.Filled.Check else null,
+                                selected = selectedJuz == null,
+                                onClick = { selectedJuz = null },
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+                            )
+                        }
+                        items((1..30).toList(), key = { "map_juz_$it" }) { juz ->
+                            val isSel = selectedJuz == juz
+                            GlassPillButton(
+                                text = lString(R.string.filter_juz_label, juz),
+                                leadingIcon = if (isSel) Icons.Filled.Check else null,
+                                selected = isSel,
+                                onClick = { selectedJuz = juz },
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 4. 604-Page Mosaic Grid (6 pages per row, minimum 48dp touch target)
+                items(
+                    items = chunkedPages,
+                    key = { row -> "page_row_${row.first().pageNumber}" }
+                ) { rowTiles ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowTiles.forEach { tile ->
+                            PageTileCell(
+                                tile = tile,
+                                tokens = tokens,
+                                onClick = { selectedPageTile = tile },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(6 - rowTiles.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -277,6 +275,7 @@ fun MasteryMapContent(
         PageDetailBottomSheet(
             tile = tile,
             surahMap = state.surahMap,
+            tokens = tokens,
             onReadPage = {
                 selectedPageTile = null
                 onOpenReader(tile.startSurah, tile.startAyah)
@@ -298,15 +297,14 @@ fun MasteryMapContent(
 @Composable
 private fun ConsistencyHeatmapCard(
     heatmap: ConsistencyHeatmapData,
-    streakDays: Int
+    streakDays: Int,
+    tokens: GlassChromeTokens
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val emptyCellColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val emptyCellColor = tokens.buttonFill
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    GlassCard(
+        cornerRadius = 28.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("consistency_heatmap_card")
@@ -314,7 +312,7 @@ private fun ConsistencyHeatmapCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -330,23 +328,22 @@ private fun ConsistencyHeatmapCard(
                     Icon(
                         imageVector = Icons.Filled.CalendarMonth,
                         contentDescription = null,
-                        tint = primary,
+                        tint = tokens.accentInk,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = lString(R.string.heatmap_heading),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.cardPrimaryInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
+                GlassPillBadge(
                     text = lString(R.string.streak_days_value, streakDays),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = primary,
-                    maxLines = 1
+                    highlighted = true
                 )
             }
 
@@ -363,15 +360,15 @@ private fun ConsistencyHeatmapCard(
                         week.forEach { cell ->
                             val fill = when (cell.intensityLevel) {
                                 0 -> emptyCellColor
-                                1 -> primary.copy(alpha = 0.28f)
-                                2 -> primary.copy(alpha = 0.52f)
-                                3 -> primary.copy(alpha = 0.78f)
+                                1 -> primary.copy(alpha = 0.30f)
+                                2 -> primary.copy(alpha = 0.55f)
+                                3 -> primary.copy(alpha = 0.80f)
                                 else -> primary
                             }
                             Box(
                                 modifier = Modifier
                                     .size(15.dp)
-                                    .clip(RoundedCornerShape(3.dp))
+                                    .clip(RoundedCornerShape(4.dp))
                                     .background(fill)
                             )
                         }
@@ -391,7 +388,7 @@ private fun ConsistencyHeatmapCard(
                         heatmap.totalMinutesInWindow
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = tokens.cardMutedInk
                 )
                 Row(
                     modifier = Modifier.align(Alignment.End),
@@ -401,20 +398,20 @@ private fun ConsistencyHeatmapCard(
                     Text(
                         text = lString(R.string.heatmap_less),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.cardMutedInk
                     )
-                    listOf(0f, 0.28f, 0.52f, 0.78f, 1f).forEach { alpha ->
+                    listOf(0f, 0.30f, 0.55f, 0.80f, 1f).forEach { alpha ->
                         Box(
                             modifier = Modifier
                                 .size(10.dp)
-                                .clip(RoundedCornerShape(2.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .background(if (alpha == 0f) emptyCellColor else primary.copy(alpha = alpha))
                         )
                     }
                     Text(
                         text = lString(R.string.heatmap_more),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.cardMutedInk
                     )
                 }
             }
@@ -431,18 +428,20 @@ private fun MasteryLegendPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = MaterialTheme.shapes.small,
+        shape = RoundedCornerShape(999.dp),
         color = containerColor,
+        border = BorderStroke(0.75.dp, contentColor.copy(alpha = 0.25f)),
         modifier = modifier
     ) {
         Text(
             text = "$symbol $label",
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
             color = contentColor,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
         )
     }
 }
@@ -450,32 +449,34 @@ private fun MasteryLegendPill(
 @Composable
 private fun PageTileCell(
     tile: PageMasteryTile,
+    tokens: GlassChromeTokens,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val statusColors = recitationStatusColors
     val (bgColor, fgColor, symbol) = when (tile.status) {
-        PageMasteryStatus.SOLID -> Triple(statusColors.correctContainer, statusColors.correctText, "✓")
-        PageMasteryStatus.DUE -> Triple(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, "!")
-        PageMasteryStatus.LEARNING -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, "•")
-        PageMasteryStatus.UNSTARTED -> Triple(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.onSurfaceVariant, "")
+        PageMasteryStatus.SOLID -> Triple(statusColors.correctContainer.copy(alpha = 0.85f), statusColors.correctText, "✓")
+        PageMasteryStatus.DUE -> Triple(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f), MaterialTheme.colorScheme.onErrorContainer, "!")
+        PageMasteryStatus.LEARNING -> Triple(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f), MaterialTheme.colorScheme.onSecondaryContainer, "•")
+        PageMasteryStatus.UNSTARTED -> Triple(tokens.pillFill, tokens.cardMutedInk, "")
     }
     val tileCd = lString(R.string.mushaf_page_title, tile.pageNumber)
+    val tileShape = remember { SquircleShape(14.dp) }
 
     Surface(
-        shape = MaterialTheme.shapes.small,
+        shape = tileShape,
         color = bgColor,
         border = BorderStroke(
-            width = if (tile.status == PageMasteryStatus.UNSTARTED) 0.75.dp else 1.dp,
+            width = if (tile.status == PageMasteryStatus.UNSTARTED) 0.8.dp else 1.dp,
             color = if (tile.status == PageMasteryStatus.UNSTARTED) {
-                MaterialTheme.colorScheme.outlineVariant
+                tokens.pillBorder
             } else {
                 fgColor.copy(alpha = 0.35f)
             }
         ),
         modifier = modifier
             .height(48.dp)
-            .clip(MaterialTheme.shapes.small)
+            .clip(tileShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = "$tileCd ${tile.status.name}" }
             .testTag("mastery_page_tile_${tile.pageNumber}")
@@ -488,7 +489,7 @@ private fun PageTileCell(
             Text(
                 text = tile.pageNumber.toString(),
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (tile.status == PageMasteryStatus.UNSTARTED) FontWeight.Normal else FontWeight.SemiBold,
+                fontWeight = if (tile.status == PageMasteryStatus.UNSTARTED) FontWeight.Medium else FontWeight.Bold,
                 color = fgColor,
                 fontSize = 12.sp
             )
@@ -509,6 +510,7 @@ private fun PageTileCell(
 private fun PageDetailBottomSheet(
     tile: PageMasteryTile,
     surahMap: Map<Int, SurahInfo>,
+    tokens: GlassChromeTokens,
     onReadPage: () -> Unit,
     onRecitePage: () -> Unit,
     onDismiss: () -> Unit
@@ -525,6 +527,7 @@ private fun PageDetailBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SquircleShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(
@@ -544,6 +547,7 @@ private fun PageDetailBottomSheet(
                     Text(
                         text = "${lString(R.string.mushaf_page_title, tile.pageNumber)} · ${lString(R.string.reader_juz_badge, tile.juz)}",
                         style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -552,19 +556,18 @@ private fun PageDetailBottomSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(
+                GlassPillButton(
+                    text = lString(R.string.action_close),
                     onClick = onDismiss,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.action_close))
-                }
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+                )
             }
 
             // Status summary card
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = SquircleShape(22.dp),
+                color = tokens.pillFill,
+                border = BorderStroke(0.9.dp, tokens.pillBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -576,7 +579,7 @@ private fun PageDetailBottomSheet(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val icon = when (tile.status) {
                             PageMasteryStatus.SOLID -> Icons.Filled.CheckCircle
@@ -607,36 +610,21 @@ private fun PageDetailBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                FilledTonalButton(
+                GlassPillButton(
+                    text = lString(R.string.mastery_read_page_btn),
+                    leadingIcon = Icons.Filled.MenuBook,
                     onClick = onReadPage,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("mastery_sheet_read_btn")
-                ) {
-                    Icon(Icons.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = lString(R.string.mastery_read_page_btn),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Button(
+                    modifier = Modifier.weight(1f),
+                    testTag = "mastery_sheet_read_btn"
+                )
+                GlassPillButton(
+                    text = lString(R.string.mastery_recite_page_btn),
+                    leadingIcon = Icons.Filled.Mic,
+                    emphasized = true,
                     onClick = onRecitePage,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("mastery_sheet_recite_btn")
-                ) {
-                    Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = lString(R.string.mastery_recite_page_btn),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    modifier = Modifier.weight(1f),
+                    testTag = "mastery_sheet_recite_btn"
+                )
             }
         }
     }

@@ -10,7 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,16 +43,9 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,6 +61,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -86,7 +79,17 @@ import com.example.puzzle.AyahSequenceSlot
 import com.example.puzzle.PuzzleQuestion
 import com.example.puzzle.PuzzleTextChoice
 import com.example.ui.components.ExpressiveWavyLinearProgress
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassHeaderOrbButton
+import com.example.ui.components.GlassPillBadge
+import com.example.ui.components.GlassPillButton
+import com.example.ui.components.GlassScreenCanvas
+import com.example.ui.components.LocalPaperGlassBackdrop
+import com.example.ui.components.OpticalGlassPreset
+import com.example.ui.components.OpticalGlassSurface
+import com.example.ui.components.SquircleShape
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
 import com.example.ui.theme.recitationStatusColors
@@ -133,300 +136,240 @@ internal fun SurahPuzzlePlayContent(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("puzzle_play_close_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = lString(R.string.action_close),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    ExpressiveWavyLinearProgress(
-                        progress = session.progressFraction,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(10.dp)
-                            .testTag("puzzle_progress_bar"),
-                        color = statusColors.correctText,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
-
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        Text(
-                            text = "${session.currentQuestionIndex + 1}/${session.totalQuestions}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    if (session.currentStreak > 0) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.LocalFireDepartment,
-                                    contentDescription = null,
-                                    tint = PuzzleGoldStarColor,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = session.currentStreak.toString(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Subtle Surah & stage subtitle
-                val stageText = if (session.round.stage.totalStages > 1) {
-                    "${session.round.surah.transliteration} · ${lString(R.string.puzzle_stage_label, session.round.stage.stageIndex + 1)} (${lString(R.string.recite_range_label, session.round.stage.startAyah, session.round.stage.endAyah)})"
-                } else {
-                    session.round.surah.transliteration
-                }
-                Text(
-                    text = stageText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
-            }
-        },
-        bottomBar = {
-            PuzzleFeedbackBottomBar(
-                feedbackState = session.feedbackState,
-                isLastQuestion = session.currentQuestionIndex == session.totalQuestions - 1,
-                onContinue = onContinue
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 760.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Header row: Question type instruction + Speaker + Hint bulb
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+    GlassScreenCanvas { backdrop, tokens ->
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
                 ) {
                     Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        val (badgeRes, instructionRes) = when (question) {
-                            is PuzzleQuestion.FillMissingWords ->
-                                R.string.puzzle_type_fill_words to R.string.puzzle_instruction_fill_words
-                            is PuzzleQuestion.ContinueAyah ->
-                                R.string.puzzle_type_continue_ayah to R.string.puzzle_instruction_continue_ayah
-                            is PuzzleQuestion.FillMissingAyah ->
-                                R.string.puzzle_type_missing_ayah to R.string.puzzle_instruction_missing_ayah
-                        }
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                        ) {
-                            Text(
-                                text = lString(badgeRes),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                        Text(
-                            text = lString(instructionRes),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledTonalIconButton(
-                            onClick = onPlayAudio,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = if (isPlayingAudio) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                },
-                                contentColor = if (isPlayingAudio) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                }
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("puzzle_speaker_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = lString(R.string.puzzle_cd_listen_ayah),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-
-                        FilledTonalIconButton(
-                            onClick = onToggleHint,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = if (session.hintVisible) {
-                                    PuzzleGoldStarColor.copy(alpha = 0.24f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                contentColor = if (session.hintVisible) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("puzzle_hint_btn")
-                        ) {
-                            Icon(
-                                imageVector = if (session.hintVisible) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
-                                contentDescription = lString(R.string.puzzle_cd_toggle_hint),
-                                tint = if (session.hintVisible) PuzzleGoldStarColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Expandable Kid-Friendly Hint Card (Latin Transliteration + Translation)
-                AnimatedVisibility(
-                    visible = session.hintVisible,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, PuzzleGoldStarColor.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("puzzle_hint_card")
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = lString(R.string.puzzle_hint_label),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                            GlassHeaderOrbButton(
+                                icon = Icons.Filled.Close,
+                                contentDescription = lString(R.string.action_close),
+                                onClick = onClose,
+                                backdrop = backdrop,
+                                testTag = "puzzle_play_close_btn"
                             )
-                            if (!question.latinHint.isNullOrBlank()) {
-                                Text(
-                                    text = question.latinHint.orEmpty(),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = FontFamily.SansSerif,
-                                        fontStyle = FontStyle.Italic,
-                                        fontWeight = FontWeight.Normal
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            if (!question.translationHint.isNullOrBlank()) {
-                                Text(
-                                    text = question.translationHint.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                            ExpressiveWavyLinearProgress(
+                                progress = session.progressFraction,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(10.dp)
+                                    .testTag("puzzle_progress_bar"),
+                                color = statusColors.correctText,
+                                trackColor = tokens.hairlineInk
+                            )
+
+                            GlassPillBadge(
+                                text = "${session.currentQuestionIndex + 1}/${session.totalQuestions}"
+                            )
+
+                            if (session.currentStreak > 0) {
+                                GlassPillBadge(
+                                    text = session.currentStreak.toString(),
+                                    leadingIcon = Icons.Filled.LocalFireDepartment,
+                                    tintColor = PuzzleGoldStarColor
                                 )
                             }
                         }
-                    }
-                }
 
-                // Question Body by Type
-                when (question) {
-                    is PuzzleQuestion.FillMissingWords -> {
-                        FillMissingWordsBody(
-                            question = question,
-                            filledSlotTileIds = session.filledSlotTileIds,
-                            feedbackState = session.feedbackState,
-                            preferences = preferences,
-                            arabicFontFamily = arabicFontFamily,
-                            onClearFilledSlot = onClearFilledSlot,
-                            onTapWordTile = onTapWordTile
+                        // Subtle Surah & stage subtitle
+                        val stageText = if (session.round.stage.totalStages > 1) {
+                            "${session.round.surah.transliteration} · ${lString(R.string.puzzle_stage_label, session.round.stage.stageIndex + 1)} (${lString(R.string.recite_range_label, session.round.stage.startAyah, session.round.stage.endAyah)})"
+                        } else {
+                            session.round.surah.transliteration
+                        }
+                        Text(
+                            text = stageText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.mutedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
-                    is PuzzleQuestion.ContinueAyah -> {
-                        ContinueAyahBody(
-                            question = question,
-                            selectedChoiceId = session.selectedChoiceId,
-                            feedbackState = session.feedbackState,
-                            preferences = preferences,
-                            arabicFontFamily = arabicFontFamily,
-                            onSelectChoice = onSelectChoice
-                        )
-                    }
-                    is PuzzleQuestion.FillMissingAyah -> {
-                        FillMissingAyahBody(
-                            question = question,
-                            selectedChoiceId = session.selectedChoiceId,
-                            feedbackState = session.feedbackState,
-                            preferences = preferences,
-                            arabicFontFamily = arabicFontFamily,
-                            onSelectChoice = onSelectChoice
-                        )
-                    }
+                    HorizontalDivider(thickness = 1.dp, color = tokens.hairlineInk)
                 }
+            },
+            bottomBar = {
+                PuzzleFeedbackBottomBar(
+                    feedbackState = session.feedbackState,
+                    isLastQuestion = session.currentQuestionIndex == session.totalQuestions - 1,
+                    onContinue = onContinue
+                )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 760.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Header row: Question type instruction + Speaker + Hint bulb orbs
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val (badgeRes, instructionRes) = when (question) {
+                                is PuzzleQuestion.FillMissingWords ->
+                                    R.string.puzzle_type_fill_words to R.string.puzzle_instruction_fill_words
+                                is PuzzleQuestion.ContinueAyah ->
+                                    R.string.puzzle_type_continue_ayah to R.string.puzzle_instruction_continue_ayah
+                                is PuzzleQuestion.FillMissingAyah ->
+                                    R.string.puzzle_type_missing_ayah to R.string.puzzle_instruction_missing_ayah
+                            }
+                            GlassPillBadge(
+                                text = lString(badgeRes),
+                                highlighted = true
+                            )
+                            Text(
+                                text = lString(instructionRes),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.primaryInk
+                            )
+                        }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            GlassHeaderOrbButton(
+                                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = lString(R.string.puzzle_cd_listen_ayah),
+                                onClick = onPlayAudio,
+                                orbSize = 42.dp,
+                                iconSize = 21.dp,
+                                iconTint = if (isPlayingAudio) tokens.accentInk else tokens.cardPrimaryInk,
+                                accentTint = if (isPlayingAudio) MaterialTheme.colorScheme.primary else null,
+                                backdrop = backdrop,
+                                testTag = "puzzle_speaker_btn"
+                            )
+                            GlassHeaderOrbButton(
+                                icon = if (session.hintVisible) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
+                                contentDescription = lString(R.string.puzzle_cd_toggle_hint),
+                                onClick = onToggleHint,
+                                orbSize = 42.dp,
+                                iconSize = 21.dp,
+                                iconTint = if (session.hintVisible) PuzzleGoldStarColor else tokens.cardPrimaryInk,
+                                accentTint = if (session.hintVisible) PuzzleGoldStarColor else null,
+                                backdrop = backdrop,
+                                testTag = "puzzle_hint_btn"
+                            )
+                        }
+                    }
+
+                    // Expandable Kid-Friendly Hint Card (Latin Transliteration + Translation)
+                    AnimatedVisibility(
+                        visible = session.hintVisible,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        GlassCard(
+                            cornerRadius = 24.dp,
+                            accentTint = PuzzleGoldStarColor,
+                            borderTint = PuzzleGoldStarColor.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("puzzle_hint_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = lString(R.string.puzzle_hint_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.accentInk
+                                )
+                                if (!question.latinHint.isNullOrBlank()) {
+                                    Text(
+                                        text = question.latinHint.orEmpty(),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = FontFamily.SansSerif,
+                                            fontStyle = FontStyle.Italic,
+                                            fontWeight = FontWeight.Normal
+                                        ),
+                                        color = tokens.cardPrimaryInk
+                                    )
+                                }
+                                if (!question.translationHint.isNullOrBlank()) {
+                                    Text(
+                                        text = question.translationHint.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.cardMutedInk
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Question Body by Type
+                    when (question) {
+                        is PuzzleQuestion.FillMissingWords -> {
+                            FillMissingWordsBody(
+                                question = question,
+                                filledSlotTileIds = session.filledSlotTileIds,
+                                feedbackState = session.feedbackState,
+                                preferences = preferences,
+                                arabicFontFamily = arabicFontFamily,
+                                onClearFilledSlot = onClearFilledSlot,
+                                onTapWordTile = onTapWordTile
+                            )
+                        }
+                        is PuzzleQuestion.ContinueAyah -> {
+                            ContinueAyahBody(
+                                question = question,
+                                selectedChoiceId = session.selectedChoiceId,
+                                feedbackState = session.feedbackState,
+                                preferences = preferences,
+                                arabicFontFamily = arabicFontFamily,
+                                onSelectChoice = onSelectChoice
+                            )
+                        }
+                        is PuzzleQuestion.FillMissingAyah -> {
+                            FillMissingAyahBody(
+                                question = question,
+                                selectedChoiceId = session.selectedChoiceId,
+                                feedbackState = session.feedbackState,
+                                preferences = preferences,
+                                arabicFontFamily = arabicFontFamily,
+                                onSelectChoice = onSelectChoice
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }
@@ -443,6 +386,8 @@ private fun FillMissingWordsBody(
     onClearFilledSlot: (Int) -> Unit,
     onTapWordTile: (String) -> Unit
 ) {
+    val tokens = rememberGlassChromeTokens()
+    val backdrop = LocalPaperGlassBackdrop.current
     val statusColors = recitationStatusColors
     val tileById = remember(question.wordChoices) { question.wordChoices.associateBy { it.id } }
     val formattedWords = remember(question.ayah, preferences.scriptStyle) {
@@ -450,21 +395,10 @@ private fun FillMissingWordsBody(
     }
 
     // Ayah card with blank slots
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = if (feedbackState == QuestionFeedbackState.CORRECT) {
-            statusColors.correctContainer.copy(alpha = 0.55f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            width = if (feedbackState == QuestionFeedbackState.CORRECT) 1.5.dp else 1.dp,
-            color = if (feedbackState == QuestionFeedbackState.CORRECT) {
-                statusColors.correctText
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
+    GlassCard(
+        cornerRadius = 28.dp,
+        accentTint = if (feedbackState == QuestionFeedbackState.CORRECT) statusColors.correctText else null,
+        borderTint = if (feedbackState == QuestionFeedbackState.CORRECT) statusColors.correctText else null,
         modifier = Modifier.fillMaxWidth()
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -488,18 +422,18 @@ private fun FillMissingWordsBody(
                                     onClearFilledSlot(blankSlotPos)
                                 }
                             },
-                            shape = MaterialTheme.shapes.medium,
+                            shape = SquircleShape(16.dp),
                             color = when {
                                 feedbackState == QuestionFeedbackState.CORRECT -> statusColors.correctContainer
-                                filledText != null -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                filledText != null -> tokens.activeFill
+                                else -> tokens.pillFill
                             },
                             border = BorderStroke(
-                                width = 1.5.dp,
+                                width = 1.4.dp,
                                 color = when {
                                     feedbackState == QuestionFeedbackState.CORRECT -> statusColors.correctText
-                                    filledText != null -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                    filledText != null -> tokens.activeBorder
+                                    else -> tokens.accentInk.copy(alpha = 0.55f)
                                 }
                             ),
                             modifier = Modifier
@@ -518,8 +452,8 @@ private fun FillMissingWordsBody(
                                 ),
                                 color = when {
                                     feedbackState == QuestionFeedbackState.CORRECT -> statusColors.correctText
-                                    filledText != null -> MaterialTheme.colorScheme.onPrimaryContainer
-                                    else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                    filledText != null -> tokens.cardPrimaryInk
+                                    else -> tokens.accentInk.copy(alpha = 0.75f)
                                 },
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                             )
@@ -535,7 +469,7 @@ private fun FillMissingWordsBody(
                                 letterSpacing = 0.sp,
                                 localeList = LocaleList("ar")
                             ),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = tokens.cardPrimaryInk
                         )
                     }
                 }
@@ -544,7 +478,7 @@ private fun FillMissingWordsBody(
                     fontFamily = arabicFontFamily,
                     fontSize = 24.sp,
                     lineHeight = 44.sp,
-                    color = MaterialTheme.colorScheme.primary
+                    color = tokens.accentInk
                 )
             }
         }
@@ -552,8 +486,8 @@ private fun FillMissingWordsBody(
 
     Text(
         text = lString(R.string.puzzle_word_tray_label),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        color = tokens.mutedInk
     )
 
     // Shuffled bottom word tile tray
@@ -567,30 +501,24 @@ private fun FillMissingWordsBody(
         ) {
             question.wordChoices.forEach { tile ->
                 val isUsed = tile.id in filledSlotTileIds
+                val enabled = !isUsed && feedbackState != QuestionFeedbackState.CORRECT
                 val formattedTile = remember(tile.text, preferences.scriptStyle) {
                     QuranScriptFormatter.formatWord(tile.text, preferences.scriptStyle)
                 }
-                Surface(
-                    onClick = { onTapWordTile(tile.id) },
-                    enabled = !isUsed && feedbackState != QuestionFeedbackState.CORRECT,
-                    shape = MaterialTheme.shapes.medium,
-                    tonalElevation = if (isUsed) 0.dp else 3.dp,
-                    shadowElevation = if (isUsed) 0.dp else 2.dp,
-                    color = if (isUsed) {
-                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLowest
-                    },
-                    border = BorderStroke(
-                        width = 1.5.dp,
-                        color = if (isUsed) {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        } else {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                        }
-                    ),
+                OpticalGlassSurface(
+                    shape = SquircleShape(18.dp),
+                    cornerRadius = 18.dp,
+                    preset = if (isUsed) OpticalGlassPreset.VELLUM else OpticalGlassPreset.CRYSTAL,
+                    borderTint = if (isUsed) tokens.cardHairlineInk else tokens.activeBorder,
+                    backdrop = backdrop,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .clip(SquircleShape(18.dp))
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClick = { onTapWordTile(tile.id) }
+                        )
                         .testTag("puzzle_word_tile_${tile.id}")
                 ) {
                     Text(
@@ -604,9 +532,9 @@ private fun FillMissingWordsBody(
                             localeList = LocaleList("ar")
                         ),
                         color = if (isUsed) {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                            tokens.cardMutedInk.copy(alpha = 0.35f)
                         } else {
-                            MaterialTheme.colorScheme.onSurface
+                            tokens.cardPrimaryInk
                         },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
@@ -625,21 +553,21 @@ private fun ContinueAyahBody(
     arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
     onSelectChoice: (String) -> Unit
 ) {
+    val tokens = rememberGlassChromeTokens()
     val promptText = remember(question.promptWords, preferences.scriptStyle) {
         question.promptWords.joinToString(" ") { QuranScriptFormatter.formatWord(it, preferences.scriptStyle) }
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+    GlassCard(
+        cornerRadius = 28.dp,
+        accentTint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.fillMaxWidth()
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                    .padding(horizontal = 18.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -653,7 +581,7 @@ private fun ContinueAyahBody(
                         letterSpacing = 0.sp,
                         localeList = LocaleList("ar")
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = tokens.cardPrimaryInk,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -680,39 +608,41 @@ private fun FillMissingAyahBody(
     arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
     onSelectChoice: (String) -> Unit
 ) {
+    val tokens = rememberGlassChromeTokens()
     val statusColors = recitationStatusColors
 
     // Sequence of 3 ayahs with one missing slot
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         question.sequenceSlots.forEach { slot ->
             when (slot) {
                 is AyahSequenceSlot.Shown -> {
                     val formatted = remember(slot.ayah, preferences.scriptStyle) {
                         QuranScriptFormatter.formatDisplayWords(slot.ayah, preferences.scriptStyle).joinToString(" ")
                     }
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    GlassCard(
+                        cornerRadius = 24.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                color = tokens.buttonFill,
+                                border = BorderStroke(0.9.dp, tokens.buttonBorder),
+                                modifier = Modifier.size(34.dp)
                             ) {
-                                Text(
-                                    text = slot.ayah.ayah.toString(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = slot.ayah.ayah.toString(),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = tokens.cardPrimaryInk
+                                    )
+                                }
                             }
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                 Text(
@@ -725,7 +655,7 @@ private fun FillMissingAyahBody(
                                         letterSpacing = 0.sp,
                                         localeList = LocaleList("ar")
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = tokens.cardPrimaryInk,
                                     textAlign = TextAlign.Start,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -739,17 +669,10 @@ private fun FillMissingAyahBody(
                         QuranScriptFormatter.formatDisplayWords(question.targetAyah, preferences.scriptStyle)
                             .joinToString(" ")
                     }
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (revealed) {
-                            statusColors.correctContainer
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        },
-                        border = BorderStroke(
-                            width = 2.dp,
-                            color = if (revealed) statusColors.correctText else MaterialTheme.colorScheme.primary
-                        ),
+                    GlassCard(
+                        cornerRadius = 24.dp,
+                        accentTint = if (revealed) statusColors.correctText else MaterialTheme.colorScheme.primary,
+                        borderTint = if (revealed) statusColors.correctText else tokens.activeBorder,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("puzzle_missing_ayah_slot")
@@ -763,15 +686,17 @@ private fun FillMissingAyahBody(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (revealed) statusColors.correctText else MaterialTheme.colorScheme.primary
+                                color = if (revealed) statusColors.correctText else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(34.dp)
                             ) {
-                                Text(
-                                    text = slot.ayahNumber.toString(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = slot.ayahNumber.toString(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
                             }
                             if (revealed) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -794,7 +719,7 @@ private fun FillMissingAyahBody(
                                     text = lString(R.string.puzzle_missing_ayah_placeholder, slot.ayahNumber),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = tokens.accentInk,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -806,7 +731,7 @@ private fun FillMissingAyahBody(
         }
     }
 
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(color = tokens.hairlineInk)
 
     PuzzleChoiceCardsList(
         choices = question.choices,
@@ -827,6 +752,7 @@ private fun PuzzleChoiceCardsList(
     arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
     onSelectChoice: (String) -> Unit
 ) {
+    val tokens = rememberGlassChromeTokens()
     val statusColors = recitationStatusColors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         choices.forEach { choice ->
@@ -834,33 +760,27 @@ private fun PuzzleChoiceCardsList(
             val isCorrectReveal = feedbackState == QuestionFeedbackState.CORRECT && choice.isCorrect
             val isWrongPick = feedbackState == QuestionFeedbackState.WRONG && isPicked
 
-            val containerColor = when {
-                isCorrectReveal -> statusColors.correctContainer
-                isWrongPick -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
-                else -> MaterialTheme.colorScheme.surfaceContainerLowest
-            }
-            val borderColor = when {
-                isCorrectReveal -> statusColors.correctText
-                isWrongPick -> MaterialTheme.colorScheme.error
-                else -> MaterialTheme.colorScheme.outlineVariant
-            }
-
             val formatted = remember(choice.text, preferences.scriptStyle) {
                 choice.text.split(" ").joinToString(" ") {
                     QuranScriptFormatter.formatWord(it, preferences.scriptStyle)
                 }
             }
 
-            Surface(
-                onClick = { onSelectChoice(choice.id) },
-                enabled = feedbackState != QuestionFeedbackState.CORRECT,
-                shape = MaterialTheme.shapes.large,
-                tonalElevation = if (isCorrectReveal || isWrongPick) 0.dp else 2.dp,
-                color = containerColor,
-                border = BorderStroke(
-                    width = if (isCorrectReveal || isWrongPick) 2.dp else 1.dp,
-                    color = borderColor
-                ),
+            GlassCard(
+                cornerRadius = 24.dp,
+                accentTint = when {
+                    isCorrectReveal -> statusColors.correctText
+                    isWrongPick -> MaterialTheme.colorScheme.error
+                    else -> null
+                },
+                borderTint = when {
+                    isCorrectReveal -> statusColors.correctText
+                    isWrongPick -> MaterialTheme.colorScheme.error
+                    else -> null
+                },
+                onClick = if (feedbackState != QuestionFeedbackState.CORRECT) {
+                    { onSelectChoice(choice.id) }
+                } else null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
@@ -879,8 +799,8 @@ private fun PuzzleChoiceCardsList(
                         ),
                         color = when {
                             isCorrectReveal -> statusColors.correctText
-                            isWrongPick -> MaterialTheme.colorScheme.onErrorContainer
-                            else -> MaterialTheme.colorScheme.onSurface
+                            isWrongPick -> MaterialTheme.colorScheme.error
+                            else -> tokens.cardPrimaryInk
                         },
                         textAlign = TextAlign.Start,
                         modifier = Modifier
@@ -899,6 +819,8 @@ private fun PuzzleFeedbackBottomBar(
     isLastQuestion: Boolean,
     onContinue: () -> Unit
 ) {
+    val tokens = rememberGlassChromeTokens()
+    val backdrop = LocalPaperGlassBackdrop.current
     val statusColors = recitationStatusColors
     AnimatedVisibility(
         visible = feedbackState != QuestionFeedbackState.IDLE,
@@ -906,67 +828,67 @@ private fun PuzzleFeedbackBottomBar(
         exit = shrinkVertically() + fadeOut()
     ) {
         val isCorrect = feedbackState == QuestionFeedbackState.CORRECT
-        Surface(
-            color = if (isCorrect) {
-                statusColors.correctContainer
-            } else {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)
-            },
-            tonalElevation = 4.dp,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("puzzle_feedback_banner")
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
+            OpticalGlassSurface(
+                shape = SquircleShape(28.dp),
+                cornerRadius = 28.dp,
+                preset = OpticalGlassPreset.CRYSTAL,
+                accentTint = if (isCorrect) statusColors.correctText else MaterialTheme.colorScheme.error,
+                borderTint = if (isCorrect) statusColors.correctText else MaterialTheme.colorScheme.error,
+                backdrop = backdrop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .widthIn(max = 760.dp)
+                    .testTag("puzzle_feedback_banner")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (isCorrect) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = statusColors.correctText,
-                            modifier = Modifier.size(24.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (isCorrect) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = statusColors.correctText,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isCorrect) {
+                                lString(R.string.puzzle_feedback_correct)
+                            } else {
+                                lString(R.string.puzzle_feedback_try_again)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isCorrect) statusColors.correctText else tokens.cardPrimaryInk
                         )
                     }
-                    Text(
-                        text = if (isCorrect) {
-                            lString(R.string.puzzle_feedback_correct)
-                        } else {
-                            lString(R.string.puzzle_feedback_try_again)
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isCorrect) statusColors.correctText else MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
 
-                if (isCorrect) {
-                    Button(
-                        onClick = onContinue,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = statusColors.correctText,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .testTag("puzzle_continue_btn")
-                    ) {
-                        Text(
+                    if (isCorrect) {
+                        GlassPillButton(
                             text = if (isLastQuestion) {
                                 lString(R.string.puzzle_action_finish)
                             } else {
                                 lString(R.string.puzzle_action_continue)
                             },
-                            fontWeight = FontWeight.Bold
+                            emphasized = true,
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
+                            onClick = onContinue,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "puzzle_continue_btn"
                         )
                     }
                 }
@@ -1009,140 +931,126 @@ private fun PuzzleCelebrationSummary(
         else -> R.string.puzzle_summary_title_1_star
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
+    GlassScreenCanvas { _, tokens ->
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { innerPadding ->
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
-                    .testTag("puzzle_summary_screen"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                contentAlignment = Alignment.Center
             ) {
-                // Big Animated 1–3 Golden Stars
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    for (idx in 0 until 3) {
-                        val earned = (idx + 1) <= session.earnedStars
-                        val size = if (idx == 1) 66.dp else 54.dp
-                        Icon(
-                            imageVector = if (earned) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                            contentDescription = null,
-                            tint = if (earned) PuzzleGoldStarColor else MaterialTheme.colorScheme.outlineVariant,
-                            modifier = Modifier
-                                .size(size)
-                                .scale(starScales[idx].value)
-                        )
-                    }
-                }
-
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = lString(headlineRes),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = session.round.surah.transliteration,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                // Stats row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SummaryStatPill(
-                        label = lString(R.string.summary_accuracy),
-                        value = "$accuracyPct%",
-                        accent = statusColors.correctText,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SummaryStatPill(
-                        label = lString(R.string.puzzle_stat_best_streak),
-                        value = "${session.bestStreak}",
-                        accent = PuzzleGoldStarColor,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SummaryStatPill(
-                        label = lString(R.string.puzzle_stat_stars),
-                        value = "${session.earnedStars}/3",
-                        accent = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Primary CTA: Next Stage or Next Surah
-                Button(
-                    onClick = onPlayNext,
-                    contentPadding = PaddingValues(vertical = 14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("puzzle_summary_next_btn")
+                        .widthIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .testTag("puzzle_summary_screen"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Text(
+                    // Big Animated 1–3 Golden Stars
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (idx in 0 until 3) {
+                            val earned = (idx + 1) <= session.earnedStars
+                            val size = if (idx == 1) 66.dp else 54.dp
+                            Icon(
+                                imageVector = if (earned) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                contentDescription = null,
+                                tint = if (earned) PuzzleGoldStarColor else tokens.mutedInk.copy(alpha = 0.45f),
+                                modifier = Modifier
+                                    .size(size)
+                                    .scale(starScales[idx].value)
+                            )
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = lString(headlineRes),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.primaryInk,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = session.round.surah.transliteration,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = tokens.accentInk,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    // Stats row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SummaryStatPill(
+                            label = lString(R.string.summary_accuracy),
+                            value = "$accuracyPct%",
+                            accent = statusColors.correctText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SummaryStatPill(
+                            label = lString(R.string.puzzle_stat_best_streak),
+                            value = "${session.bestStreak}",
+                            accent = PuzzleGoldStarColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SummaryStatPill(
+                            label = lString(R.string.puzzle_stat_stars),
+                            value = "${session.earnedStars}/3",
+                            accent = tokens.accentInk,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Primary CTA: Next Stage or Next Surah
+                    GlassPillButton(
                         text = if (hasNextStageInSurah) {
                             lString(R.string.puzzle_action_next_stage)
                         } else {
                             lString(R.string.puzzle_action_next_surah)
                         },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        leadingIcon = Icons.AutoMirrored.Filled.ArrowForward,
+                        emphasized = true,
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                        onClick = onPlayNext,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "puzzle_summary_next_btn"
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+
+                    GlassPillButton(
+                        text = lString(R.string.puzzle_action_play_again),
+                        leadingIcon = Icons.Filled.Replay,
+                        selected = true,
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
+                        onClick = onPlayAgain,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "puzzle_summary_replay_btn"
                     )
-                }
 
-                FilledTonalButton(
-                    onClick = onPlayAgain,
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("puzzle_summary_replay_btn")
-                ) {
-                    Icon(Icons.Filled.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(lString(R.string.puzzle_action_play_again))
-                }
-
-                OutlinedButton(
-                    onClick = onBackToMap,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("puzzle_summary_map_btn")
-                ) {
-                    Text(lString(R.string.puzzle_action_back_to_map))
+                    GlassPillButton(
+                        text = lString(R.string.puzzle_action_back_to_map),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
+                        onClick = onBackToMap,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "puzzle_summary_map_btn"
+                    )
                 }
             }
         }
@@ -1156,10 +1064,9 @@ private fun SummaryStatPill(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    val tokens = rememberGlassChromeTokens()
+    GlassCard(
+        cornerRadius = 24.dp,
         modifier = modifier
     ) {
         Column(
@@ -1178,7 +1085,7 @@ private fun SummaryStatPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.cardMutedInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

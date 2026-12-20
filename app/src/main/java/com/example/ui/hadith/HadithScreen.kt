@@ -2,7 +2,6 @@ package com.example.ui.hadith
 
 import android.content.Intent
 import android.net.Uri
-import com.example.ui.LocalBottomDockClearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -30,39 +28,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -75,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -92,11 +77,21 @@ import com.example.data.HadithRepository
 import com.example.data.HadithSummary
 import com.example.data.ReaderPreferences
 import com.example.recognition.RecognitionEngine
+import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ExpressiveConnectedToggleGroup
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.ExpressiveToggleOption
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassHeaderOrbButton
+import com.example.ui.components.GlassInnerOrbButton
+import com.example.ui.components.GlassPillBadge
+import com.example.ui.components.GlassPillButton
+import com.example.ui.components.GlassScreenCanvas
+import com.example.ui.components.GlassSearchBar
+import com.example.ui.components.GlassTopBar
 import com.example.ui.components.HadithHubTab
-import com.example.ui.components.ikhfaFilterChipColors
+import com.example.ui.components.SquircleShape
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
@@ -143,539 +138,448 @@ fun HadithScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    if (onNavigateBack != null) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("hadith_back_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = lString(R.string.hub_back_to_home_cd)
-                            )
-                        }
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            text = lString(R.string.hadith_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = lString(R.string.hadith_source_subtitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding(),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            if (activeTab == HadithHubTab.TOPICS) {
-                val bottomDockClearance = LocalBottomDockClearance.current
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 840.dp)
-                        .testTag("hadith_topics_list"),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        bottom = bottomDockClearance + 20.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item(key = "topics_header") {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = lString(R.string.hadith_topics_tab_heading),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = lString(R.string.hadith_topics_tab_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    item(key = "topic_starter_card") {
-                        val selected = state.selectedCategoryId == HadithRepository.CATEGORY_STARTER
-                        Surface(
-                            onClick = {
-                                viewModel.selectCategory(HadithRepository.CATEGORY_STARTER)
-                                onSelectTab(HadithHubTab.LIBRARY)
-                            },
-                            shape = MaterialTheme.shapes.large,
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+    GlassScreenCanvas { backdrop, tokens ->
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                GlassTopBar(
+                    title = lString(R.string.hadith_title),
+                    subtitle = lString(R.string.hadith_source_subtitle),
+                    onNavigateBack = onNavigateBack,
+                    backContentDescription = lString(R.string.hub_back_to_home_cd),
+                    backTestTag = "hadith_back_btn",
+                    backdrop = backdrop,
+                    tokens = tokens
+                )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                if (activeTab == HadithHubTab.TOPICS) {
+                    val bottomDockClearance = LocalBottomDockClearance.current
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 840.dp)
+                            .testTag("hadith_topics_list"),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 12.dp,
+                            bottom = bottomDockClearance + 20.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item(key = "topics_header") {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = lString(R.string.hadith_category_starter),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface
+                                    text = lString(R.string.hadith_topics_tab_heading),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = tokens.primaryInk
                                 )
-                                Icon(
-                                    imageVector = Icons.Outlined.CloudDone,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                Text(
+                                    text = lString(R.string.hadith_topics_tab_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.mutedInk
                                 )
                             }
                         }
-                    }
 
-                    items(items = state.categories, key = { "topic_root_${it.id}" }) { cat ->
-                        val selected = state.selectedCategoryId == cat.id
-                        val subs = state.allCategories.filter { it.parentId == cat.id }
-                        Surface(
-                            onClick = {
-                                viewModel.selectCategory(cat.id)
-                                onSelectTab(HadithHubTab.LIBRARY)
-                            },
-                            shape = MaterialTheme.shapes.large,
-                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) MaterialTheme.colorScheme.secondary
-                                else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        item(key = "topic_starter_card") {
+                            val selected = state.selectedCategoryId == HadithRepository.CATEGORY_STARTER
+                            GlassCard(
+                                cornerRadius = 26.dp,
+                                accentTint = if (selected) MaterialTheme.colorScheme.primary else null,
+                                borderTint = if (selected) tokens.activeBorder else null,
+                                onClick = {
+                                    viewModel.selectCategory(HadithRepository.CATEGORY_STARTER)
+                                    onSelectTab(HadithHubTab.LIBRARY)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = cat.localizedTitle(language),
+                                        text = lString(R.string.hadith_category_starter),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                                        else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f)
+                                        color = tokens.cardPrimaryInk
                                     )
-                                    Text(
-                                        text = "${cat.hadeethsCount}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
+                                    Icon(
+                                        imageVector = Icons.Outlined.CloudDone,
+                                        contentDescription = null,
+                                        tint = tokens.accentInk,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                if (subs.isNotEmpty()) {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            }
+                        }
+
+                        items(items = state.categories, key = { "topic_root_${it.id}" }) { cat ->
+                            val selected = state.selectedCategoryId == cat.id
+                            val subs = state.allCategories.filter { it.parentId == cat.id }
+                            GlassCard(
+                                cornerRadius = 26.dp,
+                                accentTint = if (selected) MaterialTheme.colorScheme.secondary else null,
+                                borderTint = if (selected) tokens.activeBorder else null,
+                                onClick = {
+                                    viewModel.selectCategory(cat.id)
+                                    onSelectTab(HadithHubTab.LIBRARY)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        subs.forEach { sub ->
-                                            FilterChip(
-                                                selected = state.selectedSubcategoryId == sub.id,
-                                                onClick = {
-                                                    viewModel.selectCategoryAndSubcategory(cat.id, sub.id)
-                                                    onSelectTab(HadithHubTab.LIBRARY)
-                                                },
-                                                label = {
-                                                    Text(
-                                                        text = sub.localizedTitle(language),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                },
-                                                colors = ikhfaFilterChipColors(),
-                                                modifier = Modifier.minimumInteractiveComponentSize()
-                                            )
+                                        Text(
+                                            text = cat.localizedTitle(language),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = tokens.cardPrimaryInk,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        GlassPillBadge(
+                                            text = "${cat.hadeethsCount}",
+                                            highlighted = selected
+                                        )
+                                    }
+                                    if (subs.isNotEmpty()) {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            subs.forEach { sub ->
+                                                GlassPillButton(
+                                                    text = sub.localizedTitle(language),
+                                                    selected = state.selectedSubcategoryId == sub.id,
+                                                    onClick = {
+                                                        viewModel.selectCategoryAndSubcategory(cat.id, sub.id)
+                                                        onSelectTab(HadithHubTab.LIBRARY)
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            } else Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 840.dp)
-            ) {
-                // Search field + Filter button row
-                Row(
+                } else Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .fillMaxSize()
+                        .widthIn(max = 840.dp)
                 ) {
-                    OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = viewModel::onSearchQueryChange,
-                        placeholder = { Text(lString(R.string.hadith_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (state.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
-                                    Icon(Icons.Filled.Close, contentDescription = lString(R.string.action_close))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("hadith_search_input")
-                    )
-
-                    BadgedBox(
-                        badge = {
-                            if (sheetFilterCount > 0) {
-                                Badge(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ) {
-                                    Text(sheetFilterCount.toString())
-                                }
-                            }
-                        }
-                    ) {
-                        FilledTonalIconButton(
-                            onClick = { showFilterSheet = true },
-                            colors = if (sheetFilterCount > 0) {
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            } else {
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("hadith_filter_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Tune,
-                                contentDescription = lString(R.string.hadith_filter_button_cd)
-                            )
-                        }
-                    }
-                }
-
-                // Clean single horizontal strip for Starter + root categories
-                val chipColors = ikhfaFilterChipColors()
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item(key = "cat_starter") {
-                        val selected = state.selectedCategoryId == HadithRepository.CATEGORY_STARTER
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.selectCategory(HadithRepository.CATEGORY_STARTER) },
-                            label = { Text(lString(R.string.hadith_category_starter)) },
-                            leadingIcon = if (selected) {
-                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else null,
-                            colors = chipColors,
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        )
-                    }
-                    items(state.categories, key = { it.id }) { cat ->
-                        val selected = state.selectedCategoryId == cat.id
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.selectCategory(cat.id) },
-                            label = { Text("${cat.localizedTitle(language)} (${cat.hadeethsCount})") },
-                            leadingIcon = if (selected) {
-                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else null,
-                            colors = chipColors,
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        )
-                    }
-                }
-
-                // Dismissible active-topic pill when filtered from Topics tab
-                state.selectedSubcategory?.let { selectedSub ->
+                    // Optical-glass search bar + CRYSTAL circular filter orb
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        InputChip(
-                            selected = true,
-                            onClick = { viewModel.selectSubcategory(null) },
-                            label = {
-                                Text(
-                                    text = "${selectedSub.localizedTitle(language)} (${selectedSub.hadeethsCount})",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = lString(R.string.action_clear),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("hadith_active_topic_chip")
+                        GlassSearchBar(
+                            query = state.searchQuery,
+                            onQueryChange = viewModel::onSearchQueryChange,
+                            placeholder = lString(R.string.hadith_search_hint),
+                            clearContentDescription = lString(R.string.action_close),
+                            inputTestTag = "hadith_search_input",
+                            backdrop = backdrop,
+                            modifier = Modifier.weight(1f)
                         )
-                    }
-                }
 
-                when {
-                    state.isLoadingList -> {
-                        ExpressiveLoadingBox(
-                            caption = lString(R.string.hadith_loading),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
-                    }
-
-                    state.listError != null && state.filteredHadiths.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = lString(R.string.hadith_offline_error),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                OutlinedButton(
-                                    onClick = { viewModel.selectSubcategory(state.selectedSubcategoryId) },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Text(lString(R.string.action_retry))
+                        BadgedBox(
+                            badge = {
+                                if (sheetFilterCount > 0) {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ) {
+                                        Text(sheetFilterCount.toString())
+                                    }
                                 }
                             }
+                        ) {
+                            GlassHeaderOrbButton(
+                                icon = Icons.Filled.Tune,
+                                contentDescription = lString(R.string.hadith_filter_button_cd),
+                                onClick = { showFilterSheet = true },
+                                orbSize = 46.dp,
+                                iconSize = 21.dp,
+                                iconTint = if (sheetFilterCount > 0) tokens.accentInk else tokens.cardPrimaryInk,
+                                accentTint = if (sheetFilterCount > 0) MaterialTheme.colorScheme.primary else null,
+                                backdrop = backdrop,
+                                testTag = "hadith_filter_btn"
+                            )
                         }
                     }
 
-                    state.filteredHadiths.isEmpty() -> {
-                        Box(
+                    // Clean single horizontal strip for Starter + root categories
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item(key = "cat_starter") {
+                            val selected = state.selectedCategoryId == HadithRepository.CATEGORY_STARTER
+                            GlassPillButton(
+                                text = lString(R.string.hadith_category_starter),
+                                leadingIcon = if (selected) Icons.Filled.Check else null,
+                                selected = selected,
+                                onClick = { viewModel.selectCategory(HadithRepository.CATEGORY_STARTER) }
+                            )
+                        }
+                        items(state.categories, key = { it.id }) { cat ->
+                            val selected = state.selectedCategoryId == cat.id
+                            GlassPillButton(
+                                text = "${cat.localizedTitle(language)} (${cat.hadeethsCount})",
+                                leadingIcon = if (selected) Icons.Filled.Check else null,
+                                selected = selected,
+                                onClick = { viewModel.selectCategory(cat.id) }
+                            )
+                        }
+                    }
+
+                    // Dismissible active-topic pill when filtered from Topics tab
+                    state.selectedSubcategory?.let { selectedSub ->
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f)
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            GlassPillButton(
+                                text = "${selectedSub.localizedTitle(language)} (${selectedSub.hadeethsCount})",
+                                leadingIcon = Icons.Filled.Close,
+                                selected = true,
+                                onClick = { viewModel.selectSubcategory(null) },
+                                testTag = "hadith_active_topic_chip"
+                            )
+                        }
+                    }
+
+                    when {
+                        state.isLoadingList -> {
+                            ExpressiveLoadingBox(
+                                caption = lString(R.string.hadith_loading),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
+                        }
+
+                        state.listError != null && state.filteredHadiths.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = if (sheetFilterCount > 0) {
-                                        lString(R.string.hadith_no_filter_matches)
-                                    } else {
-                                        lString(R.string.hadith_empty_state)
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                if (sheetFilterCount > 0) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.resetFilters(preserveBookmarked = activeTab == HadithHubTab.SAVED) },
+                                GlassCard(cornerRadius = 26.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Column(
                                         modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("hadith_reset_filters_btn")
-                                    ) {
-                                        Text(lString(R.string.hadith_filter_reset))
-                                    }
-                                }
-                                if (state.hasMorePages && state.selectedCategoryId != HadithRepository.CATEGORY_STARTER) {
-                                    TextButton(
-                                        onClick = viewModel::loadMoreHadiths,
-                                        enabled = !state.isLoadingMore,
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("hadith_load_more_btn")
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         Text(
-                                            if (state.isLoadingMore) {
-                                                lString(R.string.hadith_loading_more)
-                                            } else {
-                                                lString(R.string.hadith_load_more)
-                                            }
+                                            text = lString(R.string.hadith_offline_error),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = tokens.cardMutedInk,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        GlassPillButton(
+                                            text = lString(R.string.action_retry),
+                                            selected = true,
+                                            onClick = { viewModel.selectSubcategory(state.selectedSubcategoryId) }
                                         )
                                     }
                                 }
                             }
                         }
-                    }
 
-                    else -> {
-                        val bottomDockClearance = LocalBottomDockClearance.current
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .testTag("hadith_list"),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 8.dp,
-                                bottom = bottomDockClearance + 16.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(state.filteredHadiths, key = { it.id }) { summary ->
-                                HadithListCard(
-                                    summary = summary,
-                                    isBookmarked = summary.id in state.bookmarkedIds,
-                                    onOpen = { viewModel.openHadith(summary.id) },
-                                    onToggleBookmark = { viewModel.toggleBookmark(summary.id) }
-                                )
-                            }
-
-                            if (state.hasMorePages && state.selectedCategoryId != HadithRepository.CATEGORY_STARTER) {
-                                item(key = "hadith_load_more") {
-                                    OutlinedButton(
-                                        onClick = viewModel::loadMoreHadiths,
-                                        enabled = !state.isLoadingMore,
+                        state.filteredHadiths.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                GlassCard(cornerRadius = 26.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("hadith_load_more_btn")
+                                            .padding(20.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        if (state.isLoadingMore) {
-                                            CircularProgressIndicator(
-                                                strokeWidth = 2.dp,
-                                                modifier = Modifier.size(16.dp)
+                                        Text(
+                                            text = if (sheetFilterCount > 0) {
+                                                lString(R.string.hadith_no_filter_matches)
+                                            } else {
+                                                lString(R.string.hadith_empty_state)
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = tokens.cardMutedInk,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        if (sheetFilterCount > 0) {
+                                            GlassPillButton(
+                                                text = lString(R.string.hadith_filter_reset),
+                                                selected = true,
+                                                onClick = { viewModel.resetFilters(preserveBookmarked = activeTab == HadithHubTab.SAVED) },
+                                                testTag = "hadith_reset_filters_btn"
                                             )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(lString(R.string.hadith_loading_more))
-                                        } else {
-                                            Text(lString(R.string.hadith_load_more))
+                                        }
+                                        if (state.hasMorePages && state.selectedCategoryId != HadithRepository.CATEGORY_STARTER) {
+                                            GlassPillButton(
+                                                text = if (state.isLoadingMore) {
+                                                    lString(R.string.hadith_loading_more)
+                                                } else {
+                                                    lString(R.string.hadith_load_more)
+                                                },
+                                                enabled = !state.isLoadingMore,
+                                                onClick = viewModel::loadMoreHadiths,
+                                                testTag = "hadith_load_more_btn"
+                                            )
                                         }
                                     }
                                 }
                             }
+                        }
 
-                            item(key = "hadith_attribution_footer") {
-                                Text(
-                                    text = lString(R.string.hadith_attribution_footer),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 12.dp)
-                                )
+                        else -> {
+                            val bottomDockClearance = LocalBottomDockClearance.current
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .testTag("hadith_list"),
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 8.dp,
+                                    bottom = bottomDockClearance + 16.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(state.filteredHadiths, key = { it.id }) { summary ->
+                                    HadithListCard(
+                                        summary = summary,
+                                        isBookmarked = summary.id in state.bookmarkedIds,
+                                        onOpen = { viewModel.openHadith(summary.id) },
+                                        onToggleBookmark = { viewModel.toggleBookmark(summary.id) }
+                                    )
+                                }
+
+                                if (state.hasMorePages && state.selectedCategoryId != HadithRepository.CATEGORY_STARTER) {
+                                    item(key = "hadith_load_more") {
+                                        GlassPillButton(
+                                            text = if (state.isLoadingMore) {
+                                                lString(R.string.hadith_loading_more)
+                                            } else {
+                                                lString(R.string.hadith_load_more)
+                                            },
+                                            enabled = !state.isLoadingMore,
+                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
+                                            onClick = viewModel::loadMoreHadiths,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            testTag = "hadith_load_more_btn"
+                                        )
+                                    }
+                                }
+
+                                item(key = "hadith_attribution_footer") {
+                                    Text(
+                                        text = lString(R.string.hadith_attribution_footer),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tokens.mutedInk,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 12.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    if (showFilterSheet) {
-        HadithFilterBottomSheet(
-            showOfflineOnly = state.showOfflineOnly,
-            collectionFilter = state.collectionFilter,
-            gradeFilter = state.gradeFilter,
-            activeFilterCount = sheetFilterCount,
-            onToggleOfflineOnly = viewModel::toggleOfflineOnly,
-            onSelectCollection = viewModel::setCollectionFilter,
-            onSelectGrade = viewModel::setGradeFilter,
-            onReset = { viewModel.resetFilters(preserveBookmarked = activeTab == HadithHubTab.SAVED) },
-            onDismiss = { showFilterSheet = false }
-        )
-    }
-
-    if (state.isLoadingDetail) {
-        ModalBottomSheet(
-            onDismissRequest = viewModel::closeHadithDetail,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ) {
-            ExpressiveLoadingBox(
-                caption = lString(R.string.hadith_loading),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
+        if (showFilterSheet) {
+            HadithFilterBottomSheet(
+                showOfflineOnly = state.showOfflineOnly,
+                collectionFilter = state.collectionFilter,
+                gradeFilter = state.gradeFilter,
+                activeFilterCount = sheetFilterCount,
+                onToggleOfflineOnly = viewModel::toggleOfflineOnly,
+                onSelectCollection = viewModel::setCollectionFilter,
+                onSelectGrade = viewModel::setGradeFilter,
+                onReset = { viewModel.resetFilters(preserveBookmarked = activeTab == HadithHubTab.SAVED) },
+                onDismiss = { showFilterSheet = false }
             )
         }
-    }
 
-    state.selectedDetail?.let { detail ->
-        HadithDetailSheet(
-            detail = detail,
-            isBookmarked = detail.id in state.bookmarkedIds,
-            preferences = preferences,
-            onToggleBookmark = { viewModel.toggleBookmark(detail.id) },
-            onMemorizeHadith = {
-                activeHifzHadith = detail
-                viewModel.closeHadithDetail()
-            },
-            onDismiss = viewModel::closeHadithDetail
-        )
-    }
+        if (state.isLoadingDetail) {
+            ModalBottomSheet(
+                onDismissRequest = viewModel::closeHadithDetail,
+                shape = SquircleShape(28.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            ) {
+                ExpressiveLoadingBox(
+                    caption = lString(R.string.hadith_loading),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                )
+            }
+        }
 
-    activeHifzHadith?.let { detail ->
-        HadithHifzSheet(
-            hadith = detail,
-            preferences = preferences,
-            recognitionEngineFactory = recognitionEngineFactory,
-            onDismiss = { activeHifzHadith = null }
-        )
+        state.selectedDetail?.let { detail ->
+            HadithDetailSheet(
+                detail = detail,
+                isBookmarked = detail.id in state.bookmarkedIds,
+                preferences = preferences,
+                onToggleBookmark = { viewModel.toggleBookmark(detail.id) },
+                onMemorizeHadith = {
+                    activeHifzHadith = detail
+                    viewModel.closeHadithDetail()
+                },
+                onDismiss = viewModel::closeHadithDetail
+            )
+        }
+
+        activeHifzHadith?.let { detail ->
+            HadithHifzSheet(
+                hadith = detail,
+                preferences = preferences,
+                recognitionEngineFactory = recognitionEngineFactory,
+                onDismiss = { activeHifzHadith = null }
+            )
+        }
     }
 }
 
@@ -731,6 +635,7 @@ private fun HadithFilterBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SquircleShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(
@@ -750,18 +655,15 @@ private fun HadithFilterBottomSheet(
             ) {
                 Text(
                     text = lString(R.string.hadith_filter_sheet_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                TextButton(
-                    onClick = onReset,
+                GlassPillButton(
+                    text = lString(R.string.hadith_filter_reset),
                     enabled = activeFilterCount > 0,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("hadith_filter_reset_btn")
-                ) {
-                    Text(lString(R.string.hadith_filter_reset))
-                }
+                    onClick = onReset,
+                    testTag = "hadith_filter_reset_btn"
+                )
             }
 
             // Offline / Cached only toggle
@@ -822,14 +724,13 @@ private fun HadithFilterBottomSheet(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Button(
+            GlassPillButton(
+                text = lString(R.string.action_done),
+                emphasized = true,
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
                 onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-            ) {
-                Text(lString(R.string.action_done))
-            }
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -841,11 +742,10 @@ private fun HadithListCard(
     onOpen: () -> Unit,
     onToggleBookmark: () -> Unit
 ) {
-    Surface(
+    val tokens = rememberGlassChromeTokens()
+    GlassCard(
+        cornerRadius = 24.dp,
         onClick = onOpen,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("hadith_card_${summary.id}")
@@ -860,8 +760,8 @@ private fun HadithListCard(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = summary.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = tokens.cardPrimaryInk,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -879,7 +779,7 @@ private fun HadithListCard(
                         Icon(
                             imageVector = Icons.Outlined.CloudDone,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = tokens.accentInk,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
@@ -888,8 +788,8 @@ private fun HadithListCard(
                             } else {
                                 lString(R.string.hadith_offline_ready)
                             },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = tokens.accentInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -897,7 +797,7 @@ private fun HadithListCard(
                         Text(
                             text = metaParts.ifEmpty { "HadeethEnc.com" },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = tokens.cardMutedInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -905,16 +805,14 @@ private fun HadithListCard(
                 }
             }
 
-            IconButton(
+            GlassInnerOrbButton(
+                icon = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                contentDescription = lString(R.string.hadith_bookmark_cd),
+                active = isBookmarked,
                 onClick = onToggleBookmark,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Icon(
-                    imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                    contentDescription = lString(R.string.hadith_bookmark_cd),
-                    tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+                orbSize = 40.dp,
+                iconSize = 19.dp
+            )
         }
     }
 }
@@ -930,12 +828,14 @@ private fun HadithDetailSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val tokens = rememberGlassChromeTokens()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val arabicFontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SquircleShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(
@@ -954,17 +854,19 @@ private fun HadithDetailSheet(
             ) {
                 Text(
                     text = detail.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onToggleBookmark, modifier = Modifier.minimumInteractiveComponentSize()) {
-                    Icon(
-                        imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        contentDescription = lString(R.string.hadith_bookmark_cd),
-                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Spacer(modifier = Modifier.width(8.dp))
+                GlassInnerOrbButton(
+                    icon = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    contentDescription = lString(R.string.hadith_bookmark_cd),
+                    active = isBookmarked,
+                    onClick = onToggleBookmark,
+                    orbSize = 40.dp,
+                    iconSize = 19.dp
+                )
             }
 
             // Grade + Attribution pills
@@ -973,39 +875,19 @@ private fun HadithDetailSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (detail.grade.isNotBlank()) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = detail.grade,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
+                    GlassPillBadge(text = detail.grade, highlighted = true)
                 }
                 if (detail.attribution.isNotBlank()) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = detail.attribution,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
+                    GlassPillBadge(text = detail.attribution)
                 }
             }
 
             // Unmodified Arabic Hadith Text (RTL)
             if (detail.arabicText.isNotBlank()) {
                 Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = SquircleShape(22.dp),
+                    color = tokens.pillFill,
+                    border = BorderStroke(0.9.dp, tokens.pillBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -1043,17 +925,15 @@ private fun HadithDetailSheet(
 
             // Primary CTA: Memorize Hadith with Ikhfa Hide-and-Recite!
             if (detail.arabicText.isNotBlank()) {
-                Button(
+                GlassPillButton(
+                    text = lString(R.string.hadith_memorize_btn),
+                    leadingIcon = Icons.Filled.Mic,
+                    emphasized = true,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                     onClick = onMemorizeHadith,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("hadith_memorize_btn")
-                ) {
-                    Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(lString(R.string.hadith_memorize_btn))
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "hadith_memorize_btn"
+                )
             }
 
             // Simplified Explanation (Sharh)
@@ -1061,7 +941,7 @@ private fun HadithDetailSheet(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
                     text = lString(R.string.hadith_explanation_heading),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
@@ -1076,7 +956,7 @@ private fun HadithDetailSheet(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
                     text = lString(R.string.hadith_benefits_heading),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
                 detail.hints.forEach { hint ->
@@ -1093,7 +973,7 @@ private fun HadithDetailSheet(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
                     text = lString(R.string.hadith_vocabulary_heading),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
                 detail.wordsMeanings.forEach { wm ->
@@ -1120,18 +1000,15 @@ private fun HadithDetailSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
+                GlassPillButton(
+                    text = "HadeethEnc.com",
+                    leadingIcon = Icons.Outlined.OpenInNew,
                     onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(detail.sourceUrl)))
                         }
-                    },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("HadeethEnc.com")
-                }
+                    }
+                )
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.example.ui.memorization
 
-import com.example.ui.LocalBottomDockClearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,8 +19,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
@@ -36,20 +36,13 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,13 +53,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.DailyGoalType
@@ -80,9 +74,17 @@ import com.example.memorization.ReviewQueueItem
 import com.example.memorization.SabaqSabqiManzilPlan
 import com.example.memorization.SpacedRepetition
 import com.example.memorization.WeakSpotAyah
+import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ExpressiveWavyLinearProgress
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassChromeTokens
+import com.example.ui.components.GlassInnerOrbButton
+import com.example.ui.components.GlassPillBadge
+import com.example.ui.components.GlassPillButton
+import com.example.ui.components.GlassScreenCanvas
+import com.example.ui.components.GlassTopBar
 import com.example.ui.components.MemorizationHubTab
-import com.example.ui.components.ikhfaFilterChipColors
+import com.example.ui.components.SquircleShape
 import com.example.ui.localization.lString
 import com.example.ui.theme.AmiriQuranFontFamily
 import com.example.ui.theme.recitationStatusColors
@@ -137,302 +139,288 @@ fun MemorizationScreen(
         MemorizationHubTab.MASTERY_MAP -> lString(R.string.mastery_map_title)
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    if (onNavigateBack != null) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("memorization_back_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = lString(R.string.hub_back_to_home_cd)
-                            )
-                        }
-                    }
-                },
-                title = {
-                    Text(
-                        text = topBarTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+    GlassScreenCanvas { backdrop, tokens ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = topBarTitle,
+                onNavigateBack = onNavigateBack,
+                backIcon = Icons.AutoMirrored.Rounded.ArrowBack,
+                backContentDescription = lString(R.string.hub_back_to_home_cd),
+                backTestTag = "memorization_back_btn",
+                backdrop = backdrop,
+                tokens = tokens
             )
-        }
-    ) { innerPadding ->
-        if (activeTab == MemorizationHubTab.MASTERY_MAP) {
-            MasteryMapContent(
-                viewModel = viewModel,
-                streakShieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
-                onOpenReader = onOpenReader,
-                onOpenRecite = onStartReviewRecite,
-                modifier = Modifier.padding(innerPadding)
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                val bottomDockClearance = LocalBottomDockClearance.current
-                LazyColumn(
-                    state = listState,
+
+            if (activeTab == MemorizationHubTab.MASTERY_MAP) {
+                MasteryMapContent(
+                    viewModel = viewModel,
+                    streakShieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
+                    onOpenReader = onOpenReader,
+                    onOpenRecite = onStartReviewRecite,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 840.dp)
-                        .testTag("memorization_screen_list"),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        bottom = bottomDockClearance + 24.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    when (activeTab) {
-                        MemorizationHubTab.TODAY -> {
-                            item(key = "daily_goal_and_shield_card") {
-                                CompactReviewSummaryCard(
-                                    streakDays = effectiveStreakDays,
-                                    totalMemorizedAyat = state.totalMemorizedAyat,
-                                    totalMemorizingAyat = state.totalMemorizingAyat,
-                                    goalType = preferences.dailyGoalType,
-                                    goalTarget = preferences.dailyGoalTarget,
-                                    todayAyatCount = state.todayAyatCount,
-                                    todayDurationSeconds = state.todayDurationSeconds,
-                                    todayEpochDay = state.todayEpochDay,
-                                    shieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
-                                    onEditGoal = { showEditGoalDialog = true },
-                                    onActivateShield = onActivateStreakShield
-                                )
-                            }
+                    val bottomDockClearance = LocalBottomDockClearance.current
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 840.dp)
+                            .testTag("memorization_screen_list"),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 12.dp,
+                            bottom = bottomDockClearance + 24.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        when (activeTab) {
+                            MemorizationHubTab.TODAY -> {
+                                item(key = "daily_goal_and_shield_card") {
+                                    CompactReviewSummaryCard(
+                                        streakDays = effectiveStreakDays,
+                                        totalMemorizedAyat = state.totalMemorizedAyat,
+                                        totalMemorizingAyat = state.totalMemorizingAyat,
+                                        goalType = preferences.dailyGoalType,
+                                        goalTarget = preferences.dailyGoalTarget,
+                                        todayAyatCount = state.todayAyatCount,
+                                        todayDurationSeconds = state.todayDurationSeconds,
+                                        todayEpochDay = state.todayEpochDay,
+                                        shieldUsedEpochDay = preferences.streakShieldUsedEpochDay,
+                                        tokens = tokens,
+                                        onEditGoal = { showEditGoalDialog = true },
+                                        onActivateShield = onActivateStreakShield
+                                    )
+                                }
 
-                            item(key = "due_queue_header") {
-                                Text(
-                                    text = lString(R.string.due_queue_heading),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                                item(key = "due_queue_header") {
+                                    Text(
+                                        text = lString(R.string.due_queue_heading),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.primaryInk
+                                    )
+                                }
 
-                            if (state.dueQueue.isEmpty()) {
-                                item(key = "due_queue_empty") {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                if (state.dueQueue.isEmpty()) {
+                                    item(key = "due_queue_empty") {
+                                        GlassCard(
+                                            cornerRadius = 28.dp,
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.EventAvailable,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(28.dp)
-                                            )
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(18.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.EventAvailable,
+                                                    contentDescription = null,
+                                                    tint = tokens.accentInk,
+                                                    modifier = Modifier.size(28.dp)
+                                                )
+                                                Text(
+                                                    text = lString(R.string.due_queue_empty_title),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = tokens.cardPrimaryInk
+                                                )
+                                                Text(
+                                                    text = lString(R.string.due_queue_empty_subtitle),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = tokens.cardMutedInk
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    items(
+                                        items = state.dueQueue,
+                                        key = { "due_${it.surah}_${it.startAyah}_${it.endAyah}" }
+                                    ) { item ->
+                                        DueReviewCard(
+                                            item = item,
+                                            surah = state.surahMap[item.surah],
+                                            tokens = tokens,
+                                            onStart = {
+                                                onStartReviewRecite(item.surah, item.startAyah, item.endAyah)
+                                            }
+                                        )
+                                    }
+                                }
+
+                                item(key = "sabaq_sabqi_manzil_card") {
+                                    SabaqSabqiManzilSection(
+                                        plan = state.sabaqSabqiManzil,
+                                        surahMap = state.surahMap,
+                                        tokens = tokens,
+                                        onReciteRange = onStartReviewRecite
+                                    )
+                                }
+                            }
+
+                            MemorizationHubTab.PLANS -> {
+                                item(key = "pace_planner_header") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = lString(R.string.pace_planner_heading),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.primaryInk,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        GlassPillButton(
+                                            text = lString(R.string.pace_planner_add_btn),
+                                            leadingIcon = Icons.Filled.Add,
+                                            selected = true,
+                                            onClick = { showCreatePlanDialog = true },
+                                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                                            testTag = "add_pace_plan_btn"
+                                        )
+                                    }
+                                }
+
+                                if (state.planProgressList.isEmpty()) {
+                                    item(key = "pace_planner_empty") {
+                                        GlassCard(
+                                            cornerRadius = 26.dp,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
                                             Text(
-                                                text = lString(R.string.due_queue_empty_title),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                text = lString(R.string.pace_planner_empty),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = tokens.cardMutedInk,
+                                                modifier = Modifier.padding(18.dp)
                                             )
+                                        }
+                                    }
+                                } else {
+                                    items(
+                                        items = state.planProgressList,
+                                        key = { "plan_${it.plan.id}" }
+                                    ) { progress ->
+                                        PacePlanCard(
+                                            progress = progress,
+                                            tokens = tokens,
+                                            onDelete = { viewModel.deletePlan(progress.plan.id) },
+                                            onPracticeToday = {
+                                                val targetSurah = progress.plan.targetSurah
+                                                    ?: state.surahMap.values.firstOrNull {
+                                                        progress.plan.targetJuz != null && progress.plan.targetJuz in it.juzNumbers
+                                                    }?.number
+                                                    ?: 78
+                                                val maxA = state.surahMap[targetSurah]?.ayahCount ?: 10
+                                                val quota = progress.todayQuotaAyat.coerceIn(1, maxA)
+                                                onStartReviewRecite(targetSurah, 1, quota)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            MemorizationHubTab.WEAK_SPOTS -> {
+                                if (state.weakSpots.isNotEmpty()) {
+                                    item(key = "weak_spots_header") {
+                                        Text(
+                                            text = lString(R.string.weak_spots_heading),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.primaryInk
+                                        )
+                                    }
+                                    items(
+                                        items = state.weakSpots,
+                                        key = { "weak_${it.surah}_${it.ayah}" }
+                                    ) { spot ->
+                                        WeakSpotCard(
+                                            spot = spot,
+                                            surah = state.surahMap[spot.surah],
+                                            tokens = tokens,
+                                            onDrill = {
+                                                val maxA = state.surahMap[spot.surah]?.ayahCount ?: spot.ayah
+                                                onStartReviewRecite(
+                                                    spot.surah,
+                                                    (spot.ayah - 1).coerceAtLeast(1),
+                                                    (spot.ayah + 1).coerceAtMost(maxA)
+                                                )
+                                            }
+                                        )
+                                    }
+                                } else {
+                                    item(key = "weak_spots_empty") {
+                                        GlassCard(
+                                            cornerRadius = 26.dp,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
                                             Text(
                                                 text = lString(R.string.due_queue_empty_subtitle),
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = tokens.cardMutedInk,
+                                                modifier = Modifier.padding(18.dp)
                                             )
                                         }
                                     }
                                 }
-                            } else {
-                                items(
-                                    items = state.dueQueue,
-                                    key = { "due_${it.surah}_${it.startAyah}_${it.endAyah}" }
-                                ) { item ->
-                                    DueReviewCard(
-                                        item = item,
-                                        surah = state.surahMap[item.surah],
-                                        onStart = {
-                                            onStartReviewRecite(item.surah, item.startAyah, item.endAyah)
-                                        }
-                                    )
-                                }
-                            }
 
-                            item(key = "sabaq_sabqi_manzil_card") {
-                                SabaqSabqiManzilSection(
-                                    plan = state.sabaqSabqiManzil,
-                                    surahMap = state.surahMap,
-                                    onReciteRange = onStartReviewRecite
-                                )
-                            }
-                        }
-
-                        MemorizationHubTab.PLANS -> {
-                            item(key = "pace_planner_header") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = lString(R.string.pace_planner_heading),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    TextButton(
-                                        onClick = { showCreatePlanDialog = true },
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("add_pace_plan_btn")
-                                    ) {
-                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(lString(R.string.pace_planner_add_btn))
-                                    }
-                                }
-                            }
-
-                            if (state.planProgressList.isEmpty()) {
-                                item(key = "pace_planner_empty") {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.medium,
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
+                                if (state.recentSessions.isNotEmpty()) {
+                                    item(key = "recent_sessions_header") {
+                                        Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = lString(R.string.pace_planner_empty),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(16.dp)
+                                            text = lString(R.string.recent_sessions_heading),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.primaryInk
+                                        )
+                                    }
+                                    items(
+                                        items = state.recentSessions.take(8),
+                                        key = { "sess_${it.id}" }
+                                    ) { session ->
+                                        RecentSessionRow(
+                                            session = session,
+                                            surah = state.surahMap[session.surah],
+                                            tokens = tokens
                                         )
                                     }
                                 }
-                            } else {
-                                items(
-                                    items = state.planProgressList,
-                                    key = { "plan_${it.plan.id}" }
-                                ) { progress ->
-                                    PacePlanCard(
-                                        progress = progress,
-                                        onDelete = { viewModel.deletePlan(progress.plan.id) },
-                                        onPracticeToday = {
-                                            val targetSurah = progress.plan.targetSurah
-                                                ?: state.surahMap.values.firstOrNull {
-                                                    progress.plan.targetJuz != null && progress.plan.targetJuz in it.juzNumbers
-                                                }?.number
-                                                ?: 78
-                                            val maxA = state.surahMap[targetSurah]?.ayahCount ?: 10
-                                            val quota = progress.todayQuotaAyat.coerceIn(1, maxA)
-                                            onStartReviewRecite(targetSurah, 1, quota)
-                                        }
-                                    )
-                                }
-                            }
-                        }
 
-                        MemorizationHubTab.WEAK_SPOTS -> {
-                            if (state.weakSpots.isNotEmpty()) {
-                                item(key = "weak_spots_header") {
-                                    Text(
-                                        text = lString(R.string.weak_spots_heading),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                items(
-                                    items = state.weakSpots,
-                                    key = { "weak_${it.surah}_${it.ayah}" }
-                                ) { spot ->
-                                    WeakSpotCard(
-                                        spot = spot,
-                                        surah = state.surahMap[spot.surah],
-                                        onDrill = {
-                                            val maxA = state.surahMap[spot.surah]?.ayahCount ?: spot.ayah
-                                            onStartReviewRecite(
-                                                spot.surah,
-                                                (spot.ayah - 1).coerceAtLeast(1),
-                                                (spot.ayah + 1).coerceAtMost(maxA)
-                                            )
-                                        }
-                                    )
-                                }
-                            } else {
-                                item(key = "weak_spots_empty") {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = lString(R.string.due_queue_empty_subtitle),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (state.recentSessions.isNotEmpty()) {
-                                item(key = "recent_sessions_header") {
+                                item(key = "juz_progress_header") {
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = lString(R.string.recent_sessions_heading),
+                                        text = lString(R.string.juz_progress_heading),
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.primaryInk
                                     )
                                 }
+
                                 items(
-                                    items = state.recentSessions.take(8),
-                                    key = { "sess_${it.id}" }
-                                ) { session ->
-                                    RecentSessionRow(
-                                        session = session,
-                                        surah = state.surahMap[session.surah]
-                                    )
+                                    items = state.juzProgress,
+                                    key = { "juz_prog_${it.juzNumber}" }
+                                ) { juz ->
+                                    JuzProgressRow(juz = juz, tokens = tokens)
                                 }
                             }
 
-                            item(key = "juz_progress_header") {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = lString(R.string.juz_progress_heading),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            items(
-                                items = state.juzProgress,
-                                key = { "juz_prog_${it.juzNumber}" }
-                            ) { juz ->
-                                JuzProgressRow(juz = juz)
-                            }
+                            MemorizationHubTab.MASTERY_MAP -> Unit
                         }
-
-                        MemorizationHubTab.MASTERY_MAP -> Unit
                     }
                 }
             }
@@ -473,6 +461,7 @@ private fun CompactReviewSummaryCard(
     todayDurationSeconds: Long,
     todayEpochDay: Long,
     shieldUsedEpochDay: Long,
+    tokens: GlassChromeTokens,
     onEditGoal: () -> Unit,
     onActivateShield: () -> Unit
 ) {
@@ -500,10 +489,8 @@ private fun CompactReviewSummaryCard(
             todayEpochDay = todayEpochDay
         )
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    GlassCard(
+        cornerRadius = 30.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("daily_goal_shield_card")
@@ -511,8 +498,8 @@ private fun CompactReviewSummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Top strip: Streak + Memorized/Learning counters + Edit Goal
             Row(
@@ -525,29 +512,11 @@ private fun CompactReviewSummaryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.LocalFireDepartment,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = lString(R.string.streak_days_value, streakDays),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    GlassPillBadge(
+                        text = lString(R.string.streak_days_value, streakDays),
+                        leadingIcon = Icons.Filled.LocalFireDepartment,
+                        highlighted = true
+                    )
 
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -556,6 +525,7 @@ private fun CompactReviewSummaryCard(
                         Text(
                             text = lString(R.string.review_summary_memorized_short, totalMemorizedAyat),
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = recitationStatusColors.correctText,
                             maxLines = 1
                         )
@@ -563,29 +533,25 @@ private fun CompactReviewSummaryCard(
                             Text(
                                 text = "·",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = tokens.cardMutedInk
                             )
                             Text(
                                 text = lString(R.string.review_summary_memorizing_short, totalMemorizingAyat),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = tokens.cardMutedInk,
                                 maxLines = 1
                             )
                         }
                     }
                 }
 
-                TextButton(
+                GlassPillButton(
+                    text = lString(R.string.daily_goal_edit_btn),
+                    leadingIcon = Icons.Outlined.Edit,
                     onClick = onEditGoal,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("edit_daily_goal_btn")
-                ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(lString(R.string.daily_goal_edit_btn))
-                }
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                    testTag = "edit_daily_goal_btn"
+                )
             }
 
             // Daily Goal Progress Bar
@@ -598,7 +564,8 @@ private fun CompactReviewSummaryCard(
                     Text(
                         text = lString(R.string.daily_goal_title),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.cardPrimaryInk
                     )
                     Text(
                         text = lString(R.string.daily_goal_progress_label, achieved, goalTarget, unitLabel),
@@ -606,7 +573,7 @@ private fun CompactReviewSummaryCard(
                         color = if (progressFraction >= 1f) {
                             recitationStatusColors.correctText
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            tokens.cardMutedInk
                         }
                     )
                 }
@@ -620,11 +587,11 @@ private fun CompactReviewSummaryCard(
                     } else {
                         MaterialTheme.colorScheme.primary
                     },
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    trackColor = tokens.cardHairlineInk
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(thickness = 0.75.dp, color = tokens.cardHairlineInk)
 
             // Streak Shield Row
             Row(
@@ -634,7 +601,7 @@ private fun CompactReviewSummaryCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
@@ -642,8 +609,8 @@ private fun CompactReviewSummaryCard(
                         contentDescription = null,
                         tint = when {
                             shieldActiveToday -> recitationStatusColors.correctText
-                            shieldReady -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            shieldReady -> tokens.accentInk
+                            else -> tokens.cardMutedInk
                         },
                         modifier = Modifier.size(18.dp)
                     )
@@ -651,7 +618,8 @@ private fun CompactReviewSummaryCard(
                         Text(
                             text = lString(R.string.streak_shield_title),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontWeight = FontWeight.SemiBold,
+                            color = tokens.cardPrimaryInk
                         )
                         Text(
                             text = when {
@@ -663,30 +631,25 @@ private fun CompactReviewSummaryCard(
                                 }
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = tokens.cardMutedInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                FilledTonalButton(
-                    onClick = onActivateShield,
+                GlassPillButton(
+                    text = if (shieldActiveToday) {
+                        lString(R.string.streak_shield_active_btn)
+                    } else {
+                        lString(R.string.streak_shield_use_btn)
+                    },
+                    selected = shieldActiveToday,
                     enabled = shieldReady && !shieldActiveToday,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("activate_streak_shield_btn")
-                ) {
-                    Text(
-                        text = if (shieldActiveToday) {
-                            lString(R.string.streak_shield_active_btn)
-                        } else {
-                            lString(R.string.streak_shield_use_btn)
-                        },
-                        maxLines = 1
-                    )
-                }
+                    onClick = onActivateShield,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                    testTag = "activate_streak_shield_btn"
+                )
             }
         }
     }
@@ -702,7 +665,6 @@ private fun DailyGoalEditorDialog(
 ) {
     var selectedType by rememberSaveable { mutableStateOf(currentType) }
     var targetText by rememberSaveable { mutableStateOf(currentTarget.toString()) }
-    val chipColors = ikhfaFilterChipColors()
     val presets = when (selectedType) {
         DailyGoalType.AYAT -> listOf(5, 10, 20, 40)
         DailyGoalType.PAGES -> listOf(1, 2, 5, 10)
@@ -711,6 +673,7 @@ private fun DailyGoalEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = SquircleShape(28.dp),
         title = { Text(lString(R.string.daily_goal_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -729,7 +692,8 @@ private fun DailyGoalEditorDialog(
                         DailyGoalType.MINUTES to R.string.goal_unit_minutes
                     ).forEach { (type, labelRes) ->
                         val selected = selectedType == type
-                        FilterChip(
+                        GlassPillButton(
+                            text = lString(labelRes),
                             selected = selected,
                             onClick = {
                                 selectedType = type
@@ -739,9 +703,7 @@ private fun DailyGoalEditorDialog(
                                     DailyGoalType.MINUTES -> "15"
                                 }
                             },
-                            label = { Text(lString(labelRes)) },
-                            colors = chipColors,
-                            modifier = Modifier.minimumInteractiveComponentSize()
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -752,12 +714,11 @@ private fun DailyGoalEditorDialog(
                 ) {
                     presets.forEach { preset ->
                         val isPicked = targetText.toIntOrNull() == preset
-                        FilterChip(
+                        GlassPillButton(
+                            text = preset.toString(),
                             selected = isPicked,
                             onClick = { targetText = preset.toString() },
-                            label = { Text(preset.toString()) },
-                            colors = chipColors,
-                            modifier = Modifier.minimumInteractiveComponentSize()
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -768,6 +729,7 @@ private fun DailyGoalEditorDialog(
                     label = { Text(lString(R.string.daily_goal_target_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -778,6 +740,7 @@ private fun DailyGoalEditorDialog(
                     val safeTarget = (targetText.toIntOrNull() ?: currentTarget).coerceIn(1, 500)
                     onSave(selectedType, safeTarget)
                 },
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier.minimumInteractiveComponentSize()
             ) {
                 Text(lString(R.string.action_save))
@@ -796,17 +759,18 @@ private fun DailyGoalEditorDialog(
 private fun WeakSpotCard(
     spot: WeakSpotAyah,
     surah: SurahInfo?,
+    tokens: GlassChromeTokens,
     onDrill: () -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    GlassCard(
+        cornerRadius = 26.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -816,18 +780,19 @@ private fun WeakSpotCard(
                 Text(
                     text = "${surah?.transliteration ?: "Surah ${spot.surah}"} · ${spot.surah}:${spot.ayah}",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.cardPrimaryInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
+                GlassPillButton(
+                    text = lString(R.string.weak_spots_drill_btn),
+                    selected = true,
                     onClick = onDrill,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.weak_spots_drill_btn))
-                }
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+                )
             }
 
             FlowRow(
@@ -836,8 +801,9 @@ private fun WeakSpotCard(
             ) {
                 spot.weakWords.take(4).forEach { w ->
                     Surface(
-                        shape = MaterialTheme.shapes.extraSmall,
-                        color = recitationStatusColors.wrongContainer
+                        shape = RoundedCornerShape(999.dp),
+                        color = recitationStatusColors.wrongContainer.copy(alpha = 0.85f),
+                        border = BorderStroke(0.75.dp, recitationStatusColors.wrongText.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = "${w.displayWord} (${w.wrongCount + w.skipCount + w.peekCount + w.hesitationCount}×)",
@@ -846,7 +812,7 @@ private fun WeakSpotCard(
                             fontWeight = FontWeight.Normal,
                             letterSpacing = 0.sp,
                             color = recitationStatusColors.wrongText,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -858,18 +824,19 @@ private fun WeakSpotCard(
 @Composable
 private fun PacePlanCard(
     progress: AdaptivePlanProgress,
+    tokens: GlassChromeTokens,
     onDelete: () -> Unit,
     onPracticeToday: () -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    GlassCard(
+        cornerRadius = 26.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -880,7 +847,8 @@ private fun PacePlanCard(
                     Text(
                         text = progress.plan.title,
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.cardPrimaryInk
                     )
                     Text(
                         text = lString(
@@ -891,19 +859,16 @@ private fun PacePlanCard(
                             progress.plan.totalAyat
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.cardMutedInk
                     )
                 }
-                IconButton(
+                GlassInnerOrbButton(
+                    icon = Icons.Outlined.DeleteOutline,
+                    contentDescription = lString(R.string.action_delete),
                     onClick = onDelete,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = lString(R.string.action_delete),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                    orbSize = 38.dp,
+                    iconSize = 18.dp
+                )
             }
             ExpressiveWavyLinearProgress(
                 progress = progress.progressFraction.coerceIn(0f, 1f),
@@ -911,18 +876,15 @@ private fun PacePlanCard(
                     .fillMaxWidth()
                     .height(10.dp),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                trackColor = tokens.cardHairlineInk
             )
-            OutlinedButton(
+            GlassPillButton(
+                text = lString(R.string.pace_planner_recite_quota, progress.todayQuotaAyat),
+                leadingIcon = Icons.Filled.Mic,
+                selected = true,
                 onClick = onPracticeToday,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-            ) {
-                Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(lString(R.string.pace_planner_recite_quota, progress.todayQuotaAyat))
-            }
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -931,12 +893,11 @@ private fun PacePlanCard(
 private fun DueReviewCard(
     item: ReviewQueueItem,
     surah: SurahInfo?,
+    tokens: GlassChromeTokens,
     onStart: () -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    GlassCard(
+        cornerRadius = 26.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("due_review_${item.surah}_${item.startAyah}")
@@ -955,25 +916,25 @@ private fun DueReviewCard(
                 Text(
                     text = "${surah?.transliteration ?: "Surah ${item.surah}"} · ${lString(R.string.recite_range_label, item.startAyah, item.endAyah)}",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.cardPrimaryInk
                 )
                 Text(
                     text = "${lString(R.string.reader_juz_badge, item.juz)} · ${lString(R.string.due_queue_last_acc, item.averageAccuracy)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = tokens.cardMutedInk
                 )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Button(
+            GlassPillButton(
+                text = lString(R.string.due_queue_review_btn),
+                leadingIcon = Icons.Filled.Mic,
+                emphasized = true,
                 onClick = onStart,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(lString(R.string.due_queue_review_btn))
-            }
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+            )
         }
     }
 }
@@ -981,17 +942,17 @@ private fun DueReviewCard(
 @Composable
 private fun RecentSessionRow(
     session: RecitationSessionEntity,
-    surah: SurahInfo?
+    surah: SurahInfo?,
+    tokens: GlassChromeTokens
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    GlassCard(
+        cornerRadius = 24.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -999,56 +960,67 @@ private fun RecentSessionRow(
                 Text(
                     text = "${surah?.transliteration ?: "Surah ${session.surah}"} · ${lString(R.string.recite_range_label, session.startAyah, session.endAyah)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.cardPrimaryInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${lString(R.string.summary_correct_label, session.correctCount)} · ${lString(R.string.recite_hints_used, session.hintsUsed)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = tokens.cardMutedInk
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
+            GlassPillBadge(
                 text = "${session.accuracyPercent}%",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
+                highlighted = true
             )
         }
     }
 }
 
 @Composable
-private fun JuzProgressRow(juz: JuzProgress) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+private fun JuzProgressRow(
+    juz: JuzProgress,
+    tokens: GlassChromeTokens
+) {
+    GlassCard(
+        cornerRadius = 22.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = lString(R.string.filter_juz_label, juz.juzNumber),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = lString(R.string.juz_progress_counts, juz.memorizedAyat, juz.totalAyat),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        ExpressiveWavyLinearProgress(
-            progress = juz.progressFraction.coerceIn(0f, 1f),
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(10.dp),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = lString(R.string.filter_juz_label, juz.juzNumber),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.cardPrimaryInk
+                )
+                Text(
+                    text = lString(R.string.juz_progress_counts, juz.memorizedAyat, juz.totalAyat),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.cardMutedInk
+                )
+            }
+            ExpressiveWavyLinearProgress(
+                progress = juz.progressFraction.coerceIn(0f, 1f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(9.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = tokens.cardHairlineInk
+            )
+        }
     }
 }
 
@@ -1056,6 +1028,7 @@ private fun JuzProgressRow(juz: JuzProgress) {
 private fun SabaqSabqiManzilSection(
     plan: SabaqSabqiManzilPlan,
     surahMap: Map<Int, SurahInfo>,
+    tokens: GlassChromeTokens,
     onReciteRange: (surah: Int, startAyah: Int, endAyah: Int) -> Unit
 ) {
     val statusColors = recitationStatusColors
@@ -1068,7 +1041,8 @@ private fun SabaqSabqiManzilSection(
         Text(
             text = lString(R.string.ssm_heading),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            fontWeight = FontWeight.Bold,
+            color = tokens.primaryInk
         )
 
         // 1. Sabaq (New Memorization)
@@ -1085,11 +1059,11 @@ private fun SabaqSabqiManzilSection(
             progress = plan.sabaqProgress,
             accentColor = MaterialTheme.colorScheme.primary,
             buttonLabel = lString(R.string.ssm_recite_sabaq),
+            tokens = tokens,
             onAction = {
                 if (nextSabaq != null) {
                     onReciteRange(nextSabaq.surah, nextSabaq.startAyah, nextSabaq.endAyah)
                 } else {
-                    // Launch Al-Mulk 1-5 as a gentle new Sabaq starter
                     onReciteRange(67, 1, 5)
                 }
             },
@@ -1111,6 +1085,7 @@ private fun SabaqSabqiManzilSection(
             accentColor = MaterialTheme.colorScheme.secondary,
             buttonLabel = lString(R.string.ssm_recite_sabqi),
             enabled = nextSabqi != null,
+            tokens = tokens,
             onAction = {
                 if (nextSabqi != null) {
                     onReciteRange(nextSabqi.surah, nextSabqi.startAyah, nextSabqi.endAyah)
@@ -1134,6 +1109,7 @@ private fun SabaqSabqiManzilSection(
             accentColor = statusColors.correctText,
             buttonLabel = lString(R.string.ssm_recite_manzil),
             enabled = nextManzil != null,
+            tokens = tokens,
             onAction = {
                 if (nextManzil != null) {
                     onReciteRange(nextManzil.surah, nextManzil.startAyah, nextManzil.endAyah)
@@ -1146,25 +1122,26 @@ private fun SabaqSabqiManzilSection(
 
 @Composable
 private fun TierActionCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     tierTitle: String,
     tierSubtitle: String,
     progress: Float,
-    accentColor: androidx.compose.ui.graphics.Color,
+    accentColor: Color,
     buttonLabel: String,
+    tokens: GlassChromeTokens,
     enabled: Boolean = true,
     onAction: () -> Unit,
     testTag: String
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    GlassCard(
+        cornerRadius = 26.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1173,7 +1150,7 @@ private fun TierActionCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
@@ -1186,35 +1163,31 @@ private fun TierActionCard(
                         Text(
                             text = tierTitle,
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.cardPrimaryInk
                         )
                         Text(
                             text = tierSubtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = tokens.cardMutedInk
                         )
                     }
                 }
                 if (enabled) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    FilledTonalButton(
+                    GlassPillButton(
+                        text = buttonLabel,
+                        selected = true,
                         onClick = onAction,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag(testTag)
-                    ) {
-                        Text(
-                            text = buttonLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                        testTag = testTag
+                    )
                 }
             }
             ExpressiveWavyLinearProgress(
                 progress = progress.coerceIn(0f, 1f),
                 color = accentColor,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                trackColor = tokens.cardHairlineInk,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)

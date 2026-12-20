@@ -71,15 +71,16 @@ fun <T> ExpressiveConnectedToggleGroup(
                 index == options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
             }
+            val tokens = rememberGlassChromeTokens()
             ToggleButton(
                 checked = isChecked,
                 onCheckedChange = { onSelect(opt.value) },
                 shapes = shapes,
                 colors = ToggleButtonDefaults.toggleButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = tokens.buttonFill,
+                    contentColor = tokens.cardMutedInk,
+                    checkedContainerColor = tokens.activeFill,
+                    checkedContentColor = tokens.activeContent
                 ),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                 modifier = Modifier
@@ -117,6 +118,7 @@ fun ExpressiveLoadingBox(
     caption: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val tokens = rememberGlassChromeTokens()
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center
@@ -128,7 +130,7 @@ fun ExpressiveLoadingBox(
                 Text(
                     text = caption,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = tokens.mutedInk
                 )
             }
         }
@@ -144,7 +146,7 @@ fun ExpressiveWavyLinearProgress(
     progress: Float,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
+    trackColor: Color = rememberGlassChromeTokens().cardHairlineInk
 ) {
     val animated by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
@@ -168,7 +170,7 @@ fun ExpressiveWavyCircularProgress(
     progress: Float? = null,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
+    trackColor: Color = rememberGlassChromeTokens().cardHairlineInk
 ) {
     if (progress == null) {
         CircularWavyProgressIndicator(
@@ -192,14 +194,19 @@ fun ExpressiveWavyCircularProgress(
 }
 
 /**
- * Palette-coherent FilterChip colors using [primaryContainer] instead of M3's default
- * [secondaryContainer] so selected chips always harmonize with the active 60:30:10 theme.
+ * Palette-coherent translucent FilterChip colors harmonized with Ikhfa's optical glass system.
  */
 @Composable
-fun ikhfaFilterChipColors(): SelectableChipColors = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-)
+fun ikhfaFilterChipColors(): SelectableChipColors {
+    val tokens = rememberGlassChromeTokens()
+    return FilterChipDefaults.filterChipColors(
+        containerColor = tokens.pillFill,
+        labelColor = tokens.cardPrimaryInk,
+        iconColor = tokens.cardMutedInk,
+        selectedContainerColor = tokens.activeFill,
+        selectedLabelColor = tokens.activeContent,
+        selectedLeadingIconColor = tokens.activeContent,
+        selectedTrailingIconColor = tokens.activeContent
+    )
+}
 

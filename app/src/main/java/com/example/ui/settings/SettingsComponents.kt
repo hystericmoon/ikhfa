@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -32,19 +33,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.data.ConcealmentStyle
 import com.example.data.HideMode
-import com.example.ui.localization.lString
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassPillBadge
+import com.example.ui.components.SquircleShape
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.theme.recitationStatusColors
 
 @Composable
@@ -56,11 +61,10 @@ internal fun SettingsCategoryCard(
     testTag: String,
     badgeText: String? = null
 ) {
-    Surface(
+    val tokens = rememberGlassChromeTokens()
+    GlassCard(
+        cornerRadius = 26.dp,
         onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
@@ -73,24 +77,25 @@ internal fun SettingsCategoryCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f))
+            Surface(
+                shape = CircleShape,
+                color = tokens.activeFill,
+                border = BorderStroke(0.9.dp, tokens.activeBorder),
+                modifier = Modifier.size(44.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = tokens.accentInk,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -98,30 +103,22 @@ internal fun SettingsCategoryCard(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.cardPrimaryInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!badgeText.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = badgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+                        GlassPillBadge(
+                            text = badgeText,
+                            highlighted = true
+                        )
                     }
                 }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.cardMutedInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -130,7 +127,7 @@ internal fun SettingsCategoryCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = tokens.cardMutedInk,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -142,17 +139,16 @@ internal fun SettingsSectionCard(
     title: String,
     content: @Composable () -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    val tokens = rememberGlassChromeTokens()
+    GlassCard(
+        cornerRadius = 28.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = tokens.cardPrimaryInk
             )
             Spacer(modifier = Modifier.height(12.dp))
             content()
@@ -169,6 +165,7 @@ internal fun SettingsSliderItem(
     onValueChange: (Float) -> Unit,
     caption: String? = null
 ) {
+    val tokens = rememberGlassChromeTokens()
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -177,20 +174,20 @@ internal fun SettingsSliderItem(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = tokens.cardPrimaryInk
             )
             Text(
                 text = valueLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = tokens.accentInk
             )
         }
         if (!caption.isNullOrBlank()) {
             Text(
                 text = caption,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = tokens.cardMutedInk
             )
         }
         Slider(
@@ -220,6 +217,7 @@ internal fun HideModeVisualOptionCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val tokens = rememberGlassChromeTokens()
     val sampleWords = listOf(
         "بِسْمِ" to "ب…",
         "ٱللَّهِ" to "ا…",
@@ -267,15 +265,11 @@ internal fun HideModeVisualOptionCard(
 
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
+        shape = SquircleShape(20.dp),
+        color = if (selected) tokens.activeFill else tokens.pillFill,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            width = if (selected) 1.3.dp else 0.9.dp,
+            color = if (selected) tokens.activeBorder else tokens.pillBorder
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -294,21 +288,21 @@ internal fun HideModeVisualOptionCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = tokens.cardPrimaryInk
                     )
                     Text(
                         text = description,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.cardMutedInk
                     )
                 }
             }
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = SquircleShape(14.dp),
+                color = tokens.buttonFill.copy(alpha = tokens.buttonFill.alpha * 0.65f),
+                border = BorderStroke(0.75.dp, tokens.cardHairlineInk),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -343,6 +337,7 @@ private fun MiniArabicPreviewToken(
     concealmentStyle: ConcealmentStyle,
     arabicFontFamily: FontFamily
 ) {
+    val tokens = rememberGlassChromeTokens()
     val statusColors = recitationStatusColors
     when (state) {
         MiniTokenVisual.HIDDEN -> {
@@ -352,27 +347,27 @@ private fun MiniArabicPreviewToken(
                 ConcealmentStyle.GHOST -> word
             }
             val bg = when (concealmentStyle) {
-                ConcealmentStyle.PILL -> statusColors.hiddenPillContainer
-                ConcealmentStyle.UNDERLINE -> MaterialTheme.colorScheme.background
-                ConcealmentStyle.GHOST -> statusColors.hiddenPillContainer.copy(alpha = 0.4f)
+                ConcealmentStyle.PILL -> tokens.pillFill
+                ConcealmentStyle.UNDERLINE -> Color.Transparent
+                ConcealmentStyle.GHOST -> tokens.pillFill.copy(alpha = tokens.pillFill.alpha * 0.45f)
             }
             val borderColor = if (concealmentStyle == ConcealmentStyle.UNDERLINE) {
-                MaterialTheme.colorScheme.outlineVariant
+                tokens.cardHairlineInk
             } else {
-                statusColors.hiddenPillBorder
+                tokens.pillBorder
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(bg)
-                    .border(0.75.dp, borderColor, RoundedCornerShape(6.dp))
+                    .border(0.75.dp, borderColor, RoundedCornerShape(999.dp))
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = label,
                     fontFamily = arabicFontFamily,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.cardMutedInk,
                     modifier = if (concealmentStyle == ConcealmentStyle.GHOST) Modifier.alpha(0.18f) else Modifier
                 )
             }
@@ -380,23 +375,23 @@ private fun MiniArabicPreviewToken(
         MiniTokenVisual.FIRST_LETTER -> {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(statusColors.hiddenPillContainer)
-                    .border(0.75.dp, statusColors.hiddenPillBorder, RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(tokens.pillFill)
+                    .border(0.75.dp, tokens.pillBorder, RoundedCornerShape(999.dp))
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = firstLetter,
                     fontFamily = arabicFontFamily,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = tokens.cardMutedInk
                 )
             }
         }
         MiniTokenVisual.CORRECT -> {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(statusColors.correctContainer)
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
@@ -414,7 +409,7 @@ private fun MiniArabicPreviewToken(
                 text = word,
                 fontFamily = arabicFontFamily,
                 fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = tokens.cardPrimaryInk,
                 modifier = Modifier
                     .padding(horizontal = 4.dp, vertical = 2.dp)
                     .alpha(if (state == MiniTokenVisual.DIMMED) 0.42f else 1f)
@@ -433,17 +428,14 @@ internal fun ConcealmentStyleVisualCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = rememberGlassChromeTokens()
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
+        shape = SquircleShape(20.dp),
+        color = if (selected) tokens.activeFill else tokens.pillFill,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            width = if (selected) 1.3.dp else 0.9.dp,
+            color = if (selected) tokens.activeBorder else tokens.pillBorder
         ),
         modifier = modifier.testTag("conceal_opt_${style.key}")
     ) {
@@ -461,15 +453,15 @@ internal fun ConcealmentStyleVisualCard(
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = tokens.cardPrimaryInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = description,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.cardMutedInk,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -486,33 +478,28 @@ internal fun CompactOptionTile(
     modifier: Modifier = Modifier,
     subtitle: String? = null
 ) {
+    val tokens = rememberGlassChromeTokens()
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
+        shape = SquircleShape(18.dp),
+        color = if (selected) tokens.activeFill else tokens.pillFill,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            width = if (selected) 1.3.dp else 0.9.dp,
+            color = if (selected) tokens.activeBorder else tokens.pillBorder
         ),
         modifier = modifier.minimumInteractiveComponentSize()
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                ),
+                color = tokens.cardPrimaryInk,
                 maxLines = 1
             )
             if (!subtitle.isNullOrBlank()) {
@@ -520,11 +507,7 @@ internal fun CompactOptionTile(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = tokens.cardMutedInk,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -536,16 +519,17 @@ internal fun CompactOptionTile(
 
 @Composable
 internal fun SelectionIndicatorDot(selected: Boolean) {
+    val tokens = rememberGlassChromeTokens()
     Box(
         modifier = Modifier
             .size(18.dp)
             .clip(CircleShape)
             .background(
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
             )
             .border(
                 width = 1.5.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                color = if (selected) MaterialTheme.colorScheme.primary else tokens.cardMutedInk,
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center
@@ -569,6 +553,7 @@ internal fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     testTag: String
 ) {
+    val tokens = rememberGlassChromeTokens()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -579,13 +564,13 @@ internal fun SettingsSwitchRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = tokens.cardPrimaryInk
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = tokens.cardMutedInk
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -607,14 +592,15 @@ internal fun TranslationRadioRow(
     onSelect: () -> Unit,
     testTag: String
 ) {
+    val tokens = rememberGlassChromeTokens()
     Surface(
         onClick = onSelect,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
+        shape = SquircleShape(18.dp),
+        color = if (selected) tokens.activeFill else tokens.pillFill,
+        border = BorderStroke(
+            width = if (selected) 1.2.dp else 0.8.dp,
+            color = if (selected) tokens.activeBorder else tokens.pillBorder
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
@@ -626,19 +612,26 @@ internal fun TranslationRadioRow(
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RadioButton(selected = selected, onClick = onSelect)
-            Spacer(modifier = Modifier.width(8.dp))
+            RadioButton(
+                selected = selected,
+                onClick = onSelect,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = tokens.accentInk,
+                    unselectedColor = tokens.cardMutedInk
+                )
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = tokens.cardPrimaryInk
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.cardMutedInk
                     )
                 }
             }

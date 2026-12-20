@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,7 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -41,33 +38,20 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +60,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -98,8 +81,21 @@ import com.example.data.SurahInfo
 import com.example.data.SurahQueueItem
 import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.ExpressiveLoadingBox
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassChromeTokens
+import com.example.ui.components.GlassHeaderOrbButton
+import com.example.ui.components.GlassInnerOrbButton
+import com.example.ui.components.GlassPillBadge
+import com.example.ui.components.GlassPillButton
+import com.example.ui.components.GlassScreenCanvas
+import com.example.ui.components.GlassSearchBar
+import com.example.ui.components.GlassTopBar
+import com.example.ui.components.LocalPaperGlassBackdrop
+import com.example.ui.components.OpticalGlassPreset
+import com.example.ui.components.OpticalGlassSurface
 import com.example.ui.components.SavedBookmarksSheet
-import com.example.ui.components.ikhfaFilterChipColors
+import com.example.ui.components.SquircleShape
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
 import com.example.ui.theme.AmiriFontFamily
@@ -131,7 +127,7 @@ fun SurahListScreen(
     var selectedQueueLoopMode by rememberSaveable { mutableStateOf(AudioLoopMode.LOOP_ALL_QUEUE) }
     var showBookmarksSheet by rememberSaveable { mutableStateOf(false) }
 
-    androidx.compose.runtime.LaunchedEffect(isQueueSelectMode) {
+    LaunchedEffect(isQueueSelectMode) {
         if (isQueueSelectMode && selectedSurahNumbers.isEmpty() && audioState.surahQueue.isNotEmpty()) {
             selectedSurahNumbers = audioState.surahQueue.map { it.surah }
             selectedQueueLoopMode = audioState.loopMode
@@ -150,127 +146,69 @@ fun SurahListScreen(
     }
 
     val showMiniPlayer = !isQueueSelectMode && audioState.surah != null
-    val overlayExtraBottomPadding = if (showMiniPlayer) 112.dp else 0.dp
+    val overlayExtraBottomPadding = if (showMiniPlayer) 120.dp else 0.dp
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
+    GlassScreenCanvas { backdrop, tokens ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             if (isQueueSelectMode) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                    ),
-                    navigationIcon = {
-                        IconButton(
-                            onClick = {
-                                onQueueSelectModeChange(false)
-                                selectedSurahNumbers = emptyList()
-                            },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("queue_select_close_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = lString(R.string.action_close)
-                            )
-                        }
+                GlassTopBar(
+                    title = if (selectedSurahNumbers.isEmpty()) {
+                        lString(R.string.surah_queue_select_title)
+                    } else {
+                        lString(R.string.surah_queue_selected_count, selectedSurahNumbers.size)
                     },
-                    title = {
-                        Text(
-                            text = if (selectedSurahNumbers.isEmpty()) {
-                                lString(R.string.surah_queue_select_title)
-                            } else {
-                                lString(R.string.surah_queue_selected_count, selectedSurahNumbers.size)
-                            },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    onNavigateBack = {
+                        onQueueSelectModeChange(false)
+                        selectedSurahNumbers = emptyList()
                     },
+                    backIcon = Icons.Filled.Close,
+                    backContentDescription = lString(R.string.action_close),
+                    backTestTag = "queue_select_close_btn",
+                    backdrop = backdrop,
+                    tokens = tokens,
                     actions = {
                         if (selectedSurahNumbers.isNotEmpty()) {
-                            TextButton(
+                            GlassPillButton(
+                                text = lString(R.string.action_clear),
                                 onClick = { selectedSurahNumbers = emptyList() },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("queue_select_clear_btn")
-                            ) {
-                                Text(lString(R.string.action_clear))
-                            }
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                testTag = "queue_select_clear_btn"
+                            )
                         }
                     }
                 )
             } else {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    navigationIcon = {
-                        if (onNavigateBack != null) {
-                            IconButton(
-                                onClick = onNavigateBack,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("surah_list_back_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = lString(R.string.hub_back_to_home_cd),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    },
-                    title = {
-                        Text(
-                            text = lString(R.string.home_bento_quran_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
+                GlassTopBar(
+                    title = lString(R.string.home_bento_quran_title),
+                    onNavigateBack = onNavigateBack,
+                    backIcon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    backContentDescription = lString(R.string.hub_back_to_home_cd),
+                    backTestTag = "surah_list_back_btn",
+                    backdrop = backdrop,
+                    tokens = tokens,
                     actions = {
-                        IconButton(
+                        GlassHeaderOrbButton(
+                            icon = if (savedBookmarks.isNotEmpty()) {
+                                Icons.Filled.Bookmark
+                            } else {
+                                Icons.Outlined.BookmarkBorder
+                            },
+                            contentDescription = lString(R.string.cd_open_saved_bookmarks),
                             onClick = { showBookmarksSheet = true },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("surah_list_bookmarks_btn")
-                        ) {
-                            Icon(
-                                imageVector = if (savedBookmarks.isNotEmpty()) {
-                                    Icons.Filled.Bookmark
-                                } else {
-                                    Icons.Outlined.BookmarkBorder
-                                },
-                                contentDescription = lString(R.string.cd_open_saved_bookmarks),
-                                tint = if (savedBookmarks.isNotEmpty()) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
-                        }
+                            iconTint = if (savedBookmarks.isNotEmpty()) tokens.accentInk else tokens.cardPrimaryInk,
+                            backdrop = backdrop,
+                            testTag = "surah_list_bookmarks_btn"
+                        )
                     }
                 )
             }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Sticky multi-Surah queue action banner directly under TopAppBar (never stacked over bottom dock)
+
+            // Sticky multi-Surah queue action banner directly under top bar
             AnimatedVisibility(
                 visible = isQueueSelectMode,
                 enter = slideInVertically { -it / 2 } + fadeIn(),
@@ -279,6 +217,7 @@ fun SurahListScreen(
                 QueueSelectionActionBanner(
                     selectedCount = selectedSurahNumbers.size,
                     loopMode = selectedQueueLoopMode,
+                    tokens = tokens,
                     onCycleLoopMode = {
                         selectedQueueLoopMode = when (selectedQueueLoopMode) {
                             AudioLoopMode.OFF -> AudioLoopMode.LOOP_CURRENT_SURAH
@@ -311,146 +250,157 @@ fun SurahListScreen(
                     .weight(1f),
                 contentAlignment = Alignment.TopCenter
             ) {
-            when (val state = uiState) {
-                is SurahListUiState.Loading -> {
-                    ExpressiveLoadingBox(
-                        caption = lString(R.string.loading_quran),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp)
-                    )
-                }
-
-                is SurahListUiState.Error -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = lString(R.string.error_loading_quran),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { viewModel.loadSurahs() },
+                when (val state = uiState) {
+                    is SurahListUiState.Loading -> {
+                        ExpressiveLoadingBox(
+                            caption = lString(R.string.loading_quran),
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("retry_load_button")
-                        ) {
-                            Text(lString(R.string.action_retry))
-                        }
-                    }
-                }
-
-                is SurahListUiState.Success -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 840.dp)
-                            .testTag("surah_list"),
-                        contentPadding = PaddingValues(
-                            top = 8.dp,
-                            bottom = bottomDockClearance + overlayExtraBottomPadding + 16.dp
+                                .fillMaxSize()
+                                .padding(32.dp)
                         )
-                    ) {
+                    }
 
-                        item(key = "search_bar") {
-                            SearchBarField(
-                                query = state.searchQuery,
-                                onQueryChange = viewModel::onSearchQueryChange,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        item(key = "juz_filters") {
-                            JuzFilterRow(
-                                juzs = state.juzs,
-                                selectedJuz = state.selectedJuz,
-                                onSelectJuz = viewModel::onJuzSelected,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
-                            )
-                        }
-
-                        if (state.filteredSurahs.isEmpty()) {
-                            item(key = "empty_search") {
-                                EmptySearchState(
+                    is SurahListUiState.Error -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            GlassCard(
+                                cornerRadius = 28.dp,
+                                modifier = Modifier.widthIn(max = 420.dp)
+                            ) {
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 32.dp, vertical = 48.dp)
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    Text(
+                                        text = lString(R.string.error_loading_quran),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = tokens.cardPrimaryInk
+                                    )
+                                    GlassPillButton(
+                                        text = lString(R.string.action_retry),
+                                        onClick = { viewModel.loadSurahs() },
+                                        emphasized = true,
+                                        testTag = "retry_load_button"
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    is SurahListUiState.Success -> {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 840.dp)
+                                .testTag("surah_list"),
+                            contentPadding = PaddingValues(
+                                top = 10.dp,
+                                bottom = bottomDockClearance + overlayExtraBottomPadding + 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            item(key = "search_bar") {
+                                GlassSearchBar(
+                                    query = state.searchQuery,
+                                    onQueryChange = viewModel::onSearchQueryChange,
+                                    placeholder = lString(R.string.search_surah_hint),
+                                    clearContentDescription = lString(R.string.cd_clear_search),
+                                    inputTestTag = "search_surah_input",
+                                    clearTestTag = "clear_search_button",
+                                    backdrop = backdrop,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                             }
-                        } else {
-                            items(
-                                items = state.filteredSurahs,
-                                key = { it.number }
-                            ) { surah ->
-                                val targetAyah = surah.startAyahForJuz(state.selectedJuz)
-                                val queueOrder = selectedSurahNumbers.indexOf(surah.number)
-                                val isPlayingSurah = audioState.surah == surah.number
-                                SurahRow(
-                                    surah = surah,
-                                    language = language,
+
+                            item(key = "juz_filters") {
+                                JuzFilterRow(
+                                    juzs = state.juzs,
                                     selectedJuz = state.selectedJuz,
-                                    juzStartAyah = targetAyah,
-                                    isSelectMode = isQueueSelectMode,
-                                    selectionOrderIndex = queueOrder.takeIf { it >= 0 },
-                                    isCurrentlyPlaying = isPlayingSurah,
-                                    onClick = {
-                                        if (isQueueSelectMode) {
-                                            selectedSurahNumbers = if (surah.number in selectedSurahNumbers) {
-                                                selectedSurahNumbers - surah.number
+                                    onSelectJuz = viewModel::onJuzSelected,
+                                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                                )
+                            }
+
+                            if (state.filteredSurahs.isEmpty()) {
+                                item(key = "empty_search") {
+                                    EmptySearchState(
+                                        tokens = tokens,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    )
+                                }
+                            } else {
+                                items(
+                                    items = state.filteredSurahs,
+                                    key = { it.number }
+                                ) { surah ->
+                                    val targetAyah = surah.startAyahForJuz(state.selectedJuz)
+                                    val queueOrder = selectedSurahNumbers.indexOf(surah.number)
+                                    val isPlayingSurah = audioState.surah == surah.number
+                                    SurahRow(
+                                        surah = surah,
+                                        language = language,
+                                        selectedJuz = state.selectedJuz,
+                                        juzStartAyah = targetAyah,
+                                        isSelectMode = isQueueSelectMode,
+                                        selectionOrderIndex = queueOrder.takeIf { it >= 0 },
+                                        isCurrentlyPlaying = isPlayingSurah,
+                                        tokens = tokens,
+                                        onClick = {
+                                            if (isQueueSelectMode) {
+                                                selectedSurahNumbers = if (surah.number in selectedSurahNumbers) {
+                                                    selectedSurahNumbers - surah.number
+                                                } else {
+                                                    selectedSurahNumbers + surah.number
+                                                }
                                             } else {
-                                                selectedSurahNumbers + surah.number
+                                                onOpenSurah(surah.number, targetAyah)
                                             }
-                                        } else {
-                                            onOpenSurah(surah.number, targetAyah)
-                                        }
-                                    }
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    thickness = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
+                                        },
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // Compact Mini-Player hovering cleanly above the floating dock when audio is active
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showMiniPlayer,
-                enter = slideInVertically { it / 2 } + fadeIn(),
-                exit = slideOutVertically { it / 2 } + fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottomDockClearance + 4.dp)
-                    .widthIn(max = 600.dp)
-            ) {
-                val playingSurahNum = audioState.surah
-                val playingSurahInfo = playingSurahNum?.let { allSurahsByNumber[it] }
-                if (playingSurahNum != null) {
-                    SurahListMiniPlayerBar(
-                        audioState = audioState,
-                        surahName = playingSurahInfo?.transliteration ?: "Surah $playingSurahNum",
-                        onOpenPlayingSurah = {
-                            onOpenSurah(playingSurahNum, audioState.currentAyah ?: 1)
-                        },
-                        onTogglePlayPause = onToggleAudioPlayPause,
-                        onPreviousSurah = onPreviousSurah,
-                        onNextSurah = onNextSurah,
-                        onCycleLoopMode = onCycleLoopMode,
-                        onStop = onStopAudio
-                    )
+                // Floating liquid-glass Mini-Player hovering cleanly above the floating dock
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showMiniPlayer,
+                    enter = slideInVertically { it / 2 } + fadeIn(),
+                    exit = slideOutVertically { it / 2 } + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 16.dp, end = 16.dp, bottom = bottomDockClearance + 4.dp)
+                        .widthIn(max = 600.dp)
+                ) {
+                    val playingSurahNum = audioState.surah
+                    val playingSurahInfo = playingSurahNum?.let { allSurahsByNumber[it] }
+                    if (playingSurahNum != null) {
+                        SurahListMiniPlayerBar(
+                            audioState = audioState,
+                            surahName = playingSurahInfo?.transliteration ?: "Surah $playingSurahNum",
+                            tokens = tokens,
+                            onOpenPlayingSurah = {
+                                onOpenSurah(playingSurahNum, audioState.currentAyah ?: 1)
+                            },
+                            onTogglePlayPause = onToggleAudioPlayPause,
+                            onPreviousSurah = onPreviousSurah,
+                            onNextSurah = onNextSurah,
+                            onCycleLoopMode = onCycleLoopMode,
+                            onStop = onStopAudio
+                        )
+                    }
                 }
-            }
             }
         }
     }
@@ -471,6 +421,7 @@ fun SurahListScreen(
 private fun QueueSelectionActionBanner(
     selectedCount: Int,
     loopMode: AudioLoopMode,
+    tokens: GlassChromeTokens,
     onCycleLoopMode: () -> Unit,
     onCancel: () -> Unit,
     onStartQueue: () -> Unit
@@ -486,22 +437,24 @@ private fun QueueSelectionActionBanner(
     }
     val loopActive = loopMode != AudioLoopMode.OFF
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("queue_selection_action_bar")
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+        GlassCard(
+            cornerRadius = 24.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 840.dp)
+                .testTag("queue_selection_action_bar")
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 840.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -511,19 +464,17 @@ private fun QueueSelectionActionBanner(
                     Text(
                         text = lString(R.string.surah_queue_select_hint),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = tokens.cardMutedInk,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(
+                    GlassPillButton(
+                        text = lString(R.string.action_cancel),
                         onClick = onCancel,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("queue_select_cancel_btn")
-                    ) {
-                        Text(lString(R.string.action_cancel), maxLines = 1)
-                    }
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                        testTag = "queue_select_cancel_btn"
+                    )
                 }
 
                 Row(
@@ -531,85 +482,32 @@ private fun QueueSelectionActionBanner(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
+                    GlassPillButton(
+                        text = loopLabel,
+                        leadingIcon = loopIcon,
+                        selected = loopActive,
                         onClick = onCycleLoopMode,
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (loopActive) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLowest
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (loopActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                            else MaterialTheme.colorScheme.outlineVariant
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("queue_select_loop_toggle")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = loopIcon,
-                                contentDescription = null,
-                                tint = if (loopActive) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = loopLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = if (loopActive) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1
-                            )
-                        }
-                    }
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        testTag = "queue_select_loop_toggle"
+                    )
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    Button(
-                        onClick = onStartQueue,
+                    GlassPillButton(
+                        text = if (selectedCount > 0) {
+                            lString(R.string.surah_queue_play_action, selectedCount)
+                        } else {
+                            lString(R.string.action_listen)
+                        },
+                        leadingIcon = Icons.Filled.PlayArrow,
+                        emphasized = true,
                         enabled = selectedCount > 0,
-                        shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("play_selected_surahs_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (selectedCount > 0) {
-                                lString(R.string.surah_queue_play_action, selectedCount)
-                            } else {
-                                lString(R.string.action_listen)
-                            },
-                            maxLines = 1
-                        )
-                    }
+                        onClick = onStartQueue,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        testTag = "play_selected_surahs_btn"
+                    )
                 }
             }
-
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
         }
     }
 }
@@ -618,6 +516,7 @@ private fun QueueSelectionActionBanner(
 private fun SurahListMiniPlayerBar(
     audioState: AudioPlaybackState,
     surahName: String,
+    tokens: GlassChromeTokens,
     onOpenPlayingSurah: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onPreviousSurah: () -> Unit,
@@ -625,6 +524,7 @@ private fun SurahListMiniPlayerBar(
     onCycleLoopMode: () -> Unit,
     onStop: () -> Unit
 ) {
+    val backdrop = LocalPaperGlassBackdrop.current
     val currentAyah = audioState.currentAyah ?: 1
     val rangeTotal = (audioState.rangeEndAyah - audioState.rangeStartAyah + 1).coerceAtLeast(1)
     val ayahProgress = ((currentAyah - audioState.rangeStartAyah + 1).toFloat() / rangeTotal.toFloat())
@@ -641,11 +541,11 @@ private fun SurahListMiniPlayerBar(
     }
     val loopActive = audioState.loopMode != AudioLoopMode.OFF
 
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    OpticalGlassSurface(
+        shape = SquircleShape(26.dp),
+        cornerRadius = 26.dp,
+        preset = OpticalGlassPreset.CRYSTAL,
+        backdrop = backdrop,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("surah_list_mini_player")
@@ -657,20 +557,20 @@ private fun SurahListMiniPlayerBar(
                     .fillMaxWidth()
                     .height(2.5.dp),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                trackColor = tokens.cardHairlineInk
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 2.dp),
+                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onOpenPlayingSurah)
                         .padding(vertical = 2.dp)
                 ) {
@@ -681,227 +581,115 @@ private fun SurahListMiniPlayerBar(
                         Icon(
                             imageVector = Icons.Filled.GraphicEq,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = tokens.accentInk,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
                             text = surahName,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.cardPrimaryInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (audioState.isMultiSurahQueue) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = "${audioState.surahQueueIndex + 1}/${audioState.surahQueue.size}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
-                            }
+                            GlassPillBadge(
+                                text = "${audioState.surahQueueIndex + 1}/${audioState.surahQueue.size}",
+                                highlighted = true
+                            )
                         }
                     }
                     Text(
                         text = "${lString(R.string.reader_ayah_label, currentAyah)}/${audioState.rangeEndAyah} · ${audioState.reciter.displayName}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = tokens.cardMutedInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                IconButton(
+                GlassInnerOrbButton(
+                    icon = Icons.Filled.Close,
+                    contentDescription = lString(R.string.cd_stop_audio),
                     onClick = onStop,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mini_player_stop")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = lString(R.string.cd_stop_audio),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                    orbSize = 36.dp,
+                    iconSize = 16.dp,
+                    testTag = "mini_player_stop"
+                )
             }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 8.dp, bottom = 6.dp),
+                    .padding(start = 12.dp, end = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Surface(
+                GlassPillButton(
+                    text = loopLabel,
+                    leadingIcon = loopIcon,
+                    selected = loopActive,
                     onClick = onCycleLoopMode,
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (loopActive) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                    } else {
-                        Color.Transparent
-                    },
-                    border = BorderStroke(
-                        0.75.dp,
-                        if (loopActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                        else MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mini_player_loop")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = loopIcon,
-                            contentDescription = lString(R.string.cd_loop_mode),
-                            tint = if (loopActive) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = loopLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = if (loopActive) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1
-                        )
-                    }
-                }
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                    testTag = "mini_player_loop"
+                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    IconButton(
+                    GlassInnerOrbButton(
+                        icon = Icons.Filled.SkipPrevious,
+                        contentDescription = lString(R.string.cd_prev_surah),
                         onClick = onPreviousSurah,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mini_player_prev_surah")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.SkipPrevious,
-                            contentDescription = lString(R.string.cd_prev_surah),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                        orbSize = 38.dp,
+                        iconSize = 19.dp,
+                        testTag = "mini_player_prev_surah"
+                    )
 
-                    FilledIconButton(
-                        onClick = onTogglePlayPause,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mini_player_play_pause")
-                    ) {
-                        if (audioState.isLoading) {
+                    if (audioState.isLoading) {
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = if (audioState.isPlaying || audioState.isInShadowPause) {
-                                    Icons.Filled.Pause
-                                } else {
-                                    Icons.Filled.PlayArrow
-                                },
-                                contentDescription = if (audioState.isPlaying || audioState.isInShadowPause) {
-                                    lString(R.string.cd_pause_audio)
-                                } else {
-                                    lString(R.string.cd_play_audio)
-                                }
+                                color = tokens.accentInk,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
-
-                    IconButton(
-                        onClick = onNextSurah,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mini_player_next_surah")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.SkipNext,
-                            contentDescription = lString(R.string.cd_next_surah),
-                            tint = MaterialTheme.colorScheme.onSurface
+                    } else {
+                        GlassInnerOrbButton(
+                            icon = if (audioState.isPlaying || audioState.isInShadowPause) {
+                                Icons.Filled.Pause
+                            } else {
+                                Icons.Filled.PlayArrow
+                            },
+                            contentDescription = if (audioState.isPlaying || audioState.isInShadowPause) {
+                                lString(R.string.cd_pause_audio)
+                            } else {
+                                lString(R.string.cd_play_audio)
+                            },
+                            active = true,
+                            orbSize = 44.dp,
+                            iconSize = 22.dp,
+                            onClick = onTogglePlayPause,
+                            testTag = "mini_player_play_pause"
                         )
                     }
+
+                    GlassInnerOrbButton(
+                        icon = Icons.Filled.SkipNext,
+                        contentDescription = lString(R.string.cd_next_surah),
+                        onClick = onNextSurah,
+                        orbSize = 38.dp,
+                        iconSize = 19.dp,
+                        testTag = "mini_player_next_surah"
+                    )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun SearchBarField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        shape = MaterialTheme.shapes.large,
-        placeholder = {
-            Text(
-                text = lString(R.string.search_surah_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("clear_search_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = lString(R.string.cd_clear_search),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = modifier
-            .heightIn(min = 52.dp)
-            .testTag("search_surah_input")
-    )
 }
 
 @Composable
@@ -911,7 +699,6 @@ private fun JuzFilterRow(
     onSelectJuz: (Int?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val chipColors = ikhfaFilterChipColors()
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -919,49 +706,25 @@ private fun JuzFilterRow(
     ) {
         item(key = "juz_all") {
             val isAllSelected = selectedJuz == null
-            FilterChip(
+            GlassPillButton(
+                text = lString(R.string.filter_all_juz),
+                leadingIcon = if (isAllSelected) Icons.Filled.Check else null,
                 selected = isAllSelected,
                 onClick = { onSelectJuz(null) },
-                label = { Text(lString(R.string.filter_all_juz)) },
-                leadingIcon = if (isAllSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                } else {
-                    null
-                },
-                colors = chipColors,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("juz_filter_all")
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                testTag = "juz_filter_all"
             )
         }
 
         items(items = juzs, key = { it.number }) { juz ->
             val isSelected = selectedJuz == juz.number
-            FilterChip(
+            GlassPillButton(
+                text = lString(R.string.filter_juz_label, juz.number),
+                leadingIcon = if (isSelected) Icons.Filled.Check else null,
                 selected = isSelected,
                 onClick = { onSelectJuz(juz.number) },
-                label = { Text(lString(R.string.filter_juz_label, juz.number)) },
-                leadingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                } else {
-                    null
-                },
-                colors = chipColors,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("juz_filter_chip_${juz.number}")
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                testTag = "juz_filter_chip_${juz.number}"
             )
         }
     }
@@ -973,10 +736,12 @@ private fun SurahRow(
     language: AppLanguage,
     selectedJuz: Int?,
     juzStartAyah: Int,
+    tokens: GlassChromeTokens,
     isSelectMode: Boolean = false,
     selectionOrderIndex: Int? = null,
     isCurrentlyPlaying: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val revelationLabel = when (surah.revelationType) {
         RevelationType.MECCAN -> lString(R.string.revelation_meccan)
@@ -991,144 +756,160 @@ private fun SurahRow(
     ).joinToString(" · ")
 
     val isSelected = selectionOrderIndex != null
-    val rowBackground = when {
-        isSelectMode && isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-        !isSelectMode && isCurrentlyPlaying -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
-        else -> Color.Transparent
-    }
+    val isHighlighted = (isSelectMode && isSelected) || (!isSelectMode && isCurrentlyPlaying)
 
-    Row(
-        modifier = Modifier
+    GlassCard(
+        cornerRadius = 24.dp,
+        borderTint = if (isHighlighted) MaterialTheme.colorScheme.primary else null,
+        onClick = onClick,
+        modifier = modifier
             .fillMaxWidth()
-            .background(rowBackground)
-            .clickable(onClick = onClick)
-            .semantics(mergeDescendants = true) {}
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .testTag("surah_item_${surah.number}"),
-        verticalAlignment = Alignment.CenterVertically
+            .testTag("surah_item_${surah.number}")
     ) {
-        Surface(
-            shape = CircleShape,
-            color = when {
-                isSelectMode && isSelected -> MaterialTheme.colorScheme.primary
-                !isSelectMode && isCurrentlyPlaying -> MaterialTheme.colorScheme.primaryContainer
-                else -> MaterialTheme.colorScheme.surfaceContainerLow
-            },
-            border = BorderStroke(
-                width = if (isSelectMode && isSelected) 0.dp else 1.dp,
-                color = when {
-                    isSelectMode -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                    isCurrentlyPlaying -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                    else -> MaterialTheme.colorScheme.outlineVariant
-                }
-            ),
-            modifier = Modifier.size(40.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                when {
-                    isSelectMode && isSelected -> {
-                        Text(
-                            text = (selectionOrderIndex + 1).toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
+            Surface(
+                shape = CircleShape,
+                color = when {
+                    isSelectMode && isSelected -> MaterialTheme.colorScheme.primary
+                    !isSelectMode && isCurrentlyPlaying -> tokens.activeFill
+                    else -> tokens.buttonFill
+                },
+                border = BorderStroke(
+                    width = if (isSelectMode && isSelected) 0.dp else 0.9.dp,
+                    color = when {
+                        isHighlighted -> tokens.activeBorder
+                        else -> tokens.buttonBorder
                     }
-                    !isSelectMode && isCurrentlyPlaying -> {
-                        Icon(
-                            imageVector = Icons.Filled.GraphicEq,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = surah.number.toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                ),
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    when {
+                        isSelectMode && isSelected -> {
+                            Text(
+                                text = (selectionOrderIndex + 1).toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                        !isSelectMode && isCurrentlyPlaying -> {
+                            Icon(
+                                imageVector = Icons.Filled.GraphicEq,
+                                contentDescription = null,
+                                tint = tokens.activeContent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        else -> {
+                            Text(
+                                text = surah.number.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tokens.buttonContent
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = surah.transliteration,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrentlyPlaying && !isSelectMode) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = metaSubtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (selectedJuz != null && juzStartAyah > 1) {
-                Spacer(modifier = Modifier.height(2.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
-                    text = lString(R.string.surah_juz_starts_at, selectedJuz, juzStartAyah),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    text = surah.transliteration,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = if (isCurrentlyPlaying && !isSelectMode) {
+                        tokens.accentInk
+                    } else {
+                        tokens.cardPrimaryInk
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = metaSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.cardMutedInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (selectedJuz != null && juzStartAyah > 1) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = lString(R.string.surah_juz_starts_at, selectedJuz, juzStartAyah),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.accentInk
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = surah.arabicName,
+                    fontFamily = AmiriFontFamily,
+                    fontSize = 23.sp,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.sp,
+                        localeList = LocaleList("ar")
+                    ),
+                    maxLines = 1,
+                    color = tokens.cardPrimaryInk
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Text(
-                text = surah.arabicName,
-                fontFamily = AmiriFontFamily,
-                fontSize = 23.sp,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Normal,
-                    letterSpacing = 0.sp,
-                    localeList = LocaleList("ar")
-                ),
-                maxLines = 1,
-                color = MaterialTheme.colorScheme.onSurface
-            )
         }
     }
 }
 
 @Composable
-private fun EmptySearchState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+private fun EmptySearchState(
+    tokens: GlassChromeTokens,
+    modifier: Modifier = Modifier
+) {
+    GlassCard(
+        cornerRadius = 28.dp,
+        modifier = modifier
     ) {
-        Icon(
-            imageVector = Icons.Outlined.MenuBook,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(40.dp)
-        )
-        Text(
-            text = lString(R.string.empty_search_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = lString(R.string.empty_search_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.MenuBook,
+                contentDescription = null,
+                tint = tokens.cardMutedInk,
+                modifier = Modifier.size(38.dp)
+            )
+            Text(
+                text = lString(R.string.empty_search_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = tokens.cardPrimaryInk
+            )
+            Text(
+                text = lString(R.string.empty_search_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.cardMutedInk
+            )
+        }
     }
 }

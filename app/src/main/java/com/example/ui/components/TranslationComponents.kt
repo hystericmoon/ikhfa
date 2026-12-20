@@ -486,6 +486,7 @@ fun FootnoteBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SquircleShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -586,6 +587,7 @@ fun AboutTranslationSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SquircleShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(

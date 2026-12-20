@@ -89,6 +89,7 @@ fun TafsirBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SquircleShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(

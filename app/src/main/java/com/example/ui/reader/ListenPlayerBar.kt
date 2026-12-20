@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -14,14 +13,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,21 +37,12 @@ import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,17 +50,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AudioPlaybackState
-import com.example.ui.components.ikhfaFilterChipColors
+import com.example.ui.components.GlassInnerOrbButton
+import com.example.ui.components.GlassPillButton
+import com.example.ui.components.LocalGlassTunerState
+import com.example.ui.components.LocalPaperGlassBackdrop
+import com.example.ui.components.OpticalGlassBackdrop
+import com.example.ui.components.OpticalGlassPreset
+import com.example.ui.components.OpticalGlassSurface
+import com.example.ui.components.SquircleShape
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.localization.lString
+import com.example.ui.theme.ReadingSurfaceColors
+import dev.chrisbanes.haze.HazeState
 import java.util.Locale
 
 private val REPEAT_OPTIONS = listOf(1, 2, 3, 5, 10, 0) // 0 = infinite
@@ -90,10 +93,21 @@ fun ListenPlayerBar(
     onToggleLoopRange: (Boolean) -> Unit,
     onCycleSpeed: (Float) -> Unit,
     onCyclePauseGap: (Float) -> Unit,
-    onApplyRange: (startAyah: Int, endAyah: Int) -> Unit
+    onApplyRange: (startAyah: Int, endAyah: Int) -> Unit,
+    surfaceColors: ReadingSurfaceColors? = null,
+    backdrop: OpticalGlassBackdrop? = LocalPaperGlassBackdrop.current,
+    hazeState: HazeState? = null
 ) {
     var showRangeDialog by rememberSaveable { mutableStateOf(false) }
     var isSettingsExpanded by rememberSaveable { mutableStateOf(false) }
+    val tokens = rememberGlassChromeTokens()
+    val tuner = LocalGlassTunerState.current
+    val playerSpec = surfaceColors?.let { sc ->
+        tuner?.toSpec(OpticalGlassPreset.CRYSTAL, isDarkSurface = sc.isDark)
+    }
+    val primaryInk = surfaceColors?.primaryInk ?: tokens.cardPrimaryInk
+    val mutedInk = surfaceColors?.secondaryInk ?: tokens.cardMutedInk
+    val accentInk = surfaceColors?.ornamentAccent ?: tokens.accentInk
 
     val nextRepeat = {
         val idx = REPEAT_OPTIONS.indexOf(audioState.repeatPerAyah)
@@ -120,265 +134,247 @@ fun ListenPlayerBar(
         String.format(Locale.US, "%.1g×", audioState.pauseToRepeatFactor)
     }
 
-    val sheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     val handleCd = lString(
         if (isSettingsExpanded) R.string.cd_collapse_player_settings else R.string.cd_expand_player_settings
     )
 
-    Surface(
-        shape = sheetShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 3.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .pointerInput(Unit) {
-                var dragDeltaY = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { dragDeltaY = 0f },
-                    onVerticalDrag = { _, dragAmount ->
-                        dragDeltaY += dragAmount
-                        if (dragDeltaY < -32f && !isSettingsExpanded) {
-                            isSettingsExpanded = true
-                            dragDeltaY = 0f
-                        } else if (dragDeltaY > 32f && isSettingsExpanded) {
-                            isSettingsExpanded = false
-                            dragDeltaY = 0f
-                        }
-                    }
-                )
-            }
-            .testTag("listen_player_bar")
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        Column(
+        OpticalGlassSurface(
+            shape = SquircleShape(28.dp),
+            cornerRadius = 28.dp,
+            preset = OpticalGlassPreset.CRYSTAL,
+            accentTint = surfaceColors?.chromeBackground,
+            backdrop = backdrop,
+            hazeState = hazeState,
+            specOverride = playerSpec,
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .widthIn(max = 680.dp)
+                .pointerInput(Unit) {
+                    var dragDeltaY = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { dragDeltaY = 0f },
+                        onVerticalDrag = { _, dragAmount ->
+                            dragDeltaY += dragAmount
+                            if (dragDeltaY < -32f && !isSettingsExpanded) {
+                                isSettingsExpanded = true
+                                dragDeltaY = 0f
+                            } else if (dragDeltaY > 32f && isSettingsExpanded) {
+                                isSettingsExpanded = false
+                                dragDeltaY = 0f
+                            }
+                        }
+                    )
+                }
+                .testTag("listen_player_bar")
         ) {
-            // Drag handle — swipe up anywhere on sheet or tap handle to reveal playback settings
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { isSettingsExpanded = !isSettingsExpanded }
-                    .semantics { contentDescription = handleCd }
-                    .padding(vertical = 4.dp)
-                    .testTag("listen_sheet_handle")
+                    .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Drag handle — swipe up anywhere on pill or tap handle to reveal playback settings
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .width(36.dp)
-                        .height(4.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f),
-                            shape = CircleShape
-                        )
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = lString(
-                            R.string.audio_now_playing,
-                            surahName,
-                            audioState.currentAyah ?: 1
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${audioState.reciter.displayName} · ${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                IconButton(
-                    onClick = onPrevAyah,
-                    modifier = Modifier.minimumInteractiveComponentSize()
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { isSettingsExpanded = !isSettingsExpanded }
+                        .semantics { contentDescription = handleCd }
+                        .padding(vertical = 4.dp)
+                        .testTag("listen_sheet_handle")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.SkipPrevious,
-                        contentDescription = lString(R.string.cd_prev_ayah)
+                    Box(
+                        modifier = Modifier
+                            .width(36.dp)
+                            .height(4.dp)
+                            .background(
+                                color = mutedInk.copy(alpha = 0.42f),
+                                shape = CircleShape
+                            )
                     )
                 }
 
-                if (audioState.isLoading) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Column(
                         modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .size(24.dp)
-                    )
-                } else {
-                    IconButton(
-                        onClick = onTogglePlayPause,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("audio_play_pause_btn")
+                            .weight(1f)
+                            .padding(end = 6.dp)
                     ) {
-                        Icon(
-                            imageVector = if (audioState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        Text(
+                            text = lString(
+                                R.string.audio_now_playing,
+                                surahName,
+                                audioState.currentAyah ?: 1
+                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = primaryInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${audioState.reciter.displayName} · ${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = mutedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    GlassInnerOrbButton(
+                        icon = Icons.Filled.SkipPrevious,
+                        contentDescription = lString(R.string.cd_prev_ayah),
+                        onClick = onPrevAyah,
+                        orbSize = 36.dp,
+                        iconSize = 18.dp
+                    )
+
+                    if (audioState.isLoading) {
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = accentInk,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    } else {
+                        GlassInnerOrbButton(
+                            icon = if (audioState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = if (audioState.isPlaying) {
                                 lString(R.string.cd_pause_audio)
                             } else {
                                 lString(R.string.cd_play_audio)
-                            }
+                            },
+                            onClick = onTogglePlayPause,
+                            active = true,
+                            orbSize = 42.dp,
+                            iconSize = 20.dp,
+                            testTag = "audio_play_pause_btn"
+                        )
+                    }
+
+                    GlassInnerOrbButton(
+                        icon = Icons.Filled.SkipNext,
+                        contentDescription = lString(R.string.cd_next_ayah),
+                        onClick = onNextAyah,
+                        orbSize = 36.dp,
+                        iconSize = 18.dp
+                    )
+
+                    GlassInnerOrbButton(
+                        icon = Icons.Filled.Close,
+                        contentDescription = lString(R.string.cd_stop_audio),
+                        onClick = onStop,
+                        orbSize = 36.dp,
+                        iconSize = 18.dp,
+                        testTag = "audio_stop_btn"
+                    )
+                }
+
+                // Live Shadow-Recite "Pause to Repeat" countdown indicator
+                if (audioState.isInShadowPause) {
+                    val frac = (audioState.shadowPauseRemainingMs.toFloat() /
+                        audioState.shadowPauseTotalMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = lString(
+                                R.string.audio_shadow_pause_active,
+                                (audioState.shadowPauseRemainingMs / 1000.0)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accentInk
+                        )
+                        LinearProgressIndicator(
+                            progress = { frac },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(CircleShape),
+                            color = accentInk,
+                            trackColor = tokens.pillFill,
+                            strokeCap = StrokeCap.Round
                         )
                     }
                 }
 
-                IconButton(
-                    onClick = onNextAyah,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.SkipNext,
-                        contentDescription = lString(R.string.cd_next_ayah)
-                    )
-                }
-
-                IconButton(
-                    onClick = onStop,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_stop_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = lString(R.string.cd_stop_audio)
-                    )
-                }
-            }
-
-            // Live Shadow-Recite "Pause to Repeat" countdown indicator
-            if (audioState.isInShadowPause) {
-                val frac = (audioState.shadowPauseRemainingMs.toFloat() /
-                    audioState.shadowPauseTotalMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (audioState.errorMessage != null) {
                     Text(
-                        text = lString(
-                            R.string.audio_shadow_pause_active,
-                            (audioState.shadowPauseRemainingMs / 1000.0)
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    LinearProgressIndicator(
-                        progress = { frac },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp),
-                        color = MaterialTheme.colorScheme.secondary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        text = lString(R.string.audio_error_offline),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
-            }
 
-            if (audioState.errorMessage != null) {
-                Text(
-                    text = lString(R.string.audio_error_offline),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            AnimatedVisibility(
-                visible = isSettingsExpanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 36.dp) {
+                AnimatedVisibility(
+                    visible = isSettingsExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    val compactChipPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(top = 2.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 2.dp, end = 4.dp)
                     ) {
-                        val chipColors = ikhfaFilterChipColors()
-                        FilterChip(
+                        GlassPillButton(
+                            text = "${lString(R.string.audio_repeat_label)}: $repeatLabel",
+                            leadingIcon = Icons.Filled.RepeatOne,
                             selected = audioState.repeatPerAyah != 1,
+                            contentPadding = compactChipPadding,
                             onClick = { onCycleRepeat(nextRepeat()) },
-                            label = { Text("${lString(R.string.audio_repeat_label)}: $repeatLabel") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.RepeatOne,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = chipColors,
-                            modifier = Modifier.testTag("audio_repeat_chip")
+                            testTag = "audio_repeat_chip"
                         )
 
-                        FilterChip(
+                        GlassPillButton(
+                            text = lString(R.string.audio_loop_range),
+                            leadingIcon = Icons.Filled.Repeat,
                             selected = audioState.loopRange,
+                            contentPadding = compactChipPadding,
                             onClick = { onToggleLoopRange(!audioState.loopRange) },
-                            label = { Text(lString(R.string.audio_loop_range)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Repeat,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = chipColors,
-                            modifier = Modifier.testTag("audio_loop_range_chip")
+                            testTag = "audio_loop_range_chip"
                         )
 
-                        FilterChip(
+                        GlassPillButton(
+                            text = speedLabel,
+                            leadingIcon = Icons.Outlined.Speed,
                             selected = kotlin.math.abs(audioState.playbackSpeed - 1.0f) > 0.04f,
+                            contentPadding = compactChipPadding,
                             onClick = { onCycleSpeed(nextSpeed()) },
-                            label = { Text(speedLabel) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Speed,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = chipColors,
-                            modifier = Modifier.testTag("audio_speed_chip")
+                            testTag = "audio_speed_chip"
                         )
 
-                        FilterChip(
+                        GlassPillButton(
+                            text = "${lString(R.string.audio_pause_gap_label)}: $gapLabel",
+                            leadingIcon = Icons.Outlined.HourglassTop,
                             selected = audioState.pauseToRepeatFactor > 0f,
+                            contentPadding = compactChipPadding,
                             onClick = { onCyclePauseGap(nextPauseGap()) },
-                            label = { Text("${lString(R.string.audio_pause_gap_label)}: $gapLabel") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.HourglassTop,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = chipColors,
-                            modifier = Modifier.testTag("audio_pause_gap_chip")
+                            testTag = "audio_pause_gap_chip"
                         )
 
-                        FilterChip(
+                        GlassPillButton(
+                            text = "${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                            leadingIcon = Icons.Outlined.Tune,
                             selected = false,
+                            contentPadding = compactChipPadding,
                             onClick = { showRangeDialog = true },
-                            label = { Text("${audioState.rangeStartAyah}–${audioState.rangeEndAyah}") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Tune,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = chipColors,
-                            modifier = Modifier.testTag("audio_range_picker_chip")
+                            testTag = "audio_range_picker_chip"
                         )
                     }
                 }
@@ -392,6 +388,7 @@ fun ListenPlayerBar(
 
         AlertDialog(
             onDismissRequest = { showRangeDialog = false },
+            shape = SquircleShape(28.dp),
             title = { Text(lString(R.string.audio_range_title)) },
             text = {
                 Row(
@@ -417,25 +414,22 @@ fun ListenPlayerBar(
                 }
             },
             confirmButton = {
-                Button(
+                GlassPillButton(
+                    text = lString(R.string.audio_apply_range),
+                    emphasized = true,
                     onClick = {
                         val s = (fromText.toIntOrNull() ?: 1).coerceIn(1, maxAyahInSurah)
                         val e = (toText.toIntOrNull() ?: maxAyahInSurah).coerceIn(s, maxAyahInSurah)
                         showRangeDialog = false
                         onApplyRange(s, e)
-                    },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.audio_apply_range))
-                }
+                    }
+                )
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showRangeDialog = false },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.action_close))
-                }
+                GlassPillButton(
+                    text = lString(R.string.action_close),
+                    onClick = { showRangeDialog = false }
+                )
             }
         )
     }

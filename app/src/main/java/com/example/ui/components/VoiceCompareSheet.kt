@@ -138,6 +138,7 @@ fun VoiceCompareSheet(
             onDismiss()
         },
         sheetState = sheetState,
+        shape = SquircleShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(

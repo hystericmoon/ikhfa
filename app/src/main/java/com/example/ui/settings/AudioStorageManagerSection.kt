@@ -10,7 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,19 +34,15 @@ import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -70,6 +67,10 @@ import com.example.data.BatchAudioDownloadState
 import com.example.data.ReciterOption
 import com.example.data.SurahInfo
 import com.example.ui.components.ExpressiveWavyLinearProgress
+import com.example.ui.components.GlassInnerOrbButton
+import com.example.ui.components.GlassPillButton
+import com.example.ui.components.SquircleShape
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.localization.lString
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -92,6 +93,7 @@ fun AudioStorageManagerSection(
     onQuerySurahStorage: suspend (ReciterOption, Int) -> Pair<Int, Long>
 ) {
     val context = LocalContext.current
+    val tokens = rememberGlassChromeTokens()
     var showJuzDialog by rememberSaveable { mutableStateOf(false) }
     var showSurahDialog by rememberSaveable { mutableStateOf(false) }
     var pendingClearReciter by remember { mutableStateOf<ReciterOption?>(null) }
@@ -100,7 +102,6 @@ fun AudioStorageManagerSection(
     val notifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
-        // Proceed regardless of notification permission so download still runs gracefully
         pendingActionAfterNotif?.invoke()
         pendingActionAfterNotif = null
     }
@@ -125,22 +126,22 @@ fun AudioStorageManagerSection(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Header summary bar
         Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shape = SquircleShape(20.dp),
+            color = tokens.pillFill,
+            border = BorderStroke(0.9.dp, tokens.pillBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Storage,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = tokens.accentInk,
                     modifier = Modifier.size(20.dp)
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -149,13 +150,13 @@ fun AudioStorageManagerSection(
                             R.string.audio_mgr_total_storage,
                             AudioDownloadManager.formatByteSize(totalBytesAllReciters)
                         ),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.cardPrimaryInk
                     )
                     Text(
                         text = lString(R.string.audio_mgr_isolated_note),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.cardMutedInk
                     )
                 }
             }
@@ -175,19 +176,19 @@ fun AudioStorageManagerSection(
                 Icon(
                     imageVector = Icons.Outlined.Wifi,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = tokens.accentInk,
                     modifier = Modifier.size(18.dp)
                 )
                 Column {
                     Text(
                         text = lString(R.string.audio_mgr_wifi_only),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = tokens.cardPrimaryInk
                     )
                     Text(
                         text = lString(R.string.audio_mgr_wifi_only_desc),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.cardMutedInk
                     )
                 }
             }
@@ -204,9 +205,9 @@ fun AudioStorageManagerSection(
         // Active batch download card
         if (downloadState.isRunning || downloadState.errorMessage != null) {
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                shape = SquircleShape(20.dp),
+                color = tokens.activeFill,
+                border = BorderStroke(0.9.dp, tokens.activeBorder),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("audio_mgr_active_progress_card")
@@ -217,8 +218,8 @@ fun AudioStorageManagerSection(
                 ) {
                     Text(
                         text = "${downloadState.scopeLabel} · ${downloadState.reciter?.displayName.orEmpty()}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.cardPrimaryInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -242,7 +243,7 @@ fun AudioStorageManagerSection(
                         color = if (downloadState.errorMessage != null) {
                             MaterialTheme.colorScheme.error
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            tokens.cardMutedInk
                         }
                     )
                     ExpressiveWavyLinearProgress(
@@ -250,47 +251,34 @@ fun AudioStorageManagerSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(10.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        color = tokens.accentInk,
+                        trackColor = tokens.cardHairlineInk
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilledTonalButton(
+                        GlassPillButton(
+                            text = if (downloadState.isPaused) {
+                                lString(R.string.audio_mgr_resume)
+                            } else {
+                                lString(R.string.audio_mgr_pause)
+                            },
+                            leadingIcon = if (downloadState.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                            selected = true,
                             onClick = {
                                 if (downloadState.isPaused) onResumeDownload() else onPauseDownload()
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("audio_mgr_pause_resume_btn")
-                        ) {
-                            Icon(
-                                imageVector = if (downloadState.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (downloadState.isPaused) {
-                                    lString(R.string.audio_mgr_resume)
-                                } else {
-                                    lString(R.string.audio_mgr_pause)
-                                }
-                            )
-                        }
-                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            testTag = "audio_mgr_pause_resume_btn"
+                        )
+                        GlassPillButton(
+                            text = lString(R.string.audio_mgr_cancel),
+                            leadingIcon = Icons.Filled.Close,
                             onClick = onCancelDownload,
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("audio_mgr_cancel_btn")
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(lString(R.string.audio_mgr_cancel))
-                        }
+                            modifier = Modifier.weight(1f),
+                            testTag = "audio_mgr_cancel_btn"
+                        )
                     }
                 }
             }
@@ -300,63 +288,43 @@ fun AudioStorageManagerSection(
         Text(
             text = lString(R.string.audio_mgr_download_for, selectedReciter.displayName),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface
+            color = tokens.cardPrimaryInk
         )
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Button(
+            GlassPillButton(
+                text = lString(R.string.audio_mgr_download_whole_quran),
+                leadingIcon = Icons.Outlined.CloudDownload,
+                emphasized = true,
+                enabled = !downloadState.isRunning,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
                 onClick = {
                     runWithNotifPrompt { onDownloadWholeQuran(selectedReciter) }
                 },
-                enabled = !downloadState.isRunning,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .testTag("audio_mgr_download_whole_quran_btn")
-            ) {
-                Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = lString(R.string.audio_mgr_download_whole_quran),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "audio_mgr_download_whole_quran_btn"
+            )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                FilledTonalButton(
-                    onClick = { showJuzDialog = true },
+                GlassPillButton(
+                    text = lString(R.string.audio_mgr_download_by_juz),
+                    leadingIcon = Icons.Outlined.FolderZip,
+                    selected = true,
                     enabled = !downloadState.isRunning,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_mgr_download_by_juz_btn")
-                ) {
-                    Icon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = lString(R.string.audio_mgr_download_by_juz),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                OutlinedButton(
+                    onClick = { showJuzDialog = true },
+                    modifier = Modifier.weight(1f),
+                    testTag = "audio_mgr_download_by_juz_btn"
+                )
+                GlassPillButton(
+                    text = lString(R.string.audio_mgr_manage_by_surah),
                     onClick = { showSurahDialog = true },
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("audio_mgr_manage_by_surah_btn")
-                ) {
-                    Text(
-                        text = lString(R.string.audio_mgr_manage_by_surah),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    modifier = Modifier.weight(1f),
+                    testTag = "audio_mgr_manage_by_surah_btn"
+                )
             }
         }
 
@@ -367,21 +335,21 @@ fun AudioStorageManagerSection(
                     AudioDownloadManager.formatByteSize(selectedStat.totalBytes),
                     selectedStat.cachedAyahCount
                 ),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = tokens.accentInk
             )
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = tokens.cardHairlineInk)
 
         // All 12 verified EveryAyah reciters with per-reciter storage badge & 1-tap Clear Cache
         Text(
             text = lString(R.string.audio_mgr_reciters_heading, ReciterOption.entries.size),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = tokens.cardMutedInk
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ReciterOption.entries.forEach { reciter ->
                 val stat = downloadState.storageStats[reciter]
                 val selected = reciter == selectedReciter
@@ -392,51 +360,57 @@ fun AudioStorageManagerSection(
                     reciter.styleLabel
                 }
 
-                Row(
+                Surface(
+                    shape = SquircleShape(18.dp),
+                    color = if (selected) tokens.activeFill else tokens.pillFill,
+                    border = BorderStroke(
+                        width = if (selected) 1.2.dp else 0.8.dp,
+                        color = if (selected) tokens.activeBorder else tokens.pillBorder
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
+                        .clip(SquircleShape(18.dp))
                         .clickable(role = Role.RadioButton) { onSelectReciter(reciter) }
-                        .padding(vertical = 4.dp)
-                        .testTag("reciter_opt_${reciter.id}"),
-                    verticalAlignment = Alignment.CenterVertically
+                        .testTag("reciter_opt_${reciter.id}")
                 ) {
-                    RadioButton(
-                        selected = selected,
-                        onClick = { onSelectReciter(reciter) }
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = reciter.displayName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = { onSelectReciter(reciter) },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = tokens.accentInk,
+                                unselectedColor = tokens.cardMutedInk
+                            )
                         )
-                        Text(
-                            text = usageText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (hasCache) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (hasCache) {
-                        IconButton(
-                            onClick = { pendingClearReciter = reciter },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("clear_reciter_cache_${reciter.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = reciter.displayName,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = tokens.cardPrimaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = usageText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hasCache) tokens.accentInk else tokens.cardMutedInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (hasCache) {
+                            GlassInnerOrbButton(
+                                icon = Icons.Outlined.DeleteOutline,
                                 contentDescription = lString(R.string.audio_mgr_clear_cache_cd, reciter.displayName),
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
+                                onClick = { pendingClearReciter = reciter },
+                                orbSize = 36.dp,
+                                iconSize = 18.dp,
+                                testTag = "clear_reciter_cache_${reciter.id}"
                             )
                         }
                     }
@@ -450,24 +424,26 @@ fun AudioStorageManagerSection(
         val sizeStr = AudioDownloadManager.formatByteSize(downloadState.storageStats[target]?.totalBytes ?: 0L)
         AlertDialog(
             onDismissRequest = { pendingClearReciter = null },
+            shape = SquircleShape(28.dp),
             title = { Text(lString(R.string.audio_mgr_clear_confirm_title)) },
             text = {
                 Text(lString(R.string.audio_mgr_clear_confirm_body, target.displayName, sizeStr))
             },
             confirmButton = {
-                Button(
+                GlassPillButton(
+                    text = lString(R.string.audio_mgr_clear_action),
+                    emphasized = true,
                     onClick = {
                         onClearReciterCache(target)
                         pendingClearReciter = null
                     }
-                ) {
-                    Text(lString(R.string.audio_mgr_clear_action))
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingClearReciter = null }) {
-                    Text(lString(R.string.action_close))
-                }
+                GlassPillButton(
+                    text = lString(R.string.action_close),
+                    onClick = { pendingClearReciter = null }
+                )
             }
         )
     }
@@ -476,6 +452,7 @@ fun AudioStorageManagerSection(
     if (showJuzDialog) {
         AlertDialog(
             onDismissRequest = { showJuzDialog = false },
+            shape = SquircleShape(28.dp),
             title = { Text(lString(R.string.audio_mgr_pick_juz_title)) },
             text = {
                 LazyVerticalGrid(
@@ -492,9 +469,9 @@ fun AudioStorageManagerSection(
                                 showJuzDialog = false
                                 runWithNotifPrompt { onDownloadJuz(selectedReciter, juzNum) }
                             },
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape = SquircleShape(14.dp),
+                            color = tokens.pillFill,
+                            border = BorderStroke(0.9.dp, tokens.pillBorder),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("audio_mgr_juz_$juzNum")
@@ -505,7 +482,7 @@ fun AudioStorageManagerSection(
                             ) {
                                 Text(
                                     text = "$juzNum",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -515,9 +492,10 @@ fun AudioStorageManagerSection(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showJuzDialog = false }) {
-                    Text(lString(R.string.action_close))
-                }
+                GlassPillButton(
+                    text = lString(R.string.action_close),
+                    onClick = { showJuzDialog = false }
+                )
             }
         )
     }
@@ -536,6 +514,7 @@ fun AudioStorageManagerSection(
         }
         AlertDialog(
             onDismissRequest = { showSurahDialog = false },
+            shape = SquircleShape(28.dp),
             title = { Text(lString(R.string.audio_mgr_surah_dialog_title, selectedReciter.displayName)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -544,6 +523,7 @@ fun AudioStorageManagerSection(
                         onValueChange = { query = it },
                         placeholder = { Text(lString(R.string.search_placeholder)) },
                         singleLine = true,
+                        shape = SquircleShape(18.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     LazyColumn(
@@ -588,39 +568,31 @@ fun AudioStorageManagerSection(
                                     )
                                 }
                                 if (cachedPair.first > 0) {
-                                    IconButton(
+                                    GlassInnerOrbButton(
+                                        icon = Icons.Outlined.DeleteOutline,
+                                        contentDescription = lString(R.string.audio_mgr_clear_action),
                                         onClick = {
                                             onClearSurahCache(selectedReciter, surah.number)
                                             refreshTick++
                                         },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = lString(R.string.audio_mgr_clear_action),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                        orbSize = 36.dp,
+                                        iconSize = 18.dp
+                                    )
                                 }
                                 if (cachedPair.first < surah.ayahCount) {
-                                    IconButton(
+                                    GlassInnerOrbButton(
+                                        icon = Icons.Outlined.CloudDownload,
+                                        contentDescription = lString(R.string.cd_download_surah_audio),
+                                        enabled = !downloadState.isRunning,
                                         onClick = {
                                             showSurahDialog = false
                                             runWithNotifPrompt {
                                                 onDownloadSurah(selectedReciter, surah.number, surah.ayahCount)
                                             }
                                         },
-                                        enabled = !downloadState.isRunning,
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.CloudDownload,
-                                            contentDescription = lString(R.string.cd_download_surah_audio),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                        orbSize = 36.dp,
+                                        iconSize = 18.dp
+                                    )
                                 }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -630,9 +602,10 @@ fun AudioStorageManagerSection(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showSurahDialog = false }) {
-                    Text(lString(R.string.action_close))
-                }
+                GlassPillButton(
+                    text = lString(R.string.action_close),
+                    onClick = { showSurahDialog = false }
+                )
             }
         )
     }
