@@ -448,9 +448,10 @@ fun IkhfaApp(
                                                     lastReadSurahName = bmSurahName,
                                                     lastReadAyah = bm?.ayahNumber,
                                                     dueReviewCount = dueReviewQueue.size,
+                                                    firstDueReview = dueReviewQueue.firstOrNull(),
+                                                    firstDueSurahName = dueReviewQueue.firstOrNull()
+                                                        ?.let { surahByNumber[it.surah]?.transliteration },
                                                     streakDays = effectiveStreakDays,
-                                                    activeHideMode = preferences.defaultHideMode,
-                                                    whisperHintsEnabled = preferences.handsFreeWhisperEnabled,
                                                     savedHadithCount = bookmarkedHadithIds.size,
                                                     offlineHadithCount = offlineHadithCount
                                                 ),
@@ -466,6 +467,12 @@ fun IkhfaApp(
                                                             surahNumber = bm?.surahNumber ?: 1,
                                                             initialAyah = bm?.ayahNumber ?: 1
                                                         )
+                                                    )
+                                                },
+                                                onStartReview = { surah, start, end ->
+                                                    audioPlayer.stop()
+                                                    navController.navigate(
+                                                        IkhfaRoutes.reciteRoute(surah, start, end)
                                                     )
                                                 },
                                                 onOpenMemorizationHub = {

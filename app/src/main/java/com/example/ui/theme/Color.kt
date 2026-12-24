@@ -5,6 +5,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
+/** The dot of the brand nun. Decorative only: 2.4:1 on a light background. */
+val BrandGold = Color(0xFFC9A227)
+
 // Light editorial mushaf palette — warm paper, deep ink, calm slate-teal, muted terracotta
 val LightBackground = Color(0xFFFAF8F4)
 val LightSurface = Color(0xFFFAF8F4)
