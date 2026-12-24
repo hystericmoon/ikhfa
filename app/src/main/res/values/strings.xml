@@ -65,6 +65,8 @@
     <string name="audio_now_playing">%1$s · Ayah %2$d</string>
     <string name="audio_repeat_label">Repeat</string>
     <string name="audio_repeat_inf">∞</string>
+    <string name="audio_repeat_endless">until stopped</string>
+    <string name="audio_speed_label">Speed</string>
     <string name="audio_loop_range">Loop range</string>
     <string name="audio_range_title">Audio Range</string>
     <string name="audio_from_ayah">From ayah</string>

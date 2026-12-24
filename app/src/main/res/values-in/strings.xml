@@ -65,6 +65,8 @@
     <string name="audio_now_playing">%1$s · Ayat %2$d</string>
     <string name="audio_repeat_label">Ulang</string>
     <string name="audio_repeat_inf">∞</string>
+    <string name="audio_repeat_endless">tanpa henti</string>
+    <string name="audio_speed_label">Kecepatan</string>
     <string name="audio_loop_range">Ulang rentang</string>
     <string name="audio_range_title">Rentang Audio</string>
     <string name="audio_from_ayah">Dari ayat</string>

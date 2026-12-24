@@ -1,5 +1,6 @@
 package com.example.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -18,8 +19,11 @@ data class ReadingSurfaceColors(
 )
 
 @Composable
-fun resolveReadingSurfaceColors(preset: ReadingSurfacePreset): ReadingSurfaceColors {
-    val cs = MaterialTheme.colorScheme
+fun resolveReadingSurfaceColors(preset: ReadingSurfacePreset): ReadingSurfaceColors =
+    readingSurfaceColors(preset, MaterialTheme.colorScheme)
+
+/** [resolveReadingSurfaceColors] without a composition, so contrast can be tested for every palette. */
+internal fun readingSurfaceColors(preset: ReadingSurfacePreset, cs: ColorScheme): ReadingSurfaceColors {
     return when (preset) {
         ReadingSurfacePreset.APP_THEME -> ReadingSurfaceColors(
             canvasBackground = cs.background,

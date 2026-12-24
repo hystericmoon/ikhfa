@@ -72,7 +72,11 @@ data class OpticalGlassSpec(
     val rimLight: Float = 0.44f,
     val sheen: Float = 0.08f,
     val isDarkGlass: Boolean = false,
-    val tintColorOverride: Color? = null
+    val tintColorOverride: Color? = null,
+    /** Use [tintAlpha] on the Haze and solid fallbacks too, for chrome whose contrast depends on it. */
+    val fallbackKeepsTintAlpha: Boolean = false,
+    /** A true Gaussian blur applied before the shader; [frost]'s 12 taps alone leave text readable. */
+    val blurDp: Dp = 0.dp
 )
 
 fun OpticalGlassPreset.defaultSpec(isDarkSurface: Boolean): OpticalGlassSpec = when (this) {
@@ -317,7 +321,8 @@ private fun buildOpticalGlassRenderEffect(
     rimLight: Float,
     sheen: Float,
     isDarkBg: Boolean,
-    isDarkGlass: Boolean
+    isDarkGlass: Boolean,
+    blurPx: Float
 ): androidx.compose.ui.graphics.RenderEffect? = runCatching {
     val shader = RuntimeShader(OPTICAL_GLASS_AGSL).apply {
         setFloatUniform("uSize", size.width.toFloat(), size.height.toFloat())
@@ -333,7 +338,13 @@ private fun buildOpticalGlassRenderEffect(
         setFloatUniform("uDarkBg", if (isDarkBg) 1f else 0f)
         setFloatUniform("uDarkGlass", if (isDarkGlass) 1f else 0f)
     }
-    AndroidRenderEffect.createRuntimeShaderEffect(shader, "uContent").asComposeRenderEffect()
+    val glass = AndroidRenderEffect.createRuntimeShaderEffect(shader, "uContent")
+    if (blurPx > 0f) {
+        val blur = AndroidRenderEffect.createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
+        AndroidRenderEffect.createChainEffect(glass, blur).asComposeRenderEffect()
+    } else {
+        glass.asComposeRenderEffect()
+    }
 }.getOrNull()
 
 /**
@@ -412,7 +423,8 @@ fun OpticalGlassSurface(
         val cornerPx = with(density) { cornerRadius.toPx() }
         val refractPx = with(density) { spec.refractionDp.toPx() }
         val bevelPx = with(density) { spec.bevelDp.toPx() }
-        remember(boxSize, cornerPx, refractPx, spec, bevelPx, effectiveTint, isDarkBg) {
+        val blurPx = with(density) { spec.blurDp.toPx() }
+        remember(boxSize, cornerPx, refractPx, spec, bevelPx, blurPx, effectiveTint, isDarkBg) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 buildOpticalGlassRenderEffect(
                     size = boxSize,
@@ -426,7 +438,8 @@ fun OpticalGlassSurface(
                     rimLight = spec.rimLight,
                     sheen = spec.sheen,
                     isDarkBg = isDarkBg,
-                    isDarkGlass = spec.isDarkGlass
+                    isDarkGlass = spec.isDarkGlass,
+                    blurPx = blurPx
                 )
             } else {
                 null
@@ -439,11 +452,17 @@ fun OpticalGlassSurface(
     // On the AGSL path no haze source is recorded; the unmeasured first frame draws the plain tint.
     val hazeStyle = if (hazeState != null && !canUseAgsl) {
         val fallbackTint = effectiveTint.copy(
-            alpha = if (spec.isDarkGlass) 0.78f else if (isDarkBg) 0.68f else 0.74f
+            alpha = when {
+                spec.fallbackKeepsTintAlpha -> spec.tintAlpha
+                spec.isDarkGlass -> 0.78f
+                isDarkBg -> 0.68f
+                else -> 0.74f
+            }
         )
-        remember(fallbackTint, colorScheme.surfaceContainerLow, spec.frost) {
+        val hazeBackground = if (spec.fallbackKeepsTintAlpha) effectiveTint else colorScheme.surfaceContainerLow
+        remember(fallbackTint, hazeBackground, spec.frost) {
             HazeStyle(
-                backgroundColor = colorScheme.surfaceContainerLow,
+                backgroundColor = hazeBackground,
                 tint = HazeTint(color = fallbackTint),
                 blurRadius = if (spec.frost < 0.25f) 18.dp else 24.dp,
                 noiseFactor = 0.04f
@@ -458,7 +477,12 @@ fun OpticalGlassSurface(
         hazeState != null && hazeStyle != null -> Modifier.hazeEffect(state = hazeState, style = hazeStyle)
         else -> Modifier.background(
             color = effectiveTint.copy(
-                alpha = if (spec.isDarkGlass) 0.84f else if (isDarkBg) 0.62f else 0.76f
+                alpha = when {
+                    spec.fallbackKeepsTintAlpha -> spec.tintAlpha
+                    spec.isDarkGlass -> 0.84f
+                    isDarkBg -> 0.62f
+                    else -> 0.76f
+                }
             )
         )
     }

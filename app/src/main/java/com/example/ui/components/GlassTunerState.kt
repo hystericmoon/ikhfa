@@ -116,30 +116,38 @@ class GlassTunerState {
     }
 
     /**
-     * Calm glass for chrome floating directly over Quran text (reader header, dock, player).
+     * Calm glass for chrome floating directly over Quran text (reader header, bottom bar, player).
      *
-     * The shared [toSpec] optics are tuned for large cards over soft washes. On a ~50.dp pill a
-     * 35.dp bevel covers the entire surface, so ink underneath turned into warped, rainbow-split
-     * strokes behind the labels. Here the lens is confined to a thin rim, colours never split,
-     * and the body carries enough of the reading surface's own tone to keep labels legible.
+     * Blur plus the reading surface's own tone, and nothing that bends ink: no refraction,
+     * dispersion, bevel or sheen. The rim is drawn by the bar itself, on its content edge only.
+     * The tint alphas are the lowest that keep text legible over solid ink on every reading
+     * surface (see ReaderGlassContrastTest). [opaque] is for settings, which need a steady ground.
      */
-    fun toReaderChromeSpec(isDarkSurface: Boolean, chromeColor: Color): OpticalGlassSpec {
-        val frosted = activeLookPreset == GlassLookPreset.FROSTED_GLASS
-        return OpticalGlassSpec(
-            refractionDp = 3.dp,
-            frost = 1.6f,
-            dispersion = 0f,
-            bevelDp = 8.dp,
-            tintAlpha = if (frosted) 0.92f else 0.82f,
-            elevationDp = 6.dp,
-            borderWidthDp = 1.dp,
-            borderAlpha = borderAlpha,
-            rimLight = 0.22f,
-            sheen = 0f,
-            isDarkGlass = isDarkSurface,
-            tintColorOverride = chromeColor
-        )
-    }
+    fun toReaderChromeSpec(
+        isDarkSurface: Boolean,
+        chromeColor: Color,
+        opaque: Boolean = false
+    ): OpticalGlassSpec = OpticalGlassSpec(
+        refractionDp = 0.dp,
+        // Below 0.35 the shader magnifies its centre; the real blur is [blurDp].
+        frost = 0.36f,
+        dispersion = 0f,
+        bevelDp = 0.dp,
+        tintAlpha = when {
+            opaque -> 1f
+            activeLookPreset == GlassLookPreset.FROSTED_GLASS -> READER_FROSTED_TINT_ALPHA
+            else -> READER_GLASS_TINT_ALPHA
+        },
+        elevationDp = 2.dp,
+        borderWidthDp = 0.dp,
+        borderAlpha = 0f,
+        rimLight = 0f,
+        sheen = 0f,
+        isDarkGlass = isDarkSurface,
+        tintColorOverride = chromeColor,
+        fallbackKeepsTintAlpha = true,
+        blurDp = 20.dp
+    )
 
     // Locked Search pill spec: BLACK@0% / f=0.64 / r=12dp / p=0.19 / b=6dp / rim=0.51 / bdr=0% / sh=0dp
     fun toSearchSpec(isDarkSurface: Boolean): OpticalGlassSpec = OpticalGlassSpec(
@@ -157,6 +165,9 @@ class GlassTunerState {
         tintColorOverride = GlassTintTone.BLACK.color
     )
 }
+
+internal const val READER_GLASS_TINT_ALPHA = 0.85f
+internal const val READER_FROSTED_TINT_ALPHA = 0.95f
 
 private const val GLASS_PREFS_NAME = "ikhfa_glass_style_prefs"
 private const val KEY_GLASS_PRESET = "active_look_preset"
