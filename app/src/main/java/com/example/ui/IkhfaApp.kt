@@ -65,6 +65,7 @@ import com.example.ui.home.JuzStrength
 import com.example.ui.home.juzStrengths
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.navigation.IkhfaRoutes
+import com.example.data.DailyGoalType
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.theme.IkhfaTheme
 import com.example.update.AppUpdateController
@@ -247,7 +248,8 @@ fun IkhfaApp(
         ProvideLocalizedStrings(language = preferences.language) {
             if (!preferences.onboardingCompleted) {
                 OnboardingScreen(
-                    onFinished = { preferencesViewModel.completeOnboarding() }
+                    onFinished = { preferencesViewModel.completeOnboarding() },
+                    onDailyGoalChosen = { preferencesViewModel.setDailyGoal(DailyGoalType.AYAT, it) }
                 )
                 return@ProvideLocalizedStrings
             }
