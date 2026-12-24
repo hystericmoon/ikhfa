@@ -500,10 +500,11 @@
     <string name="search_scope_notes">Notes</string>
     <string name="topics_heading">Curated Topic Collections</string>
 
-    <!-- 60:30:10 Masculine & Feminine Color Palettes -->
-    <string name="palette_cat_masculine">Masculine</string>
-    <string name="palette_cat_feminine">Feminine</string>
+    <!-- 60:30:10 Deep & Soft Color Palettes -->
+    <string name="palette_cat_deep">Deep</string>
+    <string name="palette_cat_soft">Soft</string>
     <string name="palette_swipe_caption">Swipe or tap a card to preview how it looks in Ikhfa</string>
+    <string name="palette_ikhfa_indigo">Ikhfa Indigo</string>
     <string name="palette_obsidian_gold">Obsidian Gold</string>
     <string name="palette_cedar_forest">Cedar Forest</string>
     <string name="palette_atlas_navy">Atlas Navy</string>

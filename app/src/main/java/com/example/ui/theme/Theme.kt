@@ -22,14 +22,15 @@ val IkhfaShapes = Shapes(
 )
 
 internal fun resolveColorScheme(palette: AppColorPalette, dark: Boolean): ColorScheme = when (palette) {
-    // Masculine 60:30:10 (5)
+    // Deep 60:30:10 (6)
+    AppColorPalette.IKHFA_INDIGO -> if (dark) IkhfaIndigoDarkScheme else IkhfaIndigoLightScheme
     AppColorPalette.OBSIDIAN_GOLD -> if (dark) ObsidianGoldDarkScheme else ObsidianGoldLightScheme
     AppColorPalette.CEDAR_FOREST -> if (dark) CedarForestDarkScheme else CedarForestLightScheme
     AppColorPalette.ATLAS_NAVY -> if (dark) AtlasNavyDarkScheme else AtlasNavyLightScheme
     AppColorPalette.DESERT_SLATE -> if (dark) DesertSlateDarkScheme else DesertSlateLightScheme
     AppColorPalette.ROYAL_TEAL -> if (dark) RoyalTealDarkScheme else RoyalTealLightScheme
 
-    // Feminine 60:30:10 (5)
+    // Soft 60:30:10 (5)
     AppColorPalette.ROSE_QUARTZ -> if (dark) RoseQuartzDarkScheme else RoseQuartzLightScheme
     AppColorPalette.LAVENDER_MIST -> if (dark) LavenderMistDarkScheme else LavenderMistLightScheme
     AppColorPalette.PEACH_BLOSSOM -> if (dark) PeachBlossomDarkScheme else PeachBlossomLightScheme
@@ -41,7 +42,7 @@ internal fun resolveColorScheme(palette: AppColorPalette, dark: Boolean): ColorS
 @Composable
 fun IkhfaTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    colorPalette: AppColorPalette = AppColorPalette.CEDAR_FOREST,
+    colorPalette: AppColorPalette = AppColorPalette.IKHFA_INDIGO,
     content: @Composable () -> Unit
 ) {
     val useDarkTheme = when (themeMode) {

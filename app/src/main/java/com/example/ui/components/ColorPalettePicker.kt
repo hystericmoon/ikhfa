@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun paletteDisplayName(palette: AppColorPalette): String = when (palette) {
+    AppColorPalette.IKHFA_INDIGO -> lString(R.string.palette_ikhfa_indigo)
     AppColorPalette.OBSIDIAN_GOLD -> lString(R.string.palette_obsidian_gold)
     AppColorPalette.CEDAR_FOREST -> lString(R.string.palette_cedar_forest)
     AppColorPalette.ATLAS_NAVY -> lString(R.string.palette_atlas_navy)
@@ -66,7 +67,7 @@ fun paletteDisplayName(palette: AppColorPalette): String = when (palette) {
 }
 
 /**
- * Swipeable lo-fi app wireframe gallery for Masculine (5) and Feminine (5) 60:30:10 palettes.
+ * Swipeable lo-fi app wireframe gallery for Deep (6) and Soft (5) 60:30:10 palettes.
  * Each card previews how the Reader screen itself looks in Light or Dark mode.
  */
 @Composable
@@ -89,14 +90,16 @@ fun ColorPalettePickerSection(
 
     val categoryOptions = listOf(
         ExpressiveToggleOption(
-            value = PaletteCategory.MASCULINE,
-            label = lString(R.string.palette_cat_masculine),
-            testTag = "palette_cat_masculine"
+            value = PaletteCategory.DEEP,
+            label = lString(R.string.palette_cat_deep),
+            testTag = "palette_cat_deep",
+            icon = Icons.Filled.Check.takeIf { activeCategory == PaletteCategory.DEEP }
         ),
         ExpressiveToggleOption(
-            value = PaletteCategory.FEMININE,
-            label = lString(R.string.palette_cat_feminine),
-            testTag = "palette_cat_feminine"
+            value = PaletteCategory.SOFT,
+            label = lString(R.string.palette_cat_soft),
+            testTag = "palette_cat_soft",
+            icon = Icons.Filled.Check.takeIf { activeCategory == PaletteCategory.SOFT }
         )
     )
 

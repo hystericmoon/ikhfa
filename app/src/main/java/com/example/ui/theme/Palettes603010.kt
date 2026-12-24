@@ -140,8 +140,61 @@ private fun buildDark603010(
 )
 
 // ============================================================================
-// 5 MASCULINE 60:30:10 PALETTES (LIGHT & DARK)
+// 6 DEEP 60:30:10 PALETTES (LIGHT & DARK)
 // ============================================================================
+
+// 0. Ikhfa Indigo, the brand palette and the default
+// Light: 60% cool paper | 30% nun indigo | 10% dot gold (deepened so it holds as text)
+internal val IkhfaIndigoLightScheme = buildLight603010(
+    bg60 = Color(0xFFF6F7FC),
+    surfaceLowest60 = Color(0xFFFFFFFF),
+    surfaceLow60 = Color(0xFFECEEF8),
+    surfaceMid60 = Color(0xFFE4E7F4),
+    surfaceHigh60 = Color(0xFFDCDFF0),
+    surfaceVariant60 = Color(0xFFD3D7EB),
+    onBg = Color(0xFF16182A),
+    onSurfaceVariant = Color(0xFF4A4E68),
+    outline = Color(0xFF777B96),
+    outlineVariant = Color(0xFFD0D4E8),
+    primary30 = Color(0xFF39459A),
+    onPrimary30 = Color(0xFFFFFFFF),
+    primaryContainer30 = Color(0xFFDEE2FF),
+    onPrimaryContainer30 = Color(0xFF1B2566),
+    secondary30 = Color(0xFF545A7E),
+    onSecondary30 = Color(0xFFFFFFFF),
+    secondaryContainer30 = Color(0xFFE2E4F5),
+    onSecondaryContainer30 = Color(0xFF1A1E3C),
+    accent10 = Color(0xFF7A5C00),
+    onAccent10 = Color(0xFFFFFFFF),
+    accentContainer10 = Color(0xFFF8E7AE),
+    onAccentContainer10 = Color(0xFF2A1F00)
+)
+
+// Dark: 60% night indigo | 30% pale periwinkle | 10% dot gold
+internal val IkhfaIndigoDarkScheme = buildDark603010(
+    bg60 = Color(0xFF101222),
+    surfaceLowest60 = Color(0xFF0A0C19),
+    surfaceLow60 = Color(0xFF191C30),
+    surfaceMid60 = Color(0xFF20243C),
+    surfaceHigh60 = Color(0xFF292D49),
+    surfaceVariant60 = Color(0xFF333858),
+    onBg = Color(0xFFE7E8F6),
+    onSurfaceVariant = Color(0xFFB9BDD4),
+    outline = Color(0xFF8B8FAA),
+    outlineVariant = Color(0xFF30354F),
+    primary30 = Color(0xFFB9C3FF),
+    onPrimary30 = Color(0xFF1B2566),
+    primaryContainer30 = Color(0xFF323D80),
+    onPrimaryContainer30 = Color(0xFFDEE2FF),
+    secondary30 = Color(0xFFC3C6E0),
+    onSecondary30 = Color(0xFF2B2F48),
+    secondaryContainer30 = Color(0xFF393E5E),
+    onSecondaryContainer30 = Color(0xFFE0E2F9),
+    accent10 = Color(0xFFDDBA4E),
+    onAccent10 = Color(0xFF2C2200),
+    accentContainer10 = Color(0xFF46380A),
+    onAccentContainer10 = Color(0xFFF9E5A6)
+)
 
 // 1. Obsidian & Gold
 // Light: 60% warm alabaster stone | 30% deep obsidian charcoal-slate | 10% burnished amber-gold
@@ -409,7 +462,7 @@ internal val RoyalTealDarkScheme = buildDark603010(
 )
 
 // ============================================================================
-// 5 FEMININE 60:30:10 PALETTES (LIGHT & DARK)
+// 5 SOFT 60:30:10 PALETTES (LIGHT & DARK)
 // ============================================================================
 
 // 6. Rose Quartz

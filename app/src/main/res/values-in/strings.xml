@@ -500,10 +500,11 @@
     <string name="search_scope_notes">Catatan</string>
     <string name="topics_heading">Koleksi Topik Pilihan</string>
 
-    <!-- Palet Warna 60:30:10 Maskulin & Feminin -->
-    <string name="palette_cat_masculine">Maskulin</string>
-    <string name="palette_cat_feminine">Feminin</string>
+    <!-- Palet Warna 60:30:10 Tegas & Lembut -->
+    <string name="palette_cat_deep">Tegas</string>
+    <string name="palette_cat_soft">Lembut</string>
     <string name="palette_swipe_caption">Geser atau ketuk kartu untuk pratinjau tampilan di Ikhfa</string>
+    <string name="palette_ikhfa_indigo">Indigo Ikhfa</string>
     <string name="palette_obsidian_gold">Obsidian Emas</string>
     <string name="palette_cedar_forest">Hutan Cedar</string>
     <string name="palette_atlas_navy">Biru Atlas</string>

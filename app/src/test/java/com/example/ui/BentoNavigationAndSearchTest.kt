@@ -261,7 +261,7 @@ class BentoNavigationAndSearchTest {
     }
 
     @Test
-    fun bentoCardSurfacePairings_passWcagAaContrastAcrossAllTenPalettesLightAndDark() {
+    fun bentoCardSurfacePairings_passWcagAaContrastAcrossAllPalettesLightAndDark() {
         AppColorPalette.entries.forEach { palette ->
             listOf(false, true).forEach { isDark ->
                 val scheme = resolveColorScheme(palette, dark = isDark)
