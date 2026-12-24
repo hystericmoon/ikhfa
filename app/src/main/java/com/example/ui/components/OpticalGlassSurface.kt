@@ -72,7 +72,11 @@ data class OpticalGlassSpec(
     val rimLight: Float = 0.44f,
     val sheen: Float = 0.08f,
     val isDarkGlass: Boolean = false,
-    val tintColorOverride: Color? = null
+    val tintColorOverride: Color? = null,
+    /** Use [tintAlpha] on the Haze and solid fallbacks too, for chrome whose contrast depends on it. */
+    val fallbackKeepsTintAlpha: Boolean = false,
+    /** A true Gaussian blur applied before the shader; [frost]'s 12 taps alone leave text readable. */
+    val blurDp: Dp = 0.dp
 )
 
 fun OpticalGlassPreset.defaultSpec(isDarkSurface: Boolean): OpticalGlassSpec = when (this) {
@@ -143,6 +147,13 @@ internal fun fallbackGlassTint(
     }
     return tone.copy(alpha = alpha)
 }
+
+/**
+ * Tint for reading chrome without the shader. Before Android 12 nothing can blur, and sharp text
+ * showing through a bar competes with its labels, so there the bar is solid.
+ */
+internal fun chromeFallbackTint(tint: Color, tintAlpha: Float, sdkInt: Int): Color =
+    tint.copy(alpha = if (sdkInt >= Build.VERSION_CODES.S) tintAlpha else 1f)
 
 /**
  * Shared backdrop layer recorded from a sibling background/content container
@@ -344,7 +355,8 @@ private fun buildOpticalGlassRenderEffect(
     rimLight: Float,
     sheen: Float,
     isDarkBg: Boolean,
-    isDarkGlass: Boolean
+    isDarkGlass: Boolean,
+    blurPx: Float
 ): androidx.compose.ui.graphics.RenderEffect? = runCatching {
     val shader = RuntimeShader(OPTICAL_GLASS_AGSL).apply {
         setFloatUniform("uSize", size.width.toFloat(), size.height.toFloat())
@@ -360,7 +372,13 @@ private fun buildOpticalGlassRenderEffect(
         setFloatUniform("uDarkBg", if (isDarkBg) 1f else 0f)
         setFloatUniform("uDarkGlass", if (isDarkGlass) 1f else 0f)
     }
-    AndroidRenderEffect.createRuntimeShaderEffect(shader, "uContent").asComposeRenderEffect()
+    val glass = AndroidRenderEffect.createRuntimeShaderEffect(shader, "uContent")
+    if (blurPx > 0f) {
+        val blur = AndroidRenderEffect.createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
+        AndroidRenderEffect.createChainEffect(glass, blur).asComposeRenderEffect()
+    } else {
+        glass.asComposeRenderEffect()
+    }
 }.getOrNull()
 
 /**
@@ -439,7 +457,8 @@ fun OpticalGlassSurface(
         val cornerPx = with(density) { cornerRadius.toPx() }
         val refractPx = with(density) { spec.refractionDp.toPx() }
         val bevelPx = with(density) { spec.bevelDp.toPx() }
-        remember(boxSize, cornerPx, refractPx, spec, bevelPx, effectiveTint, isDarkBg) {
+        val blurPx = with(density) { spec.blurDp.toPx() }
+        remember(boxSize, cornerPx, refractPx, spec, bevelPx, blurPx, effectiveTint, isDarkBg) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 buildOpticalGlassRenderEffect(
                     size = boxSize,
@@ -453,7 +472,8 @@ fun OpticalGlassSurface(
                     rimLight = spec.rimLight,
                     sheen = spec.sheen,
                     isDarkBg = isDarkBg,
-                    isDarkGlass = spec.isDarkGlass
+                    isDarkGlass = spec.isDarkGlass,
+                    blurPx = blurPx
                 )
             } else {
                 null
@@ -465,10 +485,15 @@ fun OpticalGlassSurface(
 
     // On the AGSL path no haze source is recorded; the unmeasured first frame draws the plain tint.
     val hazeStyle = if (hazeState != null && !canUseAgsl) {
-        val fallbackTint = fallbackGlassTint(effectiveTint, spec.isDarkGlass, isDarkBg, blurred = true)
-        remember(fallbackTint, colorScheme.surfaceContainerLow, spec.frost) {
+        val fallbackTint = if (spec.fallbackKeepsTintAlpha) {
+            chromeFallbackTint(effectiveTint, spec.tintAlpha, Build.VERSION.SDK_INT)
+        } else {
+            fallbackGlassTint(effectiveTint, spec.isDarkGlass, isDarkBg, blurred = true)
+        }
+        val hazeBackground = if (spec.fallbackKeepsTintAlpha) effectiveTint else colorScheme.surfaceContainerLow
+        remember(fallbackTint, hazeBackground, spec.frost) {
             HazeStyle(
-                backgroundColor = colorScheme.surfaceContainerLow,
+                backgroundColor = hazeBackground,
                 tint = HazeTint(color = fallbackTint),
                 blurRadius = if (spec.frost < 0.25f) 18.dp else 24.dp,
                 noiseFactor = 0.04f
@@ -482,7 +507,11 @@ fun OpticalGlassSurface(
         renderEffect != null -> Modifier
         hazeState != null && hazeStyle != null -> Modifier.hazeEffect(state = hazeState, style = hazeStyle)
         else -> Modifier.background(
-            color = fallbackGlassTint(effectiveTint, spec.isDarkGlass, isDarkBg, blurred = false)
+            color = if (spec.fallbackKeepsTintAlpha) {
+                chromeFallbackTint(effectiveTint, spec.tintAlpha, sdkInt = 0)
+            } else {
+                fallbackGlassTint(effectiveTint, spec.isDarkGlass, isDarkBg, blurred = false)
+            }
         )
     }
 

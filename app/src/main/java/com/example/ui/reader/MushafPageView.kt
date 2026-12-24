@@ -168,7 +168,8 @@ fun MushafPageView(
     onOpenAyahNote: (Ayah) -> Unit = {},
     onShareAyah: (Ayah) -> Unit = {},
     onOpenAyahTranslation: (Ayah, Int) -> Unit = { _, _ -> },
-    onPlayFromAyah: (Ayah) -> Unit = {}
+    onPlayFromAyah: (Ayah) -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val surfaceColors = resolveReadingSurfaceColors(preferences.readingSurface)
     val editionPalette = remember(preferences.scriptStyle, surfaceColors) {
@@ -176,7 +177,7 @@ fun MushafPageView(
     }
 
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(surfaceColors.canvasBackground)
     ) {

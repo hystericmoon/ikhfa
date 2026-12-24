@@ -96,6 +96,12 @@ fun FloatingLiquidGlassBottomDock(
 
     val colorScheme = MaterialTheme.colorScheme
     val dockShape = RoundedCornerShape(999.dp)
+    // Lists scroll under the dock: the calm reading glass keeps its labels legible.
+    val tuner = LocalGlassTunerState.current ?: remember { GlassTunerState() }
+    val dockSpec = tuner.toReaderChromeSpec(
+        isDarkSurface = colorScheme.surface.luminance() < 0.5f,
+        chromeColor = colorScheme.surfaceContainerLow
+    ).copy(elevationDp = 6.dp, borderWidthDp = 1.dp, borderAlpha = tuner.borderAlpha)
 
     OpticalGlassSurface(
         shape = dockShape,
@@ -103,6 +109,7 @@ fun FloatingLiquidGlassBottomDock(
         preset = OpticalGlassPreset.CRYSTAL,
         backdrop = backdrop,
         hazeState = hazeState,
+        specOverride = dockSpec,
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
