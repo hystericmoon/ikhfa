@@ -6,6 +6,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +20,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Request
+import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -32,6 +37,28 @@ sealed interface HadithBookState {
 }
 
 enum class HadithFailure { NETWORK, CHECKSUM, STORAGE }
+
+/** One file transfer. [cancel] may come from any thread and must make a blocked [open] or read fail. */
+fun interface HadithTransfer {
+    fun open(): InputStream
+    fun cancel() {}
+}
+
+fun OkHttpClient.hadithTransfer(url: String): HadithTransfer {
+    val call = newCall(Request.Builder().url(url).build())
+    return object : HadithTransfer {
+        override fun open(): InputStream {
+            val response = call.execute()
+            if (!response.isSuccessful) {
+                response.close()
+                throw IOException("HTTP ${response.code}")
+            }
+            return response.body?.byteStream() ?: throw IOException("Empty response")
+        }
+
+        override fun cancel() = call.cancel()
+    }
+}
 
 /** What the screens need; an interface so view models can be tested without files. */
 interface HadithBooksSource {
@@ -66,7 +93,7 @@ private class ChecksumException(name: String) : IOException("$name failed its ch
 class HadithBooksRepository(
     directory: File,
     private val downloadDirectory: File,
-    private val fetch: (url: String) -> InputStream,
+    private val fetch: (url: String) -> HadithTransfer,
     private val scope: CoroutineScope,
     override val catalog: List<HadithBook> = HadithBooksCatalog.books,
     private val io: CoroutineDispatcher = Dispatchers.IO
@@ -108,6 +135,12 @@ class HadithBooksRepository(
                 }
                 // Lazy, so that the job is registered before it can run or be cancelled.
                 val job = scope.launch(io, start = CoroutineStart.LAZY) { install(book) }
+                // Also covers a job cancelled before it ran. A newer download keeps the files.
+                job.invokeOnCompletion { cause ->
+                    if (cause is CancellationException) synchronized(jobs) {
+                        if (jobs[book.key]?.isActive != true) deleteDownloads(book)
+                    }
+                }
                 jobs[book.key] = job
                 _states.value?.let { setState(book.key, HadithBookState.Queued) }
                 job.start()
@@ -116,24 +149,37 @@ class HadithBooksRepository(
     }
 
     private suspend fun install(book: HadithBook) {
+        val self = currentCoroutineContext().job
+        // A cancelled job may still be unwinding; only the registered one reports.
+        fun report(state: HadithBookState) = synchronized(jobs) {
+            if (jobs[book.key] === self) setState(book.key, state)
+        }
         try {
             scan.join()
-            if (store.installedCount(book.key) != null) {
-                setState(book.key, HadithBookState.Ready(store.installedCount(book.key)!!))
+            store.installedCount(book.key)?.let {
+                report(HadithBookState.Ready(it))
                 return
             }
-            setState(book.key, HadithBookState.Queued)
+            report(HadithBookState.Queued)
             queue.withLock {
-                val files = downloadFiles(book)
-                setState(book.key, HadithBookState.Preparing)
+                val files = downloadFiles(book, ::report)
+                report(HadithBookState.Preparing)
                 val context = currentCoroutineContext()
                 HadithBookImporter.import(
                     book, files, store.file(book.key),
-                    commit = { rename -> store.writing(book.key, rename) }
+                    // Installing and cancelling exclude each other, so a cancelled book never appears.
+                    commit = { rename ->
+                        store.writing(book.key) {
+                            synchronized(jobs) {
+                                if (jobs[book.key] !== self) throw CancellationException()
+                                rename()
+                                files.values.forEach { it.delete() }
+                                generation++
+                                setState(book.key, HadithBookState.Ready(store.installedCount(book.key) ?: 0))
+                            }
+                        }
+                    }
                 ) { context.ensureActive() }
-                files.values.forEach { it.delete() }
-                generation++
-                setState(book.key, HadithBookState.Ready(store.installedCount(book.key) ?: 0))
             }
         } catch (e: CancellationException) {
             throw e
@@ -144,19 +190,39 @@ class HadithBooksRepository(
                 e is IOException && downloadDirectory.usableSpace > book.deviceMb * 2_000_000L -> HadithFailure.NETWORK
                 else -> HadithFailure.STORAGE
             }
-            setState(book.key, HadithBookState.Failed(reason))
+            report(HadithBookState.Failed(reason))
         }
     }
 
     private fun downloadName(book: HadithBook, file: HadithFile) = "${file.language}-${book.key}.json"
 
+    private fun deleteDownloads(book: HadithBook) {
+        book.files.forEach { File(downloadDirectory, downloadName(book, it)).delete() }
+    }
+
+    /** Runs [block], calling [cancel] the moment this coroutine is cancelled, even mid blocking call. */
+    private suspend fun <T> cancelling(cancel: () -> Unit, block: suspend CoroutineScope.() -> T): T = coroutineScope {
+        val watcher = launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                cancel()
+            }
+        }
+        try {
+            block()
+        } finally {
+            watcher.cancel()
+        }
+    }
+
     /** Fetches the files not already here and checks every one against the manifest. */
-    private suspend fun downloadFiles(book: HadithBook): Map<String, File> {
+    private suspend fun downloadFiles(book: HadithBook, report: (HadithBookState) -> Unit): Map<String, File> {
         downloadDirectory.mkdirs()
         val total = book.files.sumOf { it.bytes }.coerceAtLeast(1)
         var done = 0L
         var lastPercent = 0
-        setState(book.key, HadithBookState.Downloading(0))
+        report(HadithBookState.Downloading(0))
         return book.files.associate { spec ->
             val target = File(downloadDirectory, downloadName(book, spec))
             if (!matches(target, spec)) {
@@ -164,20 +230,23 @@ class HadithBooksRepository(
                 try {
                     val digest = MessageDigest.getInstance("SHA-256")
                     var length = 0L
-                    fetch(HadithBooksCatalog.url(book, spec)).use { input ->
-                        part.outputStream().use { output ->
-                            val buffer = ByteArray(64 * 1024)
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                output.write(buffer, 0, read)
-                                digest.update(buffer, 0, read)
-                                length += read
-                                val percent = ((done + length) * 100 / total).toInt().coerceAtMost(100)
-                                if (percent != lastPercent) {
-                                    lastPercent = percent
-                                    setState(book.key, HadithBookState.Downloading(percent))
+                    val transfer = fetch(HadithBooksCatalog.url(book, spec))
+                    cancelling(transfer::cancel) {
+                        transfer.open().use { input ->
+                            part.outputStream().use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    ensureActive()
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)
+                                    digest.update(buffer, 0, read)
+                                    length += read
+                                    val percent = ((done + length) * 100 / total).toInt().coerceAtMost(100)
+                                    if (percent != lastPercent) {
+                                        lastPercent = percent
+                                        report(HadithBookState.Downloading(percent))
+                                    }
                                 }
                             }
                         }
@@ -214,21 +283,17 @@ class HadithBooksRepository(
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
+    /** Takes effect on screen at once; the job unwinds and cleans up on its own. */
     override fun cancel(bookKey: String) {
-        val job = synchronized(jobs) { jobs.remove(bookKey) } ?: return
-        scope.launch(io) {
-            job.cancel()
-            job.join()
-            val book = book(bookKey) ?: return@launch
-            synchronized(jobs) {
-                if (jobs[bookKey]?.isActive == true) return@launch
-                book.files.forEach { File(downloadDirectory, downloadName(book, it)).delete() }
-                setState(
-                    bookKey,
-                    store.installedCount(bookKey)?.let(HadithBookState::Ready) ?: HadithBookState.NotDownloaded
-                )
+        val job = synchronized(jobs) {
+            val job = jobs.remove(bookKey) ?: return
+            // Ready means the job got there first.
+            if (_states.value != null && _states.value?.get(bookKey) !is HadithBookState.Ready) {
+                setState(bookKey, HadithBookState.NotDownloaded)
             }
+            job
         }
+        job.cancel()
     }
 
     override fun remove(bookKey: String) {
