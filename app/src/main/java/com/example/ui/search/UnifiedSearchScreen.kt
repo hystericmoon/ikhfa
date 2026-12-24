@@ -278,7 +278,7 @@ fun UnifiedSearchScreen(
                                                 Text(
                                                     text = lString(
                                                         if (noNotesYet) R.string.search_notes_empty_title
-                                                        else R.string.empty_search_title
+                                                        else R.string.search_no_results_title
                                                     ),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     fontWeight = FontWeight.Bold,

@@ -41,6 +41,7 @@
     <string name="revelation_meccan">Makkiyah</string>
     <string name="revelation_medinan">Madaniyah</string>
     <string name="empty_search_title">Surah tidak ditemukan</string>
+    <string name="search_no_results_title">Tidak ada hasil</string>
     <string name="empty_search_subtitle">Coba cari dengan nama Arab, transliterasi, arti bahasa Indonesia atau Inggris, atau nomor surah.</string>
     <string name="loading_quran">Memuat teks Al-Qur\'an…</string>
     <string name="error_loading_quran">Gagal memuat data Al-Qur\'an. Silakan coba lagi.</string>

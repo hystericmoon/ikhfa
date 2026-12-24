@@ -41,6 +41,7 @@
     <string name="revelation_meccan">Meccan</string>
     <string name="revelation_medinan">Medinan</string>
     <string name="empty_search_title">No matching surah</string>
+    <string name="search_no_results_title">No results</string>
     <string name="empty_search_subtitle">Try searching by Arabic name, transliteration, English or Indonesian meaning, or surah number.</string>
     <string name="loading_quran">Loading Quran text…</string>
     <string name="error_loading_quran">Could not load Quran data. Please try again.</string>
