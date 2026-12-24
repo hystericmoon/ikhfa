@@ -4,10 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.example.ui.components.HadithHubTab
 import com.example.ui.components.MemorizationHubTab
 import com.example.ui.components.PracticeHubTab
 import com.example.ui.components.SettingsHubTab
+import com.example.ui.hadith.defaultHadithTab
 import com.example.ui.home.BentoHomeScreen
 import com.example.ui.home.BentoHomeUiState
 import com.example.ui.home.juzStrengths
@@ -66,7 +66,7 @@ internal fun NavGraphBuilder.homeRoute(shell: AppShell) {
                     }
                 },
                 onOpenHadithHub = {
-                    hadithTab = HadithHubTab.LIBRARY
+                    hadithTab = defaultHadithTab(hadithBooksRepository.states.value)
                     navController.navigate(IkhfaRoutes.hadithRoute()) {
                         launchSingleTop = true
                     }

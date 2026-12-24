@@ -15,13 +15,15 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.ui.components.HadithHubTab
-import com.example.ui.hadith.HadithScreen
+import com.example.ui.hadith.HadithRoom
 import com.example.ui.hadith.HadithViewModel
-import com.example.ui.hadithbooks.HadithBooksScreen
+import com.example.ui.hadith.defaultHadithTab
 import com.example.ui.hadithbooks.HadithBooksViewModel
 import com.example.ui.navigation.IkhfaRoutes
 import com.example.ui.search.UnifiedSearchScreen
 import com.example.ui.search.UnifiedSearchViewModel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 /** Hadith, Six Books and Search (track D). */
 internal fun NavGraphBuilder.hadithRoutes(shell: AppShell) {
@@ -89,23 +91,35 @@ internal fun NavGraphBuilder.hadithRoutes(shell: AppShell) {
                     HadithViewModel.Factory(hadithRepository, preferences.language)
                 }
             )
-            if (hadithTab == HadithHubTab.BOOKS) HadithBooksScreen(
-                viewModel = booksViewModel,
-                preferences = preferences,
-                activeTab = hadithTab,
-                onSelectTab = { hadithTab = it },
-                onNavigateBack = navigateBack
-            ) else HadithScreen(
-                viewModel = hadithViewModel,
+            // Opened plainly (from Home) before the books' state was read: pick the tab when it arrives,
+            // unless the reader has moved by then.
+            val plain = requestedHadithId == null && bookRef == null && bookQuery == null
+            var tabSettled by rememberSaveable(entry.id) {
+                mutableStateOf(!plain || hadithBooksRepository.states.value != null)
+            }
+            LaunchedEffect(entry.id) {
+                if (!tabSettled) {
+                    val states = hadithBooksRepository.states.filterNotNull().first()
+                    if (!tabSettled && hadithTab == HadithHubTab.LIBRARY) hadithTab = defaultHadithTab(states)
+                    tabSettled = true
+                }
+            }
+
+            HadithRoom(
+                booksViewModel = booksViewModel,
+                hadithViewModel = hadithViewModel,
                 preferences = preferences,
                 recognitionEngineFactory = {
                     recognitionEngineFactory(preferences.recognitionEngineMode)
                 },
                 activeTab = hadithTab,
-                onSelectTab = { hadithTab = it },
+                onSelectTab = {
+                    tabSettled = true
+                    hadithTab = it
+                },
+                onNavigateBack = navigateBack,
                 initialHadithId = pendingHadithId,
-                onInitialHadithConsumed = { consumedHadithId = requestedHadithId },
-                onNavigateBack = navigateBack
+                onInitialHadithConsumed = { consumedHadithId = requestedHadithId }
             )
         }
 

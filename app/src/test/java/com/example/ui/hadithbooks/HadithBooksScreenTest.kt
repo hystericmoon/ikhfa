@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -82,15 +86,18 @@ class HadithBooksScreenTest {
         waitForTag("hadithbooks_confirm")
         rule.onNodeWithTag("hadithbooks_confirm").performClick()
         waitForTag("hadithbook_remove_bukhari")
+        waitForTag("hadith_search_btn")
+        rule.onNodeWithTag("hadith_search_btn").performClick()
         waitForTag("hadithbooks_search_input")
-        rule.onNodeWithTag("hadithbooks_search_input").performTextInput("text one")
+        rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("hadithbooks_search_input")))
+            .performTextInput("text one")
         waitForTag("hadithbook_hit_bukhari_1")
         rule.onNodeWithTag("hadithbook_hit_bukhari_1").performClick()
 
         waitForTag("hadithbooks_detail")
         rule.onNodeWithTag("hadithbooks_missing_translation").assertIsDisplayed()
         rule.onNodeWithTag("hadithbooks_translation").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithTag("hadithbooks_back_btn").performClick()
+        rule.onNodeWithContentDescription("Kembali").performClick()
         waitForTag("hadithbook_hit_bukhari_1")
     }
 

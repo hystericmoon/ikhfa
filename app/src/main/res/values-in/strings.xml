@@ -1094,5 +1094,30 @@
     <string name="commute_complete_plain">Bagian selesai</string>
     <string name="commute_shake_menu_on">Goyangkan untuk kata berikut (aktif)</string>
     <string name="commute_shake_menu_off">Goyangkan untuk kata berikut (mati)</string>
+    <!-- Rooms: Hadith room -->
+    <string name="hadithroom_title">Hadits</string>
+    <string name="hadithroom_tab_essentials">Pilihan</string>
+    <string name="hadithroom_tab_saved">Tersimpan</string>
+    <string name="hadithroom_status_none">%1$,d hadis bisa diunduh</string>
+    <string name="hadithroom_status_some">%1$d dari %2$d kitab di perangkat ini, %3$,d hadis</string>
+    <string name="hadithroom_search">Cari</string>
+    <string name="hadithroom_search_hint">Judul atau topik…</string>
+    <string name="hadithroom_filters">Filter</string>
+    <string name="hadithroom_filters_active">Filter, %1$d aktif</string>
+    <string name="hadithroom_book_heading">Kitab</string>
+    <string name="hadithroom_change_topic">Ganti topik</string>
+    <string name="hadithroom_on_device">Ada di perangkat</string>
+    <string name="hadithroom_saved_empty">Belum ada yang tersimpan.</string>
+    <string name="hadithroom_browse">Lihat hadis pilihan</string>
+    <string name="hadithroom_topic_count">%1$,d hadis</string>
+    <string name="hadithroom_memorize">Hafalkan hadis ini</string>
+    <string name="hadithroom_source_short">fawazahmed0/hadith-api</string>
+    <string name="hadithbooks_count_languages">%1$,d hadis dalam bahasa Arab, Inggris, dan Indonesia</string>
+    <string name="hadithbooks_open">Buka</string>
+    <string name="hadithbooks_download_size">Unduh, %1$d MB</string>
+    <string name="hadithbooks_spoken">%1$s, %2$,d hadis, %3$s</string>
+    <string name="hadithbooks_spoken_downloaded">sudah diunduh</string>
+    <string name="hadithbooks_spoken_missing">belum diunduh</string>
+    <string name="hadithbooks_spoken_failed">unduhan gagal</string>
+    <string name="hadithbooks_percent">%1$d%%</string>
 </resources>
-
