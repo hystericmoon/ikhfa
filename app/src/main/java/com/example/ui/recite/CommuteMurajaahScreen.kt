@@ -346,8 +346,7 @@ fun CommuteMurajaahScreen(
                                 Text(
                                     text = rememberQuranDrawText(
                                         QuranScriptFormatter.format(lastPeekedWord!!, preferences.scriptStyle),
-                                        preferences.arabicFontOption,
-                                        preferences.scriptStyle
+                                        preferences.arabicFontOption
                                     ),
                                     fontFamily = arabicFontFamily,
                                     fontSize = 36.sp,

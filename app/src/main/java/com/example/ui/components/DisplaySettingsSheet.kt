@@ -321,8 +321,7 @@ fun DisplaySettingsSheet(
                                                 enabled = preferences.tajweedColorsEnabled,
                                                 colors = tajweedColors,
                                                 enabledRules = enabledRules,
-                                                font = preferences.arabicFontOption,
-                                                scriptStyle = preferences.scriptStyle
+                                                font = preferences.arabicFontOption
                                             )
                                         }
                                         if (idx == previewWords.lastIndex) {
@@ -766,7 +765,7 @@ private fun FontAndScriptTabContent(
                         )
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                             Text(
-                                text = rememberQuranDrawText(shortArabicSample, option, preferences.scriptStyle),
+                                text = rememberQuranDrawText(shortArabicSample, option),
                                 fontFamily = resolveArabicFontFamily(option),
                                 fontSize = 22.sp,
                                 lineHeight = 32.sp,
@@ -908,7 +907,7 @@ private fun MushafEditionPreviewCard(
                                     it.split(" ").joinToString(" ") { w ->
                                         QuranScriptFormatter.formatWord(w, card.style)
                                     }
-                                }.let { quranDrawText(it, card.previewFont, card.style) },
+                                }.let { quranDrawText(it, card.previewFont) },
                                 fontFamily = previewFontFamily,
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
@@ -924,7 +923,7 @@ private fun MushafEditionPreviewCard(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = quranSampleDrawText(card.previewSampleLine1, card.previewFont, card.style),
+                                text = quranSampleDrawText(card.previewSampleLine1, card.previewFont),
                                 fontFamily = previewFontFamily,
                                 fontSize = 14.5.sp,
                                 lineHeight = 23.sp,
@@ -940,7 +939,7 @@ private fun MushafEditionPreviewCard(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = quranSampleDrawText(card.previewSampleLine2, card.previewFont, card.style),
+                                text = quranSampleDrawText(card.previewSampleLine2, card.previewFont),
                                 fontFamily = previewFontFamily,
                                 fontSize = 13.5.sp,
                                 lineHeight = 21.sp,
@@ -1527,7 +1526,7 @@ fun TajweedRuleSelectorAndLegend(
                                 )
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                     Text(
-                                        text = rememberQuranDrawText(item.exampleArabic, preferences.arabicFontOption, ScriptStyle.UTHMANI),
+                                        text = rememberQuranDrawText(item.exampleArabic, preferences.arabicFontOption),
                                         fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Normal,

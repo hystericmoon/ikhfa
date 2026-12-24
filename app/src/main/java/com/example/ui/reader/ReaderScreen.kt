@@ -109,6 +109,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -1471,7 +1472,7 @@ private fun SurahOpeningHeader(
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
-                    text = rememberQuranDrawText(formattedBismillah, preferences.arabicFontOption, preferences.scriptStyle),
+                    text = rememberQuranDrawText(formattedBismillah, preferences.arabicFontOption),
                     fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                     fontSize = bismillahSize.sp,
                     lineHeight = (bismillahSize * 1.75f).sp,
@@ -1731,8 +1732,7 @@ private fun AyahReaderItem(
                             enabled = preferences.tajweedColorsEnabled,
                             colors = tColors,
                             enabledRules = enabledRules,
-                            font = preferences.arabicFontOption,
-                            scriptStyle = preferences.scriptStyle
+                            font = preferences.arabicFontOption
                         )
                     }
                     Text(
@@ -2187,8 +2187,8 @@ private fun MushafAyahTranslationSheet(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = rememberQuranDrawText(arabicText, preferences.arabicFontOption, preferences.scriptStyle) +
-                            " " + formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption),
+                        text = rememberQuranDrawText(arabicText, preferences.arabicFontOption) +
+                            AnnotatedString(" " + formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption)),
                         fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                         fontSize = 24.sp,
                         lineHeight = 40.sp,

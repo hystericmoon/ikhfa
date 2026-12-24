@@ -1056,7 +1056,7 @@ private fun MushafPrintedPagePanel(
                                     is QuranScriptFormatter.MushafLineItem.BismillahLine -> {
                                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                             Text(
-                                                text = rememberQuranDrawText(lineItem.text, preferences.arabicFontOption, preferences.scriptStyle),
+                                                text = rememberQuranDrawText(lineItem.text, preferences.arabicFontOption),
                                                 fontFamily = fontFamily,
                                                 fontSize = (baseLineFontSizeSp * 0.94f).sp,
                                                 lineHeight = (baseLineFontSizeSp * 1.48f).sp,
@@ -1174,7 +1174,7 @@ private fun MushafPrintedPagePanel(
                                             }
                                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                                 Text(
-                                                    text = rememberQuranDrawText(formattedBismillah, preferences.arabicFontOption, preferences.scriptStyle),
+                                                    text = rememberQuranDrawText(formattedBismillah, preferences.arabicFontOption),
                                                     fontFamily = fontFamily,
                                                     fontSize = (preferences.arabicFontSizeSp * 0.88f).sp,
                                                     lineHeight = (preferences.arabicFontSizeSp * 1.85f).sp,
@@ -1260,8 +1260,7 @@ private fun MushafPrintedPagePanel(
                                                                 enabled = preferences.tajweedColorsEnabled,
                                                                 colors = tColors,
                                                                 enabledRules = enabledRules,
-                                                                font = preferences.arabicFontOption,
-                                                                scriptStyle = preferences.scriptStyle
+                                                                font = preferences.arabicFontOption
                                                             )
                                                         }
                                                         val wordBg = when {

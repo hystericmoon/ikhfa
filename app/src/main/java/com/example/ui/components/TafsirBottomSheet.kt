@@ -140,7 +140,7 @@ fun TafsirBottomSheet(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = rememberQuranDrawText(ayah.displayText, preferences.arabicFontOption, ScriptStyle.UTHMANI),
+                        text = rememberQuranDrawText(ayah.displayText, preferences.arabicFontOption),
                         fontFamily = arabicFontFamily,
                         fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(22f, 34f).sp,
                         lineHeight = (preferences.arabicFontSizeSp * 1.65f).coerceIn(36f, 58f).sp,

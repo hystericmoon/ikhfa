@@ -529,7 +529,7 @@ private fun HighlightedDiffVerse(
                     }
                 ) {
                     Text(
-                        text = rememberQuranDrawText(word, arabicFontOption, ScriptStyle.UTHMANI),
+                        text = rememberQuranDrawText(word, arabicFontOption),
                         fontFamily = fontFamily,
                         fontSize = 22.sp,
                         lineHeight = 38.sp,

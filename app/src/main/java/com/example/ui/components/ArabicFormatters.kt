@@ -12,7 +12,6 @@ import com.example.align.TajweedRule
 import com.example.data.ArabicFontOption
 import com.example.data.AyahNumberStyle
 import com.example.data.ReaderPreferences
-import com.example.data.ScriptStyle
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.AmiriQuranFontFamily
 import com.example.ui.theme.IndoPakNastaliqFontFamily
@@ -46,48 +45,66 @@ fun formatArabicAyahMarker(
     return if (font == ArabicFontOption.KFGQPC_HAFS) digits else "\u06DD$digits"
 }
 
+/** Small low seen, only in 52:37. The Hafs font has a placeholder disc for it. */
+private const val SMALL_LOW_SEEN = '\u06E3'
+
 /**
- * The text to hand to a text composable for Quran words in [font].
+ * Maps Quran words to the code points [font] draws them with. Length-preserving, so character
+ * offsets (Tajweed spans) stay valid.
  *
- * KFGQPC Uthmanic Hafs follows King Fahd Complex encoding while the bundled text follows Tanzil:
+ * KFGQPC Uthmanic Hafs follows King Fahd Complex encoding while the app's text follows Tanzil:
  * the font draws U+06E1 as the sukun and U+0652 as the silent-letter circle, and has only a
- * placeholder disc for U+06DF and U+06EB. U+06E3 (only 52:37) has no glyph in the font and is
- * left as it is.
+ * placeholder disc for U+06DF, U+06EB and U+06E3. A word holding U+06E3 is left unmapped, because
+ * [quranDrawText] draws it in a Tanzil-encoded font.
  *
- * Draw-time only: never store, match, search or share the result. It preserves length, so
- * character offsets (Tajweed spans) stay valid. It is NOT idempotent (a second pass would turn
- * silent circles into sukun marks), so apply it exactly once, to the original text.
- *
- * [style] is the script the [text] is in: pass [ScriptStyle.UTHMANI] for raw ayah words,
- * whatever the reader's preference is.
+ * NOT idempotent (a second pass would turn silent circles into sukun marks).
  */
-fun quranDrawText(text: String, font: ArabicFontOption, style: ScriptStyle): String {
-    val rawTanzil = style == ScriptStyle.UTHMANI ||
-        style == ScriptStyle.SHEMERLY ||
-        style == ScriptStyle.TAJWEED
-    if (font != ArabicFontOption.KFGQPC_HAFS || !rawTanzil) return text
-    val chars = CharArray(text.length) { i ->
-        when (val ch = text[i]) {
-            '\u0652' -> '\u06E1'
-            '\u06DF' -> '\u0652'
-            '\u06EB' -> '\u06EC'
-            else -> ch
+internal fun quranDrawChars(text: String, font: ArabicFontOption): String {
+    if (font != ArabicFontOption.KFGQPC_HAFS) return text
+    val chars = text.toCharArray()
+    val foreign = lowSeenWords(text)
+    for (i in chars.indices) {
+        if (foreign.any { i in it }) continue
+        when (chars[i]) {
+            '\u0652' -> chars[i] = '\u06E1'
+            '\u06DF' -> chars[i] = '\u0652'
+            '\u06EB' -> chars[i] = '\u06EC'
         }
     }
     return String(chars)
 }
 
+private fun lowSeenWords(text: String): List<IntRange> {
+    if (SMALL_LOW_SEEN !in text) return emptyList()
+    return Regex("\\S+").findAll(text).filter { SMALL_LOW_SEEN in it.value }.map { it.range }.toList()
+}
+
+/**
+ * The text to hand to a text composable for Quran words in [font].
+ *
+ * Draw-time only: never store, match, search or share the result, and apply it exactly once, to
+ * the original text.
+ */
+fun quranDrawText(text: String, font: ArabicFontOption): AnnotatedString = buildAnnotatedString {
+    append(quranDrawChars(text, font))
+    if (font == ArabicFontOption.KFGQPC_HAFS) {
+        lowSeenWords(text).forEach {
+            addStyle(SpanStyle(fontFamily = AmiriQuranFontFamily), it.first, it.last + 1)
+        }
+    }
+}
+
 @Composable
-fun rememberQuranDrawText(text: String, font: ArabicFontOption, style: ScriptStyle): String =
-    remember(text, font, style) { quranDrawText(text, font, style) }
+fun rememberQuranDrawText(text: String, font: ArabicFontOption): AnnotatedString =
+    remember(text, font) { quranDrawText(text, font) }
 
 /**
  * [quranDrawText] for hard-coded sample lines that carry their own U+06DD ayah markers,
  * which are dropped for the font whose digits already include the ornament.
  */
-fun quranSampleDrawText(sample: String, font: ArabicFontOption, style: ScriptStyle): String {
+fun quranSampleDrawText(sample: String, font: ArabicFontOption): AnnotatedString {
     val text = if (font == ArabicFontOption.KFGQPC_HAFS) sample.replace("\u06DD", "") else sample
-    return quranDrawText(text, font, style)
+    return quranDrawText(text, font)
 }
 
 fun resolveArabicFontFamily(option: ArabicFontOption): FontFamily = when (option) {
@@ -127,10 +144,9 @@ fun buildTajweedAnnotatedString(
     enabled: Boolean,
     colors: TajweedColors,
     enabledRules: Set<TajweedRule> = TajweedRule.entries.toSet(),
-    font: ArabicFontOption? = null,
-    scriptStyle: ScriptStyle = ScriptStyle.UTHMANI
+    font: ArabicFontOption? = null
 ): AnnotatedString = buildAnnotatedString {
-    append(if (font == null) text else quranDrawText(text, font, scriptStyle))
+    if (font == null) append(text) else append(quranDrawText(text, font))
     if (enabled && enabledRules.isNotEmpty() && text.isNotEmpty()) {
         val spans = TajweedAnalyzer.analyze(text)
         for (span in spans) {

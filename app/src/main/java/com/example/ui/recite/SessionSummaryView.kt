@@ -584,8 +584,7 @@ private fun MistakeAyahCard(
                                 Text(
                                     text = rememberQuranDrawText(
                                         QuranScriptFormatter.format(mistake.displayWord, scriptStyle),
-                                        arabicFontOption,
-                                        scriptStyle
+                                        arabicFontOption
                                     ),
                                     fontFamily = arabicFontFamily,
                                     fontSize = 22.sp,

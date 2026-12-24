@@ -715,8 +715,7 @@ private fun QuranHitInnerBlock(
             Text(
                 text = rememberQuranDrawText(
                     QuranScriptFormatter.format(hit.arabicText, scriptStyle),
-                    arabicFontOption,
-                    scriptStyle
+                    arabicFontOption
                 ),
                 fontFamily = arabicFont,
                 fontSize = 22.sp,

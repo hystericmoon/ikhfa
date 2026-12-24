@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -443,8 +444,8 @@ private fun FillMissingWordsBody(
                         ) {
                             Text(
                                 text = filledText?.let {
-                                    rememberQuranDrawText(it, preferences.arabicFontOption, preferences.scriptStyle)
-                                } ?: "______",
+                                    rememberQuranDrawText(it, preferences.arabicFontOption)
+                                } ?: AnnotatedString("______"),
                                 fontFamily = arabicFontFamily,
                                 fontSize = 26.sp,
                                 lineHeight = 38.sp,
@@ -463,7 +464,7 @@ private fun FillMissingWordsBody(
                         }
                     } else {
                         Text(
-                            text = rememberQuranDrawText(word, preferences.arabicFontOption, preferences.scriptStyle),
+                            text = rememberQuranDrawText(word, preferences.arabicFontOption),
                             fontFamily = arabicFontFamily,
                             fontSize = 28.sp,
                             lineHeight = 46.sp,
@@ -525,7 +526,7 @@ private fun FillMissingWordsBody(
                         .testTag("puzzle_word_tile_${tile.id}")
                 ) {
                     Text(
-                        text = rememberQuranDrawText(formattedTile, preferences.arabicFontOption, preferences.scriptStyle),
+                        text = rememberQuranDrawText(formattedTile, preferences.arabicFontOption),
                         fontFamily = arabicFontFamily,
                         fontSize = 26.sp,
                         lineHeight = 38.sp,
@@ -575,7 +576,7 @@ private fun ContinueAyahBody(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = rememberQuranDrawText(promptText, preferences.arabicFontOption, preferences.scriptStyle) + "  ...",
+                    text = rememberQuranDrawText(promptText, preferences.arabicFontOption) + AnnotatedString("  ..."),
                     fontFamily = arabicFontFamily,
                     fontSize = 28.sp,
                     lineHeight = 46.sp,
@@ -649,7 +650,7 @@ private fun FillMissingAyahBody(
                             }
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                 Text(
-                                    text = rememberQuranDrawText(formatted, preferences.arabicFontOption, preferences.scriptStyle),
+                                    text = rememberQuranDrawText(formatted, preferences.arabicFontOption),
                                     fontFamily = arabicFontFamily,
                                     fontSize = 23.sp,
                                     lineHeight = 38.sp,
@@ -704,7 +705,7 @@ private fun FillMissingAyahBody(
                             if (revealed) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                     Text(
-                                        text = rememberQuranDrawText(revealedText, preferences.arabicFontOption, preferences.scriptStyle),
+                                        text = rememberQuranDrawText(revealedText, preferences.arabicFontOption),
                                         fontFamily = arabicFontFamily,
                                         fontSize = 23.sp,
                                         lineHeight = 38.sp,
@@ -791,7 +792,7 @@ private fun PuzzleChoiceCardsList(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = rememberQuranDrawText(formatted, preferences.arabicFontOption, preferences.scriptStyle),
+                        text = rememberQuranDrawText(formatted, preferences.arabicFontOption),
                         fontFamily = arabicFontFamily,
                         fontSize = 24.sp,
                         lineHeight = 40.sp,

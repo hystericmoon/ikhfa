@@ -2,6 +2,7 @@ package com.example.ui
 
 import com.example.data.ArabicFontOption
 import com.example.data.AyahNumberStyle
+import com.example.data.QuranScriptFormatter
 import com.example.data.ScriptStyle
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.formatArabicAyahMarker
@@ -9,6 +10,7 @@ import com.example.ui.components.quranDrawText
 import com.example.ui.components.quranSampleDrawText
 import com.example.ui.theme.TajweedColors
 import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.AmiriQuranFontFamily
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,28 +25,40 @@ import org.robolectric.annotation.Config
 class QuranDrawTextTest {
 
     private val hafs = ArabicFontOption.KFGQPC_HAFS
-    private val mappedStyles = listOf(ScriptStyle.UTHMANI, ScriptStyle.SHEMERLY, ScriptStyle.TAJWEED)
 
     /** Every code point the draw map touches, in one string. */
-    private val problem = "\u0628\u0652\u0648\u06DF\u0646\u06EB\u0635\u06E3\u06E1\u06EC"
+    private val problem = "\u0628\u0652\u0648\u06DF\u0646\u06EB\u06E1\u06EC"
 
     @Test
     fun `maps exactly the King Fahd differences, simultaneously and without changing length`() {
-        mappedStyles.forEach { style ->
-            val drawn = quranDrawText(problem, hafs, style)
-            assertEquals("\u0628\u06E1\u0648\u0652\u0646\u06EC\u0635\u06E3\u06E1\u06EC", drawn)
-            assertEquals(problem.length, drawn.length)
+        val drawn = quranDrawText(problem, hafs).text
+        assertEquals("\u0628\u06E1\u0648\u0652\u0646\u06EC\u06E1\u06EC", drawn)
+        assertEquals(problem.length, drawn.length)
+    }
+
+    @Test
+    fun `other fonts are untouched`() {
+        ArabicFontOption.entries.filter { it != hafs }.forEach { font ->
+            val drawn = quranDrawText("$problem \u0635\u06E3", font)
+            assertEquals("$font", "$problem \u0635\u06E3", drawn.text)
+            assertTrue(drawn.spanStyles.isEmpty())
         }
     }
 
     @Test
-    fun `other fonts and script styles are untouched`() {
-        ArabicFontOption.entries.forEach { font ->
-            ScriptStyle.entries.forEach { style ->
-                if (font != hafs || style !in mappedStyles) {
-                    assertEquals("$font $style", problem, quranDrawText(problem, font, style))
-                }
-            }
+    fun `a word with the small low seen keeps its text and is drawn in a font that has it`() {
+        val drawn = quranDrawText("\u0628\u0652 \u0635\u06E3\u0652 \u0628\u0652", hafs)
+        assertEquals("\u0628\u06E1 \u0635\u06E3\u0652 \u0628\u06E1", drawn.text)
+        val span = drawn.spanStyles.single()
+        assertEquals(3 to 6, span.start to span.end)
+        assertEquals(AmiriQuranFontFamily, span.item.fontFamily)
+    }
+
+    @Test
+    fun `no script style draws a silent letter's circle as a sukun`() {
+        val word = "\u0643\u064E\u0641\u064E\u0631\u064F\u0648\u0627\u06DF"
+        ScriptStyle.entries.forEach { style ->
+            assertTrue("$style", '\u0652' !in QuranScriptFormatter.formatWord(word, style))
         }
     }
 
@@ -57,7 +71,7 @@ class QuranDrawTextTest {
 
         assertTrue(original.spanStyles.isNotEmpty())
         assertEquals(original.spanStyles, drawn.spanStyles)
-        assertEquals(quranDrawText(word, hafs, ScriptStyle.UTHMANI), drawn.text)
+        assertEquals(quranDrawText(word, hafs).text, drawn.text)
     }
 
     @Test
@@ -73,12 +87,12 @@ class QuranDrawTextTest {
     @Test
     fun `sample lines lose their inline ornament with the Hafs font only`() {
         val sample = "\u0628\u0652 \u06DD\u0661"
-        assertEquals("\u0628\u06E1 \u0661", quranSampleDrawText(sample, hafs, ScriptStyle.UTHMANI))
-        assertEquals(sample, quranSampleDrawText(sample, ArabicFontOption.INDOPAK_NASTALIQ, ScriptStyle.INDO_PAK))
+        assertEquals("\u0628\u06E1 \u0661", quranSampleDrawText(sample, hafs).text)
+        assertEquals(sample, quranSampleDrawText(sample, ArabicFontOption.INDOPAK_NASTALIQ).text)
     }
 
     @Test
-    fun `whole bundled Uthmani text leaves no placeholder code point except U+06E3`() {
+    fun `whole bundled Uthmani text leaves no placeholder code point`() {
         val json = RuntimeEnvironment.getApplication().assets.open("quran_ayat.json")
             .bufferedReader().use { it.readText() }
         val ayat = JSONArray(json)
@@ -86,13 +100,18 @@ class QuranDrawTextTest {
 
         val placeholders = setOf('\u06DF', '\u06E3', '\u06EB')
         val leftovers = mutableListOf<String>()
+        val lowSeen = mutableListOf<String>()
         var silentCircles = 0
         for (i in 0 until ayat.length()) {
             val ayah = ayat.getJSONObject(i)
             val words = ayah.getJSONArray("displayWords")
             for (w in 0 until words.length()) {
                 val word = words.getString(w)
-                val drawn = quranDrawText(word, hafs, ScriptStyle.UTHMANI)
+                val drawn = quranDrawText(word, hafs).text
+                if ('\u06E3' in word) {
+                    lowSeen += "${ayah.getInt("surah")}:${ayah.getInt("ayah")}"
+                    continue
+                }
                 assertEquals(word.length, drawn.length)
                 silentCircles += word.count { it == '\u06DF' }
                 // A circle may only be drawn where the source marks a silent letter.
@@ -103,6 +122,7 @@ class QuranDrawTextTest {
             }
         }
         assertTrue(silentCircles > 0)
-        assertEquals(listOf("52:37 U+06E3"), leftovers)
+        assertEquals(emptyList<String>(), leftovers)
+        assertEquals(listOf("52:37"), lowSeen)
     }
 }

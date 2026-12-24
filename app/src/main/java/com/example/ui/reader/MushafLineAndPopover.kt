@@ -227,7 +227,7 @@ internal fun MushafJustifiedTextLine(
             lineItem.tokens.forEachIndexed { idx, tok ->
                 if (idx > 0) append(' ')
                 when (tok) {
-                    is QuranScriptFormatter.MushafLineToken.Word -> append(quranDrawText(tok.displayText, preferences.arabicFontOption, preferences.scriptStyle))
+                    is QuranScriptFormatter.MushafLineToken.Word -> append(quranDrawText(tok.displayText, preferences.arabicFontOption))
                     is QuranScriptFormatter.MushafLineToken.AyahMarker -> {
                         append(formatArabicAyahMarker(tok.ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption))
                         if (tok.isSajdah) append(" ۩")
@@ -303,8 +303,7 @@ internal fun MushafJustifiedTextLine(
                                 enabled = preferences.tajweedColorsEnabled,
                                 colors = tajweedColors,
                                 enabledRules = enabledRules,
-                                font = preferences.arabicFontOption,
-                                scriptStyle = preferences.scriptStyle
+                                font = preferences.arabicFontOption
                             )
                         }
 

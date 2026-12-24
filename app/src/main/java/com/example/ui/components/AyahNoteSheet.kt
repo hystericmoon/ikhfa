@@ -131,7 +131,7 @@ fun AyahNoteSheet(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = rememberQuranDrawText(ayah.displayText, arabicFontOption, ScriptStyle.UTHMANI),
+                        text = rememberQuranDrawText(ayah.displayText, arabicFontOption),
                         fontFamily = resolveArabicFontFamily(arabicFontOption),
                         fontSize = 20.sp,
                         lineHeight = 36.sp,

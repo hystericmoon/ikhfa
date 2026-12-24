@@ -127,7 +127,8 @@ object QuranScriptFormatter {
         for (ch in word) {
             when (ch) {
                 '\u0671' -> sb.append('\u0627') // Alif Wasla -> standard Alif
-                '\u06E1', '\u06DF' -> sb.append('\u0652') // Uthmani sukun/zero -> standard sukun
+                '\u06E1' -> sb.append('\u0652') // Uthmani sukun -> standard sukun
+                '\u06DF' -> sb.append(ch) // Silent-letter circle is not a sukun: keep it distinct
                 in '\u06D6'..'\u06ED' -> Unit // Omit small-high Uthmani marginalia annotations
                 '\u0640' -> Unit // Omit tatweel elongation
                 else -> sb.append(ch)
@@ -155,7 +156,6 @@ object QuranScriptFormatter {
             }
             when (ch) {
                 '\u06E1' -> sb.append('\u0652') // Small high dotless head of khah -> Jazm sukun
-                '\u06DF' -> sb.append('\u0652') // Small high rounded zero -> Jazm sukun
                 '\u0671' -> sb.append('\u0627') // Alif Wasla -> standard Alif for Indo-Pak legibility
                 '\u06E5' -> sb.append('\u0657') // Small Waw -> inverted damma (ulta pesh)
                 '\u06E6' -> sb.append('\u0656') // Small Yeh -> subscript alef (khadi zer)
@@ -166,7 +166,9 @@ object QuranScriptFormatter {
                 '\u06DA' -> sb.append(" \u06DA") // Waqf Jaiz (ج)
                 '\u06DB' -> sb.append(" \u06DB") // Mu'anaqah (ۛ)
                 '\u06E9' -> sb.append(" \u06E9") // Sajdah mark (۩)
-                '\u06E0', '\u06EC', '\u06ED', '\u06EA', '\u06EB' -> Unit // Strip Madinah-specific small dots
+                // Madinah-only signs. The silent-letter circle (U+06DF) must not become a jazm:
+                // Indo-Pak print leaves silent letters bare.
+                '\u06DF', '\u06E0', '\u06EC', '\u06ED', '\u06EA', '\u06EB' -> Unit
                 else -> sb.append(ch)
             }
             i++
@@ -220,14 +222,8 @@ object QuranScriptFormatter {
                     continue
                 }
             }
-            // 4. Silent Uthmani zero circle (U+06DF) after Alif/Waw (e.g. آمَنُوا۟ -> آمَنُوا)
+            // 4. Silent-letter circle (e.g. آمَنُوا۟ -> آمَنُوا); never a sukun
             if (ch == '\u06DF') {
-                val prev = if (sb.isNotEmpty()) sb[sb.length - 1] else '\u0000'
-                if (prev == '\u0627' || prev == '\u0648' || prev == '\u064A') {
-                    i++
-                    continue
-                }
-                sb.append('\u0652')
                 i++
                 continue
             }

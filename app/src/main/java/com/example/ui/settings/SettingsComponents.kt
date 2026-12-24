@@ -370,7 +370,7 @@ private fun MiniArabicPreviewToken(
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = rememberQuranDrawText(label, arabicFontOption, ScriptStyle.UTHMANI),
+                    text = rememberQuranDrawText(label, arabicFontOption),
                     fontFamily = arabicFontFamily,
                     fontSize = 12.sp,
                     color = tokens.cardMutedInk,
@@ -387,7 +387,7 @@ private fun MiniArabicPreviewToken(
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = rememberQuranDrawText(firstLetter, arabicFontOption, ScriptStyle.UTHMANI),
+                    text = rememberQuranDrawText(firstLetter, arabicFontOption),
                     fontFamily = arabicFontFamily,
                     fontSize = 13.sp,
                     color = tokens.cardMutedInk
@@ -402,7 +402,7 @@ private fun MiniArabicPreviewToken(
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = rememberQuranDrawText(word, arabicFontOption, ScriptStyle.UTHMANI),
+                    text = rememberQuranDrawText(word, arabicFontOption),
                     fontFamily = arabicFontFamily,
                     fontSize = 14.sp,
                     color = statusColors.correctText
@@ -412,7 +412,7 @@ private fun MiniArabicPreviewToken(
         MiniTokenVisual.VISIBLE,
         MiniTokenVisual.DIMMED -> {
             Text(
-                text = rememberQuranDrawText(word, arabicFontOption, ScriptStyle.UTHMANI),
+                text = rememberQuranDrawText(word, arabicFontOption),
                 fontFamily = arabicFontFamily,
                 fontSize = 14.sp,
                 color = tokens.cardPrimaryInk,

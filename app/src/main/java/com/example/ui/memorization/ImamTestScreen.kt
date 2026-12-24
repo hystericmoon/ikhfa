@@ -261,8 +261,7 @@ fun ImamTestScreen(
                                                     if (revealAnswer) prompt.displayText else openingText,
                                                     preferences.scriptStyle
                                                 ),
-                                                preferences.arabicFontOption,
-                                                preferences.scriptStyle
+                                                preferences.arabicFontOption
                                             ),
                                             fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                                             fontSize = preferences.arabicFontSizeSp.sp,

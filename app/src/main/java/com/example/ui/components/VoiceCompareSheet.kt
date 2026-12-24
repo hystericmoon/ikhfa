@@ -193,8 +193,7 @@ fun VoiceCompareSheet(
                     Text(
                         text = rememberQuranDrawText(
                             QuranScriptFormatter.format(ayah.displayText, preferences.scriptStyle),
-                            preferences.arabicFontOption,
-                            preferences.scriptStyle
+                            preferences.arabicFontOption
                         ),
                         fontFamily = arabicFontFamily,
                         fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(22f, 34f).sp,

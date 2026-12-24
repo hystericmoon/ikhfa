@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.intl.LocaleList
@@ -766,18 +767,17 @@ private fun ReciteWordToken(
     val formattedWord = remember(word.expected.displayWord, scriptStyle, arabicFontOption) {
         quranDrawText(
             QuranScriptFormatter.formatWord(word.expected.displayWord, scriptStyle),
-            arabicFontOption,
-            scriptStyle
+            arabicFontOption
         )
     }
 
     if (visibility != WordVisibilityState.VISIBLE) {
         val hintLabel = when {
             visibility == WordVisibilityState.FIRST_LETTER ->
-                "${ArabicNormalizer.firstBaseLetter(word.expected.displayWord)}…"
-            concealmentStyle == ConcealmentStyle.UNDERLINE -> "____"
+                AnnotatedString("${ArabicNormalizer.firstBaseLetter(word.expected.displayWord)}…")
+            concealmentStyle == ConcealmentStyle.UNDERLINE -> AnnotatedString("____")
             concealmentStyle == ConcealmentStyle.GHOST -> formattedWord
-            else -> "━━"
+            else -> AnnotatedString("━━")
         }
 
         val containerColor = when (concealmentStyle) {
