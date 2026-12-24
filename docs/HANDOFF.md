@@ -14,7 +14,7 @@ Read next: `rooms/glass/GLASS.md` (design), `rooms/glass/BUILD.md` (how it is bu
 - The five drawings, made from data (30 petals are the 30 juz, spines are the Six Books on the phone).
 - Glass in the shared room parts, with solid surfaces on Battery Saver or when switched off.
 - Home on glass with the real drawings. Screenshots match the mock-up. Not yet approved by the owner.
-- Reader bars on calm floating glass, reviewed. The Quran page is unchanged: a test compares its measured positions with the old code. Screenshots of the last header spacing change have not been looked at.
+- Reader bars on calm floating glass, reviewed. The Quran page is unchanged: a test compares its measured positions with the old code. Two small visual flaws are listed below.
 - Tasks 5 and 6 in the older flat look, and the new widget.
 
 **Not ready to ship:** until the screens below are finished, some of them show bare text over a drawing.
@@ -30,7 +30,7 @@ Each has a note with what is done, what is left, and the traps. `BRIEF.md` holds
 
 ### Order from here
 1. In `ReaderGlassBar.kt`, make the bars solid when `rememberGlassTier()` is SOLID, not only when `LocalReaderGlassSolid` is true. Today nothing sets that value, so Battery Saver and the Glass switch do not reach the reader.
-2. Look at `ReaderShot` screenshots, mainly the header at 360dp.
+2. Two flaws seen in the `ReaderShot` screenshots. Joined with the new shared parts, the header icons each got their own white disc: they should sit plain on the bar, with only the selected one filled (`RoomIconButton` inside `ReaderGlassBar`, see `LocalGlassOn`). In the ayah list the "Commute" label touches the right edge of the bottom pill: add end padding without changing its height. The header at 360dp has still not been looked at.
 3. Finish b, then a, then c, then merge. Delete each patch as it lands. The owner asked for one helper at a time.
 4. Show the owner the screenshots.
 5. Clean-up (Task 7): remove what is truly unused. Keep the glass parts.
