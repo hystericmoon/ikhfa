@@ -63,7 +63,7 @@ fun rememberRoomPicture(
     val last = remember { mutableStateOf<RoomPicture?>(null) }
     val ready = if (inline) remember(key) { PictureCache.loadNow(key) } else PictureCache.get(key)
     SideEffect { if (ready != null) last.value = ready }
-    if (!inline) LaunchedEffect(key) { last.value = PictureCache.load(key) }
+    if (!inline) LaunchedEffect(key) { PictureCache.load(key)?.let { last.value = it } }
 
     val current = rememberUpdatedState(ready)
     return remember {

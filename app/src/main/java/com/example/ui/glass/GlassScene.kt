@@ -80,8 +80,10 @@ internal fun pageGlow(base: Color, glow: Color, inks: List<Color>, top: Float, b
 }
 
 internal fun schemeGlow(scheme: ColorScheme, dark: Boolean): PageGlow = pageGlow(
-    scheme.background, scheme.primary, listOf(scheme.onBackground, scheme.onSurfaceVariant),
-    if (dark) 0.34f else 0.24f, if (dark) 0.22f else 0.17f
+    // A deep primary greys a light page, so light pages glow in the paler container colour.
+    scheme.background, if (dark) scheme.primary else scheme.primaryContainer,
+    listOf(scheme.onBackground, scheme.onSurfaceVariant),
+    if (dark) 0.34f else 1f, if (dark) 0.22f else 0.7f
 )
 
 @Composable

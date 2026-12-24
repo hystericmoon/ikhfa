@@ -2,6 +2,7 @@ package com.example.ui.art
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlin.math.min
@@ -64,7 +65,7 @@ private fun render(key: PictureKey): RoomPicture {
  */
 internal object PictureCache {
     private val pictures = LruCache<PictureKey, RoomPicture>(6)
-    private val pending = HashMap<PictureKey, Deferred<RoomPicture>>()
+    private val pending = HashMap<PictureKey, Deferred<RoomPicture?>>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun get(key: PictureKey): RoomPicture? = pictures.get(key)
@@ -72,13 +73,22 @@ internal object PictureCache {
     /** Renders on the calling thread, for screenshots and previews. */
     fun loadNow(key: PictureKey): RoomPicture = get(key) ?: render(key).also { pictures.put(key, it) }
 
-    /** Renders off the main thread. Callers asking for the same picture share one render. */
-    suspend fun load(key: PictureKey): RoomPicture {
+    /**
+     * Renders off the main thread. Callers asking for the same picture share one render. Null when
+     * it cannot be drawn: the room then goes without, it does not go down with it.
+     */
+    suspend fun load(key: PictureKey): RoomPicture? {
         val job = synchronized(pending) {
             get(key)?.let { return it }
             pending[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
                     loadNow(key)
+                } catch (e: Exception) {
+                    Log.w("RoomPicture", "No picture of ${key.drawing}", e)
+                    null
+                } catch (e: OutOfMemoryError) {
+                    Log.w("RoomPicture", "No memory for ${key.drawing}", e)
+                    null
                 } finally {
                     synchronized(pending) { pending.remove(key) }
                 }

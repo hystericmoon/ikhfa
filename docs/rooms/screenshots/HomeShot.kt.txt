@@ -159,6 +159,5 @@ class ShotHarnessStates : HomeShotBase() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class ShotHarnessPalettes : HomeShotBase() {
-    @Test fun rose() = cards("rose", count = 3, palette = AppColorPalette.ROSE_ARCH)
-    @Test fun gold() = cards("gold", count = 3, palette = AppColorPalette.MUSHAF_GOLD)
+    @Test fun obsidian() = cards("obsidian", count = 3, palette = AppColorPalette.OBSIDIAN_GOLD)
 }
