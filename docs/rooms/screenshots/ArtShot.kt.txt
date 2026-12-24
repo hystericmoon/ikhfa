@@ -1,0 +1,75 @@
+package com.example
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import com.example.data.AppColorPalette
+import com.example.ui.art.*
+import com.example.ui.home.JuzStrength
+import com.example.ui.theme.resolveColorScheme
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The drawings by themselves: large, in every palette, and as the glass sees them. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34])
+class ArtShot {
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    private val juz = List(30) { if (it < 3) JuzStrength.COMPLETE else if (it < 7) JuzStrength.STARTED else JuzStrength.UNTOUCHED }
+    private val state = DrawingState(juz = juz, books = setOf(0))
+
+    private fun draw(d: RoomDrawing, palette: AppColorPalette, dark: Boolean, side: Int, onHero: Boolean = false): Bitmap {
+        val primary = resolveColorScheme(palette, dark).primary.toArgb()
+        return renderSharp(pictureKey(d, state, onHero, primary, dark, side))
+    }
+
+    private fun ground(palette: AppColorPalette, dark: Boolean) = resolveColorScheme(palette, dark).background.toArgb()
+
+    private fun sheet(name: String, width: Int, height: Int, color: Int, draw: Canvas.() -> Unit) {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).apply { drawColor(color); draw() }
+        File(out, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun shots() {
+        val indigo = AppColorPalette.IKHFA_INDIGO
+        for (dark in listOf(false, true)) {
+            val mode = if (dark) "dark" else "light"
+            val bg = ground(indigo, dark)
+            for (d in RoomDrawing.entries) {
+                sheet("art-${d.name.lowercase()}-$mode", 900, 900, bg) { drawBitmap(draw(d, indigo, dark, 900), 0f, 0f, null) }
+            }
+            // The pale version lies on the main colour, as on Home's Today card.
+            val hero = resolveColorScheme(indigo, dark).let { if (dark) it.primaryContainer else it.primary }.toArgb()
+            sheet("art-nun-on-$mode", 900, 900, hero) { drawBitmap(draw(RoomDrawing.NUN, indigo, dark, 900, true), 0f, 0f, null) }
+
+            sheet("sheet-$mode", 300 * 5, 300 * AppColorPalette.entries.size, bg) {
+                val paint = Paint()
+                AppColorPalette.entries.forEachIndexed { row, palette ->
+                    paint.color = ground(palette, dark)
+                    drawRect(0f, row * 300f, 1500f, row * 300f + 300, paint)
+                    RoomDrawing.entries.forEachIndexed { column, d ->
+                        drawBitmap(draw(d, palette, dark, 300), column * 300f, row * 300f, null)
+                    }
+                    paint.color = if (dark) -1 else -0x1000000
+                    paint.textSize = 16f
+                    drawText(palette.name, 6f, row * 300f + 294, paint)
+                }
+            }
+            sheet("soft-$mode", 640 * 3, 640 * 2, bg) {
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+                RoomDrawing.entries.forEachIndexed { i, d ->
+                    val left = i % 3 * 640
+                    val top = i / 3 * 640
+                    drawBitmap(soften(draw(d, indigo, dark, 1080)), null, Rect(left, top, left + 640, top + 640), paint)
+                }
+            }
+        }
+    }
+}
