@@ -1,0 +1,348 @@
+package com.example
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import com.example.data.*
+import com.example.ui.BackupOperationState
+import com.example.ui.components.AboutDialog
+import com.example.ui.components.AppUpdateBanner
+import com.example.ui.components.SettingsHubTab
+import com.example.ui.home.BentoHomeScreen
+import com.example.ui.home.BentoHomeUiState
+import com.example.ui.localization.ProvideLocalizedStrings
+import com.example.ui.settings.SettingsScreen
+import com.example.ui.theme.IkhfaTheme
+import com.example.update.AppUpdateUiState
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Fixtures only: nothing is stored, downloaded or fetched. */
+abstract class SettingsShotBase(
+    private val prefix: String,
+    private val mode: AppThemeMode = AppThemeMode.LIGHT,
+    private val palette: AppColorPalette = AppColorPalette.IKHFA_INDIGO,
+    private val lang: AppLanguage = AppLanguage.ENGLISH,
+    private val scale: Float = 1f
+) {
+    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    private val screen = mutableStateOf<@Composable () -> Unit>({})
+    private val prefs = mutableStateOf(
+        ReaderPreferences(themeMode = mode, colorPalette = palette, language = lang, selectedTranslationKey = "en_rwwad", dailyReminderEnabled = true, lastAppUpdateCheckMillis = 1_760_000_000_000L)
+    )
+    protected val tab = mutableStateOf(SettingsHubTab.STYLE_PROFILES)
+    protected val update = mutableStateOf<AppUpdateUiState>(AppUpdateUiState.Idle)
+    protected val backup = mutableStateOf<BackupOperationState>(BackupOperationState.Idle)
+    protected val download = mutableStateOf(
+        BatchAudioDownloadState(storageStats = mapOf(ReciterOption.ALAFASY to ReciterStorageStat(ReciterOption.ALAFASY, 564, 48_500_000L)))
+    )
+    private val translations = listOf(
+        TranslationMeta("en_rwwad", "en", "English: Rowwad Translation Center", "Rowwad Translation Center", "1.0.18", 1_700_000_000L, "Translated by the Rowwad team."),
+        TranslationMeta("id_kemenag", "id", "Bahasa Indonesia: Kementerian Agama", "Kementerian Agama RI", "1.0.2", 1_700_000_000L, "Terjemahan Kemenag.")
+    )
+    private val surahs = listOf("Al-Faatiha" to 7, "Al-Baqara" to 286, "Aal-i-Imraan" to 200, "An-Nisaa" to 176, "Al-Maaida" to 120, "Al-An'aam" to 165, "Al-A'raaf" to 206, "Al-Anfaal" to 75)
+        .mapIndexed { i, (name, count) -> SurahInfo(i + 1, "", name, name, name, count, RevelationType.MECCAN, null, listOf(1), emptyMap()) }
+
+    protected fun settle(steps: Int = 14) {
+        repeat(steps) {
+            rule.mainClock.advanceTimeBy(100)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(15)
+        }
+    }
+
+    protected fun capture(name: String) {
+        settle()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        val window = dialog?.window ?: rule.activity.window
+        val v = window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.view.PixelCopy.request(window, bmp, {}, android.os.Handler(android.os.Looper.getMainLooper()))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        File(out, "$prefix-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    protected fun start() {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        rule.mainClock.autoAdvance = true
+        rule.setContent {
+            IkhfaTheme(mode, palette) {
+                ProvideLocalizedStrings(lang) { key(screen.value) { screen.value() } }
+            }
+        }
+        rule.runOnUiThread { screen.value = { Settings() } }
+        settle(20)
+    }
+
+    @Composable
+    private fun Settings() {
+        SettingsScreen(
+            preferences = prefs.value,
+            availableTranslations = translations,
+            isCheckingUpdates = false,
+            lastUpdateResult = TranslationUpdateResult.UpToDate("1.0.18"),
+            appUpdateState = update.value,
+            backupState = backup.value,
+            audioDownloadState = download.value,
+            surahs = surahs,
+            onThemeModeChange = {}, onColorPaletteChange = {}, onConcealmentStyleChange = {},
+            onAlignerStrictnessChange = {}, onHesitationThresholdChange = {}, onMistakeFeedbackStyleChange = {},
+            onReciteAutoScrollChange = {}, onHandsFreeWhisperChange = {}, onRecognitionEngineModeChange = {},
+            onPlaybackSpeedChange = {}, onPauseToRepeatFactorChange = {}, onLanguageChange = {},
+            onTranslationChange = {}, onCheckTranslationUpdates = {}, onAutoUpdateEnabledChange = {},
+            onAutoUpdateWifiOnlyChange = {}, onCheckAppUpdates = {}, onStartAppUpdate = {},
+            onCompleteAppUpdate = {}, onOpenPlayStore = {}, onReciterChange = {}, onAudioDownloadWifiOnlyChange = {},
+            onDownloadWholeQuran = {}, onDownloadJuz = { _, _ -> }, onDownloadSurah = { _, _, _ -> },
+            onPauseAudioDownload = {}, onResumeAudioDownload = {}, onCancelAudioDownload = {},
+            onClearReciterCache = {}, onClearSurahCache = { _, _ -> },
+            onQuerySurahStorage = { _, s -> when (s) { 1 -> 7 to 900_000L; 2 -> 120 to 14_000_000L; else -> 0 to 0L } },
+            onRefreshAudioStorage = {}, onDefaultHideModeChange = {}, onDailyReminderChange = { _, _, _ -> },
+            onExportBackup = {}, onImportBackup = {}, onOpenAboutApp = {},
+            activeTab = tab.value,
+            onSelectTab = { tab.value = it },
+            onOpenDisplaySettings = {},
+            onNavigateBack = {}
+        )
+    }
+
+    protected fun show(next: SettingsHubTab) {
+        rule.runOnUiThread { tab.value = next }
+        settle(16)
+    }
+
+    /** The tab from top to bottom, one picture per screenful. */
+    protected fun pages(name: String, max: Int = 14) {
+        capture("$name-1")
+        for (i in 2..max) {
+            val node = rule.onNodeWithTag("settings_list")
+            val range = node.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            if (range.value() >= range.maxValue()) break
+            val height = node.fetchSemanticsNode().size.height
+            node.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, height * 0.85f) }
+            settle(8)
+            capture("$name-$i")
+        }
+    }
+
+    protected fun allTabs(max: Int = 14) {
+        listOf("look", "reciting", "audio", "app").forEachIndexed { i, name ->
+            show(SettingsHubTab.entries[i])
+            pages(name, max)
+        }
+    }
+
+    protected fun tap(tag: String) {
+        rule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag(tag))
+        settle(4)
+        rule.onNodeWithTag(tag).performScrollTo()
+        settle(4)
+        rule.onNodeWithTag(tag).performClick()
+        settle(12)
+    }
+
+    protected fun scrollTo(tag: String) {
+        rule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag(tag))
+        settle(4)
+        rule.onNodeWithTag(tag).performScrollTo()
+        settle(4)
+    }
+
+    protected fun fresh(next: SettingsHubTab) {
+        rule.runOnUiThread { tab.value = next; screen.value = { Settings() } }
+        settle(16)
+    }
+
+    protected fun content(body: @Composable () -> Unit) {
+        rule.runOnUiThread { screen.value = body }
+        settle(20)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessLight : SettingsShotBase("light") {
+    @Test fun shots() { start(); allTabs() }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessStates : SettingsShotBase("state") {
+    @Test fun shots() {
+        start()
+        show(SettingsHubTab.OFFLINE_AUDIO)
+        tap("audio_mgr_download_by_juz_btn"); capture("juz-sheet")
+        fresh(SettingsHubTab.OFFLINE_AUDIO)
+        tap("audio_mgr_manage_by_surah_btn"); capture("surah-sheet")
+        fresh(SettingsHubTab.OFFLINE_AUDIO)
+        tap("settings_reciter_row"); capture("reciter-sheet")
+        fresh(SettingsHubTab.OFFLINE_AUDIO)
+        tap("clear_reciter_cache_alafasy"); capture("clear-dialog")
+        download.value = download.value.copy(isRunning = true, reciter = ReciterOption.ALAFASY, scopeLabel = "Juz 30", completedAyat = 212, totalAyat = 564)
+        fresh(SettingsHubTab.OFFLINE_AUDIO); capture("downloading")
+        download.value = download.value.copy(isPaused = true); settle(); capture("paused")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessApp : SettingsShotBase("app") {
+    @Test fun shots() {
+        start()
+        show(SettingsHubTab.SYSTEM)
+        // The system would answer the permission request; here it is refused.
+        org.robolectric.Shadows.shadowOf(rule.activity.application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val states = listOf(
+            "update-checking" to AppUpdateUiState.Checking,
+            "update-uptodate" to AppUpdateUiState.UpToDate("1.4", 14, 0L),
+            "update-available" to AppUpdateUiState.UpdateAvailable(15, true, null, "1.5"),
+            "update-downloading" to AppUpdateUiState.Downloading(42L, 100L),
+            "update-ready" to AppUpdateUiState.DownloadedReadyToInstall,
+            "update-installing" to AppUpdateUiState.Installing,
+            "update-store" to AppUpdateUiState.StoreUnavailable("1.4", 14, 0L),
+            "update-error" to AppUpdateUiState.Error("No connection")
+        )
+        states.forEach { (name, state) ->
+            update.value = state; settle(4); scrollTo("settings_check_app_update_btn"); capture(name)
+        }
+        backup.value = BackupOperationState.ImportSuccess(com.example.memorization.BackupImportResult(214, 18, 0, 0, 0))
+        settle(4); scrollTo("settings_export_backup_btn"); capture("backup-done")
+        backup.value = BackupOperationState.Failed("Cannot read selected file"); settle(4); scrollTo("settings_export_backup_btn"); capture("backup-failed")
+        tap("daily_reminder_switch"); settle(4)
+        content { AboutDialog(translations = emptyList(), onDismiss = {}) }
+        capture("about")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessReminder : SettingsShotBase("reminder") {
+    @Test fun shots() {
+        start()
+        // Off, then refused.
+        val registry = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) {
+                    dispatchResult(requestCode, false)
+                }
+            }
+        }
+        content {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides registry) {
+                com.example.ui.settings.SettingsScreen(
+                    preferences = ReaderPreferences(), availableTranslations = emptyList(), isCheckingUpdates = false, lastUpdateResult = null,
+                    appUpdateState = AppUpdateUiState.Idle, backupState = BackupOperationState.Idle, audioDownloadState = BatchAudioDownloadState(), surahs = emptyList(),
+                    onThemeModeChange = {}, onColorPaletteChange = {}, onConcealmentStyleChange = {}, onAlignerStrictnessChange = {}, onHesitationThresholdChange = {},
+                    onMistakeFeedbackStyleChange = {}, onReciteAutoScrollChange = {}, onHandsFreeWhisperChange = {}, onRecognitionEngineModeChange = {},
+                    onPlaybackSpeedChange = {}, onPauseToRepeatFactorChange = {}, onLanguageChange = {}, onTranslationChange = {}, onCheckTranslationUpdates = {},
+                    onAutoUpdateEnabledChange = {}, onAutoUpdateWifiOnlyChange = {}, onCheckAppUpdates = {}, onStartAppUpdate = {}, onCompleteAppUpdate = {},
+                    onOpenPlayStore = {}, onReciterChange = {}, onAudioDownloadWifiOnlyChange = {}, onDownloadWholeQuran = {}, onDownloadJuz = { _, _ -> },
+                    onDownloadSurah = { _, _, _ -> }, onPauseAudioDownload = {}, onResumeAudioDownload = {}, onCancelAudioDownload = {}, onClearReciterCache = {},
+                    onClearSurahCache = { _, _ -> }, onQuerySurahStorage = { _, _ -> 0 to 0L }, onRefreshAudioStorage = {}, onDefaultHideModeChange = {},
+                    onDailyReminderChange = { _, _, _ -> }, onExportBackup = {}, onImportBackup = {}, onOpenAboutApp = {},
+                    activeTab = SettingsHubTab.SYSTEM, onNavigateBack = {}
+                )
+            }
+        }
+        tap("daily_reminder_switch")
+        capture("denied")
+    }
+}
+
+abstract class BannerShotBase(prefix: String, lang: AppLanguage, scale: Float) : SettingsShotBase(prefix, lang = lang, scale = scale) {
+    protected fun banners() {
+        start()
+        val home = BentoHomeUiState(2, "Al-Baqara", 255, 0, null, null, 4, 0)
+        listOf(
+            "available" to AppUpdateUiState.UpdateAvailable(15, true, null, "1.5"),
+            "downloading" to AppUpdateUiState.Downloading(42L, 100L),
+            "ready" to AppUpdateUiState.DownloadedReadyToInstall,
+            "installing" to AppUpdateUiState.Installing
+        ).forEach { (name, state) ->
+            content {
+                Box(Modifier.fillMaxSize()) {
+                    BentoHomeScreen(home, {}, {}, { _, _, _ -> }, {}, {}, {}, {})
+                    AppUpdateBanner(state, false, {}, {}, {}, Modifier.align(Alignment.BottomCenter))
+                }
+            }
+            capture(name)
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessBanner : BannerShotBase("banner", AppLanguage.ENGLISH, 1f) {
+    @Test fun shots() = banners()
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class ShotHarnessBannerBig : BannerShotBase("banner200", AppLanguage.INDONESIAN, 2f) {
+    @Test fun shots() = banners()
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessDark : SettingsShotBase("dark", mode = AppThemeMode.DARK) {
+    @Test fun shots() { start(); allTabs(2) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessGold : SettingsShotBase("gold", mode = AppThemeMode.DARK, palette = AppColorPalette.OBSIDIAN_GOLD) {
+    @Test fun shots() { start(); allTabs(2) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class ShotHarnessId160 : SettingsShotBase("id160", lang = AppLanguage.INDONESIAN, scale = 1.6f) {
+    @Test fun shots() { start(); allTabs(16) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class ShotHarnessEn200 : SettingsShotBase("en200", scale = 2f) {
+    @Test fun shots() { start(); allTabs(20) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w840dp-h1100dp-xhdpi")
+class ShotHarnessTablet : SettingsShotBase("tablet") {
+    @Test fun shots() { start(); allTabs(1) }
+}
