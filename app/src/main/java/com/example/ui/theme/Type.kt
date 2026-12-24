@@ -47,6 +47,13 @@ val IkhfaTypography = Typography(
         lineHeight = 38.sp,
         letterSpacing = (-0.4).sp
     ),
+    headlineLarge = TextStyle(
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.6).sp
+    ),
     headlineMedium = TextStyle(
         fontFamily = PlusJakartaSansFontFamily,
         fontWeight = FontWeight.SemiBold,

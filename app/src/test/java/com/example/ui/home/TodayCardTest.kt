@@ -18,7 +18,6 @@ class TodayCardTest {
         firstDueReview = null,
         firstDueSurahName = null,
         streakDays = 0,
-        savedHadithCount = 0,
         offlineHadithCount = 0
     )
 
