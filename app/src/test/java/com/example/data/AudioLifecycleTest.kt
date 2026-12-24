@@ -23,6 +23,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -83,16 +85,26 @@ class AudioLifecycleTest {
 
     @Test
     fun `toggle while loading pauses on the same ayah`() {
-        val player = EveryAyahAudioPlayer(context, offlineClient)
-        player.playRange(surah = 112, startAyah = 1, endAyah = 4)
-        // Loading is set synchronously; the failure is posted back to the (paused) main looper.
-        assertTrue(player.state.value.isLoading)
+        val finish = CountDownLatch(1)
+        val stalledClient = OkHttpClient.Builder()
+            .addInterceptor {
+                finish.await(10, TimeUnit.SECONDS)
+                throw IOException("offline")
+            }
+            .build()
+        val player = EveryAyahAudioPlayer(context, stalledClient)
+        try {
+            player.playRange(surah = 112, startAyah = 1, endAyah = 4)
+            assertTrue(player.state.value.isLoading)
 
-        player.togglePlayPause()
+            player.togglePlayPause()
 
-        assertFalse(player.state.value.isLoading)
-        assertFalse(player.state.value.isPlaying)
-        assertEquals(1, player.state.value.currentAyah)
+            assertFalse(player.state.value.isLoading)
+            assertFalse(player.state.value.isPlaying)
+            assertEquals(1, player.state.value.currentAyah)
+        } finally {
+            finish.countDown()
+        }
     }
 
     @Test
