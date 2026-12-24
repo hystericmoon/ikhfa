@@ -1,5 +1,6 @@
 package com.example.ui.shell
 
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -7,6 +8,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.ui.components.AboutDialog
 import com.example.ui.components.DisplaySettingsSheet
+import com.example.ui.components.display.DisplayPreviewAyah
 import com.example.ui.components.SettingsHubTab
 import com.example.ui.navigation.IkhfaRoutes
 import com.example.ui.settings.SettingsScreen
@@ -106,6 +108,24 @@ internal fun NavGraphBuilder.settingsRoutes(shell: AppShell) {
 internal fun AppSheets(shell: AppShell) {
     with(shell) {
         if (showAppearanceSheet) {
+            // The preview shows the last-read ayah, or 1:1-2 before anything has been read.
+            val bookmark = preferences.bookmark
+            val translationKey = preferences.selectedTranslationKey
+            val previewAyat by produceState(emptyList<DisplayPreviewAyah>(), bookmark, translationKey) {
+                value = runCatching {
+                    val surah = bookmark?.surahNumber ?: 1
+                    val numbers = bookmark?.let { it.ayahNumber..it.ayahNumber } ?: 1..2
+                    quranRepository.getAyatForSurah(surah).filter { it.ayah in numbers }.map { ayah ->
+                        DisplayPreviewAyah(
+                            ayah = ayah,
+                            translation = if (translationKey.isBlank()) null else {
+                                translationRepository.getAyahTranslation(translationKey, surah, ayah.ayah)?.text
+                            },
+                            latin = latinTransliterationRepository.getAyahTransliteration(surah, ayah.ayah)
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            }
             DisplaySettingsSheet(
                 preferences = preferences,
                 availableTranslations = availableTranslations,
@@ -142,6 +162,7 @@ internal fun AppSheets(shell: AppShell) {
                     }
                 },
                 onKeepScreenOnChange = preferencesViewModel::setKeepScreenOn,
+                previewAyat = previewAyat,
                 onDismiss = { showAppearanceSheet = false }
             )
         }
