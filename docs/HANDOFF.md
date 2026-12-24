@@ -6,14 +6,18 @@ State on 24 December 2026.
 | Branch | What it is |
 |---|---|
 | `claude/dazzling-planck-to0jd3` | Complete and working. 215 tests pass and the release build works. This is pull request 1. Safe to pull into AI Studio. |
-| `claude/rooms-wip` | The same, plus the unfinished app frame for the redesign. Continue here. Do not merge it yet: with the dock gone, the tabs inside Memorize, Practice, Hadith and Settings cannot be reached until their screens are rebuilt. All 215 tests pass, but it has no tests of its own yet and nobody has looked at it closely. |
+| `claude/rooms-wip` | Rooms redesign branch. Tasks 1–4 are complete, tested (**241/241 unit tests pass**), and visually verified via screenshots. Continue here with Task 5, then Task 6 and Task 7. Do not merge to `main` yet: Hadith (Task 5), Settings (Task 6), and Clean-up (Task 7) remain. |
 
 ## Done
 - New brand: the nūn circle logo, Indigo palette, Plus Jakarta Sans.
 - Home is five tall swipeable cards: Today, Quran, Memorize, Practice, Hadith.
 - The Six Books of hadith, downloaded on request, searchable in Arabic, English and Indonesian.
 - Calmer reader glass, search with scope tabs and filters, games removed, bug fixes.
-- Shared parts for the redesign in `ui/room`, with tests. No screen uses them on the working branch yet.
+- Shared parts for the redesign in `ui/room`, with tests.
+- **Rooms Task 1 (`456a7ba`):** App frame, Home top row, `GemNumber` learning ticks, `JuzFlower`, shell/part/contrast tests.
+- **Rooms Task 2 (`5cbded7`):** Quran list (`JuzStrip`, header search, queue, mini player), `ListenPlayerBar`, saved bookmarks & all ayah sheets (`docs/rooms/checks/2-quran-list.md`).
+- **Rooms Task 3 (`c2ee87d`):** Reader & 604-page Mushaf (slim collapsing Quran header, single-select ayah, playing-without-stealing, TalkBack custom actions, quiet Mushaf bar; `docs/rooms/checks/3-reader.md`).
+- **Rooms Task 4 (`70e819e`):** Memorize (`JuzFlower`, goal & real-activity week gems, settling tiers, `RoomSheet` dialogs), Mastery Map (16-week chart, 604-page grid, juz progress), Practice (tested EN/ID sentence blanks + sheets, Salah presets, Commute tab), Recite (covered ink bars with zero Arabic semantics leak, non-overlapping slip gems below words, waveform), Session Summary, and Commute Murajaah (`docs/rooms/checks/4-memorize-practice.md`).
 
 ## In progress: Rooms
 The approved redesign of every screen inside the app. Each Home card opens into its room: the same colour, the same drawing, flat paper below, tabs at the top instead of a bottom dock.
@@ -24,17 +28,24 @@ The approved redesign of every screen inside the app. Each Home card opens into 
 
 | Order | Task | State |
 |---|---|---|
-| 1 | [App frame and Home top row](rooms/tasks/1-shell.md) | Coded on `claude/rooms-wip`, tests and visual check open |
-| 2 | [Quran list, saved ayat, player, ayah sheets](rooms/tasks/2-quran-list.md) | Not started |
-| 3 | [Reader and Mushaf page](rooms/tasks/3-reader.md) | Not started |
-| 4 | [Memorize, Practice, Recite, Commute](rooms/tasks/4-memorize-practice.md) | Not started |
-| 5 | [Hadith and Search](rooms/tasks/5-hadith-search.md) | Not started |
+| 1 | [App frame and Home top row](rooms/tasks/1-shell.md) | Done (`456a7ba`), verified |
+| 2 | [Quran list, saved ayat, player, ayah sheets](rooms/tasks/2-quran-list.md) | Done (`5cbded7`), verified |
+| 3 | [Reader and Mushaf page](rooms/tasks/3-reader.md) | Done (`c2ee87d`), verified |
+| 4 | [Memorize, Practice, Recite, Commute](rooms/tasks/4-memorize-practice.md) | Done (`70e819e`), verified |
+| 5 | [Hadith and Search](rooms/tasks/5-hadith-search.md) | **Next** |
 | 6 | [Settings, reading display, onboarding](rooms/tasks/6-settings.md) | Not started |
-| 7 | [Clean-up](rooms/tasks/7-clean-up.md) | Last |
+| 7 | [Clean-up](rooms/tasks/7-clean-up.md) | Last (also run `assembleRelease` check) |
 
-Tasks 2 to 6 can run side by side once 1 is finished.
+Tasks 5 and 6 can run in order (or side by side), followed by Task 7 last.
 
-Where the mock-up is wrong: Commute is not an audio player. It listens while you recite and whispers the next word. `DESIGN.md` has the right version.
+Where the mock-up is wrong: Commute is not an audio player. It listens while you recite and whispers the next word. `DESIGN.md` has the right version (already implemented in Task 4).
+
+## Notes for Tasks 5–7
+- Keep unused glass/dock/grain files (including `ReaderGlassBar.kt`, `ReaderGlassContrastTest.kt`, and `ListenPlayerBar.kt` contrast constants) intact until Task 7 removes them cleanly.
+- Do not edit `ui/room` or `ui/home` unless a task explicitly requires it; build screens from the existing `ui/room` parts.
+- `RoomTextField` places its `modifier` on the outer `Column`, so UI tests typing text should target `hasSetTextAction()` (or a descendant) rather than the outer tag directly.
+- Place `.testTag(...)` before `.clearAndSetSemantics { ... }` if a test queries that tag; `clearAndSetSemantics` drops semantics modifiers attached after it.
+- Screenshot harnesses live as `.kt.txt` files under `docs/rooms/screenshots/` (never commit a screenshot test inside `app/src/test`). Run `bash docs/rooms/screenshots/shoot.sh <Name> '<Pattern>'` with `ANDROID_HOME` set from `local.properties`.
 
 ## Never checked on a real phone
 Swipe feel and smoothness, TalkBack, the reader glass, launcher icon shapes and the themed icon, a real Six Books download, speed.
