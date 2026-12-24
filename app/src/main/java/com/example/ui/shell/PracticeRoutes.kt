@@ -64,6 +64,8 @@ internal fun NavGraphBuilder.practiceRoutes(shell: AppShell) {
                 surahs = allSurahs,
                 preferences = preferences,
                 memorizationViewModel = memViewModel,
+                onChangeHideMode = preferencesViewModel::setDefaultHideMode,
+                onToggleWhisperHints = preferencesViewModel::setHandsFreeWhisperEnabled,
                 onStartRecite = { surah, start, end ->
                     audioPlayer.stop()
                     navController.navigate(

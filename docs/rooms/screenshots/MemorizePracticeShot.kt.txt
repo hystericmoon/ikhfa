@@ -1,0 +1,418 @@
+package com.example
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.example.align.AlignedWord
+import com.example.align.AlignmentSnapshot
+import com.example.align.ExpectedWord
+import com.example.align.WordStatus
+import com.example.data.AppColorPalette
+import com.example.data.AppLanguage
+import com.example.data.AppThemeMode
+import com.example.data.HideMode
+import com.example.data.ReaderPreferences
+import com.example.data.ReadingBookmark
+import com.example.memorization.AyahMemorizationEntity
+import com.example.memorization.MemorizationDatabase
+import com.example.memorization.MemorizationRepository
+import com.example.memorization.MemorizationStatus
+import com.example.memorization.RecitationSessionEntity
+import com.example.memorization.SalahPresetEntity
+import com.example.recognition.RecognitionEngine
+import com.example.recognition.RecognizedWord
+import com.example.ui.components.MemorizationHubTab
+import com.example.ui.components.PracticeHubTab
+import com.example.ui.localization.ProvideLocalizedStrings
+import com.example.ui.memorization.MemorizationScreen
+import com.example.ui.memorization.MemorizationViewModel
+import com.example.ui.practice.PracticeHubScreen
+import com.example.ui.recite.CommuteMurajaahScreen
+import com.example.ui.recite.ReciteScreen
+import com.example.ui.recite.ReciteViewModel
+import com.example.ui.recite.SessionSummaryView
+import com.example.ui.room.Room
+import com.example.ui.room.RoomScaffold
+import com.example.ui.theme.IkhfaTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+private class NoOpRecognitionEngine : RecognitionEngine {
+    override val words: Flow<RecognizedWord> = emptyFlow()
+    override fun start() = Unit
+    override fun stop() = Unit
+}
+
+abstract class MemorizePracticeShotBase(
+    private val prefix: String,
+    private val mode: AppThemeMode,
+    private val palette: AppColorPalette,
+    private val lang: AppLanguage = AppLanguage.ENGLISH,
+    private val scale: Float = 1f,
+    private val includeExtras: Boolean = false
+) {
+    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    private val screen = mutableStateOf<@Composable () -> Unit>({})
+
+    private fun settle(steps: Int = 22) {
+        repeat(steps) {
+            rule.mainClock.advanceTimeBy(100)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(15)
+        }
+    }
+
+    private fun capture(name: String) {
+        settle()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        val window = dialog?.window ?: rule.activity.window
+        val v = window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.view.PixelCopy.request(
+            window,
+            bmp,
+            {},
+            android.os.Handler(android.os.Looper.getMainLooper())
+        )
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        File(out, "$prefix-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun seedData(ctx: Context, repo: MemorizationRepository) {
+        runBlocking {
+            val dao = MemorizationDatabase.getInstance(ctx).memorizationDao()
+            val today = java.time.LocalDate.now().toEpochDay()
+            val nowMs = System.currentTimeMillis()
+            // 7 juz memorized + due passage in Al-Mulk 1-5
+            val rows = buildList {
+                for (j in 1..7) {
+                    for (a in 1..MemorizationRepository.JUZ_AYAH_COUNTS[j - 1]) {
+                        add(AyahMemorizationEntity(j, a + 300, j, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = today + 15))
+                    }
+                }
+                for (a in 1..5) {
+                    add(AyahMemorizationEntity(67, a, 29, MemorizationStatus.MEMORIZING.name, nextReviewEpochDay = today - 1, lastAccuracy = 88))
+                }
+                for (a in 6..15) {
+                    add(AyahMemorizationEntity(67, a, 29, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = today + 3, lastAccuracy = 95))
+                }
+            }
+            dao.upsertAll(rows)
+            dao.insertSession(
+                RecitationSessionEntity(
+                    surah = 67,
+                    startAyah = 1,
+                    endAyah = 6,
+                    hideMode = HideMode.HIDE_UPCOMING.key,
+                    accuracyPercent = 92,
+                    correctCount = 44,
+                    skippedCount = 1,
+                    wrongCount = 2,
+                    hintsUsed = 1,
+                    durationSeconds = 95,
+                    completedAtMillis = nowMs,
+                    epochDay = today
+                )
+            )
+            dao.insertSession(
+                RecitationSessionEntity(
+                    surah = 36,
+                    startAyah = 1,
+                    endAyah = 12,
+                    hideMode = HideMode.HIDE_UPCOMING.key,
+                    accuracyPercent = 96,
+                    correctCount = 58,
+                    skippedCount = 0,
+                    wrongCount = 2,
+                    hintsUsed = 0,
+                    durationSeconds = 110,
+                    completedAtMillis = nowMs - 172_800_000L,
+                    epochDay = today - 2
+                )
+            )
+            repo.saveSalahPreset(
+                title = "Fajr",
+                rakah1Surah = 87,
+                rakah1StartAyah = 1,
+                rakah1EndAyah = 19,
+                rakah2Surah = 88,
+                rakah2StartAyah = 1,
+                rakah2EndAyah = 26
+            )
+        }
+    }
+
+    @Test
+    fun render() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val graph = IkhfaAppGraph.get(ctx)
+        seedData(ctx, graph.memorizationRepository)
+        val surahs = runBlocking { graph.quranRepository.getSurahs() }
+        val memVm = MemorizationViewModel(graph.quranRepository, graph.memorizationRepository)
+        val prefs = ReaderPreferences(
+            bookmark = ReadingBookmark(36, 1),
+            dailyGoalTarget = 10,
+            defaultHideMode = HideMode.HIDE_UPCOMING
+        )
+
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            IkhfaTheme(mode, palette) {
+                ProvideLocalizedStrings(lang) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        key(screen.value) { screen.value() }
+                    }
+                }
+            }
+        }
+
+        // 1. Memorize Today
+        rule.runOnUiThread {
+            screen.value = {
+                MemorizationScreen(
+                    viewModel = memVm,
+                    preferences = prefs,
+                    activeTab = MemorizationHubTab.TODAY,
+                    onUpdateDailyGoal = { _, _ -> },
+                    onActivateStreakShield = {},
+                    onStartReviewRecite = { _, _, _ -> },
+                    onNavigateBack = {}
+                )
+            }
+        }
+        settle(28)
+        capture("memorize-today")
+
+        // 2. Practice Recite (sentence UI)
+        rule.runOnUiThread {
+            screen.value = {
+                PracticeHubScreen(
+                    activeTab = PracticeHubTab.RECITE_STUDIO,
+                    surahs = surahs,
+                    preferences = prefs,
+                    memorizationViewModel = memVm,
+                    onStartRecite = { _, _, _ -> },
+                    onStartCommute = { _, _, _ -> },
+                    onNavigateBack = {}
+                )
+            }
+        }
+        capture("practice-recite")
+
+        if (!includeExtras) return
+
+        // 3. Memorize Map
+        rule.runOnUiThread {
+            screen.value = {
+                MemorizationScreen(
+                    viewModel = memVm,
+                    preferences = prefs,
+                    activeTab = MemorizationHubTab.MASTERY_MAP,
+                    onUpdateDailyGoal = { _, _ -> },
+                    onActivateStreakShield = {},
+                    onStartReviewRecite = { _, _, _ -> },
+                    onNavigateBack = {}
+                )
+            }
+        }
+        settle(26)
+        capture("memorize-map")
+
+        // 4. Practice Commute tab (dark MEMORIZE-tone sentence)
+        rule.runOnUiThread {
+            screen.value = {
+                PracticeHubScreen(
+                    activeTab = PracticeHubTab.COMMUTE_MODE,
+                    surahs = surahs,
+                    preferences = prefs,
+                    memorizationViewModel = memVm,
+                    onStartRecite = { _, _, _ -> },
+                    onStartCommute = { _, _, _ -> },
+                    onNavigateBack = {}
+                )
+            }
+        }
+        capture("practice-commute")
+
+        // 5. Practice Salah tab
+        rule.runOnUiThread {
+            screen.value = {
+                PracticeHubScreen(
+                    activeTab = PracticeHubTab.SALAH_PREP,
+                    surahs = surahs,
+                    preferences = prefs,
+                    memorizationViewModel = memVm,
+                    onStartRecite = { _, _, _ -> },
+                    onStartCommute = { _, _, _ -> },
+                    onNavigateBack = {}
+                )
+            }
+        }
+        capture("practice-salah")
+
+        // 6. Recite session (with some revealed words + slip gem + covered ink bars)
+        val reciteVm = ReciteViewModel(
+            surahNumber = 67,
+            initialStartAyah = 1,
+            initialEndAyah = 2,
+            initialHideMode = HideMode.HIDE_UPCOMING,
+            alignerStrictness = prefs.alignerStrictness,
+            hesitationThresholdSeconds = 4,
+            initialHandsFreeWhisper = false,
+            activeTranslationKey = "",
+            quranRepository = graph.quranRepository,
+            translationRepository = graph.translationRepository,
+            memorizationRepository = graph.memorizationRepository,
+            audioPlayer = graph.audioPlayer,
+            recognitionEngine = NoOpRecognitionEngine()
+        )
+        rule.runOnUiThread {
+            screen.value = {
+                ReciteScreen(
+                    viewModel = reciteVm,
+                    preferences = prefs,
+                    onNavigateBack = {},
+                    onJumpToAyah = { _, _ -> }
+                )
+            }
+        }
+        settle(24)
+        // Peek first 3 words so both visible Arabic + covered bars + next-word primary bar show
+        reciteVm.peekWord(0)
+        reciteVm.peekWord(1)
+        reciteVm.peekWord(2)
+        capture("recite-session")
+
+        // 7. Session Summary
+        val surahMulk = surahs.first { it.number == 67 }
+        val ayatMulk = runBlocking { graph.quranRepository.getAyatForSurah(67) }.take(2)
+        val summaryWords = buildList {
+            var g = 0
+            ayatMulk.forEach { ayah ->
+                ayah.displayWords.forEachIndexed { idx, w ->
+                    val st = when (g) {
+                        4 -> WordStatus.WRONG
+                        9 -> WordStatus.SKIPPED
+                        else -> WordStatus.CORRECT
+                    }
+                    add(AlignedWord(ExpectedWord(67, ayah.ayah, idx, g, w, ayah.matchWords[idx]), st))
+                    g++
+                }
+            }
+        }
+        val summarySnap = AlignmentSnapshot(
+            words = summaryWords,
+            cursor = summaryWords.size,
+            isComplete = true,
+            correctCount = summaryWords.size - 2,
+            skippedCount = 1,
+            wrongCount = 1,
+            hintsUsed = 1
+        )
+        rule.runOnUiThread {
+            screen.value = {
+                RoomScaffold(Room.NEUTRAL, "Al-Mulk 1–2", {}, largeTitle = false) {
+                    SessionSummaryView(
+                        surah = surahMulk,
+                        startAyah = 1,
+                        endAyah = 2,
+                        hideMode = HideMode.HIDE_UPCOMING,
+                        smartFadeLevel = 2,
+                        hesitationCount = 1,
+                        snapshot = summarySnap,
+                        elapsedSeconds = 68,
+                        translations = emptyMap(),
+                        translationMeta = null,
+                        translationFontSizeSp = 15f,
+                        onRepeatWeakRange = { _, _ -> },
+                        onJumpToAyah = { _, _ -> },
+                        onNextFadePass = {},
+                        onPracticeAgain = {},
+                        onBackToReader = {},
+                        onOpenFootnote = { _, _, _ -> },
+                        onOpenAboutTranslation = {}
+                    )
+                }
+            }
+        }
+        capture("session-summary")
+
+        // 8. Commute screen (full dark MEMORIZE tone, giant upper peek zone + 132dp button)
+        val commuteVm = ReciteViewModel(
+            surahNumber = 67,
+            initialStartAyah = 1,
+            initialEndAyah = 5,
+            initialHideMode = HideMode.HIDE_UPCOMING,
+            alignerStrictness = prefs.alignerStrictness,
+            hesitationThresholdSeconds = 4,
+            initialHandsFreeWhisper = true,
+            activeTranslationKey = "",
+            quranRepository = graph.quranRepository,
+            translationRepository = graph.translationRepository,
+            memorizationRepository = graph.memorizationRepository,
+            audioPlayer = graph.audioPlayer,
+            recognitionEngine = NoOpRecognitionEngine()
+        )
+        rule.runOnUiThread {
+            screen.value = {
+                CommuteMurajaahScreen(
+                    viewModel = commuteVm,
+                    audioPlayer = graph.audioPlayer,
+                    preferences = prefs,
+                    onNavigateBack = {}
+                )
+            }
+        }
+        settle(24)
+        capture("commute")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class MemorizePracticeShotLight : MemorizePracticeShotBase("light", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeExtras = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class MemorizePracticeShotDark : MemorizePracticeShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class MemorizePracticeShotGold : MemorizePracticeShotBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class MemorizePracticeShotId160 : MemorizePracticeShotBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
+class MemorizePracticeShotTablet : MemorizePracticeShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)

@@ -1,6 +1,6 @@
 package com.example.ui.practice
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,39 +10,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,35 +37,91 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.HideMode
 import com.example.data.ReaderPreferences
 import com.example.data.SurahInfo
 import com.example.memorization.SalahPresetEntity
-import com.example.ui.LocalBottomDockClearance
-import com.example.ui.components.GlassCard
-import com.example.ui.components.GlassInnerOrbButton
-import com.example.ui.components.GlassPillBadge
-import com.example.ui.components.GlassPillButton
-import com.example.ui.components.GlassScreenCanvas
-import com.example.ui.components.GlassSearchBar
-import com.example.ui.components.GlassTopBar
 import com.example.ui.components.PracticeHubTab
-import com.example.ui.components.SquircleShape
-import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.localization.lString
 import com.example.ui.memorization.CreateSalahPresetDialog
 import com.example.ui.memorization.MemorizationViewModel
+import com.example.ui.room.LocalRoomTone
+import com.example.ui.room.Room
+import com.example.ui.room.RoomButton
+import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomChoice
+import com.example.ui.room.RoomEmpty
+import com.example.ui.room.RoomHeading
+import com.example.ui.room.RoomIconButton
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomRow
+import com.example.ui.room.RoomScaffold
+import com.example.ui.room.RoomSheet
+import com.example.ui.room.RoomSwitchRow
+import com.example.ui.room.RoomTab
+import com.example.ui.room.RoomTextField
+import com.example.ui.room.RoomType
+import com.example.ui.room.roomColors
 import com.example.ui.theme.AmiriQuranFontFamily
 
 private enum class PracticeRangePreset { FULL, FIRST_TEN, CUSTOM }
+
+/** Placeholder slots inside the localized practice setup sentence. */
+internal enum class PracticeSentenceSlot { SURAH, START_AYAH, END_AYAH, HIDE_MODE }
+
+internal sealed interface PracticeSentencePart {
+    data class Text(val word: String) : PracticeSentencePart
+    data class Blank(val slot: PracticeSentenceSlot) : PracticeSentencePart
+}
+
+private val PlaceholderRegex = Regex("%([1-4])\\\$s")
+
+/**
+ * Parses one localized sentence resource containing positional `%1$s`..`%4$s` placeholders
+ * into wrapping word tokens and indivisible blank slots, regardless of word order.
+ */
+internal fun parsePracticeSentence(template: String): List<PracticeSentencePart> {
+    val parts = mutableListOf<PracticeSentencePart>()
+    var cursor = 0
+    for (match in PlaceholderRegex.findAll(template)) {
+        val before = template.substring(cursor, match.range.first)
+        before.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+            parts += PracticeSentencePart.Text(word)
+        }
+        val slot = when (match.groupValues[1]) {
+            "1" -> PracticeSentenceSlot.SURAH
+            "2" -> PracticeSentenceSlot.START_AYAH
+            "3" -> PracticeSentenceSlot.END_AYAH
+            else -> PracticeSentenceSlot.HIDE_MODE
+        }
+        parts += PracticeSentencePart.Blank(slot)
+        cursor = match.range.last + 1
+    }
+    if (cursor < template.length) {
+        val tail = template.substring(cursor)
+        tail.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+            parts += PracticeSentencePart.Text(word)
+        }
+    }
+    return parts
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -93,31 +133,31 @@ fun PracticeHubScreen(
     onStartRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onStartCommute: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onNavigateBack: () -> Unit,
-    onSelectTab: (PracticeHubTab) -> Unit = {}
+    onSelectTab: (PracticeHubTab) -> Unit = {},
+    onChangeHideMode: (HideMode) -> Unit = {},
+    onToggleWhisperHints: (Boolean) -> Unit = {}
 ) {
     val memState by memorizationViewModel.uiState.collectAsStateWithLifecycle()
     val surahMap = remember(surahs) { surahs.associateBy { it.number } }
-    val defaultSurah = preferences.bookmark?.surahNumber ?: 67 // Al-Mulk or last read
+    val defaultSurah = preferences.bookmark?.surahNumber ?: 67
 
     var selectedSurahNumber by rememberSaveable { mutableIntStateOf(defaultSurah) }
-    var rangePreset by rememberSaveable { mutableStateOf(PracticeRangePreset.FULL) }
+    var rangePreset by rememberSaveable { mutableStateOf(PracticeRangePreset.FIRST_TEN) }
     var customStartInput by rememberSaveable { mutableStateOf("1") }
-    var customEndInput by rememberSaveable { mutableStateOf("10") }
+    var customEndInput by rememberSaveable { mutableStateOf("5") }
     var showSurahPicker by rememberSaveable { mutableStateOf(false) }
+    var showRangePicker by rememberSaveable { mutableStateOf(false) }
+    var showHideModePicker by rememberSaveable { mutableStateOf(false) }
     var showCreateSalahDialog by rememberSaveable { mutableStateOf(false) }
 
     val selectedSurah = surahMap[selectedSurahNumber] ?: surahs.firstOrNull()
-    val maxAyah = selectedSurah?.ayahCount ?: 7
+    val maxAyah = selectedSurah?.ayahCount ?: 30
 
     LaunchedEffect(selectedSurahNumber, maxAyah) {
         val currentEnd = customEndInput.toIntOrNull() ?: maxAyah
-        if (currentEnd > maxAyah) {
-            customEndInput = maxAyah.toString()
-        }
+        if (currentEnd > maxAyah) customEndInput = maxAyah.toString()
         val currentStart = customStartInput.toIntOrNull() ?: 1
-        if (currentStart > maxAyah) {
-            customStartInput = "1"
-        }
+        if (currentStart > maxAyah) customStartInput = "1"
     }
 
     val resolvedStart = when (rangePreset) {
@@ -131,601 +171,453 @@ fun PracticeHubScreen(
         PracticeRangePreset.CUSTOM -> (customEndInput.toIntOrNull() ?: maxAyah).coerceIn(resolvedStart, maxAyah)
     }
 
-    val bottomDockClearance = LocalBottomDockClearance.current
+    val room = if (activeTab == PracticeHubTab.COMMUTE_MODE) Room.COMMUTE else Room.PRACTICE
+    val tabs = listOf(
+        RoomTab(lString(R.string.practice_tab_recite), "practice_tab_recite"),
+        RoomTab(lString(R.string.practice_tab_commute), "practice_tab_commute"),
+        RoomTab(lString(R.string.practice_tab_salah), "practice_tab_salah")
+    )
 
-    GlassScreenCanvas { backdrop, tokens ->
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                GlassTopBar(
-                    title = lString(R.string.practice_hub_title),
-                    onNavigateBack = onNavigateBack,
-                    backContentDescription = lString(R.string.hub_back_to_home_cd),
-                    backTestTag = "practice_hub_back_btn",
-                    backdrop = backdrop,
-                    tokens = tokens
+    RoomScaffold(
+        room = room,
+        title = lString(R.string.room_practice_title),
+        onBack = onNavigateBack,
+        largeTitle = false,
+        fullColor = true,
+        actions = {
+            if (activeTab == PracticeHubTab.SALAH_PREP) {
+                RoomIconButton(
+                    icon = RoomIcons.Add,
+                    contentDescription = lString(R.string.salah_preset_add_btn),
+                    onClick = { showCreateSalahDialog = true },
+                    modifier = Modifier.testTag("add_salah_preset_btn")
                 )
             }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 840.dp)
-                        .testTag("practice_hub_list"),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 12.dp,
-                        bottom = bottomDockClearance + 24.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    when (activeTab) {
-                        PracticeHubTab.RECITE_STUDIO, PracticeHubTab.COMMUTE_MODE -> {
-                            val isCommute = activeTab == PracticeHubTab.COMMUTE_MODE
+        },
+        tabs = tabs,
+        selectedTab = activeTab.ordinal,
+        onTabSelected = { onSelectTab(PracticeHubTab.entries[it]) }
+    ) { tabIndex ->
+        when (PracticeHubTab.entries[tabIndex]) {
+            PracticeHubTab.RECITE_STUDIO, PracticeHubTab.COMMUTE_MODE -> {
+                val isCommute = PracticeHubTab.entries[tabIndex] == PracticeHubTab.COMMUTE_MODE
+                val surahLabel = selectedSurah?.transliteration
+                    ?: lString(R.string.surah_fallback_name, selectedSurahNumber)
+                val hideLabel = practiceHideShortLabel(preferences.defaultHideMode)
+                val sentenceTemplate = lString(
+                    if (isCommute) R.string.practice_sentence_commute else R.string.practice_sentence_recite
+                )
+                val sentenceParts = remember(sentenceTemplate) { parsePracticeSentence(sentenceTemplate) }
 
-                            // Mode Hero Banner
-                            item(key = "practice_mode_hero") {
-                                GlassCard(
-                                    cornerRadius = 30.dp,
-                                    accentTint = if (isCommute) {
-                                        MaterialTheme.colorScheme.secondary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = tokens.activeFill,
-                                                border = BorderStroke(0.9.dp, tokens.activeBorder),
-                                                modifier = Modifier.size(44.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = if (isCommute) Icons.Filled.Headphones else Icons.Filled.Mic,
-                                                        contentDescription = null,
-                                                        tint = tokens.accentInk,
-                                                        modifier = Modifier.size(21.dp)
-                                                    )
-                                                }
-                                            }
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = lString(
-                                                        if (isCommute) R.string.practice_commute_hero_title
-                                                        else R.string.practice_recite_hero_title
-                                                    ),
-                                                    style = MaterialTheme.typography.titleMedium.copy(
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = tokens.cardPrimaryInk
-                                                )
-                                                Text(
-                                                    text = lString(
-                                                        if (isCommute) R.string.practice_commute_hero_desc
-                                                        else R.string.practice_recite_hero_desc
-                                                    ),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = tokens.cardMutedInk
-                                                )
-                                            }
-                                        }
+                // "Or repeat" offers due review first, else last read, else most recent session.
+                val firstDue = memState.dueQueue.firstOrNull()
+                val lastRead = preferences.bookmark
+                val lastSession = memState.recentSessions.firstOrNull()
+                val repeatTarget: Triple<Int, Int, Int>? = when {
+                    firstDue != null -> Triple(firstDue.surah, firstDue.startAyah, firstDue.endAyah)
+                    lastRead != null -> {
+                        val bmMax = surahMap[lastRead.surahNumber]?.ayahCount ?: lastRead.ayahNumber
+                        Triple(lastRead.surahNumber, lastRead.ayahNumber, (lastRead.ayahNumber + 9).coerceAtMost(bmMax))
+                    }
+                    lastSession != null -> Triple(lastSession.surah, lastSession.startAyah, lastSession.endAyah)
+                    else -> null
+                }
+                val repeatTag = when {
+                    firstDue != null -> "practice_quick_due_card"
+                    lastRead != null -> "practice_quick_last_read_card"
+                    else -> "practice_quick_recent_card"
+                }
 
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            GlassPillBadge(
-                                                text = lString(
-                                                    R.string.practice_active_mode_caption,
-                                                    practiceHideModeName(preferences.defaultHideMode)
-                                                ),
-                                                highlighted = true
-                                            )
-                                            GlassPillBadge(
-                                                text = lString(
-                                                    if (preferences.handsFreeWhisperEnabled) R.string.practice_whisper_on
-                                                    else R.string.practice_whisper_off
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Direct Surah & Ayah Range Picker Card
-                            item(key = "practice_surah_range_picker") {
-                                GlassCard(
-                                    cornerRadius = 28.dp,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Text(
-                                            text = lString(R.string.practice_select_surah_label),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = tokens.cardMutedInk
-                                        )
-
-                                        Surface(
-                                            onClick = { showSurahPicker = true },
-                                            shape = SquircleShape(20.dp),
-                                            color = tokens.pillFill,
-                                            border = BorderStroke(0.9.dp, tokens.pillBorder),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .minimumInteractiveComponentSize()
-                                                .testTag("practice_pick_surah_btn")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = "${selectedSurah?.number ?: selectedSurahNumber}. ${selectedSurah?.transliteration ?: "Surah $selectedSurahNumber"}",
-                                                        style = MaterialTheme.typography.titleMedium.copy(
-                                                            fontWeight = FontWeight.Bold
-                                                        ),
-                                                        color = tokens.cardPrimaryInk,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = "${selectedSurah?.ayahCount ?: maxAyah} ayat",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = tokens.cardMutedInk
-                                                    )
-                                                }
-                                                if (selectedSurah != null) {
-                                                    Text(
-                                                        text = selectedSurah.arabicName,
-                                                        style = MaterialTheme.typography.titleMedium.copy(
-                                                            fontFamily = AmiriQuranFontFamily
-                                                        ),
-                                                        color = tokens.accentInk,
-                                                        modifier = Modifier.padding(horizontal = 8.dp)
-                                                    )
-                                                }
-                                                Text(
-                                                    text = lString(R.string.practice_change_surah),
-                                                    style = MaterialTheme.typography.labelLarge.copy(
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = tokens.accentInk
-                                                )
-                                            }
-                                        }
-
-                                        Text(
-                                            text = lString(R.string.practice_range_label),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = tokens.cardMutedInk
-                                        )
-
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            GlassPillButton(
-                                                text = lString(R.string.practice_range_full),
-                                                selected = rangePreset == PracticeRangePreset.FULL,
-                                                onClick = { rangePreset = PracticeRangePreset.FULL },
-                                                testTag = "practice_range_full"
-                                            )
-                                            GlassPillButton(
-                                                text = lString(R.string.practice_range_first_ten),
-                                                selected = rangePreset == PracticeRangePreset.FIRST_TEN,
-                                                onClick = { rangePreset = PracticeRangePreset.FIRST_TEN },
-                                                testTag = "practice_range_first_ten"
-                                            )
-                                            GlassPillButton(
-                                                text = lString(R.string.practice_range_custom),
-                                                selected = rangePreset == PracticeRangePreset.CUSTOM,
-                                                onClick = { rangePreset = PracticeRangePreset.CUSTOM },
-                                                testTag = "practice_range_custom"
-                                            )
-                                        }
-
-                                        if (rangePreset == PracticeRangePreset.CUSTOM) {
-                                            val fieldColors = OutlinedTextFieldDefaults.colors(
-                                                focusedTextColor = tokens.cardPrimaryInk,
-                                                unfocusedTextColor = tokens.cardPrimaryInk,
-                                                focusedBorderColor = tokens.activeBorder,
-                                                unfocusedBorderColor = tokens.pillBorder,
-                                                focusedLabelColor = tokens.accentInk,
-                                                unfocusedLabelColor = tokens.cardMutedInk,
-                                                cursorColor = tokens.accentInk
-                                            )
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                            ) {
-                                                OutlinedTextField(
-                                                    value = customStartInput,
-                                                    onValueChange = { customStartInput = it.filter(Char::isDigit).take(3) },
-                                                    label = { Text(lString(R.string.practice_range_from)) },
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                    singleLine = true,
-                                                    shape = SquircleShape(16.dp),
-                                                    colors = fieldColors,
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .testTag("practice_custom_from_input")
-                                                )
-                                                OutlinedTextField(
-                                                    value = customEndInput,
-                                                    onValueChange = { customEndInput = it.filter(Char::isDigit).take(3) },
-                                                    label = { Text(lString(R.string.practice_range_to)) },
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                    singleLine = true,
-                                                    shape = SquircleShape(16.dp),
-                                                    colors = fieldColors,
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .testTag("practice_custom_to_input")
-                                                )
-                                            }
-                                        }
-
-                                        GlassPillButton(
-                                            text = lString(
-                                                if (isCommute) R.string.practice_start_commute_cta
-                                                else R.string.practice_start_recite_cta
-                                            ),
-                                            leadingIcon = if (isCommute) Icons.Filled.Headphones else Icons.Filled.Mic,
-                                            emphasized = true,
-                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                            onClick = {
-                                                if (isCommute) {
-                                                    onStartCommute(selectedSurahNumber, resolvedStart, resolvedEnd)
-                                                } else {
-                                                    onStartRecite(selectedSurahNumber, resolvedStart, resolvedEnd)
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 52.dp),
-                                            testTag = if (isCommute) "practice_start_commute_btn" else "practice_start_recite_btn"
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Quick Picks (Last Read, Due Review, Classic Hifz Surahs)
-                            item(key = "practice_quick_picks_header") {
-                                Text(
-                                    text = lString(R.string.practice_quick_picks_title),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = tokens.primaryInk
-                                )
-                            }
-
-                            item(key = "practice_quick_picks_cards") {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    val firstDue = memState.dueQueue.firstOrNull()
-                                    if (firstDue != null) {
-                                        val dueSurah = surahMap[firstDue.surah]
-                                        QuickLaunchRow(
-                                            badge = lString(R.string.practice_quick_due_review),
-                                            title = "${dueSurah?.transliteration ?: "Surah ${firstDue.surah}"} · ${firstDue.startAyah}–${firstDue.endAyah}",
-                                            icon = Icons.Rounded.Schedule,
-                                            onClick = {
-                                                if (isCommute) {
-                                                    onStartCommute(firstDue.surah, firstDue.startAyah, firstDue.endAyah)
-                                                } else {
-                                                    onStartRecite(firstDue.surah, firstDue.startAyah, firstDue.endAyah)
-                                                }
-                                            },
-                                            testTag = "practice_quick_due_card"
-                                        )
-                                    }
-
-                                    val bookmark = preferences.bookmark
-                                    if (bookmark != null) {
-                                        val bmSurah = surahMap[bookmark.surahNumber]
-                                        val maxBm = bmSurah?.ayahCount ?: bookmark.ayahNumber
-                                        QuickLaunchRow(
-                                            badge = lString(R.string.practice_quick_last_read),
-                                            title = "${bmSurah?.transliteration ?: "Surah ${bookmark.surahNumber}"} · ${bookmark.ayahNumber}–${(bookmark.ayahNumber + 9).coerceAtMost(maxBm)}",
-                                            icon = Icons.Rounded.Bookmark,
-                                            onClick = {
-                                                val endA = (bookmark.ayahNumber + 9).coerceAtMost(maxBm)
-                                                if (isCommute) {
-                                                    onStartCommute(bookmark.surahNumber, bookmark.ayahNumber, endA)
-                                                } else {
-                                                    onStartRecite(bookmark.surahNumber, bookmark.ayahNumber, endA)
-                                                }
-                                            },
-                                            testTag = "practice_quick_last_read_card"
-                                        )
-                                    }
-
-                                    val popularNumbers = listOf(67, 78, 36, 112)
-                                    popularNumbers.mapNotNull { surahMap[it] }.forEach { surah ->
-                                        QuickLaunchRow(
-                                            badge = "Surah ${surah.number}",
-                                            title = "${surah.transliteration} · ${surah.ayahCount} ayat",
-                                            icon = Icons.Rounded.AutoAwesome,
-                                            onClick = {
-                                                selectedSurahNumber = surah.number
-                                                rangePreset = PracticeRangePreset.FULL
-                                                if (isCommute) {
-                                                    onStartCommute(surah.number, 1, surah.ayahCount)
-                                                } else {
-                                                    onStartRecite(surah.number, 1, surah.ayahCount)
-                                                }
-                                            },
-                                            testTag = "practice_quick_surah_${surah.number}"
-                                        )
-                                    }
-                                }
-                            }
+                PracticeSentencePage(
+                    isCommute = isCommute,
+                    parts = sentenceParts,
+                    surahLabel = surahLabel,
+                    startAyah = resolvedStart,
+                    endAyah = resolvedEnd,
+                    hideLabel = hideLabel,
+                    whisperEnabled = preferences.handsFreeWhisperEnabled,
+                    repeatLabel = repeatTarget?.let { (s, a, b) ->
+                        val sName = surahMap[s]?.transliteration ?: lString(R.string.surah_fallback_name, s)
+                        lString(R.string.practice_or_repeat, sName, a, b)
+                    },
+                    repeatTag = repeatTag,
+                    onPickSurah = { showSurahPicker = true },
+                    onPickRange = { showRangePicker = true },
+                    onPickHideMode = { showHideModePicker = true },
+                    onRepeatClick = repeatTarget?.let { (s, a, b) ->
+                        {
+                            if (isCommute) onStartCommute(s, a, b) else onStartRecite(s, a, b)
                         }
+                    },
+                    onStart = {
+                        if (isCommute) {
+                            onStartCommute(selectedSurahNumber, resolvedStart, resolvedEnd)
+                        } else {
+                            onStartRecite(selectedSurahNumber, resolvedStart, resolvedEnd)
+                        }
+                    }
+                )
+            }
 
-                        PracticeHubTab.SALAH_PREP -> {
-                            item(key = "salah_prep_hero") {
-                                GlassCard(
-                                    cornerRadius = 30.dp,
-                                    accentTint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = lString(R.string.practice_salah_hero_title),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = tokens.cardPrimaryInk
-                                        )
-                                        Text(
-                                            text = lString(R.string.practice_salah_hero_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = tokens.cardMutedInk
-                                        )
-                                    }
-                                }
-                            }
+            PracticeHubTab.SALAH_PREP -> {
+                PracticeSalahTab(
+                    presets = memState.salahPresets,
+                    surahMap = surahMap,
+                    onAddPreset = { showCreateSalahDialog = true },
+                    onRehearseRange = onStartRecite,
+                    onDeletePreset = memorizationViewModel::deleteSalahPreset
+                )
+            }
+        }
+    }
 
-                            item(key = "salah_presets_header") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = lString(R.string.salah_presets_heading),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = tokens.primaryInk,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    GlassPillButton(
-                                        text = lString(R.string.salah_preset_add_btn),
-                                        leadingIcon = Icons.Filled.Add,
-                                        selected = true,
-                                        onClick = { showCreateSalahDialog = true },
-                                        testTag = "add_salah_preset_btn"
-                                    )
-                                }
-                            }
+    if (showSurahPicker) {
+        PracticeSurahPickerSheet(
+            surahs = surahs,
+            selectedSurahNumber = selectedSurahNumber,
+            onSelect = { surah ->
+                selectedSurahNumber = surah.number
+                customStartInput = "1"
+                customEndInput = surah.ayahCount.toString()
+                showSurahPicker = false
+            },
+            onDismiss = { showSurahPicker = false }
+        )
+    }
 
-                            if (memState.salahPresets.isEmpty()) {
-                                item(key = "salah_presets_empty") {
-                                    GlassCard(
-                                        cornerRadius = 26.dp,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(18.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Text(
-                                                text = lString(R.string.salah_presets_empty),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.cardMutedInk
-                                            )
-                                            GlassPillButton(
-                                                text = lString(R.string.salah_preset_add_btn),
-                                                leadingIcon = Icons.Filled.Add,
-                                                onClick = { showCreateSalahDialog = true }
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                items(
-                                    items = memState.salahPresets,
-                                    key = { "practice_salah_${it.id}" }
-                                ) { preset ->
-                                    PracticeSalahPresetCard(
-                                        preset = preset,
-                                        surahMap = surahMap,
-                                        onRehearseRakah1 = {
-                                            onStartRecite(
-                                                preset.rakah1Surah,
-                                                preset.rakah1StartAyah,
-                                                preset.rakah1EndAyah
-                                            )
-                                        },
-                                        onRehearseRakah2 = {
-                                            onStartRecite(
-                                                preset.rakah2Surah,
-                                                preset.rakah2StartAyah,
-                                                preset.rakah2EndAyah
-                                            )
-                                        },
-                                        onDelete = { memorizationViewModel.deleteSalahPreset(preset.id) }
-                                    )
-                                }
+    if (showRangePicker) {
+        PracticeRangePickerSheet(
+            maxAyah = maxAyah,
+            preset = rangePreset,
+            customStart = customStartInput,
+            customEnd = customEndInput,
+            onApply = { newPreset, startStr, endStr ->
+                rangePreset = newPreset
+                customStartInput = startStr
+                customEndInput = endStr
+                showRangePicker = false
+            },
+            onDismiss = { showRangePicker = false }
+        )
+    }
+
+    if (showHideModePicker) {
+        PracticeHideModeSheet(
+            selected = preferences.defaultHideMode,
+            whisperEnabled = preferences.handsFreeWhisperEnabled,
+            onSelectHideMode = { mode ->
+                onChangeHideMode(mode)
+            },
+            onToggleWhisper = onToggleWhisperHints,
+            onDismiss = { showHideModePicker = false }
+        )
+    }
+
+    if (showCreateSalahDialog) {
+        CreateSalahPresetDialog(
+            surahMap = surahMap,
+            onSave = { title, r1S, r1Start, r1End, r2S, r2Start, r2End ->
+                memorizationViewModel.saveSalahPreset(title, r1S, r1Start, r1End, r2S, r2Start, r2End)
+            },
+            onDismiss = { showCreateSalahDialog = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PracticeSentencePage(
+    isCommute: Boolean,
+    parts: List<PracticeSentencePart>,
+    surahLabel: String,
+    startAyah: Int,
+    endAyah: Int,
+    hideLabel: String,
+    whisperEnabled: Boolean,
+    repeatLabel: String?,
+    repeatTag: String,
+    onPickSurah: () -> Unit,
+    onPickRange: () -> Unit,
+    onPickHideMode: () -> Unit,
+    onRepeatClick: (() -> Unit)?,
+    onStart: () -> Unit
+) {
+    val colors = roomColors()
+    val tone = LocalRoomTone.current
+    val blankFill = tone?.disc ?: colors.button
+    val sentenceStyle = RoomType.Title.copy(
+        fontSize = 31.sp,
+        lineHeight = 46.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 20.dp)
+            .testTag("practice_hub_list"),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("practice_sentence_flow")
+            ) {
+                parts.forEach { part ->
+                    when (part) {
+                        is PracticeSentencePart.Text -> {
+                            Text(
+                                text = part.word,
+                                style = sentenceStyle,
+                                color = colors.ink
+                            )
+                        }
+                        is PracticeSentencePart.Blank -> {
+                            val (value, onClick, tag) = when (part.slot) {
+                                PracticeSentenceSlot.SURAH -> Triple(surahLabel, onPickSurah, "practice_pick_surah_btn")
+                                PracticeSentenceSlot.START_AYAH -> Triple(startAyah.toString(), onPickRange, "practice_range_from_btn")
+                                PracticeSentenceSlot.END_AYAH -> Triple(endAyah.toString(), onPickRange, "practice_range_to_btn")
+                                PracticeSentenceSlot.HIDE_MODE -> Triple(hideLabel, onPickHideMode, "practice_hide_mode_btn")
                             }
+                            SentenceBlankButton(
+                                text = value,
+                                fill = blankFill,
+                                ink = colors.ink,
+                                style = sentenceStyle,
+                                onClick = onClick,
+                                modifier = Modifier.testTag(tag)
+                            )
                         }
                     }
                 }
             }
-        }
 
-        if (showSurahPicker) {
-            PracticeSurahPickerSheet(
-                surahs = surahs,
-                selectedSurahNumber = selectedSurahNumber,
-                onSelect = { surah ->
-                    selectedSurahNumber = surah.number
-                    customStartInput = "1"
-                    customEndInput = surah.ayahCount.toString()
-                    showSurahPicker = false
-                },
-                onDismiss = { showSurahPicker = false }
-            )
-        }
-
-        if (showCreateSalahDialog) {
-            CreateSalahPresetDialog(
-                surahMap = surahMap,
-                onSave = { title, r1S, r1Start, r1End, r2S, r2Start, r2End ->
-                    memorizationViewModel.saveSalahPreset(title, r1S, r1Start, r1End, r2S, r2Start, r2End)
-                },
-                onDismiss = { showCreateSalahDialog = false }
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickLaunchRow(
-    badge: String,
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val tokens = rememberGlassChromeTokens()
-    GlassCard(
-        cornerRadius = 24.dp,
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = tokens.activeFill,
-                border = BorderStroke(0.9.dp, tokens.activeBorder),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = tokens.accentInk,
-                        modifier = Modifier.size(19.dp)
+            if (repeatLabel != null && onRepeatClick != null) {
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onRepeatClick)
+                        .padding(vertical = 8.dp)
+                        .testTag(repeatTag),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = repeatLabel,
+                        style = RoomType.Body.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            textDecoration = TextDecoration.Underline
+                        ),
+                        color = colors.ink
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = tokens.accentInk,
-                    maxLines = 1
+
+            if (!isCommute) {
+                val whisperText = lString(
+                    if (whisperEnabled) R.string.practice_whisper_on else R.string.practice_whisper_off
                 )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = tokens.cardPrimaryInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onPickHideMode)
+                        .padding(vertical = 6.dp)
+                        .testTag("practice_whisper_status_line"),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = whisperText,
+                        style = RoomType.Small,
+                        color = colors.ink
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 28.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val startLabel = lString(
+                if (isCommute) R.string.practice_start_commute else R.string.practice_start_reciting
+            )
+            val startHint = lString(
+                if (isCommute) R.string.practice_commute_hint else R.string.practice_voice_checked_hint
+            )
+            Box(
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(38.dp))
+                    .background(colors.accent)
+                    .clickable(role = Role.Button, onClick = onStart)
+                    .semantics { contentDescription = startLabel }
+                    .testTag(if (isCommute) "practice_start_commute_btn" else "practice_start_recite_btn"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isCommute) RoomIcons.Listen else RoomIcons.Mic,
+                    contentDescription = null,
+                    tint = colors.onAccent,
+                    modifier = Modifier.size(38.dp)
                 )
             }
+            Text(
+                text = startLabel,
+                style = RoomType.Heading,
+                color = colors.ink,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = startHint,
+                style = RoomType.Small,
+                color = colors.ink,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
 
 @Composable
-private fun PracticeSalahPresetCard(
-    preset: SalahPresetEntity,
-    surahMap: Map<Int, SurahInfo>,
-    onRehearseRakah1: () -> Unit,
-    onRehearseRakah2: () -> Unit,
-    onDelete: () -> Unit
+private fun SentenceBlankButton(
+    text: String,
+    fill: androidx.compose.ui.graphics.Color,
+    ink: androidx.compose.ui.graphics.Color,
+    style: androidx.compose.ui.text.TextStyle,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val tokens = rememberGlassChromeTokens()
-    val s1 = surahMap[preset.rakah1Surah]?.transliteration ?: "Surah ${preset.rakah1Surah}"
-    val s2 = surahMap[preset.rakah2Surah]?.transliteration ?: "Surah ${preset.rakah2Surah}"
-
-    GlassCard(
-        cornerRadius = 26.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = preset.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = tokens.cardPrimaryInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                GlassInnerOrbButton(
-                    icon = Icons.Outlined.DeleteOutline,
-                    contentDescription = lString(R.string.action_delete),
-                    onClick = onDelete,
-                    orbSize = 38.dp,
-                    iconSize = 18.dp
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+            .background(fill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .drawBehind {
+                val underline = 3.dp.toPx()
+                drawRect(
+                    color = ink,
+                    topLeft = Offset(0f, size.height - underline),
+                    size = Size(size.width, underline)
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = style,
+            color = ink
+        )
+    }
+}
+
+@Composable
+private fun PracticeSalahTab(
+    presets: List<SalahPresetEntity>,
+    surahMap: Map<Int, SurahInfo>,
+    onAddPreset: () -> Unit,
+    onRehearseRange: (surah: Int, start: Int, end: Int) -> Unit,
+    onDeletePreset: (Long) -> Unit
+) {
+    val colors = roomColors()
+    if (presets.isEmpty()) {
+        RoomEmpty(
+            title = lString(R.string.salah_presets_heading),
+            message = lString(R.string.salah_presets_empty),
+            actionLabel = lString(R.string.salah_preset_add_btn),
+            onAction = onAddPreset,
+            modifier = Modifier.testTag("practice_hub_list")
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("practice_hub_list"),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "salah_header") {
+            RoomHeading(
+                text = lString(R.string.salah_presets_heading),
+                actionLabel = lString(R.string.salah_preset_add_btn),
+                onAction = onAddPreset
+            )
+        }
+
+        items(items = presets, key = { "practice_salah_${it.id}" }) { preset ->
+            val s1 = surahMap[preset.rakah1Surah]?.transliteration
+                ?: lString(R.string.surah_fallback_name, preset.rakah1Surah)
+            val s2 = surahMap[preset.rakah2Surah]?.transliteration
+                ?: lString(R.string.surah_fallback_name, preset.rakah2Surah)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("salah_preset_${preset.id}")
             ) {
-                GlassPillButton(
-                    text = "R1 · $s1 ${preset.rakah1StartAyah}–${preset.rakah1EndAyah}",
-                    selected = true,
-                    onClick = onRehearseRakah1,
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = preset.title,
+                        style = RoomType.Heading,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RoomIconButton(
+                        icon = RoomIcons.Delete,
+                        contentDescription = lString(R.string.action_delete),
+                        onClick = { onDeletePreset(preset.id) }
+                    )
+                }
+
+                RoomRow(
+                    title = lString(R.string.salah_rakah_1_short),
+                    supporting = "$s1 ${preset.rakah1StartAyah}–${preset.rakah1EndAyah}",
+                    trailing = {
+                        RoomButton(
+                            text = lString(R.string.salah_start_btn),
+                            onClick = {
+                                onRehearseRange(preset.rakah1Surah, preset.rakah1StartAyah, preset.rakah1EndAyah)
+                            },
+                            style = RoomButtonStyle.PRIMARY
+                        )
+                    },
+                    onClick = {
+                        onRehearseRange(preset.rakah1Surah, preset.rakah1StartAyah, preset.rakah1EndAyah)
+                    }
                 )
-                GlassPillButton(
-                    text = "R2 · $s2 ${preset.rakah2StartAyah}–${preset.rakah2EndAyah}",
-                    selected = true,
-                    onClick = onRehearseRakah2,
-                    modifier = Modifier.weight(1f)
+
+                RoomRow(
+                    title = lString(R.string.salah_rakah_2_short),
+                    supporting = "$s2 ${preset.rakah2StartAyah}–${preset.rakah2EndAyah}",
+                    trailing = {
+                        RoomButton(
+                            text = lString(R.string.salah_start_btn),
+                            onClick = {
+                                onRehearseRange(preset.rakah2Surah, preset.rakah2StartAyah, preset.rakah2EndAyah)
+                            },
+                            style = RoomButtonStyle.SECONDARY
+                        )
+                    },
+                    onClick = {
+                        onRehearseRange(preset.rakah2Surah, preset.rakah2StartAyah, preset.rakah2EndAyah)
+                    }
                 )
             }
         }
@@ -740,8 +632,7 @@ private fun PracticeSurahPickerSheet(
     onSelect: (SurahInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tokens = rememberGlassChromeTokens()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = roomColors()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(surahs, query) {
         val q = query.trim().lowercase()
@@ -750,94 +641,173 @@ private fun PracticeSurahPickerSheet(
             it.number.toString() == q ||
                 it.transliteration.lowercase().contains(q) ||
                 it.englishName.lowercase().contains(q) ||
+                it.indonesianName.lowercase().contains(q) ||
                 it.arabicName.contains(q)
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = SquircleShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    RoomSheet(
+        onDismiss = onDismiss,
+        title = lString(R.string.practice_pick_surah_sheet_title),
+        scrollable = false
     ) {
-        Column(
+        RoomTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = lString(R.string.practice_search_surah_hint),
+            leadingIcon = RoomIcons.Search,
+            onClear = { query = "" },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .height(360.dp)
         ) {
-            Text(
-                text = lString(R.string.practice_pick_surah_sheet_title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            GlassSearchBar(
-                query = query,
-                onQueryChange = { query = it },
-                placeholder = lString(R.string.practice_search_surah_hint),
-                clearContentDescription = lString(R.string.cd_clear_search),
-                backdrop = null
-            )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(360.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(items = filtered, key = { it.number }) { surah ->
-                    val isSelected = surah.number == selectedSurahNumber
-                    Surface(
-                        shape = SquircleShape(20.dp),
-                        color = if (isSelected) tokens.activeFill else tokens.pillFill,
-                        border = BorderStroke(
-                            0.9.dp,
-                            if (isSelected) tokens.activeBorder else tokens.pillBorder
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .clickable { onSelect(surah) }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${surah.number}. ${surah.transliteration}",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "${surah.ayahCount} ayat",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = surah.arabicName,
-                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = AmiriQuranFontFamily),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
+            items(items = filtered, key = { it.number }) { surah ->
+                RoomRow(
+                    title = "${surah.number}. ${surah.transliteration}",
+                    supporting = lString(R.string.surah_ayah_count, surah.ayahCount),
+                    trailing = {
+                        Text(
+                            text = surah.arabicName,
+                            fontFamily = AmiriQuranFontFamily,
+                            fontSize = 22.sp,
+                            color = colors.ink
+                        )
+                    },
+                    checked = surah.number == selectedSurahNumber,
+                    onClick = { onSelect(surah) }
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun practiceHideModeName(mode: HideMode): String = when (mode) {
-    HideMode.SHOW_ALL -> lString(R.string.hide_mode_show_all)
-    HideMode.HIDE_UPCOMING -> lString(R.string.hide_mode_upcoming)
-    HideMode.HIDE_WHOLE_AYAH -> lString(R.string.hide_mode_whole_ayah)
-    HideMode.FIRST_LETTER_ONLY -> lString(R.string.hide_mode_first_letter)
-    HideMode.SMART_FADE -> lString(R.string.hide_mode_smart_fade)
-    HideMode.TRANSITION_DRILL -> lString(R.string.hide_mode_transitions)
+private fun PracticeRangePickerSheet(
+    maxAyah: Int,
+    preset: PracticeRangePreset,
+    customStart: String,
+    customEnd: String,
+    onApply: (PracticeRangePreset, String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var localPreset by rememberSaveable { mutableStateOf(preset) }
+    var startText by rememberSaveable { mutableStateOf(customStart) }
+    var endText by rememberSaveable { mutableStateOf(customEnd) }
+
+    RoomSheet(
+        onDismiss = onDismiss,
+        title = lString(R.string.practice_range_label),
+        action = {
+            RoomButton(
+                text = lString(R.string.action_done),
+                onClick = { onApply(localPreset, startText, endText) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("practice_range_apply_btn")
+            )
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            RoomChoice(
+                options = listOf(
+                    lString(R.string.practice_range_full),
+                    lString(R.string.practice_range_first_ten),
+                    lString(R.string.practice_range_custom)
+                ),
+                selected = localPreset.ordinal,
+                onSelect = { localPreset = PracticeRangePreset.entries[it] },
+                testTags = listOf("practice_range_full", "practice_range_first_ten", "practice_range_custom")
+            )
+
+            if (localPreset == PracticeRangePreset.CUSTOM) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    RoomTextField(
+                        value = startText,
+                        onValueChange = { startText = it.filter(Char::isDigit).take(3) },
+                        label = lString(R.string.practice_range_from),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("practice_custom_from_input")
+                    )
+                    RoomTextField(
+                        value = endText,
+                        onValueChange = { endText = it.filter(Char::isDigit).take(3) },
+                        label = lString(R.string.practice_range_to),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("practice_custom_to_input")
+                    )
+                }
+                Text(
+                    text = "1–$maxAyah",
+                    style = RoomType.Small,
+                    color = roomColors().muted
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PracticeHideModeSheet(
+    selected: HideMode,
+    whisperEnabled: Boolean,
+    onSelectHideMode: (HideMode) -> Unit,
+    onToggleWhisper: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val options = listOf(
+        HideMode.HIDE_UPCOMING to R.string.hide_mode_upcoming,
+        HideMode.HIDE_WHOLE_AYAH to R.string.hide_mode_whole_ayah,
+        HideMode.FIRST_LETTER_ONLY to R.string.hide_mode_first_letter,
+        HideMode.SMART_FADE to R.string.hide_mode_smart_fade,
+        HideMode.TRANSITION_DRILL to R.string.hide_mode_transitions,
+        HideMode.SHOW_ALL to R.string.hide_mode_show_all
+    )
+
+    RoomSheet(
+        onDismiss = onDismiss,
+        title = lString(R.string.practice_hide_sheet_title)
+    ) {
+        options.forEach { (mode, labelRes) ->
+            RoomRow(
+                title = lString(labelRes),
+                checked = selected == mode,
+                onClick = { onSelectHideMode(mode) },
+                modifier = Modifier.testTag("practice_hide_opt_${mode.key}")
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(color = roomColors().hairline)
+        RoomSwitchRow(
+            title = lString(R.string.practice_whisper_switch_title),
+            supporting = lString(R.string.practice_whisper_switch_sub),
+            checked = whisperEnabled,
+            onCheckedChange = onToggleWhisper,
+            modifier = Modifier.testTag("practice_whisper_switch")
+        )
+    }
+}
+
+@Composable
+private fun practiceHideShortLabel(mode: HideMode): String = when (mode) {
+    HideMode.SHOW_ALL -> lString(R.string.practice_hide_short_show_all)
+    HideMode.HIDE_UPCOMING -> lString(R.string.practice_hide_short_upcoming)
+    HideMode.HIDE_WHOLE_AYAH -> lString(R.string.practice_hide_short_whole_ayah)
+    HideMode.FIRST_LETTER_ONLY -> lString(R.string.practice_hide_short_first_letter)
+    HideMode.SMART_FADE -> lString(R.string.practice_hide_short_fade)
+    HideMode.TRANSITION_DRILL -> lString(R.string.practice_hide_short_transitions)
 }

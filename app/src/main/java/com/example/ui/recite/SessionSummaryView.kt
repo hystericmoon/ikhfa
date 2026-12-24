@@ -2,56 +2,39 @@ package com.example.ui.recite
 
 import android.content.Intent
 import android.content.res.Resources
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.HourglassTop
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,15 +52,19 @@ import com.example.data.ScriptStyle
 import com.example.data.SurahInfo
 import com.example.data.TranslationMeta
 import com.example.ui.components.AyahTranslationBlock
-import com.example.ui.components.GlassCard
-import com.example.ui.components.GlassPillButton
-import com.example.ui.components.SquircleShape
-import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.LocalLocalizedResources
 import com.example.ui.localization.lString
-import com.example.ui.theme.recitationStatusColors
+import com.example.ui.room.RoomButton
+import com.example.ui.room.RoomButtonRow
+import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomHeading
+import com.example.ui.room.RoomIconButton
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomType
+import com.example.ui.room.drawGem
+import com.example.ui.room.roomColors
 import java.util.Locale
 
 /** Plain-text session report for the share sheet, in the language of [res]. */
@@ -144,6 +131,7 @@ fun SessionSummaryView(
     arabicFontOption: ArabicFontOption = ArabicFontOption.AMIRI_QURAN,
     scriptStyle: ScriptStyle = ScriptStyle.UTHMANI,
     onContinueNextRange: (() -> Unit)? = null,
+    onRepeatWeakRange: ((startAyah: Int, endAyah: Int) -> Unit)? = null,
     onJumpToAyah: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onNextFadePass: () -> Unit,
     onPracticeAgain: () -> Unit,
@@ -153,9 +141,8 @@ fun SessionSummaryView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val tokens = rememberGlassChromeTokens()
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val statusColors = recitationStatusColors
+    val colors = roomColors()
+    val arabicFontFamily = resolveArabicFontFamily(arabicFontOption)
     val formattedDuration = String.format(
         Locale.US,
         "%02d:%02d",
@@ -163,10 +150,14 @@ fun SessionSummaryView(
         elapsedSeconds % 60
     )
 
-    val mistakesByAyah = snapshot.mistakes.groupBy { it.ayah }.toSortedMap()
+    val mistakesByAyah = remember(snapshot.mistakes) {
+        snapshot.mistakes.groupBy { it.ayah }.toSortedMap()
+    }
+    val weakRange = remember(mistakesByAyah) {
+        if (mistakesByAyah.isEmpty()) null else mistakesByAyah.firstKey() to mistakesByAyah.lastKey()
+    }
 
     val shareTitle = lString(R.string.tasmi_share_chooser)
-    // The in-app language's resources, so the shared report follows it rather than the device's.
     val localizedResources = LocalLocalizedResources.current
     val buildTasmiReport = {
         buildTasmiShareReport(
@@ -183,44 +174,46 @@ fun SessionSummaryView(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .widthIn(max = 720.dp)
             .testTag("session_summary_list"),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 12.dp,
-            bottom = navBarBottom + 24.dp
-        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 1. Accuracy in large type + duration, hints, and Tasmi' share
         item(key = "summary_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = lString(R.string.summary_title),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.primaryInk
+                        text = "${snapshot.accuracyPercent}%",
+                        style = RoomType.Title.copy(
+                            fontSize = 52.sp,
+                            lineHeight = 56.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = colors.ink,
+                        modifier = Modifier.testTag("summary_accuracy_value")
                     )
                     Text(
                         text = "${surah.transliteration} · ${lString(R.string.recite_range_label, startAyah, endAyah)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.mutedInk
+                        style = RoomType.RowTitle,
+                        color = colors.ink
+                    )
+                    Text(
+                        text = "${lString(R.string.summary_duration)} $formattedDuration · ${lString(R.string.summary_hints)} ${snapshot.hintsUsed}",
+                        style = RoomType.Small,
+                        color = colors.muted
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Teacher / Partner Tasmi' Sheet Share button
-                GlassPillButton(
-                    text = lString(R.string.tasmi_share_btn),
-                    leadingIcon = Icons.Outlined.Share,
+                RoomIconButton(
+                    icon = RoomIcons.Share,
+                    contentDescription = lString(R.string.tasmi_share_btn),
                     onClick = {
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
@@ -231,155 +224,159 @@ fun SessionSummaryView(
                             context.startActivity(Intent.createChooser(sendIntent, shareTitle))
                         }
                     },
-                    testTag = "summary_share_tasmi_btn"
+                    modifier = Modifier.testTag("summary_share_tasmi_btn")
                 )
             }
         }
 
-        item(key = "summary_metrics") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                MetricCard(
-                    label = lString(R.string.summary_accuracy),
-                    value = "${snapshot.accuracyPercent}%",
+        // 2. Passage preview with slip gems in place (never overlapping Quran text)
+        if (snapshot.words.isNotEmpty()) {
+            item(key = "summary_passage_preview") {
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                MetricCard(
-                    label = lString(R.string.summary_duration),
-                    value = formattedDuration,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Timer,
-                            contentDescription = null,
-                            tint = tokens.accentInk,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                MetricCard(
-                    label = lString(R.string.summary_hints),
-                    value = snapshot.hintsUsed.toString(),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Lightbulb,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(colors.lifted)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            snapshot.words.take(40).forEach { word ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = rememberQuranDrawText(
+                                            QuranScriptFormatter.formatWord(word.expected.displayWord, scriptStyle),
+                                            arabicFontOption
+                                        ),
+                                        fontFamily = arabicFontFamily,
+                                        fontSize = 22.sp,
+                                        lineHeight = 36.sp,
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontWeight = FontWeight.Normal,
+                                            letterSpacing = 0.sp,
+                                            localeList = LocaleList("ar")
+                                        ),
+                                        color = colors.ink
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Box(modifier = Modifier.height(10.dp), contentAlignment = Alignment.Center) {
+                                        when (word.status) {
+                                            WordStatus.WRONG -> Canvas(Modifier.size(9.dp)) {
+                                                drawGem(colors.error, center, 7.5.dp.toPx())
+                                            }
+                                            WordStatus.SKIPPED -> Canvas(Modifier.size(9.dp)) {
+                                                drawGem(colors.outline, center, 7.5.dp.toPx(), stroke = 1.5.dp.toPx())
+                                            }
+                                            else -> Unit
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        item(key = "summary_counts") {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatusCountPill(
-                    icon = Icons.Filled.CheckCircle,
-                    text = lString(R.string.summary_correct_label, snapshot.correctCount),
-                    containerColor = statusColors.correctContainer,
-                    contentColor = statusColors.correctText
-                )
-                StatusCountPill(
-                    icon = Icons.Filled.SkipNext,
-                    text = lString(R.string.summary_skipped_label, snapshot.skippedCount),
-                    containerColor = statusColors.skippedContainer,
-                    contentColor = statusColors.skippedText
-                )
-                StatusCountPill(
-                    icon = Icons.Filled.Close,
-                    text = lString(R.string.summary_wrong_label, snapshot.wrongCount),
-                    containerColor = statusColors.wrongContainer,
-                    contentColor = statusColors.wrongText
-                )
-                if (hesitationCount > 0) {
-                    StatusCountPill(
-                        icon = Icons.Outlined.HourglassTop,
-                        text = lString(R.string.summary_hesitations_label, hesitationCount),
-                        containerColor = tokens.activeFill,
-                        contentColor = tokens.activeContent
+        // 3. One main button: "Repeat the weak ayat" when mistakes exist, else "Practice again"
+        item(key = "summary_primary_cta") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (weakRange != null && onRepeatWeakRange != null) {
+                    RoomButton(
+                        text = lString(R.string.summary_repeat_weak),
+                        onClick = { onRepeatWeakRange(weakRange.first, weakRange.second) },
+                        style = RoomButtonStyle.PRIMARY,
+                        icon = RoomIcons.Mic,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("summary_repeat_weak_btn")
+                    )
+                }
+
+                if (endAyah < surah.ayahCount && onContinueNextRange != null) {
+                    RoomButton(
+                        text = lString(R.string.summary_continue_remaining, endAyah + 1, surah.ayahCount),
+                        onClick = onContinueNextRange,
+                        style = if (weakRange == null) RoomButtonStyle.PRIMARY else RoomButtonStyle.SECONDARY,
+                        icon = RoomIcons.ChevronEnd,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("summary_continue_remaining_btn")
+                    )
+                }
+
+                if (hideMode == HideMode.SMART_FADE && smartFadeLevel < SmartFadePlanner.MAX_LEVEL) {
+                    RoomButton(
+                        text = lString(R.string.smart_fade_next_pass_btn, smartFadeLevel + 1),
+                        onClick = onNextFadePass,
+                        style = RoomButtonStyle.SECONDARY,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("summary_next_fade_btn")
                     )
                 }
             }
         }
 
-        // Continue remaining ayat when reciting a partial Surah range
-        if (endAyah < surah.ayahCount && onContinueNextRange != null) {
-            item(key = "continue_remaining_ayat") {
-                GlassPillButton(
-                    text = lString(R.string.summary_continue_remaining, endAyah + 1, surah.ayahCount),
-                    leadingIcon = Icons.AutoMirrored.Filled.ArrowForward,
-                    selected = true,
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
-                    onClick = onContinueNextRange,
-                    modifier = Modifier.fillMaxWidth(),
-                    testTag = "summary_continue_remaining_btn"
+        // 4. Word counts
+        item(key = "summary_counts") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.testTag("summary_counts_row")
+            ) {
+                SummaryCountPill(
+                    icon = RoomIcons.Check,
+                    text = lString(R.string.summary_correct_label, snapshot.correctCount),
+                    isError = false
                 )
+                SummaryCountPill(
+                    icon = RoomIcons.Next,
+                    text = lString(R.string.summary_skipped_label, snapshot.skippedCount),
+                    isError = false
+                )
+                SummaryCountPill(
+                    icon = RoomIcons.Close,
+                    text = lString(R.string.summary_wrong_label, snapshot.wrongCount),
+                    isError = snapshot.wrongCount > 0
+                )
+                if (hesitationCount > 0) {
+                    SummaryCountPill(
+                        icon = RoomIcons.Info,
+                        text = lString(R.string.summary_hesitations_label, hesitationCount),
+                        isError = false
+                    )
+                }
             }
         }
 
-        // Smart Fade next-pass prompt
-        if (hideMode == HideMode.SMART_FADE && smartFadeLevel < SmartFadePlanner.MAX_LEVEL) {
-            item(key = "smart_fade_next_pass") {
-                GlassPillButton(
-                    text = lString(R.string.smart_fade_next_pass_btn, smartFadeLevel + 1),
-                    leadingIcon = Icons.Outlined.AutoAwesome,
-                    selected = true,
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
-                    onClick = onNextFadePass,
-                    modifier = Modifier.fillMaxWidth(),
-                    testTag = "summary_next_fade_btn"
-                )
-            }
-        }
-
+        // 5. Mistakes to review
         item(key = "mistakes_heading") {
-            HorizontalDivider(color = tokens.hairlineInk)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = lString(R.string.summary_mistakes_heading),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = tokens.primaryInk
-            )
+            HorizontalDivider(color = colors.hairline)
+            RoomHeading(lString(R.string.summary_mistakes_heading))
         }
 
         if (mistakesByAyah.isEmpty()) {
             item(key = "no_mistakes") {
-                GlassCard(
-                    cornerRadius = 24.dp,
-                    accentTint = statusColors.correctText,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.lifted)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = statusColors.correctText
-                        )
-                        Text(
-                            text = lString(R.string.summary_no_mistakes),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = tokens.cardPrimaryInk
-                        )
-                    }
+                    Icon(RoomIcons.Check, null, Modifier.size(20.dp), tint = colors.accent)
+                    Text(
+                        text = lString(R.string.summary_no_mistakes),
+                        style = RoomType.Body.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.ink
+                    )
                 }
             }
         } else {
@@ -387,7 +384,7 @@ fun SessionSummaryView(
                 items = mistakesByAyah.entries.toList(),
                 key = { it.key }
             ) { (ayahNum, ayahMistakes) ->
-                MistakeAyahCard(
+                MistakeAyahRow(
                     surahNumber = surah.number,
                     ayahNumber = ayahNum,
                     mistakes = ayahMistakes,
@@ -403,28 +400,22 @@ fun SessionSummaryView(
             }
         }
 
+        // 6. Footer actions
         item(key = "summary_actions") {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                GlassPillButton(
+            Spacer(modifier = Modifier.height(6.dp))
+            RoomButtonRow {
+                RoomButton(
                     text = lString(R.string.summary_practice_again),
-                    leadingIcon = Icons.Outlined.Replay,
                     onClick = onPracticeAgain,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
-                    modifier = Modifier.weight(1f),
-                    testTag = "summary_practice_again_btn"
+                    style = RoomButtonStyle.SECONDARY,
+                    icon = RoomIcons.Repeat,
+                    modifier = Modifier.testTag("summary_practice_again_btn")
                 )
-
-                GlassPillButton(
+                RoomButton(
                     text = lString(R.string.summary_back_to_reader),
-                    emphasized = true,
                     onClick = onBackToReader,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
-                    modifier = Modifier.weight(1f),
-                    testTag = "summary_back_to_reader_btn"
+                    style = RoomButtonStyle.PRIMARY,
+                    modifier = Modifier.testTag("summary_back_to_reader_btn")
                 )
             }
         }
@@ -432,80 +423,30 @@ fun SessionSummaryView(
 }
 
 @Composable
-private fun MetricCard(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    icon: (@Composable () -> Unit)? = null
-) {
-    val tokens = rememberGlassChromeTokens()
-    GlassCard(
-        cornerRadius = 24.dp,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                icon?.invoke()
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.cardMutedInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = tokens.cardPrimaryInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatusCountPill(
+private fun SummaryCountPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     text: String,
-    containerColor: Color,
-    contentColor: Color
+    isError: Boolean
 ) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = containerColor,
-        border = BorderStroke(0.8.dp, contentColor.copy(alpha = 0.25f))
+    val colors = roomColors()
+    val bg = if (isError) colors.error else colors.lifted
+    val fg = if (isError) colors.onError else colors.ink
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = contentColor
-            )
-        }
+        Icon(icon, null, Modifier.size(16.dp), tint = fg)
+        Text(text = text, style = RoomType.Action, color = fg)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MistakeAyahCard(
+private fun MistakeAyahRow(
     surahNumber: Int,
     ayahNumber: Int,
     mistakes: List<RecitationMistake>,
@@ -518,108 +459,93 @@ private fun MistakeAyahCard(
     onOpenFootnote: (ayah: Int, entries: List<FootnoteEntry>, selectedNumber: String) -> Unit,
     onOpenAboutTranslation: (TranslationMeta) -> Unit
 ) {
-    val tokens = rememberGlassChromeTokens()
-    val statusColors = recitationStatusColors
+    val colors = roomColors()
     val arabicFontFamily = resolveArabicFontFamily(arabicFontOption)
 
-    GlassCard(
-        cornerRadius = 26.dp,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("mistake_ayah_card_$ayahNumber")
+            .testTag("mistake_ayah_card_$ayahNumber"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$surahNumber:$ayahNumber · ${lString(R.string.reader_ayah_label, ayahNumber)}",
+                style = RoomType.RowTitle,
+                color = colors.ink,
+                modifier = Modifier.weight(1f)
+            )
+            RoomButton(
+                text = lString(R.string.summary_jump_to_ayah),
+                onClick = onJumpToAyah,
+                style = RoomButtonStyle.TEXT,
+                icon = RoomIcons.ChevronEnd,
+                modifier = Modifier.testTag("jump_to_ayah_$ayahNumber")
+            )
+        }
+
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "$surahNumber:$ayahNumber · ${lString(R.string.reader_ayah_label, ayahNumber)}",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = tokens.cardPrimaryInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                GlassPillButton(
-                    text = lString(R.string.summary_jump_to_ayah),
-                    leadingIcon = Icons.AutoMirrored.Filled.ArrowForward,
-                    selected = true,
-                    onClick = onJumpToAyah,
-                    testTag = "jump_to_ayah_$ayahNumber"
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    mistakes.forEach { mistake ->
-                        val isWrong = mistake.status == WordStatus.WRONG
-                        val bg = if (isWrong) statusColors.wrongContainer else statusColors.skippedContainer
-                        val fg = if (isWrong) statusColors.wrongText else statusColors.skippedText
-                        val icon = if (isWrong) Icons.Filled.Close else Icons.Filled.SkipNext
-                        val statusLabel = if (isWrong) {
-                            lString(R.string.recite_word_status_wrong)
-                        } else {
-                            lString(R.string.recite_word_status_skipped)
-                        }
-
-                        Surface(
-                            shape = SquircleShape(14.dp),
-                            color = bg,
-                            border = BorderStroke(0.8.dp, fg.copy(alpha = 0.25f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = rememberQuranDrawText(
-                                        QuranScriptFormatter.format(mistake.displayWord, scriptStyle),
-                                        arabicFontOption
-                                    ),
-                                    fontFamily = arabicFontFamily,
-                                    fontSize = 22.sp,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = FontWeight.Normal,
-                                        letterSpacing = 0.sp,
-                                        localeList = LocaleList("ar")
-                                    ),
-                                    color = fg
-                                )
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = statusLabel,
-                                    tint = fg,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
+                mistakes.forEach { mistake ->
+                    val isWrong = mistake.status == WordStatus.WRONG
+                    val statusLabel = if (isWrong) {
+                        lString(R.string.recite_word_status_wrong)
+                    } else {
+                        lString(R.string.recite_word_status_skipped)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.lifted)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = rememberQuranDrawText(
+                                QuranScriptFormatter.format(mistake.displayWord, scriptStyle),
+                                arabicFontOption
+                            ),
+                            fontFamily = arabicFontFamily,
+                            fontSize = 22.sp,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.Normal,
+                                letterSpacing = 0.sp,
+                                localeList = LocaleList("ar")
+                            ),
+                            color = colors.ink
+                        )
+                        Icon(
+                            imageVector = if (isWrong) RoomIcons.Close else RoomIcons.Next,
+                            contentDescription = statusLabel,
+                            tint = if (isWrong) colors.error else colors.muted,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
-
-            if (translation != null && translationMeta != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = tokens.cardHairlineInk)
-                AyahTranslationBlock(
-                    translation = translation,
-                    meta = translationMeta,
-                    onOpenFootnote = onOpenFootnote,
-                    onOpenAboutTranslation = onOpenAboutTranslation,
-                    showAttribution = false,
-                    showFullFooterActions = false,
-                    translationFontSizeSp = translationFontSizeSp
-                )
-            }
         }
+
+        if (translation != null && translationMeta != null) {
+            AyahTranslationBlock(
+                translation = translation,
+                meta = translationMeta,
+                onOpenFootnote = onOpenFootnote,
+                onOpenAboutTranslation = onOpenAboutTranslation,
+                showAttribution = false,
+                showFullFooterActions = false,
+                translationFontSizeSp = translationFontSizeSp
+            )
+        }
+
+        HorizontalDivider(color = colors.hairline)
     }
 }

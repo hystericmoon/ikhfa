@@ -197,16 +197,16 @@ class AppShellTest {
         val harness = Harness()
         rule.setContent { ShellHost(IkhfaRoutes.ROUTE_REVIEW, harness) }
 
-        val expected = mapOf(
-            MemorizationHubTab.TODAY to str(R.string.review_title),
-            MemorizationHubTab.PLANS to str(R.string.pace_planner_heading),
-            MemorizationHubTab.WEAK_SPOTS to str(R.string.weak_spots_heading),
-            MemorizationHubTab.MASTERY_MAP to str(R.string.mastery_map_title)
+        val expectedTags = mapOf(
+            MemorizationHubTab.TODAY to "daily_goal_shield_card",
+            MemorizationHubTab.PLANS to "add_pace_plan_btn",
+            MemorizationHubTab.WEAK_SPOTS to "memorization_screen_list",
+            MemorizationHubTab.MASTERY_MAP to "mastery_map_list"
         )
         MemorizationHubTab.entries.forEach { tab ->
             rule.runOnUiThread { harness.memTab.value = tab }
-            waitForText(expected.getValue(tab))
-            rule.onAllNodesWithText(expected.getValue(tab)).onFirst().assertIsDisplayed()
+            waitForTag(expectedTags.getValue(tab))
+            rule.onNodeWithTag(expectedTags.getValue(tab)).assertIsDisplayed()
             assertNoDockOrRail()
         }
     }
@@ -216,15 +216,15 @@ class AppShellTest {
         val harness = Harness()
         rule.setContent { ShellHost(IkhfaRoutes.ROUTE_PRACTICE, harness) }
 
-        val expected = mapOf(
-            PracticeHubTab.RECITE_STUDIO to str(R.string.practice_recite_hero_title),
-            PracticeHubTab.COMMUTE_MODE to str(R.string.practice_commute_hero_title),
-            PracticeHubTab.SALAH_PREP to str(R.string.practice_salah_hero_title)
+        val expectedTags = mapOf(
+            PracticeHubTab.RECITE_STUDIO to "practice_start_recite_btn",
+            PracticeHubTab.COMMUTE_MODE to "practice_start_commute_btn",
+            PracticeHubTab.SALAH_PREP to "add_salah_preset_btn"
         )
         PracticeHubTab.entries.forEach { tab ->
             rule.runOnUiThread { harness.practiceTab.value = tab }
-            waitForText(expected.getValue(tab))
-            rule.onNodeWithText(expected.getValue(tab)).assertIsDisplayed()
+            waitForTag(expectedTags.getValue(tab))
+            rule.onNodeWithTag(expectedTags.getValue(tab)).assertIsDisplayed()
             assertNoDockOrRail()
         }
     }

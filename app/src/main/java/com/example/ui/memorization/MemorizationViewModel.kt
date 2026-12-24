@@ -20,11 +20,14 @@ import com.example.memorization.ReviewQueueItem
 import com.example.memorization.SabaqSabqiManzilPlan
 import com.example.memorization.SalahPresetEntity
 import com.example.memorization.WeakSpotAyah
+import com.example.ui.home.JuzStrength
+import com.example.ui.home.juzStrengths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,7 +93,10 @@ data class MemorizationUiState(
     val todayEpochDay: Long = 0L,
     val todayAyatCount: Int = 0,
     val todayDurationSeconds: Long = 0L,
-    val activeSessionDays: Set<Long> = emptySet()
+    val activeSessionDays: Set<Long> = emptySet(),
+    val juzStrengths: List<JuzStrength> = List(30) { JuzStrength.UNTOUCHED },
+    val completedJuzCount: Int = 0,
+    val firstActiveEpochDay: Long? = null
 )
 
 class MemorizationViewModel(
@@ -199,6 +205,9 @@ class MemorizationViewModel(
         val todayAyatCount = todaySessions.sumOf { (it.endAyah - it.startAyah + 1).coerceAtLeast(0) }
         val todayDurationSeconds = todaySessions.sumOf { it.durationSeconds.coerceAtLeast(0L) }
         val activeSessionDays = extras.allSessions.mapTo(HashSet()) { it.epochDay }
+        val strengths = juzStrengths(entities)
+        val completedJuz = strengths.count { it == JuzStrength.COMPLETE }
+        val firstActiveDay = activeSessionDays.minOrNull()
 
         MemorizationUiState(
             streakDays = streak,
@@ -219,9 +228,12 @@ class MemorizationViewModel(
             todayEpochDay = today,
             todayAyatCount = todayAyatCount,
             todayDurationSeconds = todayDurationSeconds,
-            activeSessionDays = activeSessionDays
+            activeSessionDays = activeSessionDays,
+            juzStrengths = strengths,
+            completedJuzCount = completedJuz,
+            firstActiveEpochDay = firstActiveDay
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = MemorizationUiState()
