@@ -15,7 +15,6 @@ import com.example.data.QuranEncTranslationRepository
 import com.example.data.TafsirRepository
 import com.example.memorization.MemorizationDatabase
 import com.example.memorization.MemorizationRepository
-import com.example.puzzle.DataStorePuzzleProgressRepository
 import com.example.recognition.GeminiTajweedCoachEngine
 import com.example.recognition.TajweedCoachEngine
 import com.example.update.AppUpdateController
@@ -48,7 +47,6 @@ class IkhfaAppGraph private constructor(private val appContext: Context) {
     }
     val translationRepository by lazy { QuranEncTranslationRepository(appContext, httpClient) }
     val latinTransliterationRepository by lazy { AssetLatinTransliterationRepository(appContext) }
-    val puzzleProgressRepository by lazy { DataStorePuzzleProgressRepository(appContext) }
     val hadithRepository by lazy { HadithRepository(appContext, httpClient) }
     val tafsirRepository by lazy { TafsirRepository(appContext, httpClient) }
     val memorizationRepository by lazy {

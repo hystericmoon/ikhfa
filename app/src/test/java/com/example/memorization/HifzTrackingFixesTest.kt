@@ -4,7 +4,6 @@ import com.example.align.AlignedWord
 import com.example.align.ExpectedWord
 import com.example.align.RecitationAligner
 import com.example.align.WordStatus
-import com.example.puzzle.SurahPuzzleEngine
 import com.example.ui.memorization.PlanPracticeRange
 import com.example.ui.memorization.nextPlanPracticeRange
 import org.junit.Assert.assertEquals
@@ -89,13 +88,6 @@ class HifzTrackingFixesTest {
         assertEquals(WordStatus.CORRECT, snap.words[5].status)
         assertEquals(WordStatus.CORRECT, snap.words[6].status)
         assertEquals(7, snap.cursor)
-    }
-
-    @Test
-    fun `three stars need every stage`() {
-        val fiveOfSix = (0..4).associate { "2_$it" to 3 }
-        assertEquals(2, SurahPuzzleEngine.computeSurahStars(2, 6, fiveOfSix))
-        assertEquals(3, SurahPuzzleEngine.computeSurahStars(2, 6, fiveOfSix + ("2_5" to 3)))
     }
 
     private val slots = (1..5).map { PageAyahSlot(2, it, 1, 1) } +

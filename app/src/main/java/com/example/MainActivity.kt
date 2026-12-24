@@ -56,7 +56,6 @@ class MainActivity : ComponentActivity() {
                 madinahLineLayoutRepository = graph.madinahLineLayoutRepository,
                 translationRepository = graph.translationRepository,
                 latinTransliterationRepository = graph.latinTransliterationRepository,
-                puzzleProgressRepository = graph.puzzleProgressRepository,
                 hadithRepository = graph.hadithRepository,
                 tafsirRepository = graph.tafsirRepository,
                 memorizationRepository = graph.memorizationRepository,

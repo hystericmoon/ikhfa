@@ -6,9 +6,7 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
@@ -23,9 +21,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Headphones
@@ -48,7 +44,6 @@ enum class ActiveHub {
     QURAN,
     MEMORIZATION,
     PRACTICE,
-    GAMES,
     HADITH,
     SETTINGS
 }
@@ -59,9 +54,6 @@ object ContextualDockCatalog {
     const val QURAN_READER = "quran_reader"
     const val QURAN_QUEUE = "quran_queue"
     const val QURAN_STYLE = "quran_style"
-
-    const val GAMES_PUZZLE = "games_puzzle"
-    const val GAMES_IMAM_TEST = "games_imam_test"
 
     val quranDock: List<DockDestination> = listOf(
         DockDestination(
@@ -149,23 +141,6 @@ object ContextualDockCatalog {
         )
     )
 
-    val gamesDock: List<DockDestination> = listOf(
-        DockDestination(
-            id = GAMES_PUZZLE,
-            labelRes = R.string.dock_games_puzzle,
-            selectedIcon = Icons.Filled.Extension,
-            unselectedIcon = Icons.Outlined.Extension,
-            testTag = "dock_games_puzzle"
-        ),
-        DockDestination(
-            id = GAMES_IMAM_TEST,
-            labelRes = R.string.dock_games_imam,
-            selectedIcon = Icons.Filled.Casino,
-            unselectedIcon = Icons.Outlined.Casino,
-            testTag = "dock_games_imam"
-        )
-    )
-
     val hadithDock: List<DockDestination> = listOf(
         DockDestination(
             id = HadithHubTab.LIBRARY.name,
@@ -226,22 +201,15 @@ object ContextualDockCatalog {
      * should be displayed for the active route.
      *
      * Returns `null` on Bento Home (which shows the floating Search pill instead of nav tabs),
-     * full-screen focused experiences (Reader, Recite, Commute, Search), and active puzzle gameplay.
+     * and full-screen focused experiences (Reader, Recite, Commute, Search).
      */
-    fun resolveActiveHub(
-        currentRoute: String?,
-        isPuzzleGameplayActive: Boolean
-    ): ActiveHub? {
+    fun resolveActiveHub(currentRoute: String?): ActiveHub? {
         if (currentRoute == null) return null
         return when {
             currentRoute == IkhfaRoutes.ROUTE_HOME -> null
             currentRoute == IkhfaRoutes.ROUTE_SURAH_LIST -> ActiveHub.QURAN
             currentRoute == IkhfaRoutes.ROUTE_REVIEW -> ActiveHub.MEMORIZATION
             currentRoute == IkhfaRoutes.ROUTE_PRACTICE -> ActiveHub.PRACTICE
-            currentRoute == IkhfaRoutes.ROUTE_SURAH_PUZZLE -> {
-                if (isPuzzleGameplayActive) null else ActiveHub.GAMES
-            }
-            currentRoute == IkhfaRoutes.ROUTE_IMAM_TEST -> ActiveHub.GAMES
             currentRoute.startsWith(IkhfaRoutes.ROUTE_HADITH_BASE) -> ActiveHub.HADITH
             currentRoute == IkhfaRoutes.ROUTE_SETTINGS ||
                 currentRoute == IkhfaRoutes.ROUTE_READER_SETTINGS -> ActiveHub.SETTINGS
@@ -253,7 +221,6 @@ object ContextualDockCatalog {
         ActiveHub.QURAN -> quranDock
         ActiveHub.MEMORIZATION -> memorizationDock
         ActiveHub.PRACTICE -> practiceDock
-        ActiveHub.GAMES -> gamesDock
         ActiveHub.HADITH -> hadithDock
         ActiveHub.SETTINGS -> settingsDock
     }

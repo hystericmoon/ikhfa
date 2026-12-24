@@ -56,69 +56,55 @@ class BentoNavigationAndSearchTest {
     @Test
     fun contextualDock_hidesOnHomeAndFullScreenExperiencesAndAdaptsPerHub() {
         // Hidden on Bento Home (uses floating search pill instead of nav tabs)
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HOME, false))
+        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HOME))
         // Hidden on full-screen focused screens
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_READER, false))
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_RECITE, false))
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_COMMUTE, false))
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SEARCH, false))
-        assertNull(ContextualDockCatalog.resolveActiveHub(null, false))
+        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_READER))
+        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_RECITE))
+        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_COMMUTE))
+        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SEARCH))
+        assertNull(ContextualDockCatalog.resolveActiveHub(null))
 
         // Active hubs & tab counts match DESIGN.md
         assertEquals(
             ActiveHub.QURAN,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SURAH_LIST, false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SURAH_LIST)
         )
         assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.QURAN).size)
 
         assertEquals(
             ActiveHub.MEMORIZATION,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_REVIEW, false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_REVIEW)
         )
         assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.MEMORIZATION).size)
 
         assertEquals(
             ActiveHub.PRACTICE,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_PRACTICE, false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_PRACTICE)
         )
         assertEquals(3, ContextualDockCatalog.destinationsFor(ActiveHub.PRACTICE).size)
-
-        // Games hub shows 2 tabs on puzzle map / imam test, hides during active puzzle gameplay
-        assertEquals(
-            ActiveHub.GAMES,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SURAH_PUZZLE, false)
-        )
-        assertNull(
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SURAH_PUZZLE, true)
-        )
-        assertEquals(
-            ActiveHub.GAMES,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_IMAM_TEST, false)
-        )
-        assertEquals(2, ContextualDockCatalog.destinationsFor(ActiveHub.GAMES).size)
 
         // Hadith hub matches both base route and query-parameterized deep link
         assertEquals(
             ActiveHub.HADITH,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HADITH_BASE, false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HADITH_BASE)
         )
         assertEquals(
             ActiveHub.HADITH,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HADITH, false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HADITH)
         )
         assertEquals(
             ActiveHub.HADITH,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.hadithRoute("7521"), false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.hadithRoute("7521"))
         )
         assertEquals(3, ContextualDockCatalog.destinationsFor(ActiveHub.HADITH).size)
 
         assertEquals(
             ActiveHub.SETTINGS,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SETTINGS, false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SETTINGS)
         )
         assertEquals(
             ActiveHub.SETTINGS,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_READER_SETTINGS, false)
+            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_READER_SETTINGS)
         )
         assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.SETTINGS).size)
 
@@ -297,7 +283,7 @@ class BentoNavigationAndSearchTest {
                     contrastRatio(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5
                 )
 
-                // Games & Test 10% accent card: tertiaryContainer / onTertiaryContainer + tertiary / onTertiary
+                // Tertiary accent: tertiaryContainer / onTertiaryContainer + tertiary / onTertiary
                 assertTrue(
                     "$tag tertiaryContainer/onTertiaryContainer < 4.5",
                     contrastRatio(scheme.onTertiaryContainer, scheme.tertiaryContainer) >= 4.5

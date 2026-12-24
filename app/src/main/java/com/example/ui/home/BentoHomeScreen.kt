@@ -84,7 +84,6 @@ data class BentoHomeUiState(
     val streakDays: Int,
     val activeHideMode: HideMode,
     val whisperHintsEnabled: Boolean,
-    val juz30PuzzleStars: Int,
     val savedHadithCount: Int,
     val offlineHadithCount: Int
 )
@@ -96,7 +95,6 @@ fun BentoHomeScreen(
     onResumeReading: () -> Unit,
     onOpenMemorizationHub: () -> Unit,
     onOpenPracticeHub: () -> Unit,
-    onOpenGamesHub: () -> Unit,
     onOpenHadithHub: () -> Unit,
     onOpenSettingsHub: () -> Unit,
     modifier: Modifier = Modifier
@@ -179,7 +177,6 @@ fun BentoHomeScreen(
             } else {
                 hideModeShort
             }
-            val gamesLiveItem = lString(R.string.home_bento_games_badge, uiState.juz30PuzzleStars)
             val hadithLiveItem = if (uiState.savedHadithCount > 0) {
                 lString(
                     R.string.home_bento_hadith_badge_saved,
@@ -207,7 +204,7 @@ fun BentoHomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (isTablet) {
-                        // Row 1 (3-column tablet grid): Hero (2 cols) + Memorization & Map (1 col)
+                        // Row 1 (tablet): Hero (2/3 width) + Memorization & Map (1/3 width)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -255,7 +252,7 @@ fun BentoHomeScreen(
                             )
                         }
 
-                        // Row 2 (3-column tablet grid): Practice + Games + Hadith
+                        // Row 2 (tablet): Practice + Hadith, two equal halves
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -284,27 +281,6 @@ fun BentoHomeScreen(
                                     .fillMaxHeight()
                             )
                             BentoFeatureCard(
-                                title = lString(R.string.home_bento_games_title),
-                                subtitle = lString(R.string.home_bento_games_subtitle),
-                                liveItem = gamesLiveItem,
-                                watermarkKind = BentoWatermarkKind.GAMES,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenGamesHub,
-                                testTag = "bento_card_games",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            BentoFeatureCard(
                                 title = lString(R.string.home_bento_hadith_title),
                                 subtitle = lString(R.string.home_bento_hadith_subtitle),
                                 liveItem = hadithLiveItem,
@@ -327,7 +303,7 @@ fun BentoHomeScreen(
                             )
                         }
                     } else {
-                        // Phone (< 600.dp): 2-column grid — Hero (2 cols), then 2×2 balanced pairs
+                        // Phone (< 600.dp): full-width Hero, Memorization | Practice, full-width Hadith
                         BentoQuranHeroCard(
                             liveItem = quranLiveItem,
                             contentColor = cardPrimaryInk,
@@ -395,55 +371,27 @@ fun BentoHomeScreen(
                             )
                         }
 
-                        Row(
+                        BentoFeatureCard(
+                            title = lString(R.string.home_bento_hadith_title),
+                            subtitle = lString(R.string.home_bento_hadith_subtitle),
+                            liveItem = hadithLiveItem,
+                            watermarkKind = BentoWatermarkKind.HADITH,
+                            hairlineColor = cardHairlineInk,
+                            contentColor = cardPrimaryInk,
+                            subtitleColor = cardMutedInk,
+                            iconTint = cardWatermarkTint,
+                            badgeTextColor = cardPrimaryInk,
+                            cornerRadius = cornerDp,
+                            bgIconSize = bgIconSizeDp,
+                            bgIconAlpha = bgIconAlpha,
+                            bgIconStroke = bgIconStrokeDp,
+                            backdrop = paperBackdrop,
+                            onClick = onOpenHadithHub,
+                            testTag = "bento_card_hadith",
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            BentoFeatureCard(
-                                title = lString(R.string.home_bento_games_title),
-                                subtitle = lString(R.string.home_bento_games_subtitle),
-                                liveItem = gamesLiveItem,
-                                watermarkKind = BentoWatermarkKind.GAMES,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenGamesHub,
-                                testTag = "bento_card_games",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            BentoFeatureCard(
-                                title = lString(R.string.home_bento_hadith_title),
-                                subtitle = lString(R.string.home_bento_hadith_subtitle),
-                                liveItem = hadithLiveItem,
-                                watermarkKind = BentoWatermarkKind.HADITH,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenHadithHub,
-                                testTag = "bento_card_hadith",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                        }
+                                .height(IntrinsicSize.Max)
+                        )
                     }
 
                 }
