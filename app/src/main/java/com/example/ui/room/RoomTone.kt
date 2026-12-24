@@ -8,12 +8,18 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.ui.art.drawingExtremes
+import com.example.ui.glass.GlassColors
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.isDarkPage
+import com.example.ui.glass.rememberGlassColors
 import com.example.ui.home.HomeCard
 import com.example.ui.home.HomeCardTone
 import com.example.ui.home.contrastOf
@@ -145,6 +151,84 @@ internal fun paperColors(scheme: ColorScheme): RoomColors = with(scheme) {
         error = error,
         onError = onError
     )
+}
+
+/** Colours for parts standing on a glass card. [RoomColors.ground] is the card as seen on the page. */
+internal fun cardColors(scheme: ColorScheme, glass: GlassColors): RoomColors = with(scheme) {
+    val dark = isDarkPage()
+    val sheet = glass.paint(GlassRole.CARD)
+    val page = drawingExtremes(scheme, dark) + background
+    val grounds = listOf(sheet.tint.compositeOver(background)) + page.map { sheet.tint.compositeOver(it) }
+    val button = glass.paint(GlassRole.BUTTON).tint.compositeOver(grounds.first())
+    val buttons = grounds.map { glass.paint(GlassRole.BUTTON).tint.compositeOver(it) }
+    val ground = grounds.first()
+    val accent = atLeastAll(primary, grounds, onBackground, 3f)
+    RoomColors(
+        ground = ground,
+        ink = onBackground,
+        muted = atLeastAll(onSurfaceVariant, grounds + buttons, onBackground, 4.5f),
+        hairline = lerp(ground, onBackground, 0.14f),
+        lifted = button,
+        button = button,
+        accent = accent,
+        onAccent = atLeast(onPrimary, accent, poleFor(accent), 4.5f),
+        outline = atLeastAll(lerp(ground, primary, 0.78f), grounds, onBackground, 3f),
+        half = atLeast(lerp(ground, primary, 0.34f), onBackground, ground, 4.5f),
+        gold = BrandGold,
+        error = atLeastAll(error, grounds, onBackground, 4.5f),
+        onError = onError
+    )
+}
+
+/** Colours for parts standing on the main-colour card. The main action is the white glass. */
+internal fun heroColors(scheme: ColorScheme, glass: GlassColors): RoomColors {
+    val dark = scheme.isDarkPage()
+    val sheet = glass.paint(GlassRole.HERO)
+    val page = drawingExtremes(scheme, dark) + scheme.background
+    val ground = sheet.tint.compositeOver(scheme.background)
+    val grounds = listOf(ground) + page.map { sheet.tint.compositeOver(it) }
+    val ink = sheet.ink
+    val buttonTint = glass.paint(GlassRole.BUTTON, hero = true).tint
+    val button = buttonTint.compositeOver(ground)
+    val main = glass.paint(GlassRole.MAIN)
+    val accent = atLeastAll(main.tint.compositeOver(ground), grounds, ink, 3f)
+    return RoomColors(
+        ground = ground,
+        ink = ink,
+        muted = atLeastAll(sheet.muted, grounds + grounds.map { buttonTint.compositeOver(it) }, ink, 4.5f),
+        hairline = lerp(ground, ink, 0.2f),
+        lifted = button,
+        button = button,
+        accent = accent,
+        onAccent = atLeast(main.ink, accent, poleFor(accent), 4.5f),
+        outline = atLeastAll(lerp(ground, ink, 0.6f), grounds, ink, 3f),
+        half = atLeast(lerp(ground, ink, 0.34f), ink, poleFor(ink), 4.5f),
+        gold = if (contrastOf(BrandGold, ground) < 1.5f) ink else BrandGold,
+        error = atLeastAll(scheme.error, grounds, ink, 4.5f),
+        onError = ground
+    )
+}
+
+/** Black or white, whichever stands further from [color]. */
+private fun poleFor(color: Color): Color =
+    if (contrastOf(Color.Black, color) > contrastOf(Color.White, color)) Color.Black else Color.White
+
+/** [atLeast] against every one of [grounds] at once. */
+private fun atLeastAll(preferred: Color, grounds: List<Color>, toward: Color, min: Float): Color =
+    grounds.fold(preferred) { color, ground -> atLeast(color, ground, toward, min) }
+
+@Composable
+internal fun rememberCardColors(): RoomColors {
+    val scheme = MaterialTheme.colorScheme
+    val glass = rememberGlassColors()
+    return remember(scheme, glass) { cardColors(scheme, glass) }
+}
+
+@Composable
+internal fun rememberHeroColors(): RoomColors {
+    val scheme = MaterialTheme.colorScheme
+    val glass = rememberGlassColors()
+    return remember(scheme, glass) { heroColors(scheme, glass) }
 }
 
 /** Colours for parts standing on a room's own colour: its header, or all of a full-colour room. */

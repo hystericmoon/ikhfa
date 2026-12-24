@@ -13,6 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -22,6 +30,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppColorPalette
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.ui.art.RoomDrawing
+import com.example.ui.art.RoomPicture
+import com.example.ui.glass.*
 import com.example.ui.home.JuzStrength
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.room.*
@@ -36,7 +47,9 @@ import java.io.File
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 abstract class GalleryBase(private val name: String, private val mode: AppThemeMode, private val palette: AppColorPalette,
-    private val lang: AppLanguage = AppLanguage.ENGLISH, private val scale: Float = 1f) {
+    private val lang: AppLanguage = AppLanguage.ENGLISH, private val scale: Float = 1f,
+    /** The host renderer draws neither the lens shader nor live blur, so shots show FROST or SOLID. */
+    private val tier: GlassTier = GlassTier.FROST) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
@@ -59,8 +72,15 @@ abstract class GalleryBase(private val name: String, private val mode: AppThemeM
         rule.mainClock.autoAdvance = false
         rule.setContent {
             IkhfaTheme(mode, palette) { ProvideLocalizedStrings(lang) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    key(screen.value) { screen.value() }
+                val scheme = MaterialTheme.colorScheme
+                val pictures = remember(scheme) {
+                    val made = RoomDrawing.entries.associateWith { fakePicture(it, scheme) }
+                    made
+                }
+                CompositionLocalProvider(LocalGlassTier provides tier, LocalPictureOverride provides { pictures[it] }) {
+                    Box(Modifier.fillMaxSize().background(scheme.background)) {
+                        key(screen.value) { screen.value() }
+                    }
                 }
             } }
         }
@@ -70,6 +90,12 @@ abstract class GalleryBase(private val name: String, private val mode: AppThemeM
             shot("room-${r.name.lowercase()}-open") { Demo(r, false) }
             shot("room-${r.name.lowercase()}-shut") { Demo(r, true) }
         }
+        shot("glass-quran") { Sheet(Room.QURAN) }
+        shot("glass-quran-shut") { Sheet(Room.QURAN, shut = true) }
+        shot("glass-hadith") { Sheet(Room.HADITH) }
+        shot("glass-memorize") { Sheet(Room.MEMORIZE) }
+        shot("glass-practice") { Sheet(Room.PRACTICE) }
+        shot("glass-settings") { Sheet(Room.NEUTRAL) }
         shot("reader") { Slim() }
         shot("search") { Search() }
         shot("empty") { RoomScaffold(Room.MEMORIZE, "Memorize", {}, largeTitle = false, tabs = tabs("Today","Plans","Weak spots","Map")) {
@@ -83,6 +109,122 @@ abstract class GalleryBase(private val name: String, private val mode: AppThemeM
     }
 
     private fun tabs(vararg t: String) = t.map { RoomTab(it) }
+
+    /** Stand-in drawings: fluted bars or rings in the palette, with the gold gem as the light. */
+    private fun fakePicture(kind: RoomDrawing, s: androidx.compose.material3.ColorScheme): RoomPicture {
+        val size = 640
+        val sharp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(sharp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val dark = lerp(s.primary, androidx.compose.ui.graphics.Color.Black, 0.35f).toArgb()
+        val pale = lerp(s.primary, s.background, 0.55f).toArgb()
+        val gold = com.example.ui.theme.BrandGold.toArgb()
+        if (kind == RoomDrawing.ROSETTE) {
+            p.color = pale
+            for (i in 7 downTo 1) { p.alpha = 70 + (7 - i) * 8; for (k in 0 until 24) {
+                val a = k * Math.PI / 12
+                c.drawCircle(320f + (Math.cos(a) * i * 36).toFloat(), 300f + (Math.sin(a) * i * 36).toFloat(), 40f, p) } }
+        } else {
+            val heights = intArrayOf(330, 420, 280, 460, 370, 300, 440, 350, 400, 300, 450)
+            for (i in heights.indices) {
+                val x = 20f + i * 55f
+                val top = 560f - heights[i]
+                p.shader = LinearGradient(0f, top, 0f, 620f, dark, pale, Shader.TileMode.CLAMP)
+                c.drawRoundRect(RectF(x, top, x + 46f, 640f), 14f, 14f, p)
+                p.shader = null
+                p.color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f).toArgb()
+                for (f in 0 until 4) c.drawRect(x + 6f + f * 11f, top + 12f, x + 9f + f * 11f, 640f, p)
+            }
+        }
+        p.alpha = 255
+        p.color = gold
+        for (g in 5 downTo 1) { p.alpha = 22; c.drawCircle(320f, if (kind == RoomDrawing.ROSETTE) 300f else 190f, 50f + g * 22f, p) }
+        p.alpha = 255
+        val gy = if (kind == RoomDrawing.ROSETTE) 300f else 190f
+        c.save(); c.rotate(33f, 320f, gy); c.drawRoundRect(RectF(268f, gy - 52f, 372f, gy + 52f), 16f, 16f, p); c.restore()
+        // Fade out at the bottom.
+        val fade = Paint().apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+            shader = LinearGradient(0f, 470f, 0f, 640f, 0, android.graphics.Color.BLACK, Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 470f, 640f, 640f, fade)
+        val soft = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(sharp, 80, 80, true), 40, 40, true)
+        return RoomPicture(sharp.asImageBitmap(), soft.asImageBitmap())
+    }
+
+    /** A room as the next screens will build it: rows as one sheet, cards, a floating bar. */
+    @Composable private fun Sheet(r: Room, shut: Boolean = false) {
+        val state = rememberRoomHeaderState()
+        LaunchedEffect(Unit) { if (shut) state.collapse() }
+        val search: @Composable RowScope.() -> Unit = { RoomIconButton(RoomIcons.Search, "Search", {}) }
+        val pad = PaddingValues(start = 16.dp, end = 16.dp, top = RoomContentTop, bottom = 16.dp)
+        when (r) {
+            Room.QURAN -> RoomScaffold(r, "Quran", {}, status = "114 surahs", actions = search, headerState = state,
+                tabs = tabs("Surah", "Juz", "Saved"),
+                floatingBar = { RoomFloatBar("Continue", "Al-Baqara 2:255", {}) }) {
+                val names = listOf("Al-Faatiha" to "7 ayat, known", "Al-Baqara" to "286 ayat", "Ali Imran" to "200 ayat", "An-Nisa" to "176 ayat", "Al-Maida" to "120 ayat", "Al-Anam" to "165 ayat")
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = RoomContentTop, bottom = LocalRoomBottomSpace.current)) {
+                    items(18) { i -> val (a, b) = names[i % names.size]
+                        RoomRow(a, onClick = {}, supporting = b, place = groupPlace(i, 18),
+                            leading = { GemNumber(i + 1, if (i == 0) GemState.KNOWN else GemState.NOT_STARTED) },
+                            trailing = { Text("الفاتحة", fontSize = 22.sp, color = roomColors().ink) }) }
+                }
+            }
+            Room.HADITH -> RoomScaffold(r, "Hadith", {}, status = "1 of 6 books on this device", actions = search, headerState = state,
+                tabs = tabs("Six Books", "Essentials", "Saved", "Topics")) {
+                Column(Modifier.fillMaxSize().padding(pad)) {
+                    val books = listOf("Sahih al-Bukhari", "Sahih Muslim", "Sunan Abu Dawud", "Jami at-Tirmidhi", "Sunan an-Nasai", "Sunan Ibn Majah")
+                    books.forEachIndexed { i, b -> RoomRow(b, supporting = "7,581 hadith, 3 MB", place = groupPlace(i, books.size),
+                        trailing = { RoomIconButton(RoomIcons.Download, "Download", {}) }) }
+                }
+            }
+            Room.MEMORIZE -> RoomScaffold(r, "Memorize", {}, status = "3 of 30 juz known", actions = search, headerState = state,
+                tabs = tabs("Today", "Plans", "Weak spots", "Map")) {
+                Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassCard(Modifier.fillMaxWidth(), GlassRole.HERO) {
+                        Text("Due today", style = RoomType.Action, color = roomColors().muted)
+                        Text("Al-Mulk 1 to 5", style = RoomType.Heading.copy(fontSize = 26.sp, lineHeight = 32.sp), color = roomColors().ink)
+                        Spacer(Modifier.height(14.dp))
+                        RoomButton("Start revising", {}, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        RoomButton("Change the range", {}, Modifier.fillMaxWidth(), RoomButtonStyle.SECONDARY)
+                        Spacer(Modifier.height(8.dp))
+                        RoomChoice(listOf("1x", "3x", "5x"), 1, {})
+                        RoomSwitchRow("Loop range", true, {})
+                    }
+                    GlassCard(Modifier.fillMaxWidth()) {
+                        Text("3 of 5 ayat today", style = RoomType.RowTitle, color = roomColors().ink)
+                        RoomProgress(0.6f)
+                    }
+                }
+            }
+            Room.PRACTICE, Room.COMMUTE -> RoomScaffold(r, "Practice", {}, status = "Al-Mulk 1 to 10", headerState = state,
+                titleAction = { RoomButton("Change", {}, style = RoomButtonStyle.SECONDARY) }) {
+                Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassCard(Modifier.fillMaxWidth(), GlassRole.HERO) {
+                        Text("Recite aloud", style = RoomType.Heading, color = roomColors().ink)
+                        Text("Ikhfa follows each word and helps when you stop.", style = RoomType.Body, color = roomColors().muted)
+                        Spacer(Modifier.height(16.dp))
+                        RoomButton("Start reciting", {}, Modifier.fillMaxWidth(), icon = RoomIcons.Mic)
+                    }
+                    Column {
+                        RoomRow("Commute", onClick = {}, supporting = "Listen and recite with your eyes closed", place = GroupPlace.FIRST, leading = { Icon(RoomIcons.Listen, null, tint = roomColors().ink) })
+                        RoomSwitchRow("Haptics", false, {}, supporting = "Vibrate on a slip", place = GroupPlace.LAST)
+                    }
+                    RoomTextField("", {}, placeholder = "Search Quran, hadith and notes", leadingIcon = RoomIcons.Search)
+                    RoomChip("Juz 29", {})
+                }
+            }
+            Room.NEUTRAL -> RoomScaffold(r, "Settings", {}, status = "Your colour: Indigo", headerState = state, tabs = tabs("Look", "Reciting", "Audio", "App")) {
+                Column(Modifier.fillMaxSize().padding(pad)) {
+                    RoomSwitchRow("Follow the phone", true, {}, supporting = "Light by day, dark at night", place = GroupPlace.FIRST)
+                    RoomSwitchRow("Glass", true, {}, supporting = "Off makes every surface solid", place = GroupPlace.MIDDLE)
+                    RoomSwitchRow("Less motion", false, {}, supporting = "Turns off card movement", place = GroupPlace.LAST)
+                    Spacer(Modifier.height(12.dp)); RoomSlider(.4f, {}, "Speed")
+                }
+            }
+        }
+    }
 
     @Composable private fun Rows() {
         val names = listOf("Al-Faatiha" to "The Opening, 7 ayat", "Al-Baqara" to "The Cow, 286 ayat", "Aal-i-Imraan" to "The Family of Imraan, 200 ayat",
@@ -217,3 +359,5 @@ class GalleryShotGold : GalleryBase("gold", AppThemeMode.DARK, AppColorPalette.O
 class GalleryShotPeach : GalleryBase("peach", AppThemeMode.LIGHT, AppColorPalette.PEACH_BLOSSOM)
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
 class GalleryShotBig : GalleryBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class GalleryShotSolid : GalleryBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, tier = GlassTier.SOLID)

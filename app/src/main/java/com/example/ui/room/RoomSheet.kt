@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
@@ -30,10 +31,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.R
+import com.example.ui.glass.GlassOn
+import com.example.ui.glass.LocalGlassOn
+import com.example.ui.glass.LocalGlassScene
+import com.example.ui.glass.pageGlow
+import com.example.ui.glass.rememberPageGlow
 import com.example.ui.localization.lString
 
+private val HandleHeight = 48.dp
+
 /**
- * The one sheet: paper, 32 top radius, [title] at the start, close at the end, [action] pinned at
+ * The one sheet: the page and its glow, 32 top radius, [title] at the start, close at the end, [action] pinned at
  * the bottom. With [scrollable] false, [content] may hold its own LazyColumn.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,15 +56,20 @@ fun RoomSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val paper = roomPaper()
+    val glow = rememberPageGlow()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = paper.ground,
-        contentColor = paper.ink
+        contentColor = paper.ink,
+        // The handle and the content each paint their part of one glow.
+        dragHandle = {
+            Box(Modifier.fillMaxWidth().pageGlow(glow), contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() }
+        }
     ) {
-        CompositionLocalProvider(LocalRoomColors provides paper) {
-            Column(modifier.fillMaxWidth().imePadding().semantics { paneTitle = title }) {
+        CompositionLocalProvider(LocalRoomColors provides paper, LocalGlassScene provides null, LocalGlassOn provides GlassOn()) {
+            Column(modifier.fillMaxWidth().pageGlow(glow, above = HandleHeight).imePadding().semantics { paneTitle = title }) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -98,6 +111,7 @@ fun RoomDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val paper = roomPaper()
+    val glow = rememberPageGlow()
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier.widthIn(max = 420.dp).fillMaxWidth().semantics { paneTitle = title },
@@ -105,8 +119,13 @@ fun RoomDialog(
             color = paper.ground,
             contentColor = paper.ink
         ) {
-            CompositionLocalProvider(LocalRoomColors provides paper, LocalContentColor provides paper.ink) {
-                Column(Modifier.padding(24.dp)) {
+            CompositionLocalProvider(
+                LocalRoomColors provides paper,
+                LocalContentColor provides paper.ink,
+                LocalGlassScene provides null,
+                LocalGlassOn provides GlassOn()
+            ) {
+                Column(Modifier.pageGlow(glow).padding(24.dp)) {
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         Text(title, style = RoomType.Heading, color = paper.ink, modifier = Modifier.semantics { heading() })
                         if (text != null) Text(text, style = RoomType.Body, color = paper.muted, modifier = Modifier.padding(top = 8.dp))

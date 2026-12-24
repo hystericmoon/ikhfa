@@ -238,4 +238,68 @@ class RoomPartsTest {
         rule.onNodeWithTag("juz_flower").assertIsDisplayed()
         rule.onNodeWithText("7 of 30 juz").assertIsDisplayed()
     }
+
+    private fun top(text: String) = with(rule.density) { rule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y.toDp().value }
+
+    private fun showGlassRoom(rows: Int = 60) = show {
+        header = rememberRoomHeaderState()
+        RoomScaffold(
+            room = Room.QURAN,
+            title = "Quran",
+            onBack = {},
+            status = "114 surahs",
+            tabs = listOf(RoomTab("Surah", "tab_a"), RoomTab("Juz", "tab_b")),
+            headerState = header
+        ) {
+            LazyColumn(Modifier.fillMaxSize().testTag("list")) {
+                items(rows) { Text("row $it", Modifier.height(48.dp)) }
+            }
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w390dp-h844dp")
+    fun theTitlePanelRestsBelowTheDrawingAndCollapsesToTheTabs() {
+        showGlassRoom()
+        // The panel rests at 262dp; its title is 18dp inside it.
+        assertEquals(280f, top("Quran"), 4f)
+        val tabsAtRest = top("Surah")
+        rule.onNodeWithTag("list").performTouchInput { swipeUp(startY = bottom - 1f, endY = top + 1f) }
+        rule.waitForIdle()
+        assertEquals(1f, header.collapsedFraction)
+        // The title is in the icon row, once, and the tabs stay under it.
+        rule.onNodeWithText("Quran").assertIsDisplayed()
+        assert(top("Quran") < 60f)
+        assert(top("Surah") < 120f && top("Surah") < tabsAtRest)
+        rule.onNodeWithText("114 surahs").assertDoesNotExist()
+        rule.onNodeWithTag("tab_a").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w390dp-h470dp")
+    fun aShortWindowHasNoSpaceForTheDrawing() {
+        showGlassRoom(rows = 3)
+        assert(top("Quran") < 110f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w360dp-h640dp")
+    fun aShorterWindowHasLessSpaceForTheDrawing() {
+        showGlassRoom(rows = 3)
+        assert(top("Quran") in 120f..230f) { top("Quran") }
+    }
+
+    @Test
+    fun iconButtonsAndChoicesKeepFullTargets() {
+        show {
+            androidx.compose.foundation.layout.Column {
+                RoomIconButton(RoomIcons.Save, "Saved", {}, Modifier.testTag("icon"))
+                RoomRow("Al-Faatiha", Modifier.testTag("row"), onClick = {}, place = com.example.ui.glass.GroupPlace.ONLY)
+                RoomFloatBar("Continue", "Al-Baqara 2:255", {}, Modifier.testTag("bar"))
+            }
+        }
+        rule.onNodeWithTag("icon").assert(role(Role.Button)).assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("row").assert(role(Role.Button)).assertHeightIsAtLeast(72.dp)
+        rule.onNodeWithText("Al-Baqara 2:255").assert(role(Role.Button)).assertHeightIsAtLeast(72.dp)
+    }
 }
