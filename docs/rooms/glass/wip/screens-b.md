@@ -1,38 +1,36 @@
 # Where it stopped
 
-# Helper B (memorization, practice, recite) - paused
-Worktree: <scratchpad>/wt-scr-b (branch glass-screens-b). Nothing committed.
+# Helper B (memorization, practice, recite) - paused again
+Worktree: <scratchpad>/wt-scr-b (branch glass-screens-b), WIP commit f211317. No uncommitted edits from the resume.
 
-## Done (code written, never compiled)
-- Memorize Today/Plans/Weak (MemorizationScreen.kt): large title + ROSETTE, JuzFlower removed, HERO due card, grouped rows, goal card.
-- Map (MasteryMapScreen.kt): heatmap card, mosaic card drawn in lazy slices (MosaicSlice), rows grouped.
-- Practice hub: fullColor dropped, sentence card + HERO start card, salah cards, sheet rows grouped.
-- Recite session, hide sheet, summary, commute session: cards / glass as briefed.
-- Strings (both files): memorize_of_30_juz + memorize_juz_flower_cd replaced by memorize_juz_status.
-- Harness docs/rooms/screenshots/MemorizePracticeShot.kt.txt rewritten (Light/Dark/Gold/Rose/Id200/Land/Solid, more screens).
+## State
+- Compiles: YES (compileDebugKotlin successful on f211317, no errors).
+- Tests: none finished. The run of MemorizePracticeReciteTest, HifzTrackingFixesTest, AppShellTest, RoomPartsTest
+  was stopped at the pause before any result.
+- Shots: BEFORE (c3048bc code) done: 147 PNGs in <scratchpad>/scrb/before/ (build successful).
+  AFTER: not taken.
 
-## Half done / not started
-- Nothing half edited. Not done: compile, tests, after screenshots and visual fixes, Quran before/after compare, report.
+## Done in code
+- All screens in the brief (details: commit diff). Strings: memorize_juz_status replaces two old keys.
+- Harness docs/rooms/screenshots/MemorizePracticeShot.kt.txt rewritten; it works (baseline ran with it).
 
-Compiles: unknown. Tests: none run.
-Baseline shots: a shoot of the UNEDITED code was started (temp copy of the tree) and still ran at pause;
-log scratchpad/scrb-before.log ("done" at end), PNGs go to scratchpad/scrb/before/. Harness untested: may fail to compile.
-Redo if empty: copy the harness into a clean checkout of c3048bc and shoot MemorizePracticeShot '*MemorizePracticeShot*'.
+## Left
+1. Run the related tests; fix. 2. Shoot after: gw.sh shoot MemorizePracticeShot '*MemorizePracticeShot*', copy build/shots to <scratchpad>/scrb/after.
+3. Compare recite-session line breaks before/after. 4. Look at shots vs docs/rooms/glass/2-rooms.jpg, 3-dark.jpg; fix.
+5. Whole suite once. 6. Report (brief's format).
 
 ## Decisions
-- Status line shows "N of 30 juz memorized" (visible = spoken; "Open map" dropped with the tap).
-- Due hero button text = due_queue_review_btn ("Recite now"), no new string. due_today_hero tag on card, due_review_* on button.
-- Practice HERO heading reuses tab label (Recite / Commute). Room.PRACTICE for all three tabs.
-- Recite list keeps 20dp side padding so ayah width / line breaks stay; summary preview inner width unchanged (16+20 = 20+16).
-- Weak-spot slip count colour passed through atLeast(4.5) on the chip.
-- Plan and juz progress use RoomProgress in `below` (not RoomRow progress, which draws a hairline).
+- Status line "N of 30 juz memorized" (visible = spoken; "Open map" dropped with the tap).
+- Due hero button "Recite now" (due_queue_review_btn). due_today_hero tag on card, due_review_* on button.
+- Practice HERO heading = tab label (Recite / Commute). Room.PRACTICE for all tabs.
+- Recite list keeps 20dp side padding so ayah line breaks stay; summary preview inner width unchanged.
+- Weak-spot slip count colour passed through atLeast(4.5). Plan/juz progress use RoomProgress in `below`.
 
 ## Traps
-- Build: scratchpad/gw.sh testDebugUnitTest --tests '...' ; shots: gw.sh shoot <Harness> '<pattern>' (pattern required).
-- Check AppShellTest (411x891): practice_start_*_btn and daily_goal_shield_card must be on screen under the drawing;
-  the lower HERO card / lazy goal card may fall below the fold. If so it is a real layout issue to weigh, not a test to weaken.
-- Check by eye: control bar button stacking (narrower now), heatmap empty cells (now colors.hairline), landscape recite height.
-
+- gw.sh shoot needs the class pattern.
+- AppShellTest (411x891): practice_start_*_btn and daily_goal_shield_card must be on screen. If not, tighten card
+  spacing first; do not weaken the test; report if not enough.
+- Check by eye: control bar button stacking, heatmap empty cells, landscape recite height.
 
 # The brief
 
