@@ -2,30 +2,50 @@
 
 State on 24 December 2026.
 
-## Read this first (24 December 2026, evening)
-Branch `claude/dazzling-planck-to0jd3` holds everything after Tasks 1-4, saved as work in progress. Do not merge it to `main` until the owner asks.
+## Read this first (24 December 2026, late evening)
+Branch `claude/dazzling-planck-to0jd3` (pull request 2) holds everything after Tasks 1-4. Do not merge it to `main` until the owner asks: that starts the release build.
 
-- **New direction:** liquid glass everywhere, like Adwam, with Ikhfa's own art. See `rooms/glass/GLASS.md`. The owner has not picked yet. Nothing in the app uses it yet.
-- **Task 5** (Hadith, search) is built and merged here. The owner has seen the search screenshots, not the Hadith ones. Small copy and layout fixes are still to do (list below).
-- **Task 6:** reading display and onboarding are built and merged here. Settings is still being built.
-- **Task 7:** the new Home screen widget is merged here. Deleting old files waits: the glass parts are needed after all.
+**The owner's decision:** Adwam's liquid glass everywhere, with Ikhfa's own drawings. "Go with the tall swipe cards, build the glass into the app." This replaces the flat paper look in `rooms/DESIGN.md`. Layout, copy and behaviour there still hold.
 
-Hadith fixes still to do:
-- The status line under the title should change with the tab (books, saved count, essentials).
-- Plain, sentence case copy: "Essentials", "Browse by topic", "Filters", "On this device only", "hadith" as the plural. Indonesian: "hadis" everywhere, not "hadits".
-- A picked topic is named twice. Empty states need a title.
-- `filteredHadiths` is worked out again on every redraw. Wrap it in `remember`.
-- The clear button in `RoomTextField` overlaps the underline.
-- Hadith and Search should share one filter button.
+Read next: `rooms/glass/GLASS.md` (design), `rooms/glass/BUILD.md` (how it is built), the four `.jpg` mock-ups beside them, `rooms/PARTS.md` (parts).
 
-Things to check in the reader: translation colour on true black paper in a light theme, and the gap before the last word of 1:1 with tajweed on.
+### Done, on this branch as code
+331 unit tests, 0 failures. `assembleRelease` not run since the glass went in.
+- The five drawings, made from data (30 petals are the 30 juz, spines are the Six Books on the phone).
+- Glass in the shared room parts, with solid surfaces on Battery Saver or when switched off.
+- Home on glass with the real drawings. Screenshots match the mock-up. Not yet approved by the owner.
+- Tasks 5 and 6 in the older flat look, and the new widget.
+
+**Not ready to ship:** until the screens below are finished, some of them show bare text over a drawing.
+
+### Unfinished, saved as patches in `rooms/glass/wip/`
+Each has a note with what is done, what is left, and the traps. `BRIEF.md` holds the shared rules, `screens-map.md` maps the screens. All four patches apply cleanly to this branch, one at a time (`git apply --3way`). Applied together, expect small conflicts in the two `strings.xml` files: keep both sides.
+
+| Patch | Screens | State |
+|---|---|---|
+| `reader.patch` | Reader bars | Built. 297 tests passed on its own older base. Needs a review, a last look at the header at 360dp, and the Glass switch wired to `LocalReaderGlassSolid` |
+| `screens-a.patch` | Hadith, Six Books. Quran list and Search not started | Never compiled |
+| `screens-b.patch` | Memorize, Practice, Recite, Commute | Written in full, never compiled |
+| `screens-c.patch` | Settings, Glass switch, slim update bar. Palette picker, About, reading display and onboarding not started | Never compiled |
+
+### Order from here
+1. Apply the reader patch, review, test, commit.
+2. Finish a, b and c side by side in separate worktrees, then merge. Delete each patch as it lands.
+3. Show the owner the screenshots.
+4. Clean-up (Task 7): remove what is truly unused. Keep the glass parts.
+5. Rewrite `rooms/DESIGN.md` for glass, run the full tests and `assembleRelease`, update the pull request.
+
+### Look into
+- Mushaf lines overlap at 200% text. Probably older than this work, not confirmed.
+- Reader translation colour on true black paper in a light theme, and the gap before the last word of 1:1 with tajweed on.
+- Privacy copy: the Gemini engine sends audio to Google. "Saved on your device" sits beside `allowBackup="true"`.
 
 ## Branches
 | Branch | What it is |
 |---|---|
-| `main` | Active branch for AI Studio handoff (merged from `claude/rooms-wip`). Tasks 1–4 are complete, tested (**241/241 unit tests pass**), and visually verified via screenshots. Continue here with Task 5, then Task 6 and Task 7. |
+| `main` | Tasks 1-4, for AI Studio. |
 | `claude/rooms-wip` | Same state as `main` at the Tasks 1–4 handoff. |
-| `claude/dazzling-planck-to0jd3` | Earlier PR 1 branch (already included in `main`). |
+| `claude/dazzling-planck-to0jd3` | **Current work.** Everything above. |
 
 ## Done
 - New brand: the nūn circle logo, Indigo palette, Plus Jakarta Sans.
@@ -51,8 +71,8 @@ The approved redesign of every screen inside the app. Each Home card opens into 
 | 2 | [Quran list, saved ayat, player, ayah sheets](rooms/tasks/2-quran-list.md) | Done (`5cbded7`), verified |
 | 3 | [Reader and Mushaf page](rooms/tasks/3-reader.md) | Done (`c2ee87d`), verified |
 | 4 | [Memorize, Practice, Recite, Commute](rooms/tasks/4-memorize-practice.md) | Done (`70e819e`), verified |
-| 5 | [Hadith and Search](rooms/tasks/5-hadith-search.md) | **Next** |
-| 6 | [Settings, reading display, onboarding](rooms/tasks/6-settings.md) | Not started |
+| 5 | [Hadith and Search](rooms/tasks/5-hadith-search.md) | Built, moving to glass |
+| 6 | [Settings, reading display, onboarding](rooms/tasks/6-settings.md) | Built, moving to glass |
 | 7 | [Clean-up](rooms/tasks/7-clean-up.md) | Last (also run `assembleRelease` check) |
 
 Tasks 5 and 6 can run in order (or side by side), followed by Task 7 last.
@@ -60,8 +80,8 @@ Tasks 5 and 6 can run in order (or side by side), followed by Task 7 last.
 Where the mock-up is wrong: Commute is not an audio player. It listens while you recite and whispers the next word. `DESIGN.md` has the right version (already implemented in Task 4).
 
 ## Notes for Tasks 5–7
-- Keep unused glass/dock/grain files (including `ReaderGlassBar.kt`, `ReaderGlassContrastTest.kt`, and `ListenPlayerBar.kt` contrast constants) intact until Task 7 removes them cleanly.
-- Do not edit `ui/room` or `ui/home` unless a task explicitly requires it; build screens from the existing `ui/room` parts.
+- Task 7 must not remove the glass files: they are in use again.
+- Build screens from the existing `ui/room` parts.
 - `RoomTextField` places its `modifier` on the outer `Column`, so UI tests typing text should target `hasSetTextAction()` (or a descendant) rather than the outer tag directly.
 - Place `.testTag(...)` before `.clearAndSetSemantics { ... }` if a test queries that tag; `clearAndSetSemantics` drops semantics modifiers attached after it.
 - Screenshot harnesses live as `.kt.txt` files under `docs/rooms/screenshots/` (never commit a screenshot test inside `app/src/test`). Run `bash docs/rooms/screenshots/shoot.sh <Name> '<Pattern>'` with `ANDROID_HOME` set from `local.properties`.
@@ -74,5 +94,4 @@ Swipe feel and smoothness, TalkBack, the reader glass, launcher icon shapes and 
 
 ## Good to know
 - About 4,900 hadith have no Indonesian text in the source and show English with a label. The source does not name its translators, so their copyright status is unclear. That is why the books are downloaded, not bundled.
-- The Home screen widget still uses its old fixed colours.
 - Gold is 2.4:1 on white, so it is decoration only, never text or the only sign of a state.
