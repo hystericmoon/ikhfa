@@ -2,8 +2,10 @@ package com.example.ui.shell
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.example.data.hadithbooks.HadithBookState
 import com.example.ui.components.MemorizationHubTab
 import com.example.ui.components.PracticeHubTab
 import com.example.ui.components.SettingsHubTab
@@ -19,6 +21,10 @@ internal fun NavGraphBuilder.homeRoute(shell: AppShell) {
         // Start destination.
         composable(route = IkhfaRoutes.ROUTE_HOME) {
             val bm = preferences.bookmark
+            val bookStates by hadithBooksRepository.states.collectAsStateWithLifecycle()
+            val downloadedBooks = hadithBooksRepository.catalog.indices
+                .filter { bookStates?.get(hadithBooksRepository.catalog[it].key) is HadithBookState.Ready }
+                .toSet()
             val bmSurahName = bm?.let { surahByNumber[it.surahNumber]?.transliteration }
             BentoHomeScreen(
                 uiState = BentoHomeUiState(
@@ -31,7 +37,8 @@ internal fun NavGraphBuilder.homeRoute(shell: AppShell) {
                         ?.let { surahByNumber[it.surah]?.transliteration },
                     streakDays = effectiveStreakDays,
                     offlineHadithCount = offlineHadithCount,
-                    juzStrengths = homeJuzStrengths
+                    juzStrengths = homeJuzStrengths,
+                    downloadedBooks = downloadedBooks
                 ),
                 onOpenQuranHub = {
                     quranQueueSelectMode = false

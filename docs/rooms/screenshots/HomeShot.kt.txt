@@ -1,15 +1,20 @@
 package com.example
 
-import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import com.example.data.*
-import com.example.memorization.*
-import kotlinx.coroutines.runBlocking
+import com.example.memorization.ReviewQueueItem
+import com.example.ui.art.*
+import com.example.ui.home.*
+import com.example.ui.localization.ProvideLocalizedStrings
+import com.example.ui.theme.IkhfaTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,179 +22,120 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.dp
 
-abstract class ShotBase {
+/** Home alone, with fixed data. */
+abstract class HomeShotBase {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
-    @get:Rule val rule = createEmptyComposeRule()
-    protected val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
 
-    protected fun settle(ms: Long = 1500) {
-        val end = System.currentTimeMillis() + ms
-        while (System.currentTimeMillis() < end) {
-            rule.mainClock.advanceTimeBy(100)
-            org.robolectric.shadows.ShadowLooper.idleMainLooper()
-            Thread.sleep(20)
-        }
-        runCatching { rule.waitForIdle() }
-    }
+    private val state = BentoHomeUiState(
+        lastReadSurahNumber = 2, lastReadSurahName = "Al-Baqarah", lastReadAyah = 255,
+        dueReviewCount = 1,
+        firstDueReview = ReviewQueueItem(surah = 67, startAyah = 1, endAyah = 5, juz = 29, averageAccuracy = 80, dueSinceEpochDay = 1L),
+        firstDueSurahName = "Al-Mulk", streakDays = 4, offlineHadithCount = 42,
+        juzStrengths = List(30) { if (it < 3) JuzStrength.COMPLETE else if (it == 3) JuzStrength.STARTED else JuzStrength.UNTOUCHED },
+        downloadedBooks = setOf(0)
+    )
 
-    protected var scenario: ActivityScenario<MainActivity>? = null
-
-    protected fun copy(window: android.view.Window, f: File) {
-        val v = window.decorView
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        var res = -1
-        android.view.PixelCopy.request(window, b, { res = it }, android.os.Handler(android.os.Looper.getMainLooper()))
+    private fun shot(name: String) {
+        rule.mainClock.advanceTimeBy(1500)
+        rule.waitForIdle()
+        val window = rule.activity.window
+        val view = window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        var result = -1
+        android.view.PixelCopy.request(window, bitmap, { result = it }, android.os.Handler(android.os.Looper.getMainLooper()))
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        if (res != 0) File(f.path + ".res").writeText("res=$res")
+        File(out, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        check(result == 0) { "PixelCopy $result" }
     }
 
-    protected fun shot(name: String, wait: Long = 1500) {
-        settle(wait)
-        runCatching {
-            scenario!!.onActivity { copy(it.window, File(out, "$name.png")) }
-            org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.let { copy(it.window!!, File(out, "$name-dialog.png")) }
-            val roots = rule.onAllNodes(isRoot())
-            for (i in 0 until roots.fetchSemanticsNodes().size)
-                File(out, "$name-$i.txt").writeText(roots[i].printToString(100))
-        }.onFailure { File(out, "$name.err").writeText(it.stackTraceToString()) }
+    private fun swipeOn(distance: Float = 130f) {
+        rule.onNodeWithTag("home_cards_row").performTouchInput {
+            val start = Offset(width * 0.8f, height * 0.3f)
+            swipe(start, start - Offset(distance.dp.toPx(), 0f), 150)
+        }
+        rule.waitForIdle()
     }
 
-    protected fun run(prefix: String, setup: suspend (DataStoreUserPreferencesRepository) -> Unit, body: () -> Unit) {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        runBlocking { val p = DataStoreUserPreferencesRepository(ctx); p.setOnboardingCompleted(true); p.setAutoUpdateEnabled(false); p.setLanguage(AppLanguage.ENGLISH); p.setThemeMode(AppThemeMode.LIGHT); p.setReaderLayoutMode(ReaderLayoutMode.AYAH_BY_AYAH); setup(p) }
-        rule.mainClock.autoAdvance = true
-        ActivityScenario.launch(MainActivity::class.java).use { scenario = it; body() }
-    }
-
-    private fun row() = rule.onNodeWithTag("home_cards_row")
-    protected fun next() {
-        row().performTouchInput { val a = Offset(width * 0.8f, height * 0.3f); swipe(a, a - Offset(130.dp.toPx(), 0f), 150) }
-        settle(1200)
-    }
-    protected fun hold() {
-        row().performTouchInput { down(Offset(width * 0.85f, height * 0.3f)); repeat(10) { moveBy(Offset(-19.dp.toPx(), 0f), 40) } }
-        settle(600)
-    }
-    protected fun back() { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle(700) }
-    protected fun tag(t: String) { settle(500); runCatching { rule.onAllNodesWithTag(t, useUnmergedTree = true).onFirst().performClick() }.onFailure { File(out, "miss-$t.err").writeText(it.toString().take(400)) } }
-    protected fun scroll(listTag: String, i: Int) = runCatching { rule.onNodeWithTag(listTag).performScrollToIndex(i) }.onFailure { File(out, "miss-$listTag.err").writeText(it.toString().take(400)) }
-    protected fun openReader(surah: Int) { settle(1200); tag("bento_card_quran"); settle(1500); scroll("surah_list", surah - 1); settle(400); tag("surah_item_$surah"); settle(2500) }
-}
-
-private suspend fun seed(p: DataStoreUserPreferencesRepository, due: Boolean, read: Boolean, streak: Boolean) {
-    val ctx = ApplicationProvider.getApplicationContext<Context>()
-    val dao = MemorizationDatabase.getInstance(ctx).memorizationDao()
-    val repo = MemorizationRepository(dao)
-    if (read) p.saveBookmark(2, 255)
-    if (due) (1..5).forEach { repo.setAyahStatus(67, it, 29, MemorizationStatus.MEMORIZING) }
-    if (due) {
-        // Three whole juz and a started one, so the rosette shows all three strengths.
-        dao.upsertAll(listOf(28, 29, 30).flatMap { j -> (1..MemorizationRepository.JUZ_AYAH_COUNTS[j - 1]).map { AyahMemorizationEntity(surah = 100 - j, ayah = it + 100, juz = j, status = MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = java.time.LocalDate.now().toEpochDay() + 30) } })
-        dao.upsertAll((1..20).map { AyahMemorizationEntity(surah = 2, ayah = it, juz = 1, status = MemorizationStatus.MEMORIZING.name, nextReviewEpochDay = java.time.LocalDate.now().toEpochDay() + 30) })
-    }
-    if (streak) {
-        val today = java.time.LocalDate.now().toEpochDay()
-        (0..3).forEach { dao.insertSession(RecitationSessionEntity(surah = 1, startAyah = 1, endAyah = 7, hideMode = "SHOW_ALL", accuracyPercent = 90, correctCount = 7, skippedCount = 0, wrongCount = 0, hintsUsed = 0, durationSeconds = 60, completedAtMillis = System.currentTimeMillis(), epochDay = today - it)) }
+    protected fun cards(
+        name: String,
+        count: Int = 5,
+        dark: Boolean = false,
+        palette: AppColorPalette = AppColorPalette.IKHFA_INDIGO,
+        language: AppLanguage = AppLanguage.ENGLISH,
+        fontScale: Float = 1f
+    ) {
+        org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
+        rule.setContent {
+            CompositionLocalProvider(LocalDrawInline provides true) {
+                ProvideLocalizedStrings(language) {
+                    IkhfaTheme(if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT, palette) {
+                        BentoHomeScreen(state, {}, {}, { _, _, _ -> }, {}, {}, {}, {})
+                    }
+                }
+            }
+        }
+        repeat(count) { index ->
+            if (index > 0) swipeOn()
+            shot("$name-${index + 1}")
+        }
     }
 }
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ShotHarnessLight : ShotBase() {
-    @Test fun shots() = run("", { seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); shot("light-1-today"); next(); shot("light-2-quran"); next(); shot("light-3-memorize"); next(); shot("light-4-practice"); next(); shot("light-5-hadith"); 
-    }
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class ShotHarnessLight : HomeShotBase() {
+    @Test fun shots() = cards("light")
 }
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ShotHarnessDark : ShotBase() {
-    @Test fun shots() = run("", { it.setThemeMode(AppThemeMode.DARK); seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); shot("dark-1-today"); next(); shot("dark-2-quran"); next(); shot("dark-3-memorize"); next(); shot("dark-4-practice"); next(); shot("dark-5-hadith"); 
-    }
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class ShotHarnessDark : HomeShotBase() {
+    @Test fun shots() = cards("dark", dark = true)
 }
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ShotHarnessMid : ShotBase() {
-    @Test fun shots() = run("", { seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); hold(); shot("mid-light")
-    }
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class ShotHarnessIndonesian : HomeShotBase() {
+    @Test fun shots() = cards("id", language = AppLanguage.INDONESIAN)
 }
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ShotHarnessStart : ShotBase() {
-    @Test fun shots() = run("", { seed(it, due = false, read = false, streak = false) }) {
-        settle(2000); shot("start-1-today"); next(); shot("start-2-quran"); next(); shot("start-3-memorize"); next(); shot("start-4-practice"); next(); shot("start-5-hadith"); 
-    }
-}
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ShotHarnessCont : ShotBase() {
-    @Test fun shots() = run("", { seed(it, due = false, read = true, streak = true) }) {
-        settle(2000); shot("continue-today")
-    }
-}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
-class ShotHarnessBig : ShotBase() {
-    @Test fun shots() = run("", { it.setLanguage(AppLanguage.INDONESIAN); seed(it, due = true, read = true, streak = true) }) {
-        org.robolectric.RuntimeEnvironment.setFontScale(1.6f); settle(2500); settle(2000); shot("id160-1-today"); next(); shot("id160-2-quran"); next(); shot("id160-3-memorize"); next(); shot("id160-4-practice"); next(); shot("id160-5-hadith"); 
-    }
+class ShotHarnessHuge : HomeShotBase() {
+    @Test fun shots() = cards("id200", language = AppLanguage.INDONESIAN, fontScale = 2f)
 }
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
-class ShotHarnessHuge : ShotBase() {
-    @Test fun shots() = run("", { it.setLanguage(AppLanguage.INDONESIAN); seed(it, due = true, read = true, streak = true) }) {
-        org.robolectric.RuntimeEnvironment.setFontScale(2.0f); settle(2500); shot("id200-1-today"); next(); shot("id200-2-quran"); next(); shot("id200-3-memorize")
-    }
-}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w891dp-h411dp-xhdpi")
-class ShotHarnessLand : ShotBase() {
-    @Test fun shots() = run("", { seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); shot("land-1"); next(); shot("land-2"); next(); shot("land-3")
-    }
+class ShotHarnessLand : HomeShotBase() {
+    @Test fun shots() = cards("land", count = 3)
 }
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w900dp-h1280dp-xhdpi")
-class ShotHarnessTablet : ShotBase() {
-    @Test fun shots() = run("", { seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); shot("tablet-portrait")
-    }
+class ShotHarnessTablet : HomeShotBase() {
+    @Test fun shots() = cards("tablet", count = 1)
 }
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w1280dp-h800dp-xhdpi")
-class ShotHarnessTabletL : ShotBase() {
-    @Test fun shots() = run("", { seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); shot("tablet-land")
-    }
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class ShotHarnessGreen : HomeShotBase() {
+    @Test fun shots() = cards("green", palette = AppColorPalette.CEDAR_FOREST)
 }
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ShotHarnessGold : ShotBase() {
-    @Test fun shots() = run("", { it.setColorPalette(AppColorPalette.OBSIDIAN_GOLD); it.setThemeMode(AppThemeMode.DARK); seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); shot("gold-1-today"); next(); shot("gold-2-quran"); next(); shot("gold-3-memorize"); next(); shot("gold-4-practice"); next(); shot("gold-5-hadith"); 
-    }
-}
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ShotHarnessPeach : ShotBase() {
-    @Test fun shots() = run("", { it.setColorPalette(AppColorPalette.PEACH_BLOSSOM); seed(it, due = true, read = true, streak = true) }) {
-        settle(2000); shot("peach-1-today"); next(); shot("peach-2-quran"); next(); shot("peach-3-memorize"); next(); shot("peach-4-practice"); next(); shot("peach-5-hadith"); 
-    }
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class ShotHarnessRose : HomeShotBase() {
+    @Test fun shots() = cards("rose", palette = AppColorPalette.ROSE_QUARTZ)
 }

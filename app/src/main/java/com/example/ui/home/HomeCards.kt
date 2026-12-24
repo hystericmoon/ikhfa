@@ -2,13 +2,18 @@ package com.example.ui.home
 
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,12 +33,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,12 +51,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,29 +72,80 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import com.example.R
+import com.example.ui.art.DrawingState
+import com.example.ui.art.RoomDrawing
+import com.example.ui.art.RoomPicture
 import com.example.ui.localization.lString
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
-private val CardShape = RoundedCornerShape(32.dp)
+private val CardRadius = 38.dp
+private val SheetRadius = 28.dp
+private val SheetInset = 10.dp
 private val RowPadding = 16.dp
 private val CardSpacing = 12.dp
 private val ShortWindowHeight = 380.dp
-private val MinArtHeight = 96.dp
+private val GemsSpace = 30.dp
+private val GemsSpaceShort = 22.dp
+/** A room card's sheet keeps its height from card to card, one line of text or two. */
+private val MinSheetHeight = 124.dp
+private val MaxCardWidth = 326.dp
+private const val MaxCardRatio = 2.1f
+private const val ParallaxDp = 28
+/** The design is drawn on a card this size; everything scales from it. */
+private const val DesignWidth = 326f
+private const val DesignHeight = 612f
+private const val SheetShare = 0.62f
+
+/** Where a drawing hangs in the design card: the side of its square and its left and top. */
+private class ArtPlace(val drawing: RoomDrawing, val size: Float, val x: Float, val y: Float)
+
+private fun artPlace(card: HomeCard) = when (card) {
+    HomeCard.TODAY -> ArtPlace(RoomDrawing.NUN, 404f, -39f, 6f)
+    HomeCard.QURAN -> ArtPlace(RoomDrawing.MUSHAF, 520f, -97f, 64f)
+    HomeCard.MEMORIZE -> ArtPlace(RoomDrawing.ROSETTE, 540f, -107f, 22f)
+    HomeCard.PRACTICE -> ArtPlace(RoomDrawing.VOICE, 520f, -97f, 48f)
+    HomeCard.HADITH -> ArtPlace(RoomDrawing.BOOKS, 470f, -24f, 84f)
+}
+
+/** The drawing's square inside a card of [card] pixels. */
+private fun artRect(place: ArtPlace, card: Size, density: Float, short: Boolean, rtl: Boolean): Rect {
+    if (short) {
+        // Beside the words: centred in what the sheet leaves free.
+        val free = card.width * (1f - SheetShare)
+        val side = minOf(card.height * 1.15f, free * 1.35f)
+        val centre = if (rtl) card.width - free / 2 else free / 2
+        return Rect(Offset(centre - side / 2, (card.height - side) / 2), Size(side, side))
+    }
+    val width = card.width / density
+    val height = card.height / density
+    val scale = minOf(width / DesignWidth, height / DesignHeight)
+    val side = place.size * scale
+    val left = width / 2 + (place.x + place.size / 2 - DesignWidth / 2) * scale - side / 2
+    val top = place.y * scale + (height - DesignHeight * scale).coerceAtLeast(0f) * 0.35f
+    return Rect(Offset(left * density, top * density), Size(side * density, side * density))
+}
 
 /** Where each card sits in the row, in pixels. All cards are the same width. */
 private class RowGeometry(val viewport: Int, val card: Int, val padding: Int, spacing: Int) {
@@ -115,9 +184,6 @@ internal fun HomeCardsRow(
     val context = LocalContext.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val scheme = MaterialTheme.colorScheme
-    val isDark = scheme.background.luminance() < 0.5f
-    val tones = remember(scheme, isDark) { HomeCard.entries.map { homeCardTone(it, scheme, isDark) } }
     val parallax = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
     }
@@ -125,10 +191,34 @@ internal fun HomeCardsRow(
     val scope = rememberCoroutineScope()
     var settledCard by rememberSaveable { mutableIntStateOf(0) }
 
+    // All five drawings are asked for at once, the nearest card's first.
+    val source = LocalHomePictures.current
+    val first = remember { settledCard }
+    val order = remember(first) { HomeCard.entries.sortedBy { abs(it.ordinal - first) } }
+    val pictures = arrayOfNulls<State<RoomPicture?>>(HomeCard.entries.size)
+    for (card in order) {
+        key(card) {
+            val drawing = artPlace(card).drawing
+            val state = when (drawing) {
+                RoomDrawing.ROSETTE -> DrawingState(juz = uiState.juzStrengths)
+                RoomDrawing.BOOKS -> DrawingState(books = uiState.downloadedBooks)
+                else -> DrawingState()
+            }
+            pictures[card.ordinal] = source.picture(drawing, state, card == HomeCard.TODAY)
+        }
+    }
+    val current = remember { mutableIntStateOf(settledCard) }
+
     BoxWithConstraints(modifier = modifier) {
-        val cardHeight = maxHeight
-        val short = cardHeight < ShortWindowHeight
-        val cardWidth = minOf(maxWidth * 0.8f, if (short) 520.dp else 340.dp)
+        val isShort = maxHeight - GemsSpaceShort < ShortWindowHeight
+        val gemsSpace = if (isShort) GemsSpaceShort else GemsSpace
+        val rowHeight = maxHeight - gemsSpace
+        val cardWidth = if (isShort) {
+            minOf(maxWidth * 0.8f, 520.dp)
+        } else {
+            minOf(maxWidth * (DesignWidth / 390f), MaxCardWidth)
+        }
+        val cardHeight = if (isShort) rowHeight else minOf(rowHeight, cardWidth * MaxCardRatio)
         val geometry = with(density) {
             RowGeometry(constraints.maxWidth, cardWidth.roundToPx(), RowPadding.roundToPx(), CardSpacing.roundToPx())
         }
@@ -145,6 +235,9 @@ internal fun HomeCardsRow(
                 .filter { !it }
                 .collect { settledCard = currentGeometry.nearest(scroll()) }
         }
+        LaunchedEffect(listState) {
+            snapshotFlow { currentGeometry.nearest(scroll()) }.collect { current.intValue = it }
+        }
 
         // TalkBack's double tap always opens: its focus already says which card is meant.
         fun open(index: Int, action: () -> Unit) {
@@ -160,191 +253,276 @@ internal fun HomeCardsRow(
             }
         }
 
-        fun artModifier(index: Int): Modifier = if (!parallax) Modifier else Modifier.graphicsLayer {
-            // Scroll state is read here only, so scrolling moves layers without recomposing.
+        // Read while drawing only, so scrolling moves the drawing without recomposing.
+        fun slide(index: Int): Float {
+            if (!parallax || isShort) return 0f
             val g = currentGeometry
             val away = ((g.rest(index) - scroll()).toFloat() / g.card).coerceIn(-1f, 1f)
-            val d = if (rtl) -away else away
-            // Beside the words there is no room to slide without running into them.
-            translationX = if (short) 0f else d * 46.dp.toPx()
-            rotationZ = d * 7f
-            scaleX = 1f - abs(d) * 0.12f
-            scaleY = scaleX
+            return (if (rtl) -away else away) * ParallaxDp * density.density
         }
 
-        LazyRow(
-            state = listState,
-            flingBehavior = rememberSnapFlingBehavior(listState, SnapPosition.Center),
-            contentPadding = PaddingValues(horizontal = RowPadding),
-            horizontalArrangement = Arrangement.spacedBy(CardSpacing),
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("home_cards_row")
-                .semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = HomeCard.entries.size) }
+        // The markers stay under the cards, also where a tall window leaves room to spare.
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            items(HomeCard.entries.size, key = { HomeCard.entries[it].name }) { index ->
-                val which = HomeCard.entries[index]
-                val tone = tones[index]
-                val art: @Composable (Modifier) -> Unit = { artLayout ->
-                    HomeCardArt(which, tone, uiState.juzStrengths, artLayout.then(artModifier(index)))
-                }
-                val place = Modifier
-                    .width(cardWidth)
-                    .fillMaxHeight()
-                    .semantics { collectionItemInfo = CollectionItemInfo(0, 1, index, 1) }
+            LazyRow(
+                state = listState,
+                flingBehavior = rememberSnapFlingBehavior(listState, SnapPosition.Center),
+                contentPadding = PaddingValues(horizontal = RowPadding),
+                horizontalArrangement = Arrangement.spacedBy(CardSpacing),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(cardHeight)
+                    .testTag("home_cards_row")
+                    .semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = HomeCard.entries.size) }
+            ) {
+                items(HomeCard.entries.size, key = { HomeCard.entries[it].name }) { index ->
+                    val which = HomeCard.entries[index]
+                    val picture = pictures[index]!!.value
+                    val place = Modifier
+                        .width(cardWidth)
+                        .height(cardHeight)
+                        .semantics { collectionItemInfo = CollectionItemInfo(0, 1, index, 1) }
 
-                if (which == HomeCard.TODAY) {
-                    TodayCard(
-                        today = today,
-                        tone = tone,
-                        cardHeight = cardHeight,
-                        short = short,
-                        cardWidth = cardWidth,
-                        art = art,
-                        onClick = { open(index, onToday) },
-                        onResumeReading = { open(index, onResumeReading) },
-                        modifier = place
-                            .testTag("home_today_card")
-                            // Not a button itself; only a peeking card reacts, by coming forward.
-                            .pointerInput(index) { detectTapGestures { open(index) {} } }
-                            .semantics { isTraversalGroup = true }
-                    )
-                } else {
-                    val title: String
-                    val subtitle: String
-                    val tag: String
-                    val action: () -> Unit
-                    when (which) {
-                        HomeCard.QURAN -> {
-                            val shownOnToday = today is TodayCardState.Continue ||
-                                (today as? TodayCardState.Review)?.resume != null
-                            val surah = uiState.lastReadSurahName
-                            val ayah = uiState.lastReadAyah
-                            title = lString(R.string.home_bento_quran_title)
-                            subtitle = if (!shownOnToday && surah != null && ayah != null) {
-                                lString(R.string.home_bento_quran_last_read, surah, ayah)
-                            } else {
-                                lString(R.string.home_bento_quran_subtitle)
+                    if (which == HomeCard.TODAY) {
+                        TodayCard(
+                            today = today,
+                            picture = picture,
+                            fade = parallax,
+                            slide = { slide(index) },
+                            cardHeight = cardHeight,
+                            short = isShort,
+                            cardWidth = cardWidth,
+                            onClick = { open(index, onToday) },
+                            onResumeReading = { open(index, onResumeReading) },
+                            modifier = place
+                                .testTag("home_today_card")
+                                // Not a button itself; only a peeking card reacts, by coming forward.
+                                .pointerInput(index) { detectTapGestures { open(index) {} } }
+                                .semantics { isTraversalGroup = true }
+                        )
+                    } else {
+                        val title: String
+                        val subtitle: String
+                        val tag: String
+                        val action: () -> Unit
+                        when (which) {
+                            HomeCard.QURAN -> {
+                                val shownOnToday = today is TodayCardState.Continue ||
+                                    (today as? TodayCardState.Review)?.resume != null
+                                val surah = uiState.lastReadSurahName
+                                val ayah = uiState.lastReadAyah
+                                title = lString(R.string.home_bento_quran_title)
+                                subtitle = if (!shownOnToday && surah != null && ayah != null) {
+                                    lString(R.string.home_bento_quran_last_read, surah, ayah)
+                                } else {
+                                    lString(R.string.home_bento_quran_subtitle)
+                                }
+                                tag = "bento_card_quran"
+                                action = onOpenQuranHub
                             }
-                            tag = "bento_card_quran"
-                            action = onOpenQuranHub
-                        }
-                        HomeCard.MEMORIZE -> {
-                            val complete = uiState.juzStrengths.count { it == JuzStrength.COMPLETE }
-                            title = lString(R.string.home_bento_hifz_title)
-                            subtitle = if (complete > 0) {
-                                lString(R.string.home_bento_hifz_juz, complete)
-                            } else {
-                                lString(R.string.home_bento_hifz_track)
+                            HomeCard.MEMORIZE -> {
+                                val complete = uiState.juzStrengths.count { it == JuzStrength.COMPLETE }
+                                title = lString(R.string.home_bento_hifz_title)
+                                subtitle = if (complete > 0) {
+                                    lString(R.string.home_bento_hifz_juz, complete)
+                                } else {
+                                    lString(R.string.home_bento_hifz_track)
+                                }
+                                tag = "bento_card_memorization"
+                                action = onOpenMemorizationHub
                             }
-                            tag = "bento_card_memorization"
-                            action = onOpenMemorizationHub
+                            HomeCard.PRACTICE -> {
+                                title = lString(R.string.home_bento_practice_title)
+                                subtitle = lString(R.string.home_bento_practice_subtitle)
+                                tag = "bento_card_practice"
+                                action = onOpenPracticeHub
+                            }
+                            else -> {
+                                title = lString(R.string.home_bento_hadith_title)
+                                subtitle = lString(R.string.home_bento_hadith_subtitle, uiState.offlineHadithCount)
+                                tag = "bento_card_hadith"
+                                action = onOpenHadithHub
+                            }
                         }
-                        HomeCard.PRACTICE -> {
-                            title = lString(R.string.home_bento_practice_title)
-                            subtitle = lString(R.string.home_bento_practice_subtitle)
-                            tag = "bento_card_practice"
-                            action = onOpenPracticeHub
+                        GlassArtCard(
+                            card = which,
+                            picture = picture,
+                            fade = parallax,
+                            slide = { slide(index) },
+                            cardHeight = cardHeight,
+                            short = isShort,
+                            modifier = place
+                                .testTag(tag)
+                                .glass(GlassRole.CLEAR, CardRadius)
+                                .clickable(role = Role.Button) { open(index, action) }
+                        ) { colors ->
+                            FittedTitle(title, cardWidth, colors.ink)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.sub
+                            )
                         }
-                        else -> {
-                            title = lString(R.string.home_bento_hadith_title)
-                            subtitle = lString(R.string.home_bento_hadith_subtitle, uiState.offlineHadithCount)
-                            tag = "bento_card_hadith"
-                            action = onOpenHadithHub
-                        }
-                    }
-                    CardSurface(
-                        tone = tone,
-                        cardHeight = cardHeight,
-                        short = short,
-                        art = art,
-                        modifier = place
-                            .testTag(tag)
-                            .clip(CardShape)
-                            .clickable(role = Role.Button) { open(index, action) }
-                    ) {
-                        Text(text = title, style = titleStyle(compact = false))
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = subtitle, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
+            Gems(current = current, short = isShort)
+        }
+    }
+}
+
+/** One marker per card. The row already tells TalkBack where it is, so these say nothing. */
+@Composable
+private fun Gems(current: IntState, short: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
+    val accent = if (dark) scheme.tertiary else scheme.primary
+    val other = if (contrastOf(scheme.outline, scheme.background) >= 3f) scheme.outline else scheme.onSurfaceVariant
+    Canvas(
+        modifier = Modifier
+            .padding(top = if (short) 6.dp else 14.dp)
+            .size(width = 96.dp, height = 16.dp)
+            .testTag("home_gems")
+            .clearAndSetSemantics { }
+    ) {
+        val selected = current.intValue
+        val gap = 8.dp.toPx()
+        val widths = List(HomeCard.entries.size) { (if (it == selected) 16.dp else 9.dp).toPx() }
+        var x = (size.width - widths.sum() - gap * (widths.size - 1)) / 2
+        widths.forEachIndexed { index, width ->
+            val middle = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - x - width / 2 else x + width / 2, center.y)
+            // The square inside its box, turned as in the logo.
+            val side = width * 0.72f
+            rotate(33f, middle) {
+                drawRoundRect(
+                    color = if (index == selected) accent else other,
+                    topLeft = middle - Offset(side / 2, side / 2),
+                    size = Size(side, side),
+                    cornerRadius = CornerRadius(side * 0.16f)
+                )
+            }
+            x += width + gap
         }
     }
 }
 
 @Composable
 private fun titleStyle(compact: Boolean) = with(MaterialTheme.typography) {
-    (if (compact) headlineMedium else headlineLarge).copy(
+    val size = if (compact) 28 else 34
+    headlineLarge.copy(
+        fontSize = size.sp,
+        lineHeight = (size * 1.18f).sp,
+        letterSpacing = (-0.02).em,
         fontWeight = FontWeight.Bold,
         lineBreak = LineBreak.Heading
     )
 }
 
+/** A one-word title shrinks before it breaks in two. */
+@Composable
+private fun FittedTitle(title: String, width: Dp, color: Color) {
+    var scale by remember(title, width, LocalDensity.current.fontScale) { mutableFloatStateOf(1f) }
+    val style = titleStyle(compact = false)
+    Text(
+        text = title,
+        style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale),
+        color = color,
+        onTextLayout = { if (it.lineCount > 1 && ' ' !in title && scale > 0.5f) scale *= 0.9f }
+    )
+}
+
 /**
- * Art above the words, or beside them in a short window. The art gives up height to large text,
- * down to [MinArtHeight]; after that the card's content scrolls.
+ * A tall clear-glass card: the drawing hangs inside and a frosted sheet lies across the bottom,
+ * or down the far side in a short window. Words that do not fit scroll inside the sheet.
  */
 @Composable
-private fun CardSurface(
-    tone: HomeCardTone,
+private fun GlassArtCard(
+    card: HomeCard,
+    picture: RoomPicture?,
+    fade: Boolean,
+    slide: () -> Float,
     cardHeight: Dp,
     short: Boolean,
-    art: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
-    words: @Composable () -> Unit
+    words: @Composable ColumnScope.(GlassColors) -> Unit
 ) {
-    Surface(shape = CardShape, color = tone.card, contentColor = tone.ink, modifier = modifier) {
-        if (short) {
-            Row(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                art(Modifier.weight(0.6f).fillMaxHeight().padding(vertical = 12.dp))
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .heightIn(min = cardHeight)
-                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    words()
-                }
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                ArtOverWords(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = cardHeight)
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 26.dp),
-                    art = { art(Modifier) },
-                    words = words
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current.density
+    val place = remember(card) { artPlace(card) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var cardSize by remember { mutableStateOf(Size.Zero) }
+    // A picture that arrives late fades in; one already there is simply shown.
+    val arrival = remember { Animatable(if (picture != null) 1f else 0f) }
+    LaunchedEffect(picture != null) {
+        if (picture != null) arrival.animateTo(1f, tween(300))
+    }
+    val alpha = { if (fade) arrival.value else 1f }
+
+    Box(
+        modifier = modifier.onGloballyPositioned {
+            origin = it.positionInRoot()
+            cardSize = it.size.toSize()
+        }
+    ) {
+        if (picture != null) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { translationX = slide() }
+                    .testTag("home_art_${place.drawing.name.lowercase()}")
+            ) {
+                val rect = artRect(place, size, density, short, rtl)
+                drawImage(
+                    image = picture.sharp,
+                    dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
+                    dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt()),
+                    alpha = alpha(),
+                    filterQuality = FilterQuality.Medium
                 )
             }
         }
-    }
-}
-
-/** The words take what they need; the art gets the rest of the card, but never under [MinArtHeight]. */
-@Composable
-private fun ArtOverWords(
-    modifier: Modifier,
-    art: @Composable () -> Unit,
-    words: @Composable () -> Unit
-) {
-    Layout(
-        contents = listOf(art, { Column(modifier = Modifier.padding(top = 14.dp)) { words() } }),
-        modifier = modifier
-    ) { (artMeasurables, wordMeasurables), constraints ->
-        val width = constraints.maxWidth
-        val text = wordMeasurables.first().measure(constraints.copy(minHeight = 0))
-        val artHeight = maxOf(MinArtHeight.roundToPx(), constraints.minHeight - text.height)
-        val picture = artMeasurables.first().measure(
-            Constraints.fixed(width, artHeight)
-        )
-        layout(width, artHeight + text.height) {
-            picture.placeRelative(0, 0)
-            text.placeRelative(0, artHeight)
+        val scene = remember(picture, short, rtl, fade) {
+            GlassScene(
+                picture = picture,
+                rect = { artRect(place, cardSize, density, short, rtl).translate(origin.x + slide(), origin.y) },
+                alpha = alpha
+            )
+        }
+        CompositionLocalProvider(LocalGlassScene provides scene) {
+            val role = if (card == HomeCard.TODAY) GlassRole.HERO else GlassRole.CARD
+            val colors = glassColors(role)
+            val sheet = if (short) {
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(SheetInset)
+                    .fillMaxWidth(SheetShare)
+                    .fillMaxHeight()
+            } else {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(SheetInset)
+                    .fillMaxWidth()
+                    .heightIn(
+                        min = minOf(MinSheetHeight, cardHeight - SheetInset * 2),
+                        max = cardHeight - SheetInset * 2
+                    )
+            }
+            Box(modifier = sheet.testTag("home_sheet_${card.name.lowercase()}").glass(role, SheetRadius)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .then(if (short) Modifier.heightIn(min = cardHeight - SheetInset * 2) else Modifier)
+                        .padding(horizontal = 18.dp, vertical = if (short) 12.dp else 18.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    words(colors)
+                }
+            }
         }
     }
 }
@@ -363,20 +541,16 @@ private fun dueLine(dueCount: Int, streakDays: Int): String {
 @Composable
 private fun TodayCard(
     today: TodayCardState,
-    tone: HomeCardTone,
+    picture: RoomPicture?,
+    fade: Boolean,
+    slide: () -> Float,
     cardHeight: Dp,
     short: Boolean,
     cardWidth: Dp,
-    art: @Composable (Modifier) -> Unit,
     onClick: () -> Unit,
     onResumeReading: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    // A dark theme's primary is its light accent: right for the button, glaring as a whole card.
-    val isDark = colorScheme.background.luminance() < 0.5f
-    val buttonColor = if (isDark) colorScheme.primary else colorScheme.onPrimary
-    val buttonContent = if (isDark) colorScheme.onPrimary else colorScheme.primary
     val title: String
     val line: String
     val action: String
@@ -408,29 +582,40 @@ private fun TodayCard(
     // A title that would take three lines steps down a size.
     var compact by remember(title, cardWidth, LocalDensity.current.fontScale) { mutableStateOf(false) }
 
-    CardSurface(
-        tone = tone,
+    GlassArtCard(
+        card = HomeCard.TODAY,
+        picture = picture,
+        fade = fade,
+        slide = slide,
         cardHeight = cardHeight,
         short = short,
-        art = art,
-        modifier = modifier
-    ) {
-        Text(text = lString(R.string.home_today_label), style = MaterialTheme.typography.labelLarge)
-        Spacer(modifier = Modifier.height(4.dp))
+        modifier = modifier.glass(GlassRole.HERO, CardRadius)
+    ) { colors ->
+        val button = glassColors(GlassRole.MAIN)
+        Text(
+            text = lString(R.string.home_today_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.sub
+        )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = title,
-            style = titleStyle(compact || short),
+            style = titleStyle(compact || short).let {
+                if (compact || short) it else it.copy(fontSize = 32.sp, lineHeight = 38.sp)
+            },
+            color = colors.ink,
+            modifier = Modifier.semantics { heading() },
             onTextLayout = { if (it.lineCount > 2) compact = true }
         )
         Spacer(modifier = Modifier.height(6.dp))
-        Text(text = line, style = MaterialTheme.typography.bodyLarge)
-        Spacer(modifier = Modifier.height(if (short) 10.dp else 18.dp))
+        Text(text = line, style = MaterialTheme.typography.bodyLarge, color = colors.sub)
+        Spacer(modifier = Modifier.height(if (short) 10.dp else 14.dp))
         Button(
             onClick = onClick,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(26.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = buttonColor,
-                contentColor = buttonContent
+                containerColor = button.fill,
+                contentColor = button.ink
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -439,7 +624,7 @@ private fun TodayCard(
         ) {
             Text(
                 text = action,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 textAlign = TextAlign.Center
             )
         }
@@ -449,7 +634,7 @@ private fun TodayCard(
             Spacer(modifier = Modifier.height(4.dp))
             TextButton(
                 onClick = onResumeReading,
-                colors = ButtonDefaults.textButtonColors(contentColor = tone.ink),
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.ink),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
