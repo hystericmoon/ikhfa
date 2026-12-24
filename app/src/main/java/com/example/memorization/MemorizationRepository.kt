@@ -22,6 +22,14 @@ import kotlin.math.ceil
 fun localEpochDay(millis: Long = System.currentTimeMillis(), zone: TimeZone = TimeZone.getDefault()): Long =
     Math.floorDiv(millis + zone.getOffset(millis), 86_400_000L)
 
+/** Rows written by older versions stored a UTC day, so the day is always re-derived from the timestamp. */
+internal fun List<RecitationSessionEntity>.withLocalDays(
+    zone: TimeZone = TimeZone.getDefault()
+): List<RecitationSessionEntity> = map { session ->
+    val day = localEpochDay(session.completedAtMillis, zone)
+    if (session.epochDay == day) session else session.copy(epochDay = day)
+}
+
 private const val DAY_POLL_MS = 60_000L
 
 // Polled rather than slept until midnight: delay() does not advance in deep sleep and the zone can change.
@@ -111,13 +119,15 @@ class MemorizationRepository(
 
     val allEntities: Flow<List<AyahMemorizationEntity>> = dao.observeAllMemorization()
 
-    val recentSessions: Flow<List<RecitationSessionEntity>> = dao.observeRecentSessions()
+    val recentSessions: Flow<List<RecitationSessionEntity>> =
+        dao.observeRecentSessions().map { it.withLocalDays() }
 
-    val allSessions: Flow<List<RecitationSessionEntity>> = dao.observeAllSessions()
+    val allSessions: Flow<List<RecitationSessionEntity>> =
+        dao.observeAllSessions().map { it.withLocalDays() }
 
     val streakDays: Flow<Int> =
-        combine(dao.observeActiveSessionDays(), observeLocalEpochDay()) { days, today ->
-            SpacedRepetition.calculateStreakDays(days.toSet(), today)
+        combine(dao.observeSessionTimes(), observeLocalEpochDay()) { times, today ->
+            SpacedRepetition.calculateStreakDays(times.mapTo(HashSet()) { localEpochDay(it) }, today)
         }
 
     val hifzPlans: Flow<List<HifzPlanEntity>> = dao.observeHifzPlans()
@@ -409,7 +419,7 @@ class MemorizationRepository(
     suspend fun getWidgetSummaryOnce(): Pair<Int, Int> = withContext(Dispatchers.IO) {
         val today = currentEpochDay()
         val due = dao.countDueReviewsOnce(today)
-        val days = dao.getActiveSessionDaysOnce().toSet()
+        val days = dao.getSessionTimesOnce().mapTo(HashSet()) { localEpochDay(it) }
         val streak = SpacedRepetition.calculateStreakDays(days, today)
         due to streak
     }

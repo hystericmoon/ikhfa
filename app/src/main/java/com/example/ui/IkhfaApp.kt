@@ -199,7 +199,7 @@ fun IkhfaApp(
             }
     }
     val effectiveStreakDays = remember(allSessions, preferences.streakShieldUsedEpochDay, todayEpochDay) {
-        val activeDays = allSessions.mapTo(HashSet()) { localEpochDay(it.completedAtMillis) }
+        val activeDays = allSessions.mapTo(HashSet()) { it.epochDay }
         SpacedRepetition.calculateStreakDaysWithShield(
             activeEpochDays = activeDays,
             todayEpochDay = todayEpochDay,

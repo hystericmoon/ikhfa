@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.tween
@@ -446,6 +447,8 @@ fun ReaderScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // Measured bar heights, read in layout where possible so a resizing bar does not recompose the reader.
     var bottomBarPx by remember { mutableIntStateOf(0) }
+    // Player settings slide over the Mushaf page; following their height would re-lay it out every frame.
+    var restingBarPx by remember(isAudioActive, LocalConfiguration.current) { mutableIntStateOf(0) }
     var headerPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val listPadding = remember(density, statusBarTop) {
@@ -464,7 +467,12 @@ fun ReaderScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            Box(modifier = Modifier.onSizeChanged { bottomBarPx = it.height }) {
+            Box(
+                modifier = Modifier.onSizeChanged {
+                    bottomBarPx = it.height
+                    restingBarPx = if (restingBarPx == 0) it.height else minOf(restingBarPx, it.height)
+                }
+            ) {
                 if (isAudioActive && successState != null) {
                     ReaderListenBar(
                         audioPlayer = audioPlayer,
@@ -574,7 +582,8 @@ fun ReaderScreen(
                             MushafPageView(
                                 // Laid out above the bar; only the canvas shows behind the glass.
                                 modifier = Modifier.layout { measurable, constraints ->
-                                    val height = (constraints.maxHeight - bottomBarPx).coerceAtLeast(0)
+                                    val height = (constraints.maxHeight - (restingBarPx.takeIf { it > 0 } ?: bottomBarPx))
+                                        .coerceAtLeast(0)
                                     val placeable = measurable.measure(
                                         constraints.copy(minHeight = height, maxHeight = height)
                                     )

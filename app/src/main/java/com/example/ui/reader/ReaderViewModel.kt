@@ -1,8 +1,11 @@
 package com.example.ui.reader
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.align.AyahTextEntry
 import com.example.align.MutashabihMatch
 import com.example.align.WordOccurrenceIndex
@@ -70,7 +73,8 @@ class ReaderViewModel(
     private val memorizationRepository: MemorizationRepository,
     private val mutashabihatRepository: MutashabihatRepository,
     private val preferencesRepository: UserPreferencesRepository,
-    private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null
+    private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null,
+    private val savedState: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
     private val baseLoad = MutableStateFlow<BaseLoadState>(BaseLoadState.Loading)
@@ -230,7 +234,8 @@ class ReaderViewModel(
                 mushafPageJob?.cancel()
                 mushafPageJob = viewModelScope.launch {
                     runCatching {
-                        val pageNum = quranRepository.getPageNumberForAyah(surahNumber, safeInitialAyah)
+                        val pageNum = savedState[KEY_MUSHAF_PAGE]
+                            ?: quranRepository.getPageNumberForAyah(surahNumber, safeInitialAyah)
                         val page = quranRepository.getMushafPage(pageNum)
                         if (page != null) mushafPageCache[page.pageNumber] = page
                         mushafPageState.value = page
@@ -272,6 +277,7 @@ class ReaderViewModel(
     fun navigateMushafPage(pageNumber: Int) {
         // Only the latest request may land, or a slow earlier page would pull the pager back.
         mushafPageJob?.cancel()
+        savedState[KEY_MUSHAF_PAGE] = pageNumber
         mushafPageJob = viewModelScope.launch {
             runCatching {
                 mushafPageState.value = loadMushafPage(pageNumber)
@@ -437,6 +443,7 @@ class ReaderViewModel(
 
     private companion object {
         const val SIMILAR_COUNTS_DELAY_MS = 600L
+        const val KEY_MUSHAF_PAGE = "mushafPage"
     }
 
     private data class ReaderAuxData(
@@ -474,7 +481,7 @@ class ReaderViewModel(
         private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             return ReaderViewModel(
                 surahNumber = surahNumber,
                 initialAyah = initialAyah,
@@ -484,7 +491,8 @@ class ReaderViewModel(
                 memorizationRepository = memorizationRepository,
                 mutashabihatRepository = mutashabihatRepository,
                 preferencesRepository = preferencesRepository,
-                madinahLineLayoutRepository = madinahLineLayoutRepository
+                madinahLineLayoutRepository = madinahLineLayoutRepository,
+                savedState = extras.createSavedStateHandle()
             ) as T
         }
     }

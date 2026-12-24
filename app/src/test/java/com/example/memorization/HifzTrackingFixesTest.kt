@@ -23,6 +23,24 @@ class HifzTrackingFixesTest {
         assertEquals(-1L, localEpochDay(-1L, TimeZone.getTimeZone("UTC")))
     }
 
+    @Test
+    fun `sessions stored with a UTC day keep the streak after the local-day change`() {
+        val jakarta = TimeZone.getTimeZone("Asia/Jakarta")
+        val hour = 3_600_000L
+        // Recited at 05:00 in Jakarta on local days 98..100, i.e. 22:00 UTC the day before.
+        val sessions = (98L..100L).map { day ->
+            val at = (day * 24 + 5 - 7) * hour
+            RecitationSessionEntity(
+                surah = 1, startAyah = 1, endAyah = 7, hideMode = "NONE", accuracyPercent = 100,
+                correctCount = 1, skippedCount = 0, wrongCount = 0, hintsUsed = 0, durationSeconds = 1,
+                completedAtMillis = at, epochDay = Math.floorDiv(at, 24 * hour)
+            )
+        }
+        assertEquals(listOf(97L, 98L, 99L), sessions.map { it.epochDay })
+        val days = sessions.withLocalDays(jakarta).mapTo(HashSet()) { it.epochDay }
+        assertEquals(3, SpacedRepetition.calculateStreakDays(days, 100L))
+    }
+
     private fun word(ayah: Int, index: Int, status: WordStatus) =
         AlignedWord(ExpectedWord(2, ayah, 0, index, "w", "w"), status)
 

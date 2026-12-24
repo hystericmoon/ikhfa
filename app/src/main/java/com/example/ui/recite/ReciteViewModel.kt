@@ -140,7 +140,8 @@ class ReciteViewModel(
                     )
                 }
 
-                if (mistakeTriggered && _uiState.value.handsFreeWhisperMode) {
+                // Words still draining after Stop must not start audio.
+                if (mistakeTriggered && timerJob != null && _uiState.value.handsFreeWhisperMode) {
                     triggerWhisperForCurrentCursor(updated)
                 }
 

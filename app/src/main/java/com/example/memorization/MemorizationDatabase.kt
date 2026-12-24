@@ -162,11 +162,11 @@ interface MemorizationDao {
     @Query("SELECT * FROM recitation_sessions ORDER BY completedAtMillis DESC")
     suspend fun getAllSessionsOnce(): List<RecitationSessionEntity>
 
-    @Query("SELECT DISTINCT epochDay FROM recitation_sessions")
-    fun observeActiveSessionDays(): Flow<List<Long>>
+    @Query("SELECT completedAtMillis FROM recitation_sessions")
+    fun observeSessionTimes(): Flow<List<Long>>
 
-    @Query("SELECT DISTINCT epochDay FROM recitation_sessions")
-    suspend fun getActiveSessionDaysOnce(): List<Long>
+    @Query("SELECT completedAtMillis FROM recitation_sessions")
+    suspend fun getSessionTimesOnce(): List<Long>
 
     // Word Heatmap
     @Query("SELECT * FROM word_heatmap ORDER BY (wrongCount * 3 + skipCount * 2 + peekCount * 2 + hesitationCount - cleanStreak) DESC")
