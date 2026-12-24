@@ -2,6 +2,12 @@ package com.example.ui.home
 
 import com.example.memorization.ReviewQueueItem
 
+data class ReadingPlace(val surahNumber: Int, val surahName: String?, val ayah: Int) {
+    /** "Al-Baqarah 2:255", or just "2:255" until the name is loaded. */
+    val label: String
+        get() = listOfNotNull(surahName, "$surahNumber:$ayah").joinToString(" ")
+}
+
 /** The one thing Home asks the user to do today. */
 sealed interface TodayCardState {
     data class Review(
@@ -9,13 +15,13 @@ sealed interface TodayCardState {
         val item: ReviewQueueItem?,
         val surahName: String?,
         val dueCount: Int,
-        val streakDays: Int
+        val streakDays: Int,
+        /** The last read place, offered as a second action. */
+        val resume: ReadingPlace?
     ) : TodayCardState
 
     data class Continue(
-        val surahNumber: Int,
-        val surahName: String?,
-        val ayah: Int,
+        val place: ReadingPlace,
         val streakDays: Int
     ) : TodayCardState
 
@@ -26,19 +32,20 @@ sealed interface TodayCardState {
 internal fun chooseTodayCard(state: BentoHomeUiState): TodayCardState {
     val surah = state.lastReadSurahNumber
     val ayah = state.lastReadAyah
+    val lastRead = if (surah != null && ayah != null) {
+        ReadingPlace(surah, state.lastReadSurahName, ayah)
+    } else {
+        null
+    }
     return when {
         state.dueReviewCount > 0 -> TodayCardState.Review(
             item = state.firstDueReview,
             surahName = state.firstDueSurahName,
             dueCount = state.dueReviewCount,
-            streakDays = state.streakDays
+            streakDays = state.streakDays,
+            resume = lastRead
         )
-        surah != null && ayah != null -> TodayCardState.Continue(
-            surahNumber = surah,
-            surahName = state.lastReadSurahName,
-            ayah = ayah,
-            streakDays = state.streakDays
-        )
+        lastRead != null -> TodayCardState.Continue(lastRead, state.streakDays)
         else -> TodayCardState.Start
     }
 }

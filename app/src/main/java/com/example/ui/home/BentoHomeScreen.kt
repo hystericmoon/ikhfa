@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -158,13 +159,15 @@ fun BentoHomeScreen(
                             }
                             is TodayCardState.Continue, TodayCardState.Start -> onResumeReading
                         },
+                        onResumeReading = onResumeReading,
                         modifier = cardModifier
                     )
                 }
                 val destinations: @Composable (Modifier) -> Unit = { cardModifier ->
                     DestinationsCard(
                         uiState = uiState,
-                        todayShowsLastRead = today is TodayCardState.Continue,
+                        todayShowsLastRead = today is TodayCardState.Continue ||
+                            (today as? TodayCardState.Review)?.resume != null,
                         backdrop = paperBackdrop,
                         tokens = tokens,
                         onOpenQuranHub = onOpenQuranHub,
@@ -372,10 +375,22 @@ private fun NunMark(lineColor: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** "3 due · 4-day streak"; the streak is left out at zero. */
+@Composable
+private fun dueLine(dueCount: Int, streakDays: Int): String {
+    val due = if (dueCount > 0) {
+        lString(R.string.home_due_count, dueCount)
+    } else {
+        lString(R.string.home_today_nothing_due)
+    }
+    return if (streakDays > 0) "$due · ${lString(R.string.widget_streak_days, streakDays)}" else due
+}
+
 @Composable
 private fun TodayCard(
     today: TodayCardState,
     onClick: () -> Unit,
+    onResumeReading: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -393,25 +408,12 @@ private fun TodayCard(
                 else ->
                     lString(R.string.home_today_review_range, today.surahName, item.startAyah, item.endAyah)
             }
-            line = if (today.streakDays > 0) {
-                lString(R.string.home_bento_hifz_badge, today.dueCount, today.streakDays)
-            } else {
-                lString(R.string.home_due_count, today.dueCount)
-            }
+            line = dueLine(today.dueCount, today.streakDays)
             action = lString(R.string.home_today_start_review)
         }
         is TodayCardState.Continue -> {
-            val place = "${today.surahNumber}:${today.ayah}"
-            title = lString(
-                R.string.home_today_continue,
-                today.surahName?.let { "$it $place" } ?: place
-            )
-            val nothingDue = lString(R.string.home_today_nothing_due)
-            line = if (today.streakDays > 0) {
-                "$nothingDue · ${lString(R.string.widget_streak_days, today.streakDays)}"
-            } else {
-                nothingDue
-            }
+            title = lString(R.string.home_today_continue, today.place.label)
+            line = dueLine(0, today.streakDays)
             action = lString(R.string.home_bento_quran_resume_cta)
         }
         TodayCardState.Start -> {
@@ -467,6 +469,25 @@ private fun TodayCard(
                     textAlign = TextAlign.Center
                 )
             }
+            // Reading stays one tap away on days with reviews due.
+            val resume = (today as? TodayCardState.Review)?.resume
+            if (resume != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                TextButton(
+                    onClick = onResumeReading,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.onPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("home_today_resume")
+                ) {
+                    Text(
+                        text = lString(R.string.home_today_continue, resume.label),
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }
@@ -490,11 +511,7 @@ private fun DestinationsCard(
     } else {
         lString(R.string.home_bento_quran_subtitle)
     }
-    val hifzStatus = if (uiState.streakDays > 0) {
-        lString(R.string.home_bento_hifz_badge, uiState.dueReviewCount, uiState.streakDays)
-    } else {
-        lString(R.string.home_due_count, uiState.dueReviewCount)
-    }
+    val hifzStatus = dueLine(uiState.dueReviewCount, uiState.streakDays)
     val hadithStatus = if (uiState.savedHadithCount > 0) {
         lString(R.string.home_bento_hadith_badge_saved, uiState.savedHadithCount, uiState.offlineHadithCount)
     } else {

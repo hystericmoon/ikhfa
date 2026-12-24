@@ -782,7 +782,6 @@
     <string name="home_bento_quran_last_read">Terakhir: %1$s · %2$d</string>
     <string name="home_bento_quran_resume_cta">Lanjut</string>
     <string name="home_bento_hifz_title">Hafalan &amp; Peta</string>
-    <string name="home_bento_hifz_badge">%1$d jatuh tempo · streak %2$d hari</string>
     <string name="home_bento_practice_title">Latihan &amp; Setoran</string>
     <string name="home_bento_practice_subtitle">Studio setoran, komuter &amp; shalat</string>
     <string name="home_bento_hadith_title">Pustaka Hadits</string>
