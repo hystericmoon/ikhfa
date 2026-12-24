@@ -5,8 +5,9 @@ State on 24 December 2026.
 ## Branches
 | Branch | What it is |
 |---|---|
-| `claude/dazzling-planck-to0jd3` | Complete and working. 215 tests pass and the release build works. This is pull request 1. Safe to pull into AI Studio. |
-| `claude/rooms-wip` | Rooms redesign branch. Tasks 1–4 are complete, tested (**241/241 unit tests pass**), and visually verified via screenshots. Continue here with Task 5, then Task 6 and Task 7. Do not merge to `main` yet: Hadith (Task 5), Settings (Task 6), and Clean-up (Task 7) remain. |
+| `main` | Active branch for AI Studio handoff (merged from `claude/rooms-wip`). Tasks 1–4 are complete, tested (**241/241 unit tests pass**), and visually verified via screenshots. Continue here with Task 5, then Task 6 and Task 7. |
+| `claude/rooms-wip` | Same state as `main` at the Tasks 1–4 handoff. |
+| `claude/dazzling-planck-to0jd3` | Earlier PR 1 branch (already included in `main`). |
 
 ## Done
 - New brand: the nūn circle logo, Indigo palette, Plus Jakarta Sans.
@@ -51,7 +52,7 @@ Where the mock-up is wrong: Commute is not an audio player. It listens while you
 Swipe feel and smoothness, TalkBack, the reader glass, launcher icon shapes and the themed icon, a real Six Books download, speed.
 
 ## Open decisions for the owner
-- Merge pull request 1 to `main` (starts the release build). Suggested after a check on a phone.
+- None blocking Tasks 5–7 (`claude/rooms-wip` has been merged into `main` so AI Studio can pull and push directly; release APK builds on push are expected during pre-launch development).
 
 ## Good to know
 - About 4,900 hadith have no Indonesian text in the source and show English with a label. The source does not name its translators, so their copyright status is unclear. That is why the books are downloaded, not bundled.
