@@ -1,6 +1,7 @@
 package com.example.ui.shell
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.example.data.hadithbooks.HadithBookState
 import com.example.ui.components.HadithHubTab
 import com.example.ui.hadith.HadithScreen
 import com.example.ui.hadith.HadithViewModel
@@ -132,6 +134,7 @@ internal fun NavGraphBuilder.hadithRoutes(shell: AppShell) {
                     )
                 }
             )
+            val bookStates by hadithBooksRepository.states.collectAsState()
             UnifiedSearchScreen(
                 viewModel = searchViewModel,
                 preferences = preferences,
@@ -160,7 +163,12 @@ internal fun NavGraphBuilder.hadithRoutes(shell: AppShell) {
                         )
                     )
                 },
-                onNavigateBack = navigateBack
+                onNavigateBack = navigateBack,
+                noBooksDownloaded = bookStates?.values?.none { it is HadithBookState.Ready } == true,
+                onOpenSixBooks = {
+                    hadithTab = HadithHubTab.BOOKS
+                    navController.navigate(IkhfaRoutes.hadithRoute())
+                }
             )
         }
     }

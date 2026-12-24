@@ -494,12 +494,12 @@
     <!-- Pencarian Terpadu & Koleksi Topik -->
     <string name="unified_search_title">Pencarian &amp; Topik</string>
     <string name="unified_search_hint">Cari Arab, terjemahan, 2:255, hadits, atau catatan…</string>
-    <string name="unified_search_empty_hint">Coba kata Arab, frasa terjemahan, nomor ayat (mis. 2:255), atau topik.</string>
+    <string name="unified_search_empty_hint">Coba kata Arab, kata dari terjemahan, topik, atau nomor ayat seperti 2:255.</string>
     <string name="search_scope_all">Semua</string>
     <string name="search_scope_quran">Al-Qur\'an</string>
     <string name="search_scope_hadith">Hadits</string>
     <string name="search_scope_notes">Catatan</string>
-    <string name="topics_heading">Koleksi Topik Pilihan</string>
+    <string name="topics_heading">Topik</string>
 
     <!-- Palet Warna 60:30:10 Tegas & Lembut -->
     <string name="palette_cat_deep">Tegas</string>
@@ -1094,5 +1094,18 @@
     <string name="commute_complete_plain">Bagian selesai</string>
     <string name="commute_shake_menu_on">Goyangkan untuk kata berikut (aktif)</string>
     <string name="commute_shake_menu_off">Goyangkan untuk kata berikut (mati)</string>
+
+    <!-- Rooms: search (Task 5) -->
+    <string name="search_room_title">Cari</string>
+    <string name="search_field_placeholder">Kata atau 2:255</string>
+    <string name="search_recite_result_cd">Setor %1$s</string>
+    <string name="search_juz_suffix">, juz %1$d</string>
+    <string name="search_note_on">Catatan Anda pada %1$s</string>
+    <string name="search_books_none">Pencarian melihat isi buku yang sudah Anda unduh. Belum ada satu pun.</string>
+    <string name="search_books_none_btn">Buka Kutubus Sittah</string>
+    <string name="search_topic_expanded">Terbuka</string>
+    <string name="search_topic_collapsed">Tertutup</string>
+    <string name="search_heading_count">%1$s (%2$d)</string>
+    <string name="search_searching">Mencari</string>
 </resources>
 
