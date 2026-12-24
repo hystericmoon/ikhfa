@@ -853,6 +853,7 @@
     <string name="search_filter_mem_learning">Learning</string>
     <string name="search_filter_mem_weak">Weak Spots</string>
     <string name="search_filter_hadith_offline">Offline only</string>
+    <string name="search_filter_remove_cd">Remove filter: %1$s</string>
     <string name="search_facet_browse_hint">Showing results matching your active filters.</string>
     <string name="search_hadith_open_detail_hint">Opens Hadith details</string>
     <string name="hadith_topics_tab_heading">Browse by Topic</string>

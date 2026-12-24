@@ -853,6 +853,7 @@
     <string name="search_filter_mem_learning">Belajar</string>
     <string name="search_filter_mem_weak">Titik Lemah</string>
     <string name="search_filter_hadith_offline">Hanya offline</string>
+    <string name="search_filter_remove_cd">Hapus filter: %1$s</string>
     <string name="search_facet_browse_hint">Menampilkan hasil yang cocok dengan filter aktif.</string>
     <string name="search_hadith_open_detail_hint">Buka detail Hadits</string>
     <string name="hadith_topics_tab_heading">Jelajahi menurut Topik</string>

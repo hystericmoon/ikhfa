@@ -27,6 +27,8 @@ data class HadithBooksUiState(
     val query: String = "",
     val bookFilter: String? = null,
     val hideWeak: Boolean = false,
+    /** A grade carried over from unified search; shown as a removable chip. */
+    val gradeWord: String? = null,
     val searching: Boolean = false,
     /** Results of [resultsQuery]; stale ones stay on screen while the next search runs. */
     val results: HadithSearchPage? = null,
@@ -55,6 +57,7 @@ class HadithBooksViewModel(
             query = saved[KEY_QUERY] ?: "",
             bookFilter = saved[KEY_FILTER],
             hideWeak = saved[KEY_HIDE_WEAK] ?: false,
+            gradeWord = saved[KEY_GRADE],
             openBook = saved[KEY_BOOK],
             openSection = saved[KEY_SECTION],
             detailRef = saved[KEY_DETAIL]
@@ -120,9 +123,20 @@ class HadithBooksViewModel(
         search(debounce = false)
     }
 
+    fun clearGrade() {
+        setGrade(null)
+        search(debounce = false)
+    }
+
+    private fun setGrade(gradeWord: String?) {
+        saved[KEY_GRADE] = gradeWord
+        _uiState.update { it.copy(gradeWord = gradeWord) }
+    }
+
     fun clearFilters() {
         saved[KEY_FILTER] = null
         saved[KEY_HIDE_WEAK] = false
+        setGrade(null)
         _uiState.update { it.copy(bookFilter = null, hideWeak = false) }
         search(debounce = false)
     }
@@ -130,7 +144,8 @@ class HadithBooksViewModel(
     private fun request(state: HadithBooksUiState) = HadithSearchRequest(
         query = state.query.trim(),
         bookKeys = state.bookFilter?.let(::setOf),
-        hideWeak = state.hideWeak
+        hideWeak = state.hideWeak,
+        gradeWord = state.gradeWord
     )
 
     private fun search(debounce: Boolean) {
@@ -263,7 +278,7 @@ class HadithBooksViewModel(
     // Entry from elsewhere, and Back
 
     /** Opens the detail or the results that another screen asked for. Back then returns there. */
-    fun openFromOutside(ref: String?, query: String?) {
+    fun openFromOutside(ref: String?, query: String?, bookKey: String? = null, gradeWord: String? = null) {
         if (ref != null) {
             saved[KEY_EXTERNAL] = EXTERNAL_DETAIL
             saved[KEY_DETAIL] = ref
@@ -273,9 +288,10 @@ class HadithBooksViewModel(
             saved[KEY_EXTERNAL] = EXTERNAL_QUERY
             setBook(null)
             closeDetail()
-            saved[KEY_FILTER] = null
+            saved[KEY_FILTER] = bookKey
             saved[KEY_HIDE_WEAK] = false
-            _uiState.update { it.copy(bookFilter = null, hideWeak = false) }
+            setGrade(gradeWord)
+            _uiState.update { it.copy(bookFilter = bookKey, hideWeak = false) }
             onQueryChange(query)
         }
     }
@@ -327,6 +343,7 @@ class HadithBooksViewModel(
         private const val KEY_QUERY = "books.query"
         private const val KEY_FILTER = "books.filter"
         private const val KEY_HIDE_WEAK = "books.hideWeak"
+        private const val KEY_GRADE = "books.grade"
         private const val KEY_BOOK = "books.book"
         private const val KEY_SECTION = "books.section"
         private const val KEY_DETAIL = "books.detail"

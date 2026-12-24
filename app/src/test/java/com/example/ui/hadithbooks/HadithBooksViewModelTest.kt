@@ -42,6 +42,7 @@ class HadithBooksViewModelTest {
         override val catalog: List<HadithBook> = emptyList()
         override val states = MutableStateFlow<Map<String, HadithBookState>?>(mapOf("muslim" to HadithBookState.Ready(2)))
         val started = mutableListOf<String>()
+        var last: HadithSearchRequest? = null
         val finished = mutableListOf<String>()
         var slow = "sample slow"
 
@@ -49,6 +50,7 @@ class HadithBooksViewModelTest {
 
         override suspend fun search(request: HadithSearchRequest, offset: Int, limit: Int): HadithSearchPage {
             started += request.query
+            last = request
             delay(if (request.query == slow) 5_000 else 10)
             finished += request.query
             return HadithSearchPage(request.query.length, listOf(entryOf(1)), listOf(request.query))
@@ -149,5 +151,30 @@ class HadithBooksViewModelTest {
         advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.openBook)
+    }
+
+    @Test
+    fun `see all keeps the book and grade that narrowed the hits`() = runTest(dispatcher) {
+        val source = FakeSource()
+        val saved = SavedStateHandle()
+        val viewModel = HadithBooksViewModel(source, saved)
+        advanceUntilIdle()
+
+        viewModel.openFromOutside(null, "sample", bookKey = "muslim", gradeWord = "sahih")
+        advanceUntilIdle()
+        assertEquals(HadithSearchRequest("sample", bookKeys = setOf("muslim"), gradeWord = "sahih"), source.last)
+        assertEquals("muslim", viewModel.uiState.value.bookFilter)
+
+        val restored = HadithBooksViewModel(source, saved)
+        advanceUntilIdle()
+        assertEquals("survives process death", "sahih", restored.uiState.value.gradeWord)
+
+        restored.clearGrade()
+        advanceUntilIdle()
+        assertEquals(HadithSearchRequest("sample", bookKeys = setOf("muslim")), source.last)
+
+        restored.openFromOutside(null, "sample")
+        advanceUntilIdle()
+        assertEquals("no filters asked, none kept", HadithSearchRequest("sample"), source.last)
     }
 }

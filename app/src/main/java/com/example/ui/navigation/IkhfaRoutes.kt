@@ -21,9 +21,13 @@ object IkhfaRoutes {
     /** "book:row" of a Six Books hadith, and a Six Books search. */
     const val ARG_BOOK_HADITH = "bookHadith"
     const val ARG_BOOK_QUERY = "bookQuery"
+    /** The book and grade that narrow [ARG_BOOK_QUERY]. */
+    const val ARG_BOOK_COLLECTION = "bookCollection"
+    const val ARG_BOOK_GRADE = "bookGrade"
 
     const val ROUTE_HADITH = "$ROUTE_HADITH_BASE?$ARG_HADITH_ID={$ARG_HADITH_ID}" +
-        "&$ARG_BOOK_HADITH={$ARG_BOOK_HADITH}&$ARG_BOOK_QUERY={$ARG_BOOK_QUERY}"
+        "&$ARG_BOOK_HADITH={$ARG_BOOK_HADITH}&$ARG_BOOK_QUERY={$ARG_BOOK_QUERY}" +
+        "&$ARG_BOOK_COLLECTION={$ARG_BOOK_COLLECTION}&$ARG_BOOK_GRADE={$ARG_BOOK_GRADE}"
 
     const val ROUTE_READER = "reader/{$ARG_SURAH_NUMBER}?$ARG_INITIAL_AYAH={$ARG_INITIAL_AYAH}"
     const val ROUTE_RECITE = "recite/{$ARG_SURAH_NUMBER}?$ARG_START_AYAH={$ARG_START_AYAH}&$ARG_END_AYAH={$ARG_END_AYAH}"
@@ -35,7 +39,10 @@ object IkhfaRoutes {
 
     fun bookHadithRoute(ref: String): String = "$ROUTE_HADITH_BASE?$ARG_BOOK_HADITH=${Uri.encode(ref)}"
 
-    fun bookSearchRoute(query: String): String = "$ROUTE_HADITH_BASE?$ARG_BOOK_QUERY=${Uri.encode(query)}"
+    fun bookSearchRoute(query: String, collection: String? = null, grade: String? = null): String =
+        "$ROUTE_HADITH_BASE?$ARG_BOOK_QUERY=${Uri.encode(query)}" +
+            collection?.let { "&$ARG_BOOK_COLLECTION=${Uri.encode(it)}" }.orEmpty() +
+            grade?.let { "&$ARG_BOOK_GRADE=${Uri.encode(it)}" }.orEmpty()
 
     fun readerRoute(surahNumber: Int, initialAyah: Int = 1): String =
         "reader/$surahNumber?$ARG_INITIAL_AYAH=$initialAyah"
