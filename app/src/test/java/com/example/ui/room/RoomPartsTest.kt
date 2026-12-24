@@ -1,0 +1,212 @@
+package com.example.ui.room
+
+import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.example.ui.home.JuzStrength
+import com.example.ui.localization.LocalLocalizedResources
+import com.example.ui.theme.IkhfaTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w360dp-h800dp")
+class RoomPartsTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun show(content: @Composable () -> Unit) {
+        val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        rule.setContent {
+            CompositionLocalProvider(LocalLocalizedResources provides resources) {
+                IkhfaTheme { content() }
+            }
+        }
+    }
+
+    private fun role(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+
+    private var tab by mutableIntStateOf(0)
+    private var backs = 0
+    private lateinit var header: RoomHeaderState
+
+    private fun showRoom() = show {
+        header = rememberRoomHeaderState()
+        RoomScaffold(
+            room = Room.QURAN,
+            title = "Quran",
+            onBack = { backs++ },
+            status = "Last read Al-Baqara 2:255",
+            signature = { Box(Modifier.fillMaxWidth().height(80.dp).testTag("signature")) },
+            tabs = listOf(RoomTab("Surahs", "tab_a"), RoomTab("Saved", "tab_b"), RoomTab("Queue", "tab_c")),
+            selectedTab = tab,
+            onTabSelected = { tab = it },
+            headerState = header
+        ) { page ->
+            LazyColumn(Modifier.fillMaxSize().testTag("list_$page")) {
+                items(60) { Text("Page $page row $it", Modifier.height(48.dp)) }
+            }
+        }
+    }
+
+    @Test
+    fun tabsAreTabsAndOneIsSelected() {
+        showRoom()
+        rule.onNodeWithTag("tab_a").assert(role(Role.Tab)).assertIsSelected().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("tab_b").assert(role(Role.Tab)).assertIsNotSelected()
+    }
+
+    @Test
+    fun tabClicksAndSwipesAgree() {
+        showRoom()
+        rule.onNodeWithTag("tab_b").performClick()
+        rule.waitForIdle()
+        assertEquals(1, tab)
+        rule.onNodeWithText("Page 1 row 0").assertIsDisplayed()
+        rule.onNodeWithTag("list_1").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertEquals(2, tab)
+        rule.onNodeWithTag("tab_c").assertIsSelected()
+        rule.onNodeWithText("Page 2 row 0").assertIsDisplayed()
+        // A tab set from outside moves the pages too.
+        tab = 0
+        rule.waitForIdle()
+        rule.onNodeWithText("Page 0 row 0").assertIsDisplayed()
+        assertEquals(0, tab)
+    }
+
+    @Test
+    fun theHeaderCollapsesOnScrollAndTabsStillWork() {
+        showRoom()
+        rule.onNodeWithTag("signature").assertIsDisplayed()
+        assertEquals(0f, header.collapsedFraction)
+        rule.onNodeWithTag("list_0").performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        assertEquals(1f, header.collapsedFraction)
+        rule.onNodeWithTag("signature").assertDoesNotExist()
+        // The title moves to the icon row, once.
+        rule.onNodeWithText("Quran").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, backs)
+        rule.onNodeWithTag("tab_b").performClick()
+        rule.waitForIdle()
+        assertEquals(1, tab)
+        rule.onNodeWithTag("list_1").performTouchInput { swipeDown() }
+        rule.waitForIdle()
+        assertEquals(0f, header.collapsedFraction)
+        rule.onNodeWithTag("signature").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w640dp-h320dp-land")
+    fun aTallHeaderCanBePushedAwayInLandscape() {
+        show {
+            header = rememberRoomHeaderState()
+            RoomScaffold(
+                room = Room.MEMORIZE,
+                title = "Memorize",
+                onBack = {},
+                largeTitle = false,
+                signature = { Box(Modifier.fillMaxWidth().height(400.dp).testTag("flower")) },
+                tabs = listOf(RoomTab("Today", "tab_a"), RoomTab("Map", "tab_b")),
+                headerState = header
+            ) { Text("Nothing to scroll") }
+        }
+        rule.onNodeWithTag("flower").performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        assertEquals(1f, header.collapsedFraction)
+        rule.onNodeWithTag("tab_a").assertIsDisplayed()
+        rule.onNodeWithText("Nothing to scroll").assertIsDisplayed()
+    }
+
+    @Test
+    fun theWholeSwitchRowIsOneSwitch() {
+        var on by mutableStateOf(false)
+        show { RoomSwitchRow("Card motion", on, { on = it }, Modifier.testTag("row"), supporting = "Pictures drift") }
+        rule.onNodeWithTag("row").assert(role(Role.Switch)).assertIsOff().performClick().assertIsOn()
+        assertEquals(true, on)
+    }
+
+    @Test
+    fun aGemSwitchOnItsOwnIsASwitch() {
+        var on by mutableStateOf(true)
+        show { GemSwitch(on, { on = it }, Modifier.testTag("switch")) }
+        rule.onNodeWithTag("switch").assert(role(Role.Switch)).assertIsOn().performClick().assertIsOff()
+    }
+
+    @Test
+    fun theJuzStripIsOneSlider() {
+        var juz by mutableIntStateOf(1)
+        show { JuzStrip(List(30) { JuzStrength.UNTOUCHED }, juz, { juz = it }) }
+        val strip = rule.onNodeWithTag("juz_strip")
+        strip.assertContentDescriptionEquals("Jump to juz")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Juz 1"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(1f, 1f..30f, 28)))
+            .assertHeightIsAtLeast(48.dp)
+        strip.performSemanticsAction(SemanticsActions.SetProgress) { it(18f) }
+        assertEquals(18, juz)
+        strip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Juz 18"))
+        strip.performTouchInput { click(centerRight.copy(x = centerRight.x - 1f)) }
+        assertEquals(30, juz)
+        strip.performTouchInput { swipeRight(startX = 1f, endX = width / 2f) }
+        assertEquals(16, juz)
+    }
+
+    @Test
+    fun gemNumbersSpeakTheirState() {
+        show {
+            androidx.compose.foundation.layout.Column {
+                GemNumber(1, GemState.NOT_STARTED, Modifier.testTag("a"))
+                GemNumber(2, GemState.LEARNING, Modifier.testTag("b"))
+                GemNumber(3, GemState.KNOWN, Modifier.testTag("c"))
+            }
+        }
+        rule.onNodeWithTag("a").assertContentDescriptionEquals("1, Not started")
+        rule.onNodeWithTag("b").assertContentDescriptionEquals("2, Learning")
+        rule.onNodeWithTag("c").assertContentDescriptionEquals("3, Known")
+    }
+}

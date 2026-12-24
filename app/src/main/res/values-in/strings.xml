@@ -979,5 +979,18 @@
     <string name="hadithbook_short_tirmidhi">Tirmidzi</string>
     <string name="hadithbook_short_nasai">Nasa\'i</string>
     <string name="hadithbook_short_ibnmajah">Ibnu Majah</string>
+
+    <!-- Rooms: shared parts -->
+    <string name="room_back">Kembali</string>
+    <string name="room_more">Lainnya</string>
+    <string name="room_loading">Memuat</string>
+    <string name="room_clear">Hapus</string>
+    <string name="room_cancel">Batal</string>
+    <string name="room_jump_to_juz">Lompat ke juz</string>
+    <string name="room_gem_not_started">Belum dimulai</string>
+    <string name="room_gem_learning">Sedang dihafal</string>
+    <string name="room_gem_known">Sudah hafal</string>
+    <string name="room_of">%1$d dari %2$d</string>
+    <string name="room_gem_number">%1$d, %2$s</string>
 </resources>
 
