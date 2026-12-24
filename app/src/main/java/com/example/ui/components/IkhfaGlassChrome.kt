@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Shared palette-reactive tokens derived identically to [com.example.ui.home.BentoHomeScreen].
- * Respects [LocalGlassTunerState] (`Glass` vs `Frosted Glass`, `System / Light / Dark`, all 10 palettes).
+ * Respects [LocalGlassTunerState] (`Glass` vs `Frosted Glass`, `System / Light / Dark`, all palettes).
  */
 @Immutable
 data class GlassChromeTokens(

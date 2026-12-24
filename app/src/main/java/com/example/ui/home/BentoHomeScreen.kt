@@ -1,26 +1,19 @@
 package com.example.ui.home
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,14 +24,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -56,43 +55,45 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.HideMode
-import com.example.ui.components.BentoWatermarkIcon
-import com.example.ui.components.BentoWatermarkKind
-import com.example.ui.components.GlassTintTone
+import com.example.memorization.ReviewQueueItem
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassChromeTokens
 import com.example.ui.components.LocalGlassTunerState
 import com.example.ui.components.OpticalGlassBackdrop
 import com.example.ui.components.OpticalGlassPreset
 import com.example.ui.components.OpticalGlassSurface
 import com.example.ui.components.PaperBackgroundStyle
 import com.example.ui.components.PaperGrainBackground
-import com.example.ui.components.SquircleShape
 import com.example.ui.components.opticalGlassBackdropSource
+import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.components.rememberIkhfaInkColors
 import com.example.ui.components.rememberOpticalGlassBackdrop
 import com.example.ui.localization.lString
+import com.example.ui.theme.BrandGold
 
 data class BentoHomeUiState(
     val lastReadSurahNumber: Int?,
     val lastReadSurahName: String?,
     val lastReadAyah: Int?,
     val dueReviewCount: Int,
+    val firstDueReview: ReviewQueueItem?,
+    val firstDueSurahName: String?,
     val streakDays: Int,
-    val activeHideMode: HideMode,
-    val whisperHintsEnabled: Boolean,
     val savedHadithCount: Int,
     val offlineHadithCount: Int
 )
+
+private val HomeCardCorner = 28.dp
 
 @Composable
 fun BentoHomeScreen(
     uiState: BentoHomeUiState,
     onOpenQuranHub: () -> Unit,
     onResumeReading: () -> Unit,
+    onStartReview: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenMemorizationHub: () -> Unit,
     onOpenPracticeHub: () -> Unit,
     onOpenHadithHub: () -> Unit,
@@ -108,26 +109,7 @@ fun BentoHomeScreen(
     val primaryInk = if (useLightInk) Color.White else inkColors.ink
     val mutedInk = if (useLightInk) Color.White.copy(alpha = 0.78f) else inkColors.ink.copy(alpha = 0.78f)
     val hairlineInk = if (useLightInk) Color.White.copy(alpha = 0.16f) else inkColors.inkRule
-    val cardUseLightInk = tuner?.cardUsesLightInk(useLightInk) ?: useLightInk
-    val cardPrimaryInk = if (cardUseLightInk) Color.White else Color(0xFF141619)
-    val cardMutedInk = if (cardUseLightInk) Color.White.copy(alpha = 0.78f) else Color(0xFF141619).copy(alpha = 0.68f)
-    val cardHairlineInk = if (cardUseLightInk) Color.White.copy(alpha = 0.16f) else Color(0xFF141619).copy(alpha = 0.14f)
-    val cardWatermarkTint = if (cardUseLightInk) Color.White else Color(0xFF141619)
-    val cardButtonFill = if (cardUseLightInk) {
-        Color.White.copy(alpha = 0.12f)
-    } else {
-        Color.White.copy(alpha = 0.70f)
-    }
-    val cardButtonContent = if (cardUseLightInk) Color.White else Color(0xFF141619)
-    val cardButtonBorder = if (cardUseLightInk) {
-        Color.White.copy(alpha = 0.32f)
-    } else {
-        colorScheme.primary.copy(alpha = 0.42f)
-    }
-    val cornerDp = (tuner?.cornerRadiusDp ?: 61f).dp
-    val bgIconSizeDp = 80.dp
-    val bgIconAlpha = 0f
-    val bgIconStrokeDp = 5.2.dp
+    val tokens = rememberGlassChromeTokens()
 
     Box(
         modifier = modifier
@@ -150,8 +132,7 @@ fun BentoHomeScreen(
                 inkColor = primaryInk,
                 mutedInkColor = mutedInk,
                 hairlineColor = hairlineInk,
-                iconFill = Color.Black.copy(alpha = 0.50f),
-                orbIconTint = cardPrimaryInk,
+                orbIconTint = tokens.cardPrimaryInk,
                 onToggleTuner = tuner?.let { t -> { t.showPanel = !t.showPanel } },
                 onOpenSettings = onOpenSettingsHub
             )
@@ -162,242 +143,75 @@ fun BentoHomeScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.TopCenter
             ) {
-            val isTablet = maxWidth >= 600.dp
-            val scrollState = rememberScrollState()
+                val isTablet = maxWidth >= 600.dp
+                val today = chooseTodayCard(uiState)
+                val todayCard: @Composable (Modifier) -> Unit = { cardModifier ->
+                    TodayCard(
+                        today = today,
+                        onClick = when (today) {
+                            is TodayCardState.Review -> {
+                                val item = today.item
+                                if (item != null) {
+                                    { onStartReview(item.surah, item.startAyah, item.endAyah) }
+                                } else {
+                                    onOpenMemorizationHub
+                                }
+                            }
+                            is TodayCardState.Continue, TodayCardState.Start -> onResumeReading
+                        },
+                        onResumeReading = onResumeReading,
+                        modifier = cardModifier
+                    )
+                }
+                val destinations: @Composable (Modifier) -> Unit = { cardModifier ->
+                    DestinationsCard(
+                        uiState = uiState,
+                        todayShowsLastRead = today is TodayCardState.Continue ||
+                            (today as? TodayCardState.Review)?.resume != null,
+                        backdrop = paperBackdrop,
+                        tokens = tokens,
+                        onOpenQuranHub = onOpenQuranHub,
+                        onOpenMemorizationHub = onOpenMemorizationHub,
+                        onOpenPracticeHub = onOpenPracticeHub,
+                        onOpenHadithHub = onOpenHadithHub,
+                        modifier = cardModifier
+                    )
+                }
 
-            val quranLiveItem = if (uiState.lastReadSurahName != null && uiState.lastReadAyah != null) {
-                lString(R.string.home_bento_quran_last_read, uiState.lastReadSurahName, uiState.lastReadAyah)
-            } else {
-                lString(R.string.home_bento_quran_start_fatihah)
-            }
-            val hifzLiveItem = lString(R.string.home_bento_hifz_badge, uiState.dueReviewCount, uiState.streakDays)
-            val hideModeShort = hideModeDisplayLabel(uiState.activeHideMode)
-            val practiceLiveItem = if (uiState.whisperHintsEnabled) {
-                lString(R.string.home_bento_practice_badge_whisper, hideModeShort)
-            } else {
-                hideModeShort
-            }
-            val hadithLiveItem = if (uiState.savedHadithCount > 0) {
-                lString(
-                    R.string.home_bento_hadith_badge_saved,
-                    uiState.savedHadithCount,
-                    uiState.offlineHadithCount
-                )
-            } else {
-                lString(R.string.home_bento_hadith_badge_offline, uiState.offlineHadithCount)
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp)
-                    .navigationBarsPadding()
-                    .padding(bottom = 96.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 840.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 12.dp)
+                        .navigationBarsPadding()
+                        .padding(bottom = 96.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val widthCap = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxWidth()
                     if (isTablet) {
-                        // Row 1 (tablet): Hero (2/3 width) + Memorization & Map (1/3 width)
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = widthCap,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            BentoQuranHeroCard(
-                                liveItem = quranLiveItem,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                buttonFill = cardButtonFill,
-                                buttonContent = cardButtonContent,
-                                buttonBorder = cardButtonBorder,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onCardClick = onOpenQuranHub,
-                                onResumeClick = onResumeReading,
-                                modifier = Modifier
-                                    .weight(2f)
-                                    .fillMaxHeight()
-                            )
-                            BentoFeatureCard(
-                                title = lString(R.string.home_bento_hifz_title),
-                                subtitle = lString(R.string.home_bento_hifz_subtitle),
-                                liveItem = hifzLiveItem,
-                                watermarkKind = BentoWatermarkKind.MEMORIZATION,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenMemorizationHub,
-                                testTag = "bento_card_memorization",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                        }
-
-                        // Row 2 (tablet): Practice + Hadith, two equal halves
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            BentoFeatureCard(
-                                title = lString(R.string.home_bento_practice_title),
-                                subtitle = lString(R.string.home_bento_practice_subtitle),
-                                liveItem = practiceLiveItem,
-                                watermarkKind = BentoWatermarkKind.PRACTICE,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenPracticeHub,
-                                testTag = "bento_card_practice",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            BentoFeatureCard(
-                                title = lString(R.string.home_bento_hadith_title),
-                                subtitle = lString(R.string.home_bento_hadith_subtitle),
-                                liveItem = hadithLiveItem,
-                                watermarkKind = BentoWatermarkKind.HADITH,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenHadithHub,
-                                testTag = "bento_card_hadith",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
+                            todayCard(Modifier.weight(1f))
+                            destinations(Modifier.weight(1f))
                         }
                     } else {
-                        // Phone (< 600.dp): full-width Hero, Memorization | Practice, full-width Hadith
-                        BentoQuranHeroCard(
-                            liveItem = quranLiveItem,
-                            contentColor = cardPrimaryInk,
-                            subtitleColor = cardMutedInk,
-                            buttonFill = cardButtonFill,
-                            buttonContent = cardButtonContent,
-                            buttonBorder = cardButtonBorder,
-                            cornerRadius = cornerDp,
-                            bgIconSize = bgIconSizeDp,
-                            bgIconAlpha = bgIconAlpha,
-                            bgIconStroke = bgIconStrokeDp,
-                            backdrop = paperBackdrop,
-                            onCardClick = onOpenQuranHub,
-                            onResumeClick = onResumeReading,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Column(
+                            modifier = widthCap,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            BentoFeatureCard(
-                                title = lString(R.string.home_bento_hifz_title),
-                                subtitle = lString(R.string.home_bento_hifz_subtitle),
-                                liveItem = hifzLiveItem,
-                                watermarkKind = BentoWatermarkKind.MEMORIZATION,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenMemorizationHub,
-                                testTag = "bento_card_memorization",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            BentoFeatureCard(
-                                title = lString(R.string.home_bento_practice_title),
-                                subtitle = lString(R.string.home_bento_practice_subtitle),
-                                liveItem = practiceLiveItem,
-                                watermarkKind = BentoWatermarkKind.PRACTICE,
-                                hairlineColor = cardHairlineInk,
-                                contentColor = cardPrimaryInk,
-                                subtitleColor = cardMutedInk,
-                                iconTint = cardWatermarkTint,
-                                badgeTextColor = cardPrimaryInk,
-                                cornerRadius = cornerDp,
-                                bgIconSize = bgIconSizeDp,
-                                bgIconAlpha = bgIconAlpha,
-                                bgIconStroke = bgIconStrokeDp,
-                                backdrop = paperBackdrop,
-                                onClick = onOpenPracticeHub,
-                                testTag = "bento_card_practice",
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
+                            todayCard(Modifier.fillMaxWidth())
+                            destinations(Modifier.fillMaxWidth())
                         }
-
-                        BentoFeatureCard(
-                            title = lString(R.string.home_bento_hadith_title),
-                            subtitle = lString(R.string.home_bento_hadith_subtitle),
-                            liveItem = hadithLiveItem,
-                            watermarkKind = BentoWatermarkKind.HADITH,
-                            hairlineColor = cardHairlineInk,
-                            contentColor = cardPrimaryInk,
-                            subtitleColor = cardMutedInk,
-                            iconTint = cardWatermarkTint,
-                            badgeTextColor = cardPrimaryInk,
-                            cornerRadius = cornerDp,
-                            bgIconSize = bgIconSizeDp,
-                            bgIconAlpha = bgIconAlpha,
-                            bgIconStroke = bgIconStrokeDp,
-                            backdrop = paperBackdrop,
-                            onClick = onOpenHadithHub,
-                            testTag = "bento_card_hadith",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max)
-                        )
                     }
-
                 }
             }
         }
-    }
     }
 }
 
@@ -407,7 +221,6 @@ private fun BentoStickyTopBar(
     inkColor: Color,
     mutedInkColor: Color,
     hairlineColor: Color,
-    iconFill: Color,
     orbIconTint: Color = Color.White,
     onToggleTuner: (() -> Unit)?,
     onOpenSettings: () -> Unit
@@ -436,36 +249,19 @@ private fun BentoStickyTopBar(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = iconFill,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_notification_ikhfa),
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
+                    NunMark(lineColor = colorScheme.primary, modifier = Modifier.size(34.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             text = lString(R.string.home_brand_title),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = inkColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = inkColor
                         )
                         Text(
                             text = lString(R.string.home_brand_tagline),
                             style = MaterialTheme.typography.labelMedium,
-                            color = mutedInkColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = mutedInkColor
                         )
                     }
                 }
@@ -560,301 +356,263 @@ private fun BentoStickyTopBar(
     }
 }
 
+/** The brand's nun. Decorative: the title beside it carries the name. */
 @Composable
-private fun BentoQuranHeroCard(
-    liveItem: String,
-    contentColor: Color,
-    subtitleColor: Color,
-    buttonFill: Color,
-    buttonContent: Color = Color.White,
-    buttonBorder: Color = Color.White.copy(alpha = 0.22f),
-    cornerRadius: androidx.compose.ui.unit.Dp,
-    bgIconSize: androidx.compose.ui.unit.Dp,
-    bgIconAlpha: Float,
-    bgIconStroke: androidx.compose.ui.unit.Dp,
-    backdrop: OpticalGlassBackdrop,
-    onCardClick: () -> Unit,
-    onResumeClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cardShape = remember(cornerRadius) { SquircleShape(cornerRadius) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "bentoHeroScale"
-    )
-
-    OpticalGlassSurface(
-        shape = cardShape,
-        cornerRadius = cornerRadius,
-        preset = OpticalGlassPreset.VELLUM,
-        accentTint = null,
-        borderTint = null,
-        backdrop = backdrop,
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .testTag("bento_card_quran")
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = ripple(bounded = true, color = Color.White),
-                    role = Role.Button,
-                    onClick = onCardClick
-                )
-        ) {
-            // Watermark icons intentionally removed for clean minimalist Bento cards
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BentoLiveItemPill(
-                        text = liveItem,
-                        textColor = contentColor
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(26.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = lString(R.string.home_bento_quran_title),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = contentColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = lString(R.string.home_bento_quran_subtitle),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                            color = subtitleColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    // Resume Circular Orb (>= 48.dp touch target) — translucent glass fill matching top-bar orbs
-                    val resumeInteraction = remember { MutableInteractionSource() }
-                    val resumeCd = lString(R.string.home_bento_quran_resume_cta)
-                    Box(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(CircleShape)
-                            .clickable(
-                                interactionSource = resumeInteraction,
-                                indication = ripple(bounded = true, color = buttonContent),
-                                role = Role.Button,
-                                onClick = onResumeClick
-                            )
-                            .semantics { contentDescription = resumeCd }
-                            .testTag("bento_quran_resume_btn"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = buttonFill,
-                            contentColor = buttonContent,
-                            border = BorderStroke(0.9.dp, buttonBorder),
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BentoFeatureCard(
-    title: String,
-    subtitle: String,
-    liveItem: String,
-    watermarkKind: BentoWatermarkKind,
-    hairlineColor: Color,
-    contentColor: Color,
-    subtitleColor: Color,
-    iconTint: Color,
-    badgeTextColor: Color,
-    cornerRadius: androidx.compose.ui.unit.Dp,
-    bgIconSize: androidx.compose.ui.unit.Dp,
-    bgIconAlpha: Float,
-    bgIconStroke: androidx.compose.ui.unit.Dp,
-    backdrop: OpticalGlassBackdrop,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    val cardShape = remember(cornerRadius) { SquircleShape(cornerRadius) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "bentoCardScale"
-    )
-
-    OpticalGlassSurface(
-        shape = cardShape,
-        cornerRadius = cornerRadius,
-        preset = OpticalGlassPreset.VELLUM,
-        accentTint = null,
-        borderTint = null,
-        backdrop = backdrop,
-        modifier = modifier
-            .heightIn(min = 158.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .testTag(testTag)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = ripple(bounded = true, color = Color.White),
-                    role = Role.Button,
-                    onClick = onClick
-                )
-        ) {
-            // Watermark icons intentionally removed for clean minimalist Bento cards
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-            ) {
-                Spacer(modifier = Modifier.height(34.dp))
-
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = contentColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = subtitleColor,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.height(12.dp))
-
-                HorizontalDivider(
-                    thickness = 0.75.dp,
-                    color = hairlineColor
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = liveItem,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.5.sp
-                    ),
-                    color = badgeTextColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BentoLiveItemPill(
-    text: String,
-    textColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val inkColors = rememberIkhfaInkColors(colorScheme)
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (inkColors.isDark) {
-            Color.Black.copy(alpha = 0.26f)
-        } else {
-            colorScheme.primary.copy(alpha = 0.11f)
-        },
-        border = BorderStroke(
-            0.8.dp,
-            if (inkColors.isDark) Color.White.copy(alpha = 0.14f) else colorScheme.primary.copy(alpha = 0.16f)
-        ),
-        modifier = modifier
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold
-            ),
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+private fun NunMark(lineColor: Color, modifier: Modifier = Modifier) {
+    Box(modifier = modifier) {
+        Icon(
+            painter = painterResource(R.drawable.ic_nun_line),
+            contentDescription = null,
+            tint = lineColor,
+            modifier = Modifier.fillMaxSize()
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_nun_dot),
+            contentDescription = null,
+            tint = BrandGold,
+            modifier = Modifier.fillMaxSize()
         )
     }
 }
 
+/** "3 due · 4-day streak"; the streak is left out at zero. */
 @Composable
-private fun hideModeDisplayLabel(mode: HideMode): String = when (mode) {
-    HideMode.SHOW_ALL -> lString(R.string.hide_mode_show_all)
-    HideMode.HIDE_UPCOMING -> lString(R.string.hide_mode_upcoming)
-    HideMode.HIDE_WHOLE_AYAH -> lString(R.string.hide_mode_whole_ayah)
-    HideMode.FIRST_LETTER_ONLY -> lString(R.string.hide_mode_first_letter)
-    HideMode.SMART_FADE -> lString(R.string.hide_mode_smart_fade)
-    HideMode.TRANSITION_DRILL -> lString(R.string.hide_mode_transitions)
+private fun dueLine(dueCount: Int, streakDays: Int): String {
+    val due = if (dueCount > 0) {
+        lString(R.string.home_due_count, dueCount)
+    } else {
+        lString(R.string.home_today_nothing_due)
+    }
+    return if (streakDays > 0) "$due · ${lString(R.string.widget_streak_days, streakDays)}" else due
+}
+
+@Composable
+private fun TodayCard(
+    today: TodayCardState,
+    onClick: () -> Unit,
+    onResumeReading: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val title: String
+    val line: String
+    val action: String
+    when (today) {
+        is TodayCardState.Review -> {
+            val item = today.item
+            title = when {
+                item == null || today.surahName == null ->
+                    lString(R.string.home_today_due_for_review, today.dueCount)
+                item.startAyah == item.endAyah ->
+                    lString(R.string.home_today_review_ayah, today.surahName, item.startAyah)
+                else ->
+                    lString(R.string.home_today_review_range, today.surahName, item.startAyah, item.endAyah)
+            }
+            line = dueLine(today.dueCount, today.streakDays)
+            action = lString(R.string.home_today_start_review)
+        }
+        is TodayCardState.Continue -> {
+            title = lString(R.string.home_today_continue, today.place.label)
+            line = dueLine(0, today.streakDays)
+            action = lString(R.string.home_bento_quran_resume_cta)
+        }
+        TodayCardState.Start -> {
+            title = lString(R.string.home_today_start_title)
+            line = lString(R.string.home_today_start_line)
+            action = lString(R.string.home_today_start_reading)
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(HomeCardCorner),
+        color = colorScheme.primary,
+        contentColor = colorScheme.onPrimary,
+        modifier = modifier.testTag("home_today_card")
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            // The mark shares a row with the short label only, so no text can run under it.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = lString(R.string.home_today_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_notification_ikhfa),
+                    contentDescription = null,
+                    tint = colorScheme.onPrimary.copy(alpha = 0.55f),
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = line, style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(18.dp))
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.onPrimary,
+                    contentColor = colorScheme.primary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .testTag("home_today_button")
+            ) {
+                Text(
+                    text = action,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    textAlign = TextAlign.Center
+                )
+            }
+            // Reading stays one tap away on days with reviews due.
+            val resume = (today as? TodayCardState.Review)?.resume
+            if (resume != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                TextButton(
+                    onClick = onResumeReading,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.onPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("home_today_resume")
+                ) {
+                    Text(
+                        text = lString(R.string.home_today_continue, resume.label),
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationsCard(
+    uiState: BentoHomeUiState,
+    todayShowsLastRead: Boolean,
+    backdrop: OpticalGlassBackdrop,
+    tokens: GlassChromeTokens,
+    onOpenQuranHub: () -> Unit,
+    onOpenMemorizationHub: () -> Unit,
+    onOpenPracticeHub: () -> Unit,
+    onOpenHadithHub: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val quranStatus = if (
+        !todayShowsLastRead && uiState.lastReadSurahName != null && uiState.lastReadAyah != null
+    ) {
+        lString(R.string.home_bento_quran_last_read, uiState.lastReadSurahName, uiState.lastReadAyah)
+    } else {
+        lString(R.string.home_bento_quran_subtitle)
+    }
+    val hifzStatus = dueLine(uiState.dueReviewCount, uiState.streakDays)
+    val hadithStatus = if (uiState.savedHadithCount > 0) {
+        lString(R.string.home_bento_hadith_badge_saved, uiState.savedHadithCount, uiState.offlineHadithCount)
+    } else {
+        lString(R.string.home_bento_hadith_badge_offline, uiState.offlineHadithCount)
+    }
+
+    GlassCard(
+        cornerRadius = HomeCardCorner,
+        backdrop = backdrop,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            DestinationRow(
+                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                title = lString(R.string.home_bento_quran_title),
+                status = quranStatus,
+                tokens = tokens,
+                testTag = "bento_card_quran",
+                onClick = onOpenQuranHub
+            )
+            HorizontalDivider(thickness = 0.75.dp, color = tokens.cardHairlineInk)
+            DestinationRow(
+                icon = Icons.Rounded.GridView,
+                title = lString(R.string.home_bento_hifz_title),
+                status = hifzStatus,
+                tokens = tokens,
+                testTag = "bento_card_memorization",
+                onClick = onOpenMemorizationHub
+            )
+            HorizontalDivider(thickness = 0.75.dp, color = tokens.cardHairlineInk)
+            DestinationRow(
+                icon = Icons.Rounded.Mic,
+                title = lString(R.string.home_bento_practice_title),
+                status = lString(R.string.home_bento_practice_subtitle),
+                tokens = tokens,
+                testTag = "bento_card_practice",
+                onClick = onOpenPracticeHub
+            )
+            HorizontalDivider(thickness = 0.75.dp, color = tokens.cardHairlineInk)
+            DestinationRow(
+                icon = Icons.Rounded.Book,
+                title = lString(R.string.home_bento_hadith_title),
+                status = hadithStatus,
+                tokens = tokens,
+                testTag = "bento_card_hadith",
+                onClick = onOpenHadithHub
+            )
+        }
+    }
+}
+
+@Composable
+private fun DestinationRow(
+    icon: ImageVector,
+    title: String,
+    status: String,
+    tokens: GlassChromeTokens,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = tokens.cardPrimaryInk
+            )
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.cardMutedInk
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = tokens.cardMutedInk,
+            modifier = Modifier.size(20.dp)
+        )
+    }
 }

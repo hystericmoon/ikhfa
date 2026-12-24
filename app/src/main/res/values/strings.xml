@@ -500,10 +500,11 @@
     <string name="search_scope_notes">Notes</string>
     <string name="topics_heading">Curated Topic Collections</string>
 
-    <!-- 60:30:10 Masculine & Feminine Color Palettes -->
-    <string name="palette_cat_masculine">Masculine</string>
-    <string name="palette_cat_feminine">Feminine</string>
+    <!-- 60:30:10 Deep & Soft Color Palettes -->
+    <string name="palette_cat_deep">Deep</string>
+    <string name="palette_cat_soft">Soft</string>
     <string name="palette_swipe_caption">Swipe or tap a card to preview how it looks in Ikhfa</string>
+    <string name="palette_ikhfa_indigo">Ikhfa Indigo</string>
     <string name="palette_obsidian_gold">Obsidian Gold</string>
     <string name="palette_cedar_forest">Cedar Forest</string>
     <string name="palette_atlas_navy">Atlas Navy</string>
@@ -762,22 +763,28 @@
     <string name="hadith_no_filter_matches">No hadiths match your current filters.</string>
 
     <!-- Bento Home, Contextual Docks, Practice Hub & Advanced Search -->
-    <string name="home_brand_title">Ikhfa · إخفاء</string>
+    <string name="home_brand_title">ikhfa · إخفاء</string>
     <string name="home_brand_tagline">Quran, Hifz &amp; Hadith</string>
+    <string name="home_today_label">Today</string>
+    <string name="home_today_review_ayah">Review %1$s %2$d</string>
+    <string name="home_today_review_range">Review %1$s %2$d–%3$d</string>
+    <string name="home_today_due_for_review">%1$d due for review</string>
+    <string name="home_due_count">%1$d due</string>
+    <string name="home_today_start_review">Start review</string>
+    <string name="home_today_continue">Continue %1$s</string>
+    <string name="home_today_nothing_due">Nothing due</string>
+    <string name="home_today_start_title">Start with Al-Fatihah</string>
+    <string name="home_today_start_line">Read its seven ayat to begin</string>
+    <string name="home_today_start_reading">Start reading</string>
     <string name="home_settings_cd">Settings &amp; Style</string>
     <string name="home_bento_quran_title">Quran &amp; Mushaf</string>
     <string name="home_bento_quran_subtitle">5 Mushaf editions, audio &amp; inline recall</string>
     <string name="home_bento_quran_last_read">Last: %1$s · %2$d</string>
-    <string name="home_bento_quran_start_fatihah">Start Al-Fatihah</string>
     <string name="home_bento_quran_resume_cta">Resume</string>
     <string name="home_bento_hifz_title">Memorization &amp; Map</string>
-    <string name="home_bento_hifz_subtitle">Due queue, plans &amp; 604-page map</string>
-    <string name="home_bento_hifz_badge">%1$d due · %2$d-day streak</string>
     <string name="home_bento_practice_title">Practice &amp; Recite</string>
     <string name="home_bento_practice_subtitle">Recite studio, commute &amp; salah prep</string>
-    <string name="home_bento_practice_badge_whisper">%1$s · Whisper</string>
     <string name="home_bento_hadith_title">Hadith Library</string>
-    <string name="home_bento_hadith_subtitle">Offline hadiths, saved &amp; Hifz drill</string>
     <string name="home_bento_hadith_badge_saved">%1$d saved · %2$d offline</string>
     <string name="home_bento_hadith_badge_offline">%1$d offline</string>
     <string name="home_search_pill_placeholder">Search &amp; filter Quran, Hadith, Notes…</string>

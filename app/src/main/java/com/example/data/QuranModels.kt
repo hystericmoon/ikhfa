@@ -89,31 +89,32 @@ enum class AppThemeMode(val key: String) {
 }
 
 enum class PaletteCategory {
-    MASCULINE,
-    FEMININE
+    DEEP,
+    SOFT
 }
 
 enum class AppColorPalette(
     val key: String,
     val category: PaletteCategory
 ) {
-    // 5 Masculine 60:30:10 themes (Light + Dark)
-    OBSIDIAN_GOLD("obsidian_gold", PaletteCategory.MASCULINE),
-    CEDAR_FOREST("cedar_forest", PaletteCategory.MASCULINE),
-    ATLAS_NAVY("atlas_navy", PaletteCategory.MASCULINE),
-    DESERT_SLATE("desert_slate", PaletteCategory.MASCULINE),
-    ROYAL_TEAL("royal_teal", PaletteCategory.MASCULINE),
+    // 6 Deep 60:30:10 themes (Light + Dark); Ikhfa Indigo is the brand default
+    IKHFA_INDIGO("ikhfa_indigo", PaletteCategory.DEEP),
+    OBSIDIAN_GOLD("obsidian_gold", PaletteCategory.DEEP),
+    CEDAR_FOREST("cedar_forest", PaletteCategory.DEEP),
+    ATLAS_NAVY("atlas_navy", PaletteCategory.DEEP),
+    DESERT_SLATE("desert_slate", PaletteCategory.DEEP),
+    ROYAL_TEAL("royal_teal", PaletteCategory.DEEP),
 
-    // 5 Feminine 60:30:10 themes (Light + Dark)
-    ROSE_QUARTZ("rose_quartz", PaletteCategory.FEMININE),
-    LAVENDER_MIST("lavender_mist", PaletteCategory.FEMININE),
-    PEACH_BLOSSOM("peach_blossom", PaletteCategory.FEMININE),
-    JADE_PEARL("jade_pearl", PaletteCategory.FEMININE),
-    SAKURA_CREAM("sakura_cream", PaletteCategory.FEMININE);
+    // 5 Soft 60:30:10 themes (Light + Dark)
+    ROSE_QUARTZ("rose_quartz", PaletteCategory.SOFT),
+    LAVENDER_MIST("lavender_mist", PaletteCategory.SOFT),
+    PEACH_BLOSSOM("peach_blossom", PaletteCategory.SOFT),
+    JADE_PEARL("jade_pearl", PaletteCategory.SOFT),
+    SAKURA_CREAM("sakura_cream", PaletteCategory.SOFT);
 
     companion object {
         fun fromKey(key: String?): AppColorPalette =
-            entries.firstOrNull { it.key == key } ?: CEDAR_FOREST
+            entries.firstOrNull { it.key == key } ?: IKHFA_INDIGO
 
         fun byCategory(category: PaletteCategory): List<AppColorPalette> =
             entries.filter { it.category == category }
@@ -488,7 +489,7 @@ object TranslationKeys {
 data class ReaderPreferences(
     val arabicFontSizeSp: Float = DEFAULT_ARABIC_FONT_SP,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val colorPalette: AppColorPalette = AppColorPalette.CEDAR_FOREST,
+    val colorPalette: AppColorPalette = AppColorPalette.IKHFA_INDIGO,
     val arabicFontOption: ArabicFontOption = ArabicFontOption.KFGQPC_HAFS,
     val scriptStyle: ScriptStyle = ScriptStyle.UTHMANI,
     val readingSurface: ReadingSurfacePreset = ReadingSurfacePreset.APP_THEME,

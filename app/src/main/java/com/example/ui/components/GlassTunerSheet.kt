@@ -43,7 +43,7 @@ import com.example.ui.theme.resolveColorScheme
  * Clean final Appearance sheet (zero raw parameters):
  * - Subtheme: `Glass` | `Frosted Glass` (darkFrosted on Dark theme, whiteFrosted on Light theme)
  * - Theme: `System` | `Light` | `Dark`
- * - Editorial color palette swatches (Masculine & Feminine)
+ * - Editorial color palette swatches (Deep & Soft)
  */
 @Composable
 fun GlassTunerPanel(
@@ -203,7 +203,7 @@ fun GlassTunerPanel(
             }
         }
 
-        // Editorial Color Palettes (Masculine & Feminine)
+        // Editorial Color Palettes (Deep & Soft)
         PaletteCategory.entries.forEach { category ->
             Row(
                 modifier = Modifier

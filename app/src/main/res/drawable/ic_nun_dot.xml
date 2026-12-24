@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dot of the nun mark, tinted in code -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp"
+    android:height="34dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58.71 44.96L58.78 44.49L58.50 44.11L49.25 38.55L48.78 38.48L48.40 38.76L42.84 48.01L42.77 48.48L43.05 48.86L52.30 54.42L52.77 54.49L53.16 54.21Z" />
+</vector>

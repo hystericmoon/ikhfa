@@ -3,6 +3,7 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 import com.example.data.AppColorPalette
 import com.example.data.PaletteCategory
+import com.example.data.ReaderPreferences
 import com.example.update.AppUpdateController
 import com.example.update.AppUpdateUiState
 import org.junit.Assert.assertEquals
@@ -33,10 +34,11 @@ class Palettes603010AndUpdateTest {
     }
 
     @Test
-    fun paletteCategoriesContainExactlyFiveMasculineAndFiveFeminine() {
-        assertEquals(5, AppColorPalette.byCategory(PaletteCategory.MASCULINE).size)
-        assertEquals(5, AppColorPalette.byCategory(PaletteCategory.FEMININE).size)
-        assertEquals(10, AppColorPalette.entries.size)
+    fun paletteCategoriesContainSixDeepAndFiveSoft() {
+        assertEquals(6, AppColorPalette.byCategory(PaletteCategory.DEEP).size)
+        assertEquals(5, AppColorPalette.byCategory(PaletteCategory.SOFT).size)
+        assertEquals(11, AppColorPalette.entries.size)
+        assertEquals(AppColorPalette.IKHFA_INDIGO, AppColorPalette.byCategory(PaletteCategory.DEEP).first())
     }
 
     @Test
@@ -44,16 +46,16 @@ class Palettes603010AndUpdateTest {
         AppColorPalette.entries.forEach { palette ->
             assertEquals(palette, AppColorPalette.fromKey(palette.key))
         }
-        assertEquals(AppColorPalette.CEDAR_FOREST, AppColorPalette.fromKey("unknown_key"))
+        assertEquals(AppColorPalette.IKHFA_INDIGO, AppColorPalette.fromKey("unknown_key"))
+        // Nothing stored means the brand default; a stored choice is kept.
+        assertEquals(AppColorPalette.IKHFA_INDIGO, AppColorPalette.fromKey(null))
+        assertEquals(AppColorPalette.IKHFA_INDIGO, ReaderPreferences().colorPalette)
+        assertEquals(AppColorPalette.CEDAR_FOREST, AppColorPalette.fromKey("cedar_forest"))
     }
 
     @Test
-    fun allTenNew603010ThemesPassWcagAaPlusInBothLightAndDark() {
-        val tenNewPalettes = AppColorPalette.byCategory(PaletteCategory.MASCULINE) +
-            AppColorPalette.byCategory(PaletteCategory.FEMININE)
-        assertEquals(10, tenNewPalettes.size)
-
-        tenNewPalettes.forEach { palette ->
+    fun all603010ThemesPassWcagAaPlusInBothLightAndDark() {
+        AppColorPalette.entries.forEach { palette ->
             listOf(false, true).forEach { isDark ->
                 val scheme = resolveColorScheme(palette, dark = isDark)
                 val label = "${palette.key} (${if (isDark) "dark" else "light"})"
