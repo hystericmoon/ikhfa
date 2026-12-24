@@ -148,6 +148,20 @@ fun AboutDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
+                    text = lString(R.string.about_hadithbooks_heading),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = lString(R.string.hadithbooks_source_line),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
                     text = lString(R.string.about_font_heading),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface

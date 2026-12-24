@@ -13,6 +13,7 @@ import com.example.data.MadinahLineLayoutRepository
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranEncTranslationRepository
 import com.example.data.TafsirRepository
+import com.example.data.hadithbooks.HadithBooksRepository
 import com.example.memorization.MemorizationDatabase
 import com.example.memorization.MemorizationRepository
 import com.example.puzzle.DataStorePuzzleProgressRepository
@@ -24,6 +25,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -50,6 +54,22 @@ class IkhfaAppGraph private constructor(private val appContext: Context) {
     val latinTransliterationRepository by lazy { AssetLatinTransliterationRepository(appContext) }
     val puzzleProgressRepository by lazy { DataStorePuzzleProgressRepository(appContext) }
     val hadithRepository by lazy { HadithRepository(appContext, httpClient) }
+    val hadithBooksRepository by lazy {
+        // Outside Android's backup: it can be downloaded again and would blow the backup quota.
+        HadithBooksRepository(
+            directory = File(appContext.noBackupFilesDir, "hadith_books"),
+            downloadDirectory = File(appContext.noBackupFilesDir, "hadith_books/downloads"),
+            fetch = { url ->
+                val response = httpClient.newCall(Request.Builder().url(url).build()).execute()
+                if (!response.isSuccessful) {
+                    response.close()
+                    throw IOException("HTTP ${response.code}")
+                }
+                response.body?.byteStream() ?: throw IOException("Empty response")
+            },
+            scope = scope
+        )
+    }
     val tafsirRepository by lazy { TafsirRepository(appContext, httpClient) }
     val memorizationRepository by lazy {
         MemorizationRepository(MemorizationDatabase.getInstance(appContext).memorizationDao())
