@@ -1,0 +1,210 @@
+package com.example
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppColorPalette
+import com.example.data.AppLanguage
+import com.example.data.AppThemeMode
+import com.example.ui.home.JuzStrength
+import com.example.ui.localization.ProvideLocalizedStrings
+import com.example.ui.room.*
+import com.example.ui.theme.IkhfaTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+abstract class GalleryBase(private val name: String, private val mode: AppThemeMode, private val palette: AppColorPalette,
+    private val lang: AppLanguage = AppLanguage.ENGLISH, private val scale: Float = 1f) {
+    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    private val screen = mutableStateOf<@Composable () -> Unit>({})
+
+    private fun shot(n: String, content: @Composable () -> Unit) {
+        rule.runOnUiThread { screen.value = content }
+        repeat(14) { rule.mainClock.advanceTimeBy(100); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        val window = dialog?.window ?: rule.activity.window
+        val v = window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.view.PixelCopy.request(window, bmp, {}, android.os.Handler(android.os.Looper.getMainLooper()))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        File(out, "$name-$n.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun shots() {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            IkhfaTheme(mode, palette) { ProvideLocalizedStrings(lang) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    key(screen.value) { screen.value() }
+                }
+            } }
+        }
+        shot("parts1") { Parts1() }
+        shot("parts2") { Parts2() }
+        Room.entries.forEach { r ->
+            shot("room-${r.name.lowercase()}-open") { Demo(r, false) }
+            shot("room-${r.name.lowercase()}-shut") { Demo(r, true) }
+        }
+        shot("reader") { Slim() }
+        shot("search") { Search() }
+        shot("empty") { RoomScaffold(Room.MEMORIZE, "Memorize", {}, largeTitle = false, tabs = tabs("Today","Plans","Weak spots","Map")) {
+            RoomEmpty("The next review is Al-Mulk 6–10, tomorrow.", title = "You are caught up", actionLabel = "Learn something new", secondLabel = "Open the map") } }
+        shot("loading") { RoomLoading() }
+        shot("error") { RoomError("Could not load the books.", {}) }
+        shot("dialog") { RoomDialog({}, "Delete this download?", "Delete", {}, text = "Sahih al-Bukhari, 4 MB. You can download it again.", destructive = true) }
+        shot("sheet") { RoomSheet({}, "Choose a range", action = { RoomButton("Start reciting", {}, Modifier.fillMaxWidth()) }) {
+            RoomTextField("1", {}, label = "From ayah"); Spacer(Modifier.height(16.dp))
+            RoomChoice(listOf("Next words", "Whole ayat", "First letters", "Nothing"), 0, {}) } }
+    }
+
+    private fun tabs(vararg t: String) = t.map { RoomTab(it) }
+
+    @Composable private fun Rows() {
+        val names = listOf("Al-Faatiha" to "The Opening, 7 ayat", "Al-Baqara" to "The Cow, 286 ayat", "Aal-i-Imraan" to "The Family of Imraan, 200 ayat",
+            "An-Nisaa" to "The Women, 176 ayat", "Al-Maaida" to "The Table, 120 ayat")
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp)) {
+            items(20) { i ->
+                val (a, b) = names[i % 5]
+                RoomRow(a, onClick = {}, supporting = b, progress = if (i < 3) 1f else if (i == 3) .8f else null,
+                    leading = { GemNumber(i + 1, if (i < 3) GemState.KNOWN else if (i == 3) GemState.LEARNING else GemState.NOT_STARTED) },
+                    trailing = { Text("الفاتحة", fontSize = 24.sp, color = roomColors().ink) })
+            }
+        }
+    }
+
+    private val juz = List(30) { if (it < 5 || it > 27) JuzStrength.COMPLETE else if (it == 5) JuzStrength.STARTED else JuzStrength.UNTOUCHED }
+
+    @Composable private fun Demo(r: Room, shut: Boolean) {
+        val state = rememberRoomHeaderState()
+        LaunchedEffect(Unit) { if (shut) state.collapse() }
+        val more: @Composable RowScope.() -> Unit = {
+            RoomIconButton(RoomIcons.Search, "Search", {}); RoomIconButton(RoomIcons.Save, "Saved", {}); RoomMenu(listOf(RoomMenuItem("Listen queue") {}))
+        }
+        when (r) {
+            Room.QURAN -> RoomScaffold(r, "Quran", {}, status = "Last read Al-Baqara 2:255", onStatusClick = {}, actions = more,
+                art = { RoomArt(r) }, signature = { JuzStrip(juz, 6, {}) }, headerState = state, tabs = tabs("Surahs", "Juz", "Saved")) { Rows() }
+            Room.MEMORIZE -> RoomScaffold(r, "Memorize", {}, largeTitle = false, headerState = state,
+                actions = { RoomIconButton(RoomIcons.Queue, "Plans", {}) },
+                signature = { Box(Modifier.fillMaxWidth(), Alignment.Center) { RoomArt(r, Modifier.size(272.dp), juz) } },
+                tabs = tabs("Today", "Plans", "Weak spots", "Map")) { Column(Modifier.padding(horizontal = 20.dp)) {
+                    RoomHeading("6 of 10 ayat today", actionLabel = "Edit"); GemDots(6, 10); RoomHeading("This week"); GemDots(4, 7) } }
+            Room.PRACTICE, Room.COMMUTE -> RoomScaffold(r, "Practice", {}, largeTitle = false, fullColor = true, headerState = state,
+                actions = { RoomIconButton(RoomIcons.Queue, "Past sessions", {}) }, tabs = tabs("Recite", "Commute", "Salah"),
+                selectedTab = if (r == Room.COMMUTE) 1 else 0) {
+                Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Recite Al-Mulk from ayah 1 to 5", fontSize = 32.sp, lineHeight = 46.sp, color = roomColors().ink)
+                    RoomHeading("Controls")
+                    RoomChoice(listOf("1x", "3x", "5x"), 1, {})
+                    RoomSwitchRow("Loop range", true, {})
+                    RoomSwitchRow("Haptics", false, {}, supporting = "Vibrate on a slip")
+                    RoomSlider(.4f, {}, "Speed")
+                    Spacer(Modifier.weight(1f))
+                    RoomButtonRow {
+                        RoomButton("Show a word", {}, style = RoomButtonStyle.SECONDARY, icon = RoomIcons.Eye)
+                        RoomButton("Finish", {}, icon = RoomIcons.Check)
+                    }
+                    Spacer(Modifier.height(12.dp)); RoomPlayButton(false, {}, "Play")
+                } }
+            Room.HADITH -> RoomScaffold(r, "Hadith", {}, status = "34,259 offline when you want them", art = { RoomArt(r) }, headerState = state,
+                actions = { RoomIconButton(RoomIcons.Search, "Search", {}); RoomIconButton(RoomIcons.Save, "Saved", {}) },
+                tabs = tabs("Six Books", "Essentials", "Saved", "Topics"),
+                bottomBar = { RoomButton("Download, 4 MB", {}, Modifier.fillMaxWidth().padding(20.dp), icon = RoomIcons.Download) }) { Rows() }
+            Room.NEUTRAL -> RoomScaffold(r, "Settings", {}, headerState = state, tabs = tabs("Look", "Reciting", "Audio", "App")) { Rows() }
+        }
+    }
+
+    @Composable private fun Slim() = RoomScaffold(Room.QURAN, "Al-Mulk", {}, status = "The Sovereignty, juz 29", largeTitle = false,
+        actions = { RoomIconButton(RoomIcons.Tafsir, "Mushaf", {}); RoomIconButton(RoomIcons.TextSize, "Display", {}); RoomMenu(listOf(RoomMenuItem("Settings") {})) },
+        bottomBar = { RoomButtonRow(Modifier.padding(20.dp), leading = { RoomPlayButton(false, {}, "Listen") }) {
+            RoomButton("Recite", {}, style = RoomButtonStyle.SECONDARY, icon = RoomIcons.Mic)
+            RoomButton("Commute", {}, style = RoomButtonStyle.SECONDARY, icon = RoomIcons.Listen) } }) { Rows() }
+
+    @Composable private fun Search() = RoomScaffold(Room.NEUTRAL, "Search", {}, largeTitle = false,
+        actions = { RoomIconButton(RoomIcons.Filter, "Filter", {}, selected = true) },
+        signature = { RoomTextField("patience", {}, large = true, leadingIcon = RoomIcons.Search, onClear = {}, placeholder = "Search") },
+        tabs = tabs("All", "Quran", "Hadith", "Notes", "Topics")) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RoomChip("Juz 29", {}); RoomTextField("", {}, label = "Plan name", placeholder = "Morning review")
+            RoomTextField("31", {}, label = "Juz", error = "Choose 1 to 30") } }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable private fun Parts1() {
+        val icons: List<Pair<String, ImageVector>> = RoomIcons.run { listOf("Back" to Back, "Search" to Search, "Save" to Save, "Filled" to SaveFilled,
+            "Play" to Play, "Pause" to Pause, "Stop" to Stop, "Next" to Next, "Prev" to Previous, "Mic" to Mic, "Tafsir" to Tafsir, "Note" to Note,
+            "Edit" to Edit, "Voice" to Voice, "Text" to TextSize, "Listen" to Listen, "Queue" to Queue, "Eye" to Eye, "Check" to Check, "Salah" to Salah,
+            "Map" to Map, "Down" to Download, "Settings" to Settings, "Close" to Close, "More" to More, "Add" to Add, "Repeat" to Repeat, "Delete" to Delete,
+            "Share" to Share, "Copy" to Copy, "Calendar" to Calendar, "Filter" to Filter, "Info" to Info, "Down v" to ChevronDown, "End" to ChevronEnd) }
+        Column(Modifier.fillMaxSize().padding(16.dp).statusBarsPadding()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                icons.forEach { (n, i) -> Column(Modifier.width(56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(i, null, Modifier.size(32.dp), tint = roomColors().ink); Text(n, fontSize = 12.sp, color = roomColors().ink) } }
+            }
+            RoomHeading("States")
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                GemNumber(12, GemState.NOT_STARTED); GemNumber(12, GemState.LEARNING); GemNumber(286, GemState.KNOWN); GemNumber(114, GemState.LEARNING)
+                Gem(28.dp, roomColors().accent, second = roomColors().gold, ring = roomColors().ink, modifier = Modifier.padding(8.dp))
+            }
+            GemDots(4, 7); GemDots(12, 30)
+            RoomSwitchRow("Switch", true, {}, supporting = "On fills, and the dot grows")
+            RoomSwitchRow("Switch", false, {}, supporting = "Off is an outline")
+            RoomSwitchRow("Disabled", false, {}, enabled = false)
+            RoomSlider(.6f, {}, "Size")
+        }
+    }
+
+    @Composable private fun Parts2() {
+        Column(Modifier.fillMaxSize().padding(20.dp).statusBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RoomButton("Main action", {}, Modifier.fillMaxWidth(), icon = RoomIcons.Mic)
+            RoomButton("Second action", {}, Modifier.fillMaxWidth(), RoomButtonStyle.SECONDARY)
+            RoomButton("Text action", {}, Modifier.fillMaxWidth(), RoomButtonStyle.TEXT)
+            RoomButton("Downloading", {}, Modifier.fillMaxWidth(), loading = true)
+            RoomButton("Not yet", {}, Modifier.fillMaxWidth(), enabled = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RoomIconButton(RoomIcons.Share, "Share", {}); RoomIconButton(RoomIcons.Repeat, "Repeat", {}, selected = true)
+                RoomPlayButton(true, {}, "Pause"); RoomPlayButton(false, {}, "Play", loading = true)
+            }
+            RoomChoice(listOf("English", "Indonesia"), 0, {})
+            RoomChoice(listOf("Ayah by ayah", "Mushaf page", "Continuous"), 1, {})
+            RoomProgress(.4f)
+            RoomChip("Memorized", {})
+            RoomRow("Al-Mulk 1–5", onClick = {}, supporting = "Ticked in the queue", checked = true)
+            RoomRow("Al-Mulk 6–10", onClick = {}, supporting = "Not ticked", checked = false, progress = .3f)
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class GalleryShotLight : GalleryBase("light", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class GalleryShotDark : GalleryBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class GalleryShotGold : GalleryBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class GalleryShotPeach : GalleryBase("peach", AppThemeMode.LIGHT, AppColorPalette.PEACH_BLOSSOM)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
+class GalleryShotBig : GalleryBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)

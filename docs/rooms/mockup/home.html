@@ -1,0 +1,142 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ikhfa swipe Home</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0c19);--ink:light-dark(#16182a,#e7e8f6);--mute:light-dark(#4a4e68,#b9bdd4);--line:light-dark(#d0d4e8,#30354f);--ac:light-dark(#39459a,#b9c3ff);--onac:light-dark(#fff,#1b2566)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1280px;margin:auto;padding:28px 16px 64px}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;margin-bottom:28px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0;font-weight:800}
+.top p{margin:8px 0 0;color:var(--mute);max-width:52ch}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start;cursor:pointer}
+:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.seg{display:flex;border:1px solid var(--line);border-radius:99px;padding:4px}
+.seg button{min-height:44px;padding:0 20px;border-radius:99px;font-weight:600}
+.seg [aria-pressed=true]{background:var(--ac);color:var(--onac)}
+.opts{display:grid;gap:48px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.opt{max-width:400px;width:100%;margin-inline:auto}
+.opt h2{font-size:21px;line-height:1.25;margin:0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.rec{font-size:14px;font-weight:700;background:var(--ac);color:var(--onac);border-radius:99px;padding:3px 12px}
+.opt>p{margin:6px 0 16px;color:var(--mute);min-height:3.1em}
+.opt ul{margin:18px 0 0;padding:0;list-style:none}.opt li{padding:10px 0;border-top:1px solid var(--line)}
+/* phone */
+.ph{--pb:#e4e7f4;--pi:#16182a;--pm:#4a4e68;--sf:#fff;--sel:#39459a;--gold:#c9a227;color-scheme:light;container-type:inline-size;position:relative;height:740px;border-radius:40px;overflow:hidden;background:var(--pb);color:var(--pi);box-shadow:0 0 0 1px var(--line),0 24px 48px -24px #10122266;display:flex;flex-direction:column}
+.dk .ph{--pb:#101222;--pi:#e7e8f6;--pm:#b9bdd4;--sf:#20243c;--sel:#b9c3ff;--gold:#ddba4e;color-scheme:dark}
+.hd{display:flex;align-items:center;gap:10px;padding:20px 16px 14px;font-weight:700}
+.hd svg{width:36px;height:36px}.hd span{flex:1}.hd small{display:block;font-weight:500;font-size:13px;line-height:1.3;opacity:.85}
+.ib{width:48px;height:48px;border-radius:50%;background:var(--sf);display:grid;place-items:center}
+.ib svg{width:22px;height:22px}
+.car{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-inline:16px;scroll-padding-inline:16px;scrollbar-width:none;overscroll-behavior-x:contain;flex:1}
+.car::-webkit-scrollbar{display:none}.car.drag{scroll-snap-type:none;cursor:grabbing;user-select:none}
+@media(hover:hover){.car{cursor:grab}}
+.cd{flex:none;width:80cqw;scroll-snap-align:center;border-radius:32px;background:var(--c);color:var(--t);display:flex;flex-direction:column;padding:20px 24px 26px;overflow:hidden;position:relative}
+.cd:first-child{scroll-snap-align:start}.cd:last-child{scroll-snap-align:end}
+.cd:focus-visible{outline-offset:-6px;outline-color:var(--t)}
+.art{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;will-change:transform}
+.art svg{width:100%;height:100%;max-height:300px;overflow:visible}
+.cd b{font-size:32px;line-height:1.12;letter-spacing:-.02em;font-weight:800;display:block;margin-top:14px}
+u{text-decoration:none;white-space:nowrap}.cd i{font-style:normal;font-size:16px;line-height:1.4;margin-top:6px;display:block}
+.go{margin-top:18px;min-height:52px;border-radius:99px;background:var(--bt);color:var(--bi);display:grid;place-items:center;font-weight:700;width:100%;text-align:center}
+.go:focus-visible{outline-color:var(--t)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);padding:12px 8px 0}
+.tabs button{min-height:60px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:13px;font-weight:500;color:var(--pm);letter-spacing:-.01em}
+.tabs svg{width:26px;height:26px}
+.tabs [aria-selected=true]{color:var(--sel);font-weight:800}
+.tabs [aria-selected=true] svg{stroke-width:2.4}
+.se{margin:12px 16px 20px;min-height:56px;border-radius:99px;background:var(--sf);color:var(--pm);display:flex;align-items:center;gap:12px;padding:0 20px;width:calc(100% - 32px)}
+.se svg{width:22px;color:var(--pi)}
+.toast{position:absolute;inset:auto 16px 92px;background:var(--pi);color:var(--pb);border-radius:16px;padding:12px 18px;font-weight:600;opacity:0;transform:translateY(8px);transition:.18s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+/* B */
+.B .car{position:absolute;inset:0;gap:0;padding:0;scroll-padding:0}
+.B .cd{width:100%;border-radius:0;padding:104px 28px 132px}.B .cd b{font-size:42px;margin-top:30px}.B .art svg{max-height:330px}
+.B .hd,.B .tabs{position:relative;z-index:1;color:var(--hi);transition:color .2s}
+.B .hd{pointer-events:none}.B .hd button{pointer-events:auto}
+.B .ib{background:none;box-shadow:inset 0 0 0 1.5px currentColor}
+.B .tabs{margin-top:auto;padding-bottom:28px}.B .tabs button{color:inherit!important}
+.B .tabs [aria-selected=true]::after{content:"";width:22px;height:3px;border-radius:9px;background:currentColor}
+/* C */
+.C .car{flex:none;height:350px}.C .cd{width:64cqw;border-radius:28px;padding:14px 20px 20px}.C .cd b{font-size:25px;margin-top:8px}.C .cd i{font-size:15px}.C .art svg{max-height:210px}
+.now{margin:14px 16px 0;border-radius:28px;padding:18px 20px;background:var(--c);color:var(--t)}
+.now b{display:block;font-size:22px;line-height:1.2}.now .go{margin-top:14px}.C .se{margin-top:auto}
+.now span{display:block;font-size:15px}
+/* tones: one Material role per card, so every palette can fill them */
+.t0{--c:#39459a;--t:#fff;--m:#fff;--s:#b9c3ff;--h:#fff;--p:#4754ad;--bt:#fff;--bi:#39459a;--gold:#f0c94a}
+.t1{--c:#dee2ff;--t:#1b2566;--m:#39459a;--s:#1b2566;--h:#fff;--p:#c8cfff}
+.t2{--c:#1b2566;--t:#e7e9ff;--m:#b9c3ff;--s:#7c88d6;--h:#fff;--p:#26317c;--gold:#f0c94a}
+.t3{--c:#f8e7ae;--t:#2a1f00;--m:#39459a;--s:#1b2566;--h:#dee2ff;--p:#f1d98a;--gold:#f0c94a}
+.t4{--c:#b9c3ff;--t:#141b4d;--m:#39459a;--s:#1b2566;--h:#f6f7fc;--p:#a3affa}
+.dk .t0{--c:#323d80;--t:#dee2ff;--m:#dee2ff;--s:#b9c3ff;--p:#3e4a96;--bt:#b9c3ff;--bi:#1b2566}
+.dk .t1{--c:#20243c;--t:#e7e8f6;--m:#5a68c4;--s:#39459a;--h:#dee2ff;--p:#2c3152}
+.dk .t2{--c:#161b48;--t:#e7e9ff;--p:#20275f}
+.dk .t3{--c:#2f2a3d;--t:#f9e5a6;--m:#8794ea;--s:#5a68c4;--h:#dee2ff;--p:#3f384f}
+.dk .t4{--c:#393e5e;--t:#e7e8f6;--m:#6b79d6;--s:#39459a;--h:#dee2ff;--p:#474d73}
+.ph svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.notes{display:grid;gap:12px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:56px;padding-top:28px;border-top:1px solid var(--line)}
+.notes h2{font-size:21px;margin:0 0 4px}.notes p{margin:0 0 12px;max-width:60ch}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.art{transform:none!important}}
+</style></head><body><main>
+<div class="top"><div><h1>Home as five big cards</h1><p>Flick any screen. A light swipe moves one card; a hard flick runs to the last. With a mouse, drag or use the arrow keys. Names and numbers are samples.</p></div>
+<div class="seg" role="group" aria-label="App theme"><button id="lt" aria-pressed="true">Light</button><button id="dk" aria-pressed="false">Dark</button></div></div>
+<div class="opts" id="opts"></div>
+<div class="notes"><div><h2>What works</h2><p>One idea per card, so nothing competes for attention. Icons are faster to recognise than a list of similar rows, and the target is the whole card.</p></div>
+<div><h2>What to watch</h2><p>A carousel hides four of five menus. The peek shows there is more, and one flick reaches the end. Home always opens on Today, so the daily review costs no swipe.</p></div>
+<div><h2>Accessibility</h2><p>Tapping the peeking card works in place of a swipe, and TalkBack reads each card as a button with its position. At 160% text the picture shrinks before the words do. With reduced motion on, the icons stay still.</p></div></div>
+</main><script>{
+const NL='M56.50 8.57L56.91 8.45L57.11 8.08L57.46 4.81L57.37 4.49L57.12 4.28L54.76 4.07L51.98 4.00L49.21 4.08L46.45 4.33L43.44 4.77L40.72 5.34L37.78 6.15L35.16 7.05L32.33 8.22L29.83 9.43L27.39 10.80L25.04 12.31L23.00 13.79L21.26 15.20L19.37 16.89L17.77 18.47L16.07 20.35L14.63 22.10L12.02 25.82L10.71 28.02L9.65 30.04L7.83 34.25L6.99 36.70L6.35 38.91L5.42 43.45L4.95 48.07L4.94 52.45L5.34 56.83L6.16 61.16L6.78 63.44L7.50 65.68L9.18 69.79L11.26 73.74L13.72 77.47L16.54 80.95L19.69 84.14L23.14 87.01L26.87 89.52L30.83 91.65L34.98 93.38L39.28 94.68L43.39 95.50L47.85 95.95L52.32 95.94L56.76 95.50L61.11 94.62L65.35 93.33L69.42 91.63L73.28 89.56L76.92 87.14L80.28 84.39L83.36 81.34L86.10 78.04L88.69 74.29L90.71 70.54L92.45 66.39L93.76 62.11L94.63 57.75L95.06 53.36L95.11 51.16L95.04 48.70L94.58 44.37L93.65 39.87L92.26 35.51L91.36 33.28L90.34 31.11L89.07 28.77L87.67 26.51L86.45 24.77L86.00 24.58L85.69 24.70L76.18 32.13L76.01 32.34L76.03 32.83L77.54 35.39L78.73 38.06L79.59 40.66L80.15 43.17L80.50 45.88L80.57 48.62L80.38 51.36L79.89 54.23L79.16 56.86L78.14 59.53L76.90 62.01L75.36 64.45L73.74 66.62L71.77 68.74L69.61 70.66L67.13 72.45L64.64 73.89L62.02 75.10L59.30 76.05L56.33 76.78L53.47 77.19L50.40 77.35L47.49 77.22L44.42 76.81L41.38 76.10L38.56 75.17L35.82 73.98L33.17 72.53L30.64 70.83L28.40 69.00L26.17 66.83L24.25 64.57L22.74 62.47L21.48 60.40L20.28 58.05L19.33 55.77L18.53 53.40L17.92 50.96L17.48 48.45L17.22 45.90L17.16 43.31L17.28 40.90L17.60 38.28L18.08 35.88L18.80 33.29L19.63 30.94L20.65 28.64L21.83 26.40L23.18 24.24L24.70 22.16L26.37 20.18L28.19 18.32L30.16 16.58L32.26 14.99L34.49 13.54L36.62 12.36L39.05 11.23L41.35 10.36L43.94 9.58L46.36 9.04L48.82 8.66L51.30 8.45L53.80 8.42Z',ND='M58.71 44.96L58.78 44.49L58.50 44.11L49.25 38.55L48.78 38.48L48.40 38.76L42.84 48.01L42.77 48.48L43.05 48.86L52.30 54.42L52.77 54.49L53.16 54.21Z';
+const dia=(x,y,r)=>`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="${r*.14}" transform="rotate(33 ${x} ${y})" fill="var(--gold)"/>`;
+const disc='<circle cx="120" cy="118" r="106" fill="var(--p)"/>';
+const mark=(l,d)=>`<path d="${NL}" fill="${l}" fill-rule="evenodd"/><path d="${ND}" fill="${d}"/>`;
+const mir=s=>s+`<g transform="matrix(-1 0 0 1 240 0)">${s}</g>`;
+const svg=s=>`<svg viewBox="0 0 240 236" aria-hidden="true">${s}</svg>`;
+const page='<path d="M30 74Q76 50 120 82V152Q76 122 30 142Z" fill="var(--h)"/><g stroke="var(--m)" stroke-width="4.5" opacity=".5"><path d="M44 88Q78 74 106 94"/><path d="M44 103Q78 89 106 109"/><path d="M44 118Q78 104 106 124"/><path d="M62 129Q84 124 106 138"/></g>';
+const petal=(i,f)=>`<path d="M120 16Q129 38 120 62Q111 38 120 16Z" transform="rotate(${i*12} 120 118)" fill="var(--${f?'m':'s'})" opacity="${f?1:.38}"/>`;
+const wave='<path d="M178 58Q210 96 178 140Q194 98 178 58Z" fill="var(--m)" opacity=".85"/><path d="M200 38Q250 98 200 162Q228 98 200 38Z" fill="var(--m)" opacity=".5"/>';
+const book=(x,y,w,f,b)=>`<rect x="${x}" y="${y}" width="${w}" height="25" rx="6" fill="var(--${f})"/><path d="M${x+7} ${y+3.5}h${w-14}" stroke="var(--h)" stroke-width="1.6" opacity=".45"/><path d="M${x+22} ${y+1}v23M${x+30} ${y+1}v23M${x+w-22} ${y+1}v23M${x+w-30} ${y+1}v23" stroke="var(--${b})" stroke-width="2.6"/>`;
+const art=[
+ disc+`<g transform="translate(24 20) scale(1.94)">${mark('var(--m)','var(--gold)')}</g>`,
+ disc+`<path d="M164 142L62 222H86L184 150Z" fill="var(--s)"/><path d="M76 142L178 222H154L56 150Z" fill="var(--m)"/><path d="M18 84Q74 62 120 94Q166 62 222 84V156Q166 136 120 166Q74 136 18 156Z" fill="var(--s)"/>`+mir(page)+'<path d="M120 82Q128 76 138 72V140Q128 146 120 152Z" fill="var(--s)" opacity=".14"/>'+dia(120,42,12),
+ disc+Array.from({length:30},(_,i)=>petal(i,i<19)).join('')+'<circle cx="120" cy="118" r="46" fill="var(--p)" stroke="var(--m)" stroke-width="3.5"/><circle cx="120" cy="118" r="35" stroke="var(--s)" stroke-width="3" stroke-dasharray=".1 13.7"/>'+dia(120,118,14),
+ disc+mir(wave)+'<path d="M74 108v8a46 46 0 0 0 92 0v-8M120 162v36M90 202h60" stroke="var(--s)" stroke-width="10"/><rect x="90" y="28" width="60" height="112" rx="30" fill="var(--m)"/><path d="M124 28.3a30 30 0 0 1 26 29.7v52a30 30 0 0 1-26 29.7Z" fill="var(--s)" opacity=".45"/><path d="M104 54q3-10 11-13" stroke="var(--h)" stroke-width="5" opacity=".7"/><path d="M102 106h36M102 118h36" stroke="var(--h)" stroke-width="4" opacity=".55"/>'+dia(120,80,12),
+ disc+book(34,194,172,'s','gold')+book(46,167,158,'m','h')+book(30,140,164,'h','m')+book(48,113,150,'s','h')+book(38,86,156,'m','gold')+`<g transform="rotate(-7 60 84)">${book(58,57,136,'h','s')}</g>`+dia(126,29,12)];
+const g=s=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${s}</svg>`;
+const gl=['<path d="M18.5 6.5A8.7 8.7 0 1 1 12.5 3.3"/><path d="M12 9.8l2.2 2.2-2.2 2.2L9.800 12z" fill="currentColor"/>','<path d="M12 7Q8 4 3 5.500V18Q8 16.500 12 19.500Q16 16.500 21 18V5.500Q16 4 12 7ZM12 7V19.500"/>','<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>','<path d="M4 16h16v4H4zM5.500 11.500h14V16h-14zM4.500 7h13v4.500h-13zM7 3.500h11V7H7z"/>'];
+const srch='<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',gear='<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.300"/><circle cx="8.500" cy="17" r="2.300"/>';
+const M=[['Today','Review <u>Al-Mulk 1–5</u>','2 due, 5-day streak'],['Quran','Quran','Continue Al-Baqarah 2:255'],['Memorize','Memorize','19 of 30 juz on your map'],['Practice','Practice','Recite aloud and get corrected'],['Hadith','Hadith','Six Books and 12 offline picks']];
+const card=(i,o)=>{const [n,b,s]=M[i],body=`<div class="art">${svg(art[i])}</div><b>${b}</b><i>${s}</i>`;
+ return i?`<button class="cd t${i}" data-i="${i}" data-n="${n}">${body}</button>`:`<div class="cd t0" data-i="0">${body}<button class="go" data-n="review">Start review</button></div>`};
+const hd=o=>`<div class="hd"><svg viewBox="0 0 100 100" aria-hidden="true">${o==='B'?mark('currentColor','currentColor'):mark('var(--sel)','var(--gold)')}</svg><span>ikhfa<small>Quran, Hifz and Hadith</small></span>${o==='B'?`<button class="ib" aria-label="Search" data-n="search">${g(srch)}</button>`:''}<button class="ib" aria-label="Settings" data-n="settings">${g(gear)}</button></div>`;
+const tabs=`<div class="tabs" role="tablist" aria-label="Menus">${M.map((m,i)=>`<button role="tab" aria-selected="${!i}" data-t="${i}">${g(gl[i])}${m[0]}</button>`).join('')}</div>`;
+const se=`<button class="se" data-n="search">${g(srch)}Search Quran, hadith, notes</button>`;
+const O=[
+ ['A','Tall cards','The next card peeks in, so swiping explains itself.',['Cards and search, nothing else.','Tap the card that peeks in to bring it forward.','Search stays where it is now.'],1],
+ ['B','One full screen per menu','Each menu owns the whole screen.',['The boldest look and the largest icons.','No peek: new users may not find the other menus.','Search shrinks to an icon.']],
+ ['C','Shorter cards, Today always below','Four menus swipe; the daily review never moves.',['The review is always on screen.','Two things compete for attention.','Smaller icons, and less calm.']]];
+const el=document.getElementById('opts');
+el.innerHTML=O.map(([o,h,p,l,r])=>`<section class="opt"><h2>${o}. ${h}${r?' <span class="rec">Chosen</span>':''}</h2><p>${p}</p><div class="ph ${o}">${hd(o)}<div class="car" tabindex="0" role="group" aria-label="Menu cards">${(o==='C'?[1,2,3,4]:[0,1,2,3,4]).map(i=>card(i,o)).join('')}</div>${o==='C'?`<div class="now t0"><span>Today</span><b>${M[0][1]}</b><span>${M[0][2]}</span><button class="go" data-n="review">Start review</button></div>`:o==='A'?'':tabs}${o==='B'?'':se}<div class="toast" role="status"></div></div><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('');
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+for(const ph of el.querySelectorAll('.ph')){
+ const car=ph.querySelector('.car'),cs=[...car.children],tb=[...ph.querySelectorAll('[data-t]')],toast=ph.querySelector('.toast');let raf=0,cur=-1,moved=0,timer;
+ const pos=()=>{const W=car.clientWidth,x=car.scrollWidth-W;return cs.map(c=>Math.max(0,Math.min(x,c.offsetLeft+c.offsetWidth/2-W/2)))};
+ const near=x=>{const p=pos();return p.reduce((b,v,i)=>Math.abs(v-x)<Math.abs(p[b]-x)?i:b,0)};
+ const go=i=>car.scrollTo({left:pos()[Math.max(0,Math.min(cs.length-1,i))],behavior:still.matches?'auto':'smooth'});
+ const draw=()=>{raf=0;const p=pos(),x=car.scrollLeft,k=near(x);
+  if(!still.matches)cs.forEach((c,i)=>{const d=Math.max(-1,Math.min(1,(p[i]-x)/c.offsetWidth));c.firstElementChild.style.transform=`translateX(${d*46}px) rotate(${d*7}deg) scale(${1-Math.abs(d)*.12})`});
+  if(k!==cur){cur=k;tb.forEach((t,i)=>{t.setAttribute('aria-selected',i===k);t.tabIndex=i===k?0:-1});ph.style.setProperty('--hi',getComputedStyle(cs[k]).color)}};
+ ph.redraw=()=>{cur=-1;draw()};
+ car.addEventListener('scroll',()=>{raf||=requestAnimationFrame(draw)},{passive:true});
+ tb.forEach((t,i)=>t.addEventListener('click',()=>go(i)));
+ ph.addEventListener('keydown',e=>{const s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();const n=Math.max(0,Math.min(cs.length-1,cur+s));go(n);if(e.target.dataset.t)tb[n].focus({preventScroll:true})}});
+ car.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button)return;let x=e.clientX,t=e.timeStamp,v=0;const s=car.scrollLeft,x0=x;moved=0;
+  const mv=a=>{const dt=Math.max(1,a.timeStamp-t);v=.6*(x-a.clientX)/dt+.4*v;x=a.clientX;t=a.timeStamp;if(Math.abs(x0-x)>6){moved=1;car.classList.add('drag')}if(moved)car.scrollLeft=s+x0-x};
+  const up=a=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!moved)return;const from=near(s);if(a.timeStamp-t>90)v=0;let n=near(car.scrollLeft+v*420);if(n===from&&Math.abs(v)>.3)n=from+Math.sign(v);go(n);setTimeout(()=>{car.classList.remove('drag');moved=0},still.matches?30:480)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+ ph.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(moved)return;const cd=e.target.closest('.cd');if(cd&&cs.indexOf(cd)!==cur){go(cs.indexOf(cd));return}if(!b)return;toast.textContent='Opens '+b.dataset.n;toast.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('on'),1300)});
+ draw()}
+const L=document.getElementById('lt'),D=document.getElementById('dk');
+const set=d=>{el.classList.toggle('dk',d);L.setAttribute('aria-pressed',!d);D.setAttribute('aria-pressed',d);el.querySelectorAll('.ph').forEach(p=>p.redraw())};
+L.onclick=()=>set(false);D.onclick=()=>set(true);
+const th=document.documentElement.dataset.theme;set(th?th==='dark':matchMedia('(prefers-color-scheme:dark)').matches);
+addEventListener('resize',()=>el.querySelectorAll('.ph').forEach(p=>p.redraw()));
+}</script></body></html>

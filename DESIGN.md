@@ -1,3 +1,5 @@
+> Out of date. The current design is in `docs/rooms/DESIGN.md`.
+
 # Ikhfa — Bento Home & Dynamic Contextual Navigation Spec
 
 ## Overview
