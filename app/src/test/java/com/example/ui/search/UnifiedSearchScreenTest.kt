@@ -107,7 +107,11 @@ class UnifiedSearchScreenTest {
         rule.onNodeWithTag("search_facet_sahih").assertIsSelected().performClick()
         rule.onNodeWithTag("search_facet_sahih").assertIsSelected()
         rule.onNodeWithTag("search_facet_grade_any").assertIsNotSelected()
-        rule.waitUntil(30_000) { viewModel.uiState.value.run { !isSearching && hadithHits.isNotEmpty() } }
+        rule.waitUntil(30_000) {
+            // Reading the view model does not run the main looper, which delivers the loaded corpus.
+            rule.waitForIdle()
+            viewModel.uiState.value.run { !isSearching && hadithHits.isNotEmpty() }
+        }
         val count = viewModel.uiState.value.hadithHits.size
         rule.onNodeWithTag("search_filter_show")
             .assertTextEquals(if (count == 1) "Show 1 result" else "Show $count results")
