@@ -91,6 +91,7 @@ class ReciteViewModel(
     private var aligner: RecitationAligner? = null
     private var timerJob: Job? = null
     private var finishJob: Job? = null
+    private var settleJob: Job? = null
     private var timerPausedByEngine: Boolean = false
 
     // What has already been saved, so a paused and resumed recitation is never counted twice
@@ -166,6 +167,7 @@ class ReciteViewModel(
                                 timerJob?.cancel()
                                 timerJob = null
                                 timerPausedByEngine = true
+                                settleAfterStop()
                             }
                         }
                         RecognitionStatus.Listening,
@@ -344,6 +346,7 @@ class ReciteViewModel(
             resetSession()
         }
         abandonFinish()
+        settleJob?.cancel()
         lastCursorAdvanceMillis = System.currentTimeMillis()
         lastWhisperedCursor = -1
         startTimer()
@@ -351,9 +354,32 @@ class ReciteViewModel(
     }
 
     fun stopReciting() {
+        stopCapture()
+        settleAfterStop()
+    }
+
+    private fun stopCapture() {
         stopTimer()
         recognitionEngine.stop()
         audioPlayer.stop()
+    }
+
+    /** Once the trailing audio is in, the aligner can decide about a held-back last word. */
+    private fun settleAfterStop() {
+        settleJob?.cancel()
+        settleJob = viewModelScope.launch {
+            recognitionEngine.awaitDrain()
+            if (completeHeldWord()) finishSession()
+        }
+    }
+
+    /** True when stopping is what completed the passage. */
+    private fun completeHeldWord(): Boolean {
+        val before = _uiState.value.snapshot ?: return false
+        val after = aligner?.finish() ?: return false
+        if (before.isComplete || !after.isComplete) return false
+        _uiState.update { it.copy(snapshot = after) }
+        return true
     }
 
     /** Stops and saves once the trailing audio has been transcribed. */
@@ -378,6 +404,7 @@ class ReciteViewModel(
 
     private fun discardRecognition() {
         abandonFinish()
+        settleJob?.cancel()
         stopTimer()
         recognitionEngine.cancel()
         audioPlayer.stop()
@@ -475,7 +502,7 @@ class ReciteViewModel(
     fun finishSession() {
         // Late words from the drain can complete the range and re-enter here
         if (finishJob?.isActive == true) return
-        stopReciting()
+        stopCapture()
         if (_uiState.value.snapshot == null) return
         val surah = _uiState.value.surah ?: return
 
@@ -483,6 +510,7 @@ class ReciteViewModel(
             _uiState.update { it.copy(isFinishing = true) }
             try {
                 recognitionEngine.awaitDrain()
+                completeHeldWord()
             } finally {
                 // Also runs if the screen is left while still waiting
                 withContext(NonCancellable) { persistProgress() }

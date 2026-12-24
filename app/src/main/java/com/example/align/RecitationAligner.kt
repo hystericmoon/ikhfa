@@ -67,6 +67,7 @@ data class AlignmentSnapshot(
  *   - Supports 1-spoken <-> 2-expected merges and 2-spoken <-> 1-expected splits (tajweed elongation).
  *   - Harmless immediate repetition of the just-recited word does not move cursor backward or penalize.
  *   - A just-recited word that also appears ahead is read as a repeat, unless the next word confirms the jump.
+ *     No word follows the last one, so a jump onto it stands if it is heard again or on [finish].
  *   - No match >= 0.5 for 2 consecutive words -> marks current expected word WRONG and advances cursor.
  */
 class RecitationAligner(
@@ -147,6 +148,18 @@ class RecitationAligner(
         val startOffset = if (cursor == 0) leadingClippedRitualCount(rawTokens) else 0
         for (i in startOffset until rawTokens.size) {
             processWord(rawTokens[i])
+        }
+        return snapshot()
+    }
+
+    /**
+     * Call when the reciter has stopped. A held-back jump onto the last word was then the end of
+     * the passage, not a repeat.
+     */
+    fun finish(): AlignmentSnapshot {
+        pendingJump?.takeIf { it.startIndex + it.span == items.size }?.let {
+            pendingJump = null
+            applyJump(it)
         }
         return snapshot()
     }
@@ -244,10 +257,16 @@ class RecitationAligner(
         val jump = pendingJump ?: return
         pendingJump = null
         val next = jump.startIndex + jump.span
-        if (next >= items.size ||
-            similarityExpectedAt(spoken, next) < matchThreshold ||
+        // Past the last word there is nothing to continue with, so that word again confirms it.
+        val confirming = minOf(next, items.lastIndex)
+        if (similarityExpectedAt(spoken, confirming) < matchThreshold ||
             similarityExpectedAt(spoken, cursor) >= matchThreshold
         ) return
+        applyJump(jump)
+    }
+
+    private fun applyJump(jump: MatchCandidate) {
+        val next = jump.startIndex + jump.span
         markSkippedBefore(jump.startIndex)
         for (idx in jump.startIndex until next) {
             items[idx] = items[idx].copy(status = WordStatus.CORRECT)

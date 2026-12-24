@@ -154,6 +154,7 @@ fun HadithHifzSheet(
                     }
                     RecognitionStatus.Idle -> {
                         isReciting = false
+                        snapshot = aligner.finish()
                     }
                 }
             }
@@ -378,6 +379,7 @@ fun HadithHifzSheet(
                         if (isReciting) {
                             engine.stop()
                             isReciting = false
+                            snapshot = aligner.finish()
                         } else {
                             val granted = ContextCompat.checkSelfPermission(
                                 context,

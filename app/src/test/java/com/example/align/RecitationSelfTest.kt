@@ -368,4 +368,52 @@ class RecitationSelfTest {
         vm.stopReciting()
         audioPlayer.release()
     }
+
+    private suspend fun reciteAnNasEndWithAHeldLastWord(engine: FakeRecognitionEngine): ReciteViewModel {
+        val vm = ReciteViewModel(
+            surahNumber = 114,
+            initialStartAyah = 5,
+            initialEndAyah = 6,
+            initialHideMode = HideMode.HIDE_UPCOMING,
+            alignerStrictness = AlignerStrictness.BALANCED,
+            hesitationThresholdSeconds = 4,
+            initialHandsFreeWhisper = false,
+            activeTranslationKey = "",
+            quranRepository = quranRepo,
+            translationRepository = NoOpTranslationRepository(),
+            memorizationRepository = memRepo,
+            audioPlayer = EveryAyahAudioPlayer(context),
+            recognitionEngine = engine
+        )
+        withTimeout(5_000) { vm.uiState.first { !it.isLoading && it.snapshot != null } }
+        vm.startReciting()
+        // "من الجنة" goes unheard, and "والناس" sounds like the "الناس" just recited.
+        engine.emitPhrase("الذي يوسوس في صدور الناس والناس")
+        withTimeout(5_000) { vm.uiState.first { (it.snapshot?.cursor ?: 0) == 5 } }
+        assertFalse(vm.uiState.value.snapshot!!.isComplete)
+        return vm
+    }
+
+    @Test
+    fun `stopping completes a recitation whose last word was held back`() = runBlocking {
+        val vm = reciteAnNasEndWithAHeldLastWord(FakeRecognitionEngine())
+
+        vm.stopReciting()
+
+        val done = withTimeout(5_000) { vm.uiState.first { it.showSummary } }
+        assertTrue(done.snapshot!!.isComplete)
+        assertEquals(2, done.snapshot!!.skippedCount)
+        assertEquals(6, done.snapshot!!.correctCount)
+    }
+
+    @Test
+    fun `the engine stopping on silence completes it too`() = runBlocking {
+        val engine = FakeRecognitionEngine()
+        val vm = reciteAnNasEndWithAHeldLastWord(engine)
+
+        engine.stop()
+
+        val done = withTimeout(5_000) { vm.uiState.first { it.showSummary } }
+        assertTrue(done.snapshot!!.isComplete)
+    }
 }

@@ -7,6 +7,8 @@ import com.example.align.WordStatus
 import com.example.ui.memorization.PlanPracticeRange
 import com.example.ui.memorization.nextPlanPracticeRange
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.TimeZone
 
@@ -88,6 +90,52 @@ class HifzTrackingFixesTest {
         assertEquals(WordStatus.CORRECT, snap.words[5].status)
         assertEquals(WordStatus.CORRECT, snap.words[6].status)
         assertEquals(7, snap.cursor)
+    }
+
+    /** An-Nas so far, the two words before the last one unheard: "الناس" again, or the end? */
+    private fun heldOnTheLastWord() = RecitationAligner(annas().take(6)).apply {
+        processSpokenText("قل أعوذ برب الناس")
+        // Ayah 2 is "ملك الناس"; only its second word arrives.
+        val held = processSpokenText("الناس")
+        assertEquals("not accepted at once", 4, held.cursor)
+        assertFalse(held.isComplete)
+    }
+
+    @Test
+    fun `a held jump onto the last word is applied when the word is heard again`() {
+        val snap = heldOnTheLastWord().processSpokenText("الناس")
+        assertTrue(snap.isComplete)
+        assertEquals(WordStatus.SKIPPED, snap.words[4].status)
+        assertEquals(WordStatus.CORRECT, snap.words[5].status)
+    }
+
+    @Test
+    fun `a held jump onto the last word is applied when the reciter stops`() {
+        val snap = heldOnTheLastWord().finish()
+        assertTrue(snap.isComplete)
+        assertEquals(WordStatus.SKIPPED, snap.words[4].status)
+        assertEquals(WordStatus.CORRECT, snap.words[5].status)
+    }
+
+    @Test
+    fun `carrying on after the held word drops the jump`() {
+        val snap = heldOnTheLastWord().run {
+            processSpokenText("ملك")
+            finish()
+        }
+        assertEquals(5, snap.cursor)
+        assertEquals(0, snap.skippedCount)
+        assertFalse(snap.isComplete)
+    }
+
+    @Test
+    fun `stopping does not apply a held jump short of the last word`() {
+        val aligner = RecitationAligner(annas())
+        aligner.processSpokenText("قل أعوذ برب الناس")
+        aligner.processSpokenText("الناس")
+        val snap = aligner.finish()
+        assertEquals(4, snap.cursor)
+        assertEquals(0, snap.skippedCount)
     }
 
     private val slots = (1..5).map { PageAyahSlot(2, it, 1, 1) } +
