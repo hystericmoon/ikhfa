@@ -386,25 +386,25 @@
     <string name="cd_peek_hidden_word">Ketuk untuk mengintip kata tersembunyi</string>
 
     <!-- Perpustakaan Hadits IslamHouse & Hafalan Hadits (HadeethEnc.com) -->
-    <string name="hadith_title">Pustaka Hadits</string>
+    <string name="hadith_title">Pustaka Hadis</string>
     <string name="hadith_source_subtitle">Sumber: HadeethEnc.com (IslamHouse)</string>
-    <string name="hadith_bookmarks_only">Hanya hadits ditandai</string>
-    <string name="hadith_search_hint">Cari hadits berdasarkan judul atau topik…</string>
-    <string name="hadith_category_starter">Pilihan Offline</string>
-    <string name="hadith_loading">Memuat hadits shahih…</string>
-    <string name="hadith_offline_error">Tidak dapat terhubung ke HadeethEnc.com. Periksa koneksi atau baca koleksi Pilihan Offline.</string>
-    <string name="hadith_empty_state">Tidak ada hadits yang sesuai.</string>
-    <string name="hadith_attribution_footer">Hadits shahih disajikan utuh tanpa perubahan dari HadeethEnc.com (IslamHouse.com).</string>
+    <string name="hadith_bookmarks_only">Hanya hadis ditandai</string>
+    <string name="hadith_search_hint">Cari hadis berdasarkan judul atau topik…</string>
+    <string name="hadith_category_starter">Pilihan</string>
+    <string name="hadith_loading">Memuat hadis shahih…</string>
+    <string name="hadith_offline_error">Periksa koneksi Anda, atau buka Pilihan.</string>
+    <string name="hadith_empty_state">Tidak ada hadis yang cocok</string>
+    <string name="hadith_attribution_footer">Hadis shahih disajikan utuh tanpa perubahan dari HadeethEnc.com (IslamHouse.com).</string>
     <string name="hadith_offline_ready">Offline</string>
-    <string name="hadith_bookmark_cd">Tandai hadits</string>
-    <string name="hadith_memorize_btn">Hafalkan Hadits Ini (Sembunyi &amp; Setor)</string>
-    <string name="hadith_explanation_heading">Penjelasan (Syarah)</string>
+    <string name="hadith_bookmark_cd">Tandai hadis</string>
+    <string name="hadith_memorize_btn">Hafalkan hadis ini (sembunyikan dan setor)</string>
+    <string name="hadith_explanation_heading">Penjelasan</string>
     <string name="hadith_benefits_heading">Faedah Utama</string>
     <string name="hadith_vocabulary_heading">Kosakata Arab</string>
-    <string name="hadith_hifz_title">Hafalan Hadits (Ikhfa)</string>
+    <string name="hadith_hifz_title">Sembunyikan dan setor</string>
     <string name="hadith_hifz_progress">%1$d / %2$d kata cocok · %3$d bantuan</string>
-    <string name="about_hadeethenc_heading">Koleksi Hadits</string>
-    <string name="about_hadeethenc_body">Teks hadits Nabi, penjelasan, dan terjemahannya ditampilkan utuh dari Ensiklopedia Terjemahan Hadits Nabawi oleh IslamHouse.</string>
+    <string name="about_hadeethenc_heading">Koleksi Hadis</string>
+    <string name="about_hadeethenc_body">Teks hadis Nabi, penjelasan, dan terjemahannya ditampilkan utuh dari Ensiklopedia Terjemahan Hadis Nabawi oleh IslamHouse.</string>
     <string name="about_hadeethenc_url">Sumber: HadeethEnc.com (IslamHouse)</string>
 
     <!-- Laci Tafsir Al-Qur'an -->
@@ -493,11 +493,11 @@
 
     <!-- Pencarian Terpadu & Koleksi Topik -->
     <string name="unified_search_title">Pencarian &amp; Topik</string>
-    <string name="unified_search_hint">Cari Arab, terjemahan, 2:255, hadits, atau catatan…</string>
+    <string name="unified_search_hint">Cari Arab, terjemahan, 2:255, hadis, atau catatan…</string>
     <string name="unified_search_empty_hint">Coba kata Arab, kata dari terjemahan, topik, atau nomor ayat seperti 2:255.</string>
     <string name="search_scope_all">Semua</string>
     <string name="search_scope_quran">Al-Qur\'an</string>
-    <string name="search_scope_hadith">Hadits</string>
+    <string name="search_scope_hadith">Hadis</string>
     <string name="search_scope_notes">Catatan</string>
     <string name="topics_heading">Topik</string>
 
@@ -744,14 +744,14 @@
     <string name="hadith_topic_all">Semua topik</string>
     <string name="hadith_topic_picker_label">Topik</string>
     <string name="hadith_topic_sheet_title">Pilih Topik</string>
-    <string name="hadith_filter_button_cd">Filter hadits</string>
-    <string name="hadith_filter_sheet_title">Filter Hadits</string>
-    <string name="hadith_filter_offline_only">Hanya Offline / Tersimpan</string>
-    <string name="hadith_filter_offline_only_desc">Tampilkan hanya hadits pilihan offline &amp; yang pernah dibuka</string>
+    <string name="hadith_filter_button_cd">Filter hadis</string>
+    <string name="hadith_filter_sheet_title">Filter</string>
+    <string name="hadith_filter_offline_only">Hanya di perangkat ini</string>
+    <string name="hadith_filter_offline_only_desc">Tampilkan hanya hadis pilihan dan yang pernah dibuka</string>
     <string name="hadith_filter_bookmarked_only">Hanya Ditandai</string>
-    <string name="hadith_filter_bookmarked_only_desc">Tampilkan hanya hadits yang sudah ditandai</string>
+    <string name="hadith_filter_bookmarked_only_desc">Tampilkan hanya hadis yang sudah ditandai</string>
     <string name="hadith_filter_collection_heading">Kitab / Perawi</string>
-    <string name="hadith_filter_grade_heading">Derajat Hadits</string>
+    <string name="hadith_filter_grade_heading">Derajat Hadis</string>
     <string name="hadith_filter_all">Semua</string>
     <string name="hadith_filter_bukhari">Al-Bukhari</string>
     <string name="hadith_filter_muslim">Muslim</string>
@@ -761,11 +761,11 @@
     <string name="hadith_filter_active_summary">%1$d aktif</string>
     <string name="hadith_load_more">Muat lainnya</string>
     <string name="hadith_loading_more">Memuat lainnya…</string>
-    <string name="hadith_no_filter_matches">Tidak ada hadits yang cocok dengan filter saat ini.</string>
+    <string name="hadith_no_filter_matches">Tidak ada hadis yang cocok</string>
 
     <!-- Beranda Bento, Dock Kontekstual, Pusat Latihan & Pencarian Lanjutan -->
     <string name="home_brand_title">ikhfa · إخفاء</string>
-    <string name="home_brand_tagline">Al-Qur\'an, Hifz &amp; Hadits</string>
+    <string name="home_brand_tagline">Al-Qur\'an, Hifz &amp; Hadis</string>
     <string name="home_today_label">Hari ini</string>
     <string name="home_today_review_ayah">Ulang %1$s %2$d</string>
     <string name="home_today_review_range">Ulang %1$s %2$d–%3$d</string>
@@ -787,9 +787,9 @@
     <string name="home_bento_hifz_track">Pantau tiap juz di peta hafalan</string>
     <string name="home_bento_practice_title">Latihan</string>
     <string name="home_bento_practice_subtitle">Setor hafalan dan dapat koreksi</string>
-    <string name="home_bento_hadith_title">Hadits</string>
+    <string name="home_bento_hadith_title">Hadis</string>
     <string name="home_bento_hadith_subtitle">Enam Kitab dan %d pilihan offline</string>
-    <string name="home_search_pill_placeholder">Cari &amp; filter Qur\'an, Hadits, Catatan…</string>
+    <string name="home_search_pill_placeholder">Cari &amp; filter Qur\'an, Hadis, Catatan…</string>
     <string name="home_search_pill_filter">Filter</string>
     <string name="home_search_pill_cd">Buka pencarian dan filter menyeluruh</string>
     <string name="home_search_button">Cari Al-Qur\'an, hadis, dan catatan</string>
@@ -849,7 +849,6 @@
 
     <!-- Filter Multi-Aspek Pencarian Menyeluruh & Tab Topik Hadits -->
     <string name="search_scope_topics">Topik</string>
-    <string name="search_filters_toggle">Filter</string>
     <string name="search_filters_clear_all">Hapus filter</string>
     <string name="search_filter_juz_value">Juz %1$d</string>
     <string name="search_filter_revelation_meccan">Makkiyah</string>
@@ -857,10 +856,9 @@
     <string name="search_filter_mem_memorized">Hafal</string>
     <string name="search_filter_mem_learning">Belajar</string>
     <string name="search_filter_mem_weak">Titik lemah</string>
-    <string name="search_filter_hadith_offline">Hanya offline</string>
+    <string name="search_filter_hadith_offline">Hanya di perangkat ini</string>
     <string name="search_filter_button">Filter</string>
     <string name="search_filter_button_count">Filter · %1$d</string>
-    <string name="search_filter_button_count_cd">Filter, %1$d aktif</string>
     <string name="search_filter_remove_cd">Hapus filter: %1$s</string>
     <string name="search_filter_any">Semua</string>
     <string name="search_filter_group_juz">Juz</string>
@@ -871,9 +869,9 @@
     <string name="search_filter_show_one_result">Tampilkan 1 hasil</string>
     <string name="search_filter_show_count">Tampilkan %1$d hasil</string>
     <string name="search_facet_browse_hint">Menampilkan hasil yang cocok dengan filter aktif.</string>
-    <string name="search_hadith_open_detail_hint">Buka detail Hadits</string>
-    <string name="hadith_topics_tab_heading">Jelajahi menurut Topik</string>
-    <string name="hadith_topics_tab_subtitle">Pilih tema untuk memfilter pustaka secara instan.</string>
+    <string name="search_hadith_open_detail_hint">Buka detail Hadis</string>
+    <string name="hadith_topics_tab_heading">Jelajahi menurut topik</string>
+    <string name="hadith_topics_tab_subtitle">Pilih topik untuk melihat hadisnya</string>
 
     <!-- Markah Al-Qur'an Tersimpan, Header Bacaan & Cadangan Suara -->
     <string name="bookmarks_sheet_title">Markah Tersimpan</string>
@@ -891,7 +889,7 @@
     <string name="hadith_saved_unavailable_title">Hadis tersimpan #%1$s</string>
     <string name="hadith_saved_unavailable_subtitle">Tidak tersedia offline · Ketuk untuk memuat</string>
     <string name="search_notes_empty_title">Belum ada catatan</string>
-    <string name="search_notes_empty_hint">Catatan yang Anda tambahkan pada ayat saat membaca akan muncul di sini.</string>
+    <string name="search_notes_empty_hint">Tambahkan catatan pada ayat saat membaca, lalu catatan itu muncul di sini.</string>
     <string name="appearance_sheet_title">Tampilan</string>
     <string name="appearance_sheet_close_cd">Tutup panel tampilan</string>
     <string name="glass_look_glass">Kaca</string>
@@ -938,7 +936,7 @@
     <string name="hadithbooks_searching">Mencari…</string>
     <string name="hadithbooks_keep_typing">Ketik minimal 2 karakter.</string>
     <string name="hadithbooks_no_results_title">Hadis tidak ditemukan</string>
-    <string name="hadithbooks_no_results_body">Mencari “%1$s” di: %2$s.</string>
+    <string name="hadithbooks_no_results_body">Tidak ada hasil untuk “%1$s” di %2$s. Coba kata lain.</string>
     <string name="hadithbooks_no_results_hide_weak">Hadis berderajat lemah disembunyikan.</string>
     <string name="hadithbooks_clear_filters">Hapus filter</string>
     <string name="hadithbooks_load_more">Tampilkan lagi</string>
@@ -1095,7 +1093,7 @@
     <string name="commute_shake_menu_on">Goyangkan untuk kata berikut (aktif)</string>
     <string name="commute_shake_menu_off">Goyangkan untuk kata berikut (mati)</string>
     <!-- Rooms: Hadith room -->
-    <string name="hadithroom_title">Hadits</string>
+    <string name="hadithroom_title">Hadis</string>
     <string name="hadithroom_tab_essentials">Pilihan</string>
     <string name="hadithroom_tab_saved">Tersimpan</string>
     <string name="hadithroom_status_none">%1$,d hadis bisa diunduh</string>
@@ -1107,9 +1105,17 @@
     <string name="hadithroom_book_heading">Kitab</string>
     <string name="hadithroom_change_topic">Ganti topik</string>
     <string name="hadithroom_on_device">Ada di perangkat</string>
-    <string name="hadithroom_saved_empty">Belum ada yang tersimpan.</string>
+    <string name="hadithroom_saved_empty">Belum ada yang tersimpan</string>
     <string name="hadithroom_browse">Lihat hadis pilihan</string>
     <string name="hadithroom_topic_count">%1$,d hadis</string>
+    <string name="hadithroom_status_saved">%1$,d tersimpan</string>
+    <string name="hadithroom_status_source">Hadis beserta penjelasan dari HadeethEnc</string>
+    <string name="hadithroom_empty_filters_hint">Atur ulang atau ubah filter untuk melihat lebih banyak.</string>
+    <string name="hadithroom_empty_search_hint">Coba kata lain, atau hapus pencarian.</string>
+    <string name="hadithroom_empty_topic_title">Belum ada hadis di sini</string>
+    <string name="hadithroom_empty_topic_hint">Pilih topik lain.</string>
+    <string name="hadithroom_saved_empty_hint">Ketuk penanda pada hadis untuk menyimpannya di sini.</string>
+    <string name="hadithroom_error_title">Hadis tidak dapat dimuat</string>
     <string name="hadithroom_memorize">Hafalkan hadis ini</string>
     <string name="hadithroom_source_short">fawazahmed0/hadith-api</string>
     <string name="hadithbooks_count_languages">%1$,d hadis dalam bahasa Arab, Inggris, dan Indonesia</string>

@@ -196,11 +196,11 @@ class HadithRoomTest {
         viewModel.setGradeFilter(HadithGradeFilter.SAHIH)
         viewModel.toggleOfflineOnly()
         waitForTag("hadith_chip_grade")
-        rule.onNodeWithContentDescription("Filters, 2 active").assertExists()
+        rule.onNodeWithContentDescription("Filters, 2 on").assertExists()
         rule.onNodeWithTag("hadith_chip_grade").performClick()
         waitForNoTag("hadith_chip_grade")
         assertEquals(HadithGradeFilter.ALL, viewModel.uiState.value.gradeFilter)
-        rule.onNodeWithContentDescription("Filters, 1 active").assertExists()
+        rule.onNodeWithContentDescription("Filters, 1 on").assertExists()
     }
 
     @Test

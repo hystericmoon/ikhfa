@@ -388,23 +388,23 @@
     <!-- IslamHouse Hadith Library & Hadith Hifz (HadeethEnc.com) -->
     <string name="hadith_title">Hadith Library</string>
     <string name="hadith_source_subtitle">Source: HadeethEnc.com (IslamHouse)</string>
-    <string name="hadith_bookmarks_only">Bookmarked hadiths only</string>
-    <string name="hadith_search_hint">Search hadiths by title or topic…</string>
-    <string name="hadith_category_starter">Essential Offline</string>
-    <string name="hadith_loading">Loading authentic hadiths…</string>
-    <string name="hadith_offline_error">Could not reach HadeethEnc.com. Check your connection or browse Essential Offline hadiths.</string>
-    <string name="hadith_empty_state">No hadiths match your filter.</string>
-    <string name="hadith_attribution_footer">Authentic hadiths provided unmodified by HadeethEnc.com (IslamHouse.com).</string>
+    <string name="hadith_bookmarks_only">Bookmarked hadith only</string>
+    <string name="hadith_search_hint">Search hadith by title or topic…</string>
+    <string name="hadith_category_starter">Essentials</string>
+    <string name="hadith_loading">Loading authentic hadith…</string>
+    <string name="hadith_offline_error">Check your connection, or open Essentials.</string>
+    <string name="hadith_empty_state">No matching hadith</string>
+    <string name="hadith_attribution_footer">Authentic hadith provided unmodified by HadeethEnc.com (IslamHouse.com).</string>
     <string name="hadith_offline_ready">Offline</string>
     <string name="hadith_bookmark_cd">Bookmark hadith</string>
-    <string name="hadith_memorize_btn">Memorize This Hadith (Hide &amp; Recite)</string>
-    <string name="hadith_explanation_heading">Explanation (Sharh)</string>
+    <string name="hadith_memorize_btn">Memorize this hadith (hide and recite)</string>
+    <string name="hadith_explanation_heading">Explanation</string>
     <string name="hadith_benefits_heading">Key Benefits</string>
     <string name="hadith_vocabulary_heading">Arabic Vocabulary</string>
-    <string name="hadith_hifz_title">Hadith Hide &amp; Recite</string>
+    <string name="hadith_hifz_title">Hide and recite</string>
     <string name="hadith_hifz_progress">%1$d / %2$d words matched · %3$d hints</string>
     <string name="about_hadeethenc_heading">Hadith Collection</string>
-    <string name="about_hadeethenc_body">Authentic Prophetic hadiths, explanations, and translations are displayed unmodified from the Encyclopedia of Translated Prophetic Hadiths by IslamHouse.</string>
+    <string name="about_hadeethenc_body">Authentic Prophetic hadith, explanations, and translations are displayed unmodified from the Encyclopedia of Translated Prophetic Hadiths by IslamHouse.</string>
     <string name="about_hadeethenc_url">Source: HadeethEnc.com (IslamHouse)</string>
 
     <!-- Quran-Linked Tafsir Drawer -->
@@ -744,12 +744,12 @@
     <string name="hadith_topic_all">All topics</string>
     <string name="hadith_topic_picker_label">Topic</string>
     <string name="hadith_topic_sheet_title">Choose Topic</string>
-    <string name="hadith_filter_button_cd">Filter hadiths</string>
-    <string name="hadith_filter_sheet_title">Filter Hadiths</string>
-    <string name="hadith_filter_offline_only">Offline / Cached only</string>
-    <string name="hadith_filter_offline_only_desc">Show only starter and previously opened hadiths</string>
+    <string name="hadith_filter_button_cd">Filter hadith</string>
+    <string name="hadith_filter_sheet_title">Filters</string>
+    <string name="hadith_filter_offline_only">On this device only</string>
+    <string name="hadith_filter_offline_only_desc">Show only essentials and hadith you have opened</string>
     <string name="hadith_filter_bookmarked_only">Bookmarked only</string>
-    <string name="hadith_filter_bookmarked_only_desc">Show only hadiths you have bookmarked</string>
+    <string name="hadith_filter_bookmarked_only_desc">Show only hadith you have bookmarked</string>
     <string name="hadith_filter_collection_heading">Collection</string>
     <string name="hadith_filter_grade_heading">Grade</string>
     <string name="hadith_filter_all">All</string>
@@ -761,7 +761,7 @@
     <string name="hadith_filter_active_summary">%1$d active</string>
     <string name="hadith_load_more">Load more</string>
     <string name="hadith_loading_more">Loading more…</string>
-    <string name="hadith_no_filter_matches">No hadiths match your current filters.</string>
+    <string name="hadith_no_filter_matches">No matching hadith</string>
 
     <!-- Bento Home, Contextual Docks, Practice Hub & Advanced Search -->
     <string name="home_brand_title">ikhfa · إخفاء</string>
@@ -849,7 +849,6 @@
 
     <!-- Unified Search Multi-Facet Filters & Hadith Topics Tab -->
     <string name="search_scope_topics">Topics</string>
-    <string name="search_filters_toggle">Filters</string>
     <string name="search_filters_clear_all">Clear filters</string>
     <string name="search_filter_juz_value">Juz %1$d</string>
     <string name="search_filter_revelation_meccan">Meccan</string>
@@ -857,10 +856,9 @@
     <string name="search_filter_mem_memorized">Memorized</string>
     <string name="search_filter_mem_learning">Learning</string>
     <string name="search_filter_mem_weak">Weak spots</string>
-    <string name="search_filter_hadith_offline">Offline only</string>
+    <string name="search_filter_hadith_offline">On this device only</string>
     <string name="search_filter_button">Filter</string>
     <string name="search_filter_button_count">Filter · %1$d</string>
-    <string name="search_filter_button_count_cd">Filters, %1$d active</string>
     <string name="search_filter_remove_cd">Remove filter: %1$s</string>
     <string name="search_filter_any">Any</string>
     <string name="search_filter_group_juz">Juz</string>
@@ -872,8 +870,8 @@
     <string name="search_filter_show_count">Show %1$d results</string>
     <string name="search_facet_browse_hint">Showing results matching your active filters.</string>
     <string name="search_hadith_open_detail_hint">Opens Hadith details</string>
-    <string name="hadith_topics_tab_heading">Browse by Topic</string>
-    <string name="hadith_topics_tab_subtitle">Pick a theme to filter the library instantly.</string>
+    <string name="hadith_topics_tab_heading">Browse by topic</string>
+    <string name="hadith_topics_tab_subtitle">Choose a topic to see its hadith</string>
 
     <!-- Saved Quran Bookmarks Sheet, Collapsing Reader Header & Speech Fallback -->
     <string name="bookmarks_sheet_title">Saved Bookmarks</string>
@@ -891,7 +889,7 @@
     <string name="hadith_saved_unavailable_title">Saved hadith #%1$s</string>
     <string name="hadith_saved_unavailable_subtitle">Not available offline · Tap to load</string>
     <string name="search_notes_empty_title">No notes yet</string>
-    <string name="search_notes_empty_hint">Notes you add to ayat while reading appear here.</string>
+    <string name="search_notes_empty_hint">Add a note to an ayah while reading and it appears here.</string>
     <string name="appearance_sheet_title">Appearance</string>
     <string name="appearance_sheet_close_cd">Close appearance sheet</string>
     <string name="glass_look_glass">Glass</string>
@@ -938,7 +936,7 @@
     <string name="hadithbooks_searching">Searching…</string>
     <string name="hadithbooks_keep_typing">Type at least 2 characters.</string>
     <string name="hadithbooks_no_results_title">No hadith found</string>
-    <string name="hadithbooks_no_results_body">Searched for “%1$s” in: %2$s.</string>
+    <string name="hadithbooks_no_results_body">Nothing for “%1$s” in %2$s. Try other words.</string>
     <string name="hadithbooks_no_results_hide_weak">Weak-graded hadith are hidden.</string>
     <string name="hadithbooks_clear_filters">Clear filters</string>
     <string name="hadithbooks_load_more">Show more</string>
@@ -1103,13 +1101,21 @@
     <string name="hadithroom_search">Search</string>
     <string name="hadithroom_search_hint">Title or topic…</string>
     <string name="hadithroom_filters">Filters</string>
-    <string name="hadithroom_filters_active">Filters, %1$d active</string>
+    <string name="hadithroom_filters_active">Filters, %1$d on</string>
     <string name="hadithroom_book_heading">Book</string>
     <string name="hadithroom_change_topic">Change topic</string>
     <string name="hadithroom_on_device">On this device</string>
-    <string name="hadithroom_saved_empty">Nothing saved yet.</string>
+    <string name="hadithroom_saved_empty">Nothing saved yet</string>
     <string name="hadithroom_browse">Browse essentials</string>
     <string name="hadithroom_topic_count">%1$,d hadith</string>
+    <string name="hadithroom_status_saved">%1$,d saved</string>
+    <string name="hadithroom_status_source">Explained hadith from HadeethEnc</string>
+    <string name="hadithroom_empty_filters_hint">Reset the filters or change them to see more.</string>
+    <string name="hadithroom_empty_search_hint">Try other words, or clear the search.</string>
+    <string name="hadithroom_empty_topic_title">No hadith here</string>
+    <string name="hadithroom_empty_topic_hint">Choose another topic.</string>
+    <string name="hadithroom_saved_empty_hint">Tap the bookmark on a hadith to keep it here.</string>
+    <string name="hadithroom_error_title">Couldn\'t load hadith</string>
     <string name="hadithroom_memorize">Memorize this hadith</string>
     <string name="hadithroom_source_short">fawazahmed0/hadith-api</string>
     <string name="hadithbooks_count_languages">%1$,d hadith in Arabic, English and Indonesian</string>

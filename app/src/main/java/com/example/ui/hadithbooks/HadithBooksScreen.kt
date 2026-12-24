@@ -176,7 +176,9 @@ internal fun SixBooksResults(state: HadithBooksUiState, viewModel: HadithBooksVi
         }
         // One character that is not a number searches nothing yet.
         val tooShort = state.query.trim().let { it.length < 2 && it.toIntOrNull() == null }
-        item(key = "count") {
+        // The empty block below says it; no "0 results" line above it.
+        val none = !tooShort && !state.searching && results?.total == 0
+        if (!none) item(key = "count") {
             val status = when {
                 tooShort -> lString(R.string.hadithbooks_keep_typing)
                 state.searching || results == null -> lString(R.string.hadithbooks_searching)
@@ -208,7 +210,8 @@ internal fun SixBooksResults(state: HadithBooksUiState, viewModel: HadithBooksVi
                         Text(
                             text = lString(R.string.hadithbooks_no_results_body, state.resultsQuery.trim(), names),
                             style = RoomType.Body,
-                            color = colors.ink
+                            color = colors.ink,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                         if (state.hideWeak) {
                             Text(
