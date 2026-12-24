@@ -1,5 +1,7 @@
 package com.example.ui.navigation
 
+import android.net.Uri
+
 object IkhfaRoutes {
     const val ROUTE_HOME = "home"
     const val ROUTE_SURAH_LIST = "surah_list"
@@ -16,7 +18,12 @@ object IkhfaRoutes {
     const val ARG_HADITH_ID = "hadithId"
 
     const val ROUTE_HADITH_BASE = "hadith"
-    const val ROUTE_HADITH = "$ROUTE_HADITH_BASE?$ARG_HADITH_ID={$ARG_HADITH_ID}"
+    /** "book:row" of a Six Books hadith, and a Six Books search. */
+    const val ARG_BOOK_HADITH = "bookHadith"
+    const val ARG_BOOK_QUERY = "bookQuery"
+
+    const val ROUTE_HADITH = "$ROUTE_HADITH_BASE?$ARG_HADITH_ID={$ARG_HADITH_ID}" +
+        "&$ARG_BOOK_HADITH={$ARG_BOOK_HADITH}&$ARG_BOOK_QUERY={$ARG_BOOK_QUERY}"
 
     const val ROUTE_READER = "reader/{$ARG_SURAH_NUMBER}?$ARG_INITIAL_AYAH={$ARG_INITIAL_AYAH}"
     const val ROUTE_RECITE = "recite/{$ARG_SURAH_NUMBER}?$ARG_START_AYAH={$ARG_START_AYAH}&$ARG_END_AYAH={$ARG_END_AYAH}"
@@ -25,6 +32,10 @@ object IkhfaRoutes {
     fun hadithRoute(hadithId: String? = null): String =
         if (hadithId.isNullOrBlank()) ROUTE_HADITH_BASE
         else "$ROUTE_HADITH_BASE?$ARG_HADITH_ID=$hadithId"
+
+    fun bookHadithRoute(ref: String): String = "$ROUTE_HADITH_BASE?$ARG_BOOK_HADITH=${Uri.encode(ref)}"
+
+    fun bookSearchRoute(query: String): String = "$ROUTE_HADITH_BASE?$ARG_BOOK_QUERY=${Uri.encode(query)}"
 
     fun readerRoute(surahNumber: Int, initialAyah: Int = 1): String =
         "reader/$surahNumber?$ARG_INITIAL_AYAH=$initialAyah"

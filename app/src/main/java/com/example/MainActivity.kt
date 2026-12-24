@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
                 translationRepository = graph.translationRepository,
                 latinTransliterationRepository = graph.latinTransliterationRepository,
                 hadithRepository = graph.hadithRepository,
+                hadithBooksRepository = graph.hadithBooksRepository,
                 tafsirRepository = graph.tafsirRepository,
                 memorizationRepository = graph.memorizationRepository,
                 mutashabihatRepository = graph.mutashabihatRepository,

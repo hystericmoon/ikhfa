@@ -1,6 +1,9 @@
 package com.example.ui.search
 
 import com.example.ui.components.rememberQuranDrawText
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.example.ui.hadithbooks.HadithEntryCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,7 +95,9 @@ fun UnifiedSearchScreen(
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenHadith: (hadithId: String) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenBookHadith: (ref: String) -> Unit = {},
+    onSeeAllBookHits: (query: String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val language = LocalAppLanguage.current
@@ -416,7 +421,8 @@ fun UnifiedSearchScreen(
                                     }
                                 }
 
-                                val totalHits = state.quranHits.size + state.hadithHits.size + state.noteHits.size
+                                val totalHits = state.quranHits.size + state.hadithHits.size + state.noteHits.size +
+                                    (state.bookHits?.total ?: 0)
                                 if (!state.isSearching && totalHits == 0) {
                                     item(key = "no_hits") {
                                         val noNotesYet = state.scope == SearchScope.NOTES &&
@@ -569,6 +575,38 @@ fun UnifiedSearchScreen(
                                                 }
                                             }
                                         }
+                                    }
+                                }
+
+                                state.bookHits?.let { books ->
+                                    item(key = "hdr_books") {
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = "${lString(R.string.hadithbooks_group_title)} (${books.total})",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tokens.primaryInk,
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterVertically)
+                                                    .semantics { heading() }
+                                            )
+                                            GlassPillButton(
+                                                text = lString(R.string.hadithbooks_see_all),
+                                                onClick = { onSeeAllBookHits(state.query.trim()) },
+                                                testTag = "search_books_see_all"
+                                            )
+                                        }
+                                    }
+                                    items(items = books.entries, key = { "bk_${it.ref}" }) { entry ->
+                                        HadithEntryCard(
+                                            entry = entry,
+                                            words = books.words,
+                                            onClick = { onOpenBookHadith(entry.ref) }
+                                        )
                                     }
                                 }
 

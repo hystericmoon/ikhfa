@@ -13,6 +13,9 @@ import com.example.data.QuranRepository
 import com.example.data.RevelationType
 import com.example.data.SurahInfo
 import com.example.data.TranslationRepository
+import com.example.data.hadithbooks.HadithBooksSource
+import com.example.data.hadithbooks.HadithSearchPage
+import com.example.data.hadithbooks.HadithSearchRequest
 import com.example.memorization.AyahNoteEntity
 import com.example.memorization.MemorizationRepository
 import com.example.memorization.MemorizationStatus
@@ -133,6 +136,8 @@ data class UnifiedSearchUiState(
     val quranHits: List<QuranSearchHit> = emptyList(),
     val hadithHits: List<HadithSearchHit> = emptyList(),
     val noteHits: List<NoteSearchHit> = emptyList(),
+    /** First few hits from the installed Six Books, and how many there are in all. */
+    val bookHits: HadithSearchPage? = null,
     val selectedTopicId: String? = null,
     val topicPreviewHits: List<QuranSearchHit> = emptyList(),
     val topics: List<CuratedTopicCollection> = CURATED_TOPICS
@@ -261,7 +266,8 @@ class UnifiedSearchViewModel(
     private val hadithRepository: HadithRepository,
     private val memorizationRepository: MemorizationRepository,
     private val activeTranslationKey: String,
-    private val language: AppLanguage
+    private val language: AppLanguage,
+    private val hadithBooks: HadithBooksSource? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UnifiedSearchUiState())
@@ -385,6 +391,7 @@ class UnifiedSearchViewModel(
                     quranHits = emptyList(),
                     hadithHits = emptyList(),
                     noteHits = emptyList(),
+                    bookHits = null,
                     topics = filteredTopics
                 )
             }
@@ -621,9 +628,12 @@ class UnifiedSearchViewModel(
             Triple(quranResults, hadithResults, noteResults)
         }
 
+        val bookHits = searchBooks(trimmed, scope, filters)
+
         _uiState.update {
             it.copy(
                 isSearching = false,
+                bookHits = bookHits,
                 quranHits = qHits,
                 hadithHits = hHits,
                 noteHits = nHits,
@@ -632,7 +642,32 @@ class UnifiedSearchViewModel(
         }
     }
 
+    private suspend fun searchBooks(
+        query: String,
+        scope: SearchScope,
+        filters: UnifiedSearchFilters
+    ): HadithSearchPage? {
+        val books = hadithBooks ?: return null
+        if (scope != SearchScope.ALL && scope != SearchScope.HADITH) return null
+        // "2:255" asks for a verse.
+        if (query.isEmpty() || (scope == SearchScope.ALL && ':' in query)) return null
+        val collection = when (filters.hadithCollectionFilter) {
+            HadithCollectionFilter.BUKHARI -> setOf("bukhari")
+            HadithCollectionFilter.MUSLIM -> setOf("muslim")
+            else -> null
+        }
+        val grade = when (filters.hadithGradeFilter) {
+            HadithGradeFilter.SAHIH -> "sahih"
+            HadithGradeFilter.HASAN -> "hasan"
+            else -> null
+        }
+        val request = HadithSearchRequest(query = query, bookKeys = collection, gradeWord = grade)
+        return books.search(request, limit = BOOK_HITS_SHOWN).takeIf { it.total > 0 }
+    }
+
     companion object {
+        const val BOOK_HITS_SHOWN = 5
+
         /** Ayat shown when browsing by facets: the first of each surah, within [juz] if given. */
         fun facetBrowseAyat(ayat: List<Ayah>, juz: Int?): List<Ayah> =
             if (juz == null) {
@@ -683,7 +718,8 @@ class UnifiedSearchViewModel(
         private val hadithRepository: HadithRepository,
         private val memorizationRepository: MemorizationRepository,
         private val activeTranslationKey: String,
-        private val language: AppLanguage
+        private val language: AppLanguage,
+        private val hadithBooks: HadithBooksSource? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -693,7 +729,8 @@ class UnifiedSearchViewModel(
                 hadithRepository = hadithRepository,
                 memorizationRepository = memorizationRepository,
                 activeTranslationKey = activeTranslationKey,
-                language = language
+                language = language,
+                hadithBooks = hadithBooks
             ) as T
         }
     }

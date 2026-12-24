@@ -77,7 +77,7 @@ data class DockDestination(
 
 enum class MemorizationHubTab { TODAY, PLANS, WEAK_SPOTS, MASTERY_MAP }
 enum class PracticeHubTab { RECITE_STUDIO, COMMUTE_MODE, SALAH_PREP }
-enum class HadithHubTab { LIBRARY, SAVED, TOPICS }
+enum class HadithHubTab { LIBRARY, BOOKS, SAVED, TOPICS }
 enum class SettingsHubTab { STYLE_PROFILES, RECITATION, OFFLINE_AUDIO, SYSTEM }
 
 /**
@@ -121,7 +121,7 @@ fun FloatingLiquidGlassBottomDock(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             destinations.forEach { dest ->
@@ -163,7 +163,8 @@ fun FloatingLiquidGlassBottomDock(
                             selected = isSelected
                             contentDescription = label
                         }
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                        // Four labels need the width at 360dp with large fonts.
+                        .padding(horizontal = 2.dp, vertical = 6.dp)
                         .testTag(dest.testTag),
                     contentAlignment = Alignment.Center
                 ) {

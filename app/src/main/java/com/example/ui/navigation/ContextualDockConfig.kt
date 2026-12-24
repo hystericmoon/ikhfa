@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Healing
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Mosque
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Healing
+import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MicNone
 import androidx.compose.material.icons.outlined.Mosque
@@ -148,6 +150,13 @@ object ContextualDockCatalog {
             selectedIcon = Icons.Filled.AutoStories,
             unselectedIcon = Icons.Outlined.AutoStories,
             testTag = "dock_hadith_library"
+        ),
+        DockDestination(
+            id = HadithHubTab.BOOKS.name,
+            labelRes = R.string.dock_hadith_books,
+            selectedIcon = Icons.Filled.LibraryBooks,
+            unselectedIcon = Icons.Outlined.LibraryBooks,
+            testTag = "dock_hadith_books"
         ),
         DockDestination(
             id = HadithHubTab.SAVED.name,

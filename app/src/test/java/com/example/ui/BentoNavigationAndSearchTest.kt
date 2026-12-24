@@ -96,7 +96,7 @@ class BentoNavigationAndSearchTest {
             ActiveHub.HADITH,
             ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.hadithRoute("7521"))
         )
-        assertEquals(3, ContextualDockCatalog.destinationsFor(ActiveHub.HADITH).size)
+        assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.HADITH).size)
 
         assertEquals(
             ActiveHub.SETTINGS,

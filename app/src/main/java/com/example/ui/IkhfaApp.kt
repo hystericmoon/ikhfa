@@ -45,6 +45,13 @@ import com.example.data.AppThemeMode
 import com.example.data.AudioDownloadManager
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HadithRepository
+import com.example.data.hadithbooks.HadithBooksSource
+import com.example.IkhfaAppGraph
+import com.example.ui.hadithbooks.HadithBooksScreen
+import com.example.ui.hadithbooks.HadithBooksViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.HideMode
 import com.example.data.LatinTransliterationRepository
 import com.example.data.MadinahLineLayoutRepository
@@ -132,7 +139,8 @@ fun IkhfaApp(
     appUpdateController: AppUpdateController,
     recognitionEngineFactory: (RecognitionEngineMode) -> RecognitionEngine,
     openReviewRequestTick: Int = 0,
-    onDarkThemeChanged: (Boolean) -> Unit = {}
+    onDarkThemeChanged: (Boolean) -> Unit = {},
+    hadithBooksRepository: HadithBooksSource = IkhfaAppGraph.get(appContext).hadithBooksRepository
 ) {
     val preferencesViewModel: PreferencesViewModel = viewModel(
         factory = remember(appContext, preferencesRepository, translationRepository, memorizationRepository) {
@@ -538,6 +546,7 @@ fun IkhfaApp(
                                                         quranRepository = quranRepository,
                                                         translationRepository = translationRepository,
                                                         hadithRepository = hadithRepository,
+                                                        hadithBooks = hadithBooksRepository,
                                                         memorizationRepository = memorizationRepository,
                                                         activeTranslationKey = preferences.selectedTranslationKey,
                                                         language = preferences.language
@@ -558,6 +567,14 @@ fun IkhfaApp(
                                                     hadithTab = HadithHubTab.LIBRARY
                                                     navController.navigate(IkhfaRoutes.hadithRoute(hadithId))
                                                 },
+                                                onOpenBookHadith = { ref ->
+                                                    hadithTab = HadithHubTab.BOOKS
+                                                    navController.navigate(IkhfaRoutes.bookHadithRoute(ref))
+                                                },
+                                                onSeeAllBookHits = { query ->
+                                                    hadithTab = HadithHubTab.BOOKS
+                                                    navController.navigate(IkhfaRoutes.bookSearchRoute(query))
+                                                },
                                                 onNavigateBack = navigateBack
                                             )
                                         }
@@ -570,9 +587,37 @@ fun IkhfaApp(
                                                     type = NavType.StringType
                                                     nullable = true
                                                     defaultValue = null
+                                                },
+                                                navArgument(IkhfaRoutes.ARG_BOOK_HADITH) {
+                                                    type = NavType.StringType
+                                                    nullable = true
+                                                    defaultValue = null
+                                                },
+                                                navArgument(IkhfaRoutes.ARG_BOOK_QUERY) {
+                                                    type = NavType.StringType
+                                                    nullable = true
+                                                    defaultValue = null
                                                 }
                                             )
                                         ) { entry ->
+                                            val booksViewModel: HadithBooksViewModel = viewModel(
+                                                factory = remember(hadithBooksRepository) {
+                                                    viewModelFactory {
+                                                        initializer {
+                                                            HadithBooksViewModel(hadithBooksRepository, createSavedStateHandle())
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                            val bookRef = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_HADITH)
+                                            val bookQuery = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_QUERY)
+                                            var openedFromOutside by rememberSaveable(entry.id) { mutableStateOf(false) }
+                                            LaunchedEffect(booksViewModel, bookRef, bookQuery) {
+                                                if (!openedFromOutside && (bookRef != null || bookQuery != null)) {
+                                                    openedFromOutside = true
+                                                    booksViewModel.openFromOutside(bookRef, bookQuery)
+                                                }
+                                            }
                                             val requestedHadithId = entry.arguments?.getString(IkhfaRoutes.ARG_HADITH_ID)
                                             var consumedHadithId by rememberSaveable(entry.id) { mutableStateOf<String?>(null) }
                                             val pendingHadithId = requestedHadithId?.takeIf { it != consumedHadithId }
@@ -582,7 +627,11 @@ fun IkhfaApp(
                                                     HadithViewModel.Factory(hadithRepository, preferences.language)
                                                 }
                                             )
-                                            HadithScreen(
+                                            if (hadithTab == HadithHubTab.BOOKS) HadithBooksScreen(
+                                                viewModel = booksViewModel,
+                                                preferences = preferences,
+                                                onNavigateBack = navigateBack
+                                            ) else HadithScreen(
                                                 viewModel = hadithViewModel,
                                                 preferences = preferences,
                                                 recognitionEngineFactory = {

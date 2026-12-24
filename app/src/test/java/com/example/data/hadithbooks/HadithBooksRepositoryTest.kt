@@ -1,0 +1,319 @@
+package com.example.data.hadithbooks
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.hadithbooks.HadithBooksFixtures.Row
+import com.example.data.hadithbooks.HadithBooksFixtures.fixture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.io.IOException
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class HadithBooksRepositoryTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val root = File(context.filesDir, "books-test-${System.nanoTime()}")
+    private val downloads = File(root, "downloads")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        root.deleteRecursively()
+    }
+
+    private val muslim = fixture(
+        "muslim",
+        listOf(
+            Row("1", "نص", "sample intro", "contoh pembuka", section = 0),
+            Row("2", "نص", "sample text one", "contoh teks satu", arabicNumber = "\"8.01\""),
+            Row("3", "نص", "sample text two", "", arabicNumber = "\"8.02\""),
+            Row("4", "", "", "", arabicNumber = "9"),
+            Row("5", "", "sample without arabic", "", arabicNumber = "9"),
+            Row("6", "نص", "  sample padded \"\n ", "contoh", arabicNumber = "8.27")
+        ),
+        sections = mapOf(0 to "Introduction", 1 to "Sample chapter")
+    )
+
+    private val other = fixture(
+        "tirmidhi",
+        listOf(
+            Row("52", "نَمُوذَجٌ بِالنَّمُونَةِ", "market buy and sell sample", "jual beli contoh", "52",
+                grades = listOf("Sample Grader" to "Sahih", "Al-Albani" to "Hasan")),
+            Row("52.2", "نص", "buy now, sell later, with many other filler words in this sample sentence here",
+                "beli dulu jual nanti", "\"52.2\"", section = 0, grades = listOf("Al-Albani" to "Daif")),
+            Row("53", "نص", "ungraded sample about sholat", "contoh salah satu shalat", "53")
+        )
+    )
+
+    private fun repository(fixtures: List<HadithBooksFixtures.Fixture>, fetch: ((String) -> java.io.InputStream)? = null) =
+        HadithBooksRepository(
+            directory = root,
+            downloadDirectory = downloads,
+            fetch = fetch ?: HadithBooksFixtures.fetch(fixtures),
+            scope = scope,
+            catalog = fixtures.map { it.book }
+        )
+
+    private suspend fun HadithBooksRepository.install(vararg keys: String) {
+        download(keys.toList())
+        withTimeout(20_000) {
+            states.first { s -> s != null && keys.all { s[it] is HadithBookState.Ready || s[it] is HadithBookState.Failed } }
+        }
+    }
+
+    private suspend fun HadithBooksRepository.find(query: String, hideWeak: Boolean = false, books: Set<String>? = null) =
+        search(HadithSearchRequest(query, bookKeys = books, hideWeak = hideWeak))
+
+    @Test
+    fun `importer keeps the source as it is`() = runBlocking {
+        val repo = repository(listOf(muslim))
+        repo.install("muslim")
+
+        assertEquals(HadithBookState.Ready(5), repo.states.value!!["muslim"])
+        val rows = (1..5).map { repo.entry("muslim", it)!! }
+        assertNull(rows[0].citation)
+        assertEquals("1", rows[0].hadithNumber)
+        assertEquals(listOf("8a", "8b", "9", "8aa"), rows.drop(1).map { it.citation })
+        assertNull("missing Indonesian stays missing", rows[2].indonesian)
+        assertNull("missing Arabic stays missing", rows[3].arabic)
+        assertEquals("outer whitespace only", "sample padded \"", rows[4].english)
+        assertEquals("contoh teks satu", rows[1].indonesian)
+        assertEquals(listOf(HadithSection(0, "Introduction", 1), HadithSection(1, "Sample chapter", 4)), repo.sections("muslim"))
+        assertEquals(listOf(2, 3), repo.sectionPage("muslim", 1, offset = 0, limit = 2).map { it.id })
+        assertEquals(listOf(4, 5), repo.sectionPage("muslim", 1, offset = 2, limit = 2).map { it.id })
+        assertTrue("downloads are cleared", downloads.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `decimal numbers and grades survive`() = runBlocking {
+        val repo = repository(listOf(other))
+        repo.install("tirmidhi")
+
+        val decimal = repo.entry("tirmidhi", 2)!!
+        assertEquals("52.2", decimal.citation)
+        assertEquals(listOf(HadithGrade("Al-Albani", "Daif")), decimal.grades)
+        assertEquals("Hasan", repo.entry("tirmidhi", 1)!!.grades.shownGrade()!!.grade)
+        assertEquals("52.2", repo.findByNumber("tirmidhi", "52.2")!!.citation)
+    }
+
+    @Test
+    fun `number lookup puts the exact citation first`() = runBlocking {
+        val repo = repository(listOf(muslim, other))
+        repo.install("muslim", "tirmidhi")
+
+        assertEquals(listOf("8a", "8b", "8aa"), repo.find("muslim 8").entries.map { it.citation })
+        assertEquals(listOf("8b"), repo.find("HR. Muslim no. 8b").entries.map { it.citation })
+        assertEquals(listOf("52", "52.2"), repo.find("tirmizi 52").entries.map { it.citation })
+        assertEquals(listOf("52", "52.2"), repo.find("52").entries.map { it.citation })
+        assertEquals(0, repo.find("bukhari 52").total)
+    }
+
+    @Test
+    fun `text search needs every word and ranks the phrase first`() = runBlocking {
+        val repo = repository(listOf(muslim, other))
+        repo.install("muslim", "tirmidhi")
+
+        assertEquals(listOf(1, 2), repo.find("jual beli").entries.map { it.id })
+        assertEquals("phrase beats scattered words", listOf(1, 2), repo.find("buy and").entries.map { it.id }.take(1) + 2)
+        assertEquals(0, repo.find("jual nothing").total)
+        assertEquals("last word is a prefix", 1, repo.find("mark").total)
+        assertEquals("variants", listOf(3), repo.find("shalat").entries.map { it.id })
+        assertEquals("salah is not prayer in Indonesian", listOf(3), repo.find("salah satu").entries.map { it.id })
+        assertEquals("tashkeel and proclitic", listOf(1), repo.find("النمونة").entries.map { it.id })
+        assertEquals("both languages", 1, repo.find("jual contoh market").total)
+    }
+
+    @Test
+    fun `a word that only begins like the last one ranks below the whole word`() = runBlocking {
+        val book = fixture(
+            "nasai",
+            listOf(
+                Row("1", "نص", "alpha beta", "jual dan beliau"),
+                Row("2", "نص", "alpha beta", "beli lalu jual lagi dengan banyak kata tambahan di sini")
+            )
+        )
+        val repo = repository(listOf(book))
+        repo.install("nasai")
+
+        assertEquals(listOf(2, 1), repo.find("jual beli").entries.map { it.id })
+        val snippet = HadithSnippets.of(
+            repo.entry("nasai", 2)!!.copy(indonesian = "beliau jual beli"), listOf("jual", "beli"), indonesianUi = true
+        )!!
+        assertEquals(listOf("jual", "beli"), snippet.highlights.map { snippet.text.substring(it.first, it.last + 1) })
+    }
+
+    @Test
+    fun `filters and paging`() = runBlocking {
+        val repo = repository(listOf(muslim, other))
+        repo.install("muslim", "tirmidhi")
+
+        assertEquals(listOf(1, 2), repo.find("sell").entries.map { it.id })
+        assertEquals(listOf(1), repo.find("sell", hideWeak = true).entries.map { it.id })
+        assertEquals("ungraded stays", listOf(3), repo.find("sholat", hideWeak = true).entries.map { it.id })
+        val all = repo.find("sample")
+        assertEquals(setOf("muslim", "tirmidhi"), all.entries.map { it.bookKey }.toSet())
+        assertEquals(setOf("muslim"), repo.find("sample", books = setOf("muslim")).entries.map { it.bookKey }.toSet())
+        val second = repo.search(HadithSearchRequest("sample"), offset = 2, limit = 2)
+        assertEquals(all.total, second.total)
+        assertEquals(all.entries.drop(2).take(2), second.entries)
+        assertEquals(listOf(1), repo.search(HadithSearchRequest("sell", gradeWord = "hasan")).entries.map { it.id })
+    }
+
+    @Test
+    fun `removing a book deletes its file and its results`() = runBlocking {
+        val repo = repository(listOf(muslim, other))
+        repo.install("muslim", "tirmidhi")
+        repo.find("sample")
+
+        repo.remove("muslim")
+        withTimeout(10_000) { repo.states.first { it!!["muslim"] == HadithBookState.NotDownloaded } }
+
+        assertFalse(File(root, "muslim.db").exists())
+        assertEquals(setOf("tirmidhi"), repo.find("sample").entries.map { it.bookKey }.toSet())
+    }
+
+    @Test
+    fun `a checksum mismatch imports nothing`() = runBlocking {
+        val good = HadithBooksFixtures.fetch(listOf(other))
+        val repo = repository(listOf(other)) { url ->
+            val bytes = good(url).readBytes()
+            if ("ind-" in url) bytes[bytes.size - 5] = 'X'.code.toByte()
+            bytes.inputStream()
+        }
+        repo.install("tirmidhi")
+
+        assertEquals(HadithBookState.Failed(HadithFailure.CHECKSUM), repo.states.value!!["tirmidhi"])
+        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith("tirmidhi.db") })
+        assertEquals(0, repo.find("sample").total)
+    }
+
+    @Test
+    fun `cancelling a download leaves nothing behind`() = runBlocking {
+        val good = HadithBooksFixtures.fetch(listOf(other))
+        val reachedLast = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val repo = repository(listOf(other)) { url ->
+            if ("ind-" in url) {
+                reachedLast.countDown()
+                release.await(10, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            good(url)
+        }
+        repo.download(listOf("tirmidhi"))
+        assertTrue(reachedLast.await(10, java.util.concurrent.TimeUnit.SECONDS))
+
+        repo.cancel("tirmidhi")
+        release.countDown()
+        withTimeout(10_000) { repo.states.first { it!!["tirmidhi"] == HadithBookState.NotDownloaded } }
+
+        assertTrue(downloads.listFiles().orEmpty().isEmpty())
+        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith("tirmidhi.db") })
+    }
+
+    @Test
+    fun `a retry downloads only the missing files`() = runBlocking {
+        val good = HadithBooksFixtures.fetch(listOf(other))
+        val asked = mutableListOf<String>()
+        var fail = true
+        val repo = repository(listOf(other)) { url ->
+            asked += url.substringAfterLast('/')
+            if (fail && "ind-" in url) throw IOException("offline")
+            good(url)
+        }
+        repo.install("tirmidhi")
+        assertEquals(HadithBookState.Failed(HadithFailure.NETWORK), repo.states.value!!["tirmidhi"])
+
+        fail = false
+        asked.clear()
+        repo.download(listOf("tirmidhi"))
+        withTimeout(10_000) { repo.states.first { it!!["tirmidhi"] is HadithBookState.Ready } }
+        assertEquals(listOf("ind-tirmidhi.min.json"), asked)
+    }
+
+    @Test
+    fun `an interrupted import leaves no half book`() {
+        root.mkdirs()
+        val files = other.payloads.mapValues { (lang, bytes) -> File(root, "$lang.json").apply { writeBytes(bytes) } }
+        val target = File(root, "tirmidhi.db")
+        var checks = 0
+
+        runCatching {
+            // The second check comes after every row is written and before the rename.
+            HadithBookImporter.import(other.book, files, target) { if (++checks == 2) throw IOException("killed") }
+        }
+
+        assertEquals(2, checks)
+        assertFalse(target.exists())
+        assertFalse(HadithBookImporter.tempFile(target).exists())
+    }
+
+    @Test
+    fun `orphans of a killed import are deleted at start`() = runBlocking {
+        root.mkdirs()
+        val orphan = File(root, "tirmidhi.db.tmp")
+        SQLiteDatabase.openOrCreateDatabase(orphan, null).close()
+        val repo = repository(listOf(other))
+        withTimeout(10_000) { repo.states.first { it != null } }
+
+        assertFalse(orphan.exists())
+        assertEquals(HadithBookState.NotDownloaded, repo.states.value!!["tirmidhi"])
+    }
+
+    @Test
+    fun `installed books are found again`() = runBlocking {
+        repository(listOf(other)).install("tirmidhi")
+        val reopened = repository(listOf(other))
+        withTimeout(10_000) { reopened.states.first { it != null } }
+        assertEquals(HadithBookState.Ready(3), reopened.states.value!!["tirmidhi"])
+    }
+
+    @Test
+    fun `editions that do not line up are rejected`() = runBlocking {
+        val short = fixture("nasai", listOf(Row("1", "نص", "sample", "contoh")))
+        val long = fixture("nasai", listOf(Row("1", "نص", "sample", "contoh"), Row("2", "نص", "sample", "contoh")))
+        root.mkdirs()
+        val files = HadithBooksCatalog.LANGUAGES.associateWith { lang ->
+            File(root, "$lang.json").apply { writeBytes((if (lang == "ind") short else long).payloads.getValue(lang)) }
+        }
+        val target = File(root, "nasai.db")
+        assertTrue(runCatching { HadithBookImporter.import(long.book, files, target) }.exceptionOrNull() is IOException)
+        assertFalse(target.exists())
+    }
+
+    @Test
+    fun `snippets centre on the match and pick the matching language`() {
+        val filler = "filler ".repeat(60)
+        val entry = HadithEntry("muslim", 1, "1", "1", 1, "", "نَمُوذَج", filler + "needle here " + filler, "contoh jarum", emptyList())
+
+        val english = HadithSnippets.of(entry, listOf("needle"), indonesianUi = false)!!
+        assertFalse(english.otherLanguage)
+        assertEquals("needle", english.text.substring(english.highlights.single().first, english.highlights.single().last + 1))
+        assertTrue(english.text.startsWith("…") && english.text.endsWith("…"))
+
+        val fromEnglish = HadithSnippets.of(entry, listOf("needle"), indonesianUi = true)!!
+        assertEquals(HadithTextNormalizer.Column.ENGLISH, fromEnglish.column)
+        assertTrue(fromEnglish.otherLanguage)
+
+        val arabic = HadithSnippets.of(entry, listOf("نموذج"), indonesianUi = false)!!
+        assertEquals("نَمُوذَج", arabic.text.substring(arabic.highlights.single().first, arabic.highlights.single().last + 1))
+        assertEquals("contoh jarum", HadithSnippets.of(entry, emptyList(), indonesianUi = true)!!.text)
+    }
+}
