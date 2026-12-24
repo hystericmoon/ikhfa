@@ -127,7 +127,10 @@ class HadithBooksRepository(
                 val files = downloadFiles(book)
                 setState(book.key, HadithBookState.Preparing)
                 val context = currentCoroutineContext()
-                HadithBookImporter.import(book, files, store.file(book.key)) { context.ensureActive() }
+                HadithBookImporter.import(
+                    book, files, store.file(book.key),
+                    commit = { rename -> store.writing(book.key, rename) }
+                ) { context.ensureActive() }
                 files.values.forEach { it.delete() }
                 generation++
                 setState(book.key, HadithBookState.Ready(store.installedCount(book.key) ?: 0))

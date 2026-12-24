@@ -38,6 +38,8 @@ object HadithBookImporter {
         sources: Map<String, File>,
         target: File,
         now: Long = System.currentTimeMillis(),
+        /** Wraps the rename over [target], for a caller that may hold the old file open. */
+        commit: (rename: () -> Unit) -> Unit = { it() },
         checkCancelled: () -> Unit = {}
     ) {
         target.parentFile?.mkdirs()
@@ -60,7 +62,7 @@ object HadithBookImporter {
                 db.close()
             }
             checkCancelled()
-            if (!temp.renameTo(target)) throw IOException("Could not install ${book.key}")
+            commit { if (!temp.renameTo(target)) throw IOException("Could not install ${book.key}") }
             done = true
         } finally {
             if (!done) SQLiteDatabase.deleteDatabase(temp)

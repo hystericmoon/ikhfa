@@ -286,6 +286,23 @@ class HadithBooksRepositoryTest {
     }
 
     @Test
+    fun `an outdated book can be downloaded again without a restart`() = runBlocking {
+        repository(listOf(other)).install("tirmidhi")
+        SQLiteDatabase.openDatabase(File(root, "tirmidhi.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("UPDATE meta SET value = 'old' WHERE key = 'version'")
+        }
+        val repo = repository(listOf(other))
+        withTimeout(10_000) { repo.states.first { it != null } }
+        assertEquals(HadithBookState.NotDownloaded, repo.states.value!!["tirmidhi"])
+        assertNull("the old text is not served", repo.entry("tirmidhi", 1))
+
+        repo.install("tirmidhi")
+
+        assertEquals(HadithBookState.Ready(3), repo.states.value!!["tirmidhi"])
+        assertEquals("53", repo.entry("tirmidhi", 3)!!.citation)
+    }
+
+    @Test
     fun `editions that do not line up are rejected`() = runBlocking {
         val short = fixture("nasai", listOf(Row("1", "نص", "sample", "contoh")))
         val long = fixture("nasai", listOf(Row("1", "نص", "sample", "contoh"), Row("2", "نص", "sample", "contoh")))
