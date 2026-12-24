@@ -7,4 +7,9 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Home screen widget: the Home "Today" card, Ikhfa Indigo -->
+    <color name="widget_card">#FF39459A</color>
+    <color name="widget_ink">#FFFFFFFF</color>
+    <color name="widget_ink_quiet">#FFDEE2FF</color>
+    <color name="widget_gold">#FFC9A227</color>
 </resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home screen widget: the Home "Today" card, Ikhfa Indigo dark -->
+    <color name="widget_card">#FF323D80</color>
+    <color name="widget_ink">#FFDEE2FF</color>
+    <color name="widget_ink_quiet">#FFC3C6E0</color>
+    <color name="widget_gold">#FFC9A227</color>
+</resources>
