@@ -23,8 +23,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 
-private const val ViewWidth = 240f
-private const val ViewHeight = 236f
+internal const val ArtViewWidth = 240f
+internal const val ArtViewHeight = 236f
+internal val RosetteCenter = Offset(120f, 118f)
+
+private const val ViewWidth = ArtViewWidth
+private const val ViewHeight = ArtViewHeight
 
 private fun svgPath(data: String): Path = PathParser().parsePathString(data).toPath()
 
@@ -43,6 +47,15 @@ private object ArtPaths {
     val micShade = svgPath("M124 28.3a30 30 0 0 1 26 29.7v52a30 30 0 0 1-26 29.7Z")
     val micGlint = svgPath("M104 54q3-10 11-13")
     val micGrille = svgPath("M102 106h36M102 118h36")
+}
+
+internal val RosettePetalPath: Path get() = ArtPaths.petal
+
+/** Runs [drawPetal] once for each of the 30 juz petals in the 240 x 236 viewport. */
+internal inline fun DrawScope.drawRosettePetals(drawPetal: DrawScope.(index: Int) -> Unit) {
+    for (i in 0 until 30) {
+        rotate(i * 12f, pivot = RosetteCenter) { drawPetal(i) }
+    }
 }
 
 private fun stroke(width: Float) = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -115,14 +128,14 @@ private fun DrawScope.openPage(tone: HomeCardTone) {
 
 /** Thirty petals, one per juz, as far along as the memorization map says. */
 private fun DrawScope.rosette(tone: HomeCardTone, juz: List<JuzStrength>) {
-    val center = Offset(120f, 118f)
-    for (i in 0 until 30) {
+    val center = RosetteCenter
+    drawRosettePetals { i ->
         val strength = when (juz.getOrNull(i)) {
             JuzStrength.COMPLETE -> 1f
             JuzStrength.STARTED -> 0.65f
             else -> 0.3f
         }
-        rotate(i * 12f, pivot = center) { drawPath(ArtPaths.petal, tone.main, alpha = strength) }
+        drawPath(RosettePetalPath, tone.main, alpha = strength)
     }
     drawCircle(tone.disc, radius = 46f, center = center)
     drawCircle(tone.main, radius = 46f, center = center, style = stroke(3.5f))

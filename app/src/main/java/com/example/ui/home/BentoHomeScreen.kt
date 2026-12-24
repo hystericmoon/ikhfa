@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,7 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,7 +105,7 @@ private fun TopRow(onOpenSettings: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
             .testTag("home_sticky_top_bar"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -150,13 +148,13 @@ private fun SearchButton(onClick: () -> Unit) {
         Icon(
             imageVector = RoomIcons.Search,
             contentDescription = null,
-            tint = scheme.onSurface,
+            tint = scheme.onBackground,
             modifier = Modifier.size(22.dp)
         )
         Text(
             text = lString(R.string.home_search_button),
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-            color = scheme.onSurface,
+            color = scheme.onBackground,
             modifier = Modifier.weight(1f)
         )
     }

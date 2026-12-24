@@ -110,7 +110,16 @@ abstract class GalleryBase(private val name: String, private val mode: AppThemeM
                 art = { RoomArt(r) }, signature = { JuzStrip(juz, 6, {}) }, headerState = state, tabs = tabs("Surahs", "Juz", "Saved")) { Rows() }
             Room.MEMORIZE -> RoomScaffold(r, "Memorize", {}, largeTitle = false, headerState = state,
                 actions = { RoomIconButton(RoomIcons.Queue, "Plans", {}) },
-                signature = { Box(Modifier.fillMaxWidth(), Alignment.Center) { RoomArt(r, Modifier.size(272.dp), juz) } },
+                signature = {
+                    Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                        JuzFlower(juz, Modifier.size(272.dp)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("7", fontSize = 52.sp, lineHeight = 52.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = roomColors().ink)
+                                Text("of 30 juz", style = RoomType.Small, color = roomColors().ink)
+                            }
+                        }
+                    }
+                },
                 tabs = tabs("Today", "Plans", "Weak spots", "Map")) { Column(Modifier.padding(horizontal = 20.dp)) {
                     RoomHeading("6 of 10 ayat today", actionLabel = "Edit"); GemDots(6, 10); RoomHeading("This week"); GemDots(4, 7) } }
             Room.PRACTICE, Room.COMMUTE -> RoomScaffold(r, "Practice", {}, largeTitle = false, fullColor = true, headerState = state,

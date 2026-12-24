@@ -146,10 +146,11 @@ fun GemNumber(
                     GemState.KNOWN -> drawGem(colors.accent, center, side)
                     GemState.LEARNING -> {
                         clipRect(top = center.y) { drawGem(colors.half, center, side) }
-                        // The edge of the fill, so "learning" reads without telling the tints apart.
+                        // Short outer ticks mark the fill line without crossing even three-digit numbers.
                         val reach = side * 0.56f
-                        drawLine(colors.outline, Offset(center.x - reach, center.y), Offset(center.x - side * 0.3f, center.y), line)
-                        drawLine(colors.outline, Offset(center.x + side * 0.3f, center.y), Offset(center.x + reach, center.y), line)
+                        val inner = side * 0.45f
+                        drawLine(colors.outline, Offset(center.x - reach, center.y), Offset(center.x - inner, center.y), line)
+                        drawLine(colors.outline, Offset(center.x + inner, center.y), Offset(center.x + reach, center.y), line)
                         drawGem(colors.outline, center, side, stroke = line)
                     }
                     GemState.NOT_STARTED -> drawGem(colors.outline, center, side, stroke = line)

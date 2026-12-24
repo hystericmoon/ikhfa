@@ -68,7 +68,8 @@ class HomeCardsTest {
                     onOpenMemorizationHub = { opened += "memorize" },
                     onOpenPracticeHub = { opened += "practice" },
                     onOpenHadithHub = { opened += "hadith" },
-                    onOpenSettingsHub = {}
+                    onOpenSettingsHub = {},
+                    onOpenSearch = { opened += "search" }
                 )
             }
         }
@@ -167,5 +168,13 @@ class HomeCardsTest {
         rule.waitForIdle()
 
         assertCentred("bento_card_quran")
+    }
+
+    @Test
+    fun theSearchButtonOpensSearch() {
+        home()
+        rule.onNodeWithTag("home_floating_search_pill").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("search"), opened)
     }
 }

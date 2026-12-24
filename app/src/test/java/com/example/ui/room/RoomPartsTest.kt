@@ -209,4 +209,33 @@ class RoomPartsTest {
         rule.onNodeWithTag("b").assertContentDescriptionEquals("2, Learning")
         rule.onNodeWithTag("c").assertContentDescriptionEquals("3, Known")
     }
+
+    @Test
+    fun juzFlowerShowsItsCentreInsideTheRing() {
+        val strengths = List(30) {
+            when {
+                it < 7 -> JuzStrength.COMPLETE
+                it == 7 -> JuzStrength.STARTED
+                else -> JuzStrength.UNTOUCHED
+            }
+        }
+        show {
+            RoomScaffold(
+                room = Room.MEMORIZE,
+                title = "Memorize",
+                onBack = {},
+                largeTitle = false,
+                signature = {
+                    JuzFlower(
+                        strengths = strengths,
+                        modifier = Modifier.height(272.dp).testTag("juz_flower")
+                    ) {
+                        Text("7 of 30 juz")
+                    }
+                }
+            ) {}
+        }
+        rule.onNodeWithTag("juz_flower").assertIsDisplayed()
+        rule.onNodeWithText("7 of 30 juz").assertIsDisplayed()
+    }
 }

@@ -32,7 +32,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.AppThemeMode
 import com.example.data.AudioDownloadManager
@@ -138,7 +137,6 @@ fun IkhfaApp(
     val lastUpdateResult by preferencesViewModel.lastUpdateResult.collectAsStateWithLifecycle()
     val backupState by preferencesViewModel.backupState.collectAsStateWithLifecycle()
     val audioDownloadStateHolder = audioDownloadManager.state.collectAsStateWithLifecycle()
-    val allMemorization by memorizationRepository.allMemorization.collectAsStateWithLifecycle(initialValue = emptyMap())
     // The Memorize card's rosette: counted off the main thread, once per change.
     val homeJuzStrengths by remember(memorizationRepository) {
         memorizationRepository.allEntities.map(::juzStrengths).flowOn(Dispatchers.Default)
@@ -255,8 +253,6 @@ fun IkhfaApp(
             }
 
             val navController = rememberNavController()
-            val backStackEntry by navController.currentBackStackEntryAsState()
-            val currentRoute = backStackEntry?.destination?.route
 
             // Contextual hub tab states
             val queueSelectState = rememberSaveable { mutableStateOf(false) }

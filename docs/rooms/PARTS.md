@@ -23,4 +23,5 @@ Sheet: `RoomSheet(onDismiss, "Choose a range", scrollable = true, action = { Roo
 Dialog (destructive or metered only): `RoomDialog(onDismiss, "Delete download?", "Delete", onDelete, text = "4 MB.", destructive = true)`
 States: `RoomEmpty("Nothing saved yet", actionLabel = "Open Quran", onAction = {})`; `RoomLoading()`; `RoomError("Could not load.", onRetry = {})`; `RoomMark(size = 96.dp)`
 Juz strip: `JuzStrip(juzStrengths, current = juz, onJuzChange = { scrollToJuz(it) })` (in `signature`; testTag "juz_strip")
+Juz flower: `JuzFlower(juzStrengths, Modifier.size(272.dp)) { Column { ... } }` (30-petal flower with empty centre ring; shares geometry with Home art)
 Motion: `rememberReducedMotion()`
