@@ -149,7 +149,7 @@
     <string name="reminder_notification_body">Open Ikhfa for a calm muraja\'ah session.</string>
 
     <!-- QuranEnc Translations Add-On -->
-    <string name="translation_section_title">Quran Translation</string>
+    <string name="translation_section_title">Quran translation</string>
     <string name="translation_off">Off (Arabic only)</string>
     <string name="translation_about_btn">About this translation</string>
     <string name="translation_report_issue">Report an issue with this translation</string>
@@ -177,15 +177,15 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="setting_language">App Language</string>
+    <string name="setting_language">App language</string>
     <string name="language_en">English</string>
     <string name="language_id">Bahasa Indonesia</string>
     <string name="setting_reciter">Audio Reciter (EveryAyah)</string>
-    <string name="setting_default_hide_mode">Default Hide Mode</string>
-    <string name="setting_daily_reminder">Daily Review Reminder</string>
+    <string name="setting_default_hide_mode">Hide mode</string>
+    <string name="setting_daily_reminder">Daily reminder</string>
     <string name="setting_daily_reminder_desc">Remind me at %1$02d:%2$02d every day</string>
     <string name="setting_reminder_time_label">Reminder time</string>
-    <string name="setting_about_app">About Ikhfa &amp; Attributions</string>
+    <string name="setting_about_app">About Ikhfa and attributions</string>
 
     <!-- Onboarding (Phase 6, 3 screens max) -->
     <string name="onboarding_skip">Skip</string>
@@ -272,27 +272,27 @@
     <!-- Recitation Studio Customization -->
     <string name="setting_recitation_studio">Recitation &amp; Hide-Mode Studio</string>
     <string name="setting_default_hide_mode_desc">Choose how words are masked when you start a Recite session</string>
-    <string name="hide_mode_show_all_desc">Every word stays visible — follow along as you read</string>
+    <string name="hide_mode_show_all_desc">Every word stays visible, so you can follow along as you read</string>
     <string name="hide_mode_upcoming_desc">Upcoming words stay hidden and reveal as you recite</string>
     <string name="hide_mode_whole_ayah_desc">All words stay hidden from start to finish for pure recall</string>
     <string name="hide_mode_first_letter_desc">Shows only the first Arabic letter as a gentle cue</string>
-    <string name="hide_mode_smart_fade">Smart Fade</string>
+    <string name="hide_mode_smart_fade">Gradual hiding</string>
     <string name="hide_mode_smart_fade_desc">Hides easier words first while keeping tricky spots visible</string>
     <string name="hide_mode_transitions">Transitions</string>
     <string name="hide_mode_transition_drill">Transitions</string>
     <string name="hide_mode_transitions_desc">Dims middle words and hides ayah-to-ayah bridges</string>
-    <string name="smart_fade_ladder_title">Smart Fade · Level %1$d/5 (%2$d fragile words kept visible)</string>
-    <string name="smart_fade_next_pass_btn">Next Smart Fade Pass (Level %1$d)</string>
+    <string name="smart_fade_ladder_title">Gradual hiding · Level %1$d/5 (%2$d fragile words kept visible)</string>
+    <string name="smart_fade_next_pass_btn">Next gradual hiding pass (Level %1$d)</string>
     <string name="transition_drill_hint">Ayah-Transition Bridge: recite the last 2 words of each ayah straight into the opening 2 words of the next.</string>
-    <string name="setting_concealment_style">Hidden Word Style</string>
+    <string name="setting_concealment_style">Hidden word style</string>
     <string name="setting_concealment_style_desc">How masked words look before you recite or tap to peek</string>
     <string name="conceal_pill">Pill</string>
     <string name="conceal_pill_desc">Solid mask</string>
     <string name="conceal_underline">Underline</string>
     <string name="conceal_underline_desc">Blank line</string>
-    <string name="conceal_ghost">Ghost Blur</string>
+    <string name="conceal_ghost">Ghost blur</string>
     <string name="conceal_ghost_desc">Faint outline</string>
-    <string name="setting_aligner_strictness">Aligner Strictness</string>
+    <string name="setting_aligner_strictness">Strictness</string>
     <string name="setting_aligner_strictness_desc">How closely spoken words must match the Quran text</string>
     <string name="strictness_lenient">Lenient</string>
     <string name="strictness_lenient_desc">Forgiving of accent or speech-clip variations (72%)</string>
@@ -300,24 +300,24 @@
     <string name="strictness_balanced_desc">Recommended accuracy for everyday memorization (80%)</string>
     <string name="strictness_strict">Strict</string>
     <string name="strictness_strict_desc">Close letter-by-letter precision check (88%)</string>
-    <string name="setting_hesitation_threshold">Hesitation Threshold</string>
+    <string name="setting_hesitation_threshold">Pause before a hint</string>
     <string name="setting_hesitation_threshold_desc">Pause length before playing a gentle audio hint (when Hands-Free Whisper is on)</string>
     <string name="setting_haptic_feedback">Haptic Mistake Cue</string>
     <string name="setting_haptic_feedback_desc">Subtle vibration when a word is missed so you can recite eyes-closed</string>
-    <string name="setting_hands_free_whisper">Hands-Free Audio Whisper</string>
+    <string name="setting_hands_free_whisper">Hands-free audio whisper</string>
     <string name="setting_hands_free_whisper_desc">Softly play the reciter cue if you pause past the hesitation limit</string>
     <string name="cd_hands_free_whisper">Toggle hands-free audio whisper</string>
     <string name="hands_free_banner_desc">Hands-Free Whisper ON: pauses longer than %1$ds will play a short reciter prompt.</string>
-    <string name="setting_recognition_engine">Speech Recognition Engine</string>
-    <string name="engine_gemini_title">Gemini Cloud (Recommended)</string>
+    <string name="setting_recognition_engine">Speech recognition</string>
+    <string name="engine_gemini_title">Gemini Cloud (recommended)</string>
     <string name="engine_gemini_desc">High-accuracy Quranic Arabic transcription via streaming audio</string>
-    <string name="engine_offline_title">On-Device Offline (Beta)</string>
+    <string name="engine_offline_title">On-device offline (beta)</string>
     <string name="engine_offline_desc">Uses Android offline Arabic speech recognition with no internet required</string>
 
     <!-- Listen & Shadow-Recite Upgrades -->
-    <string name="setting_playback_speed">Default Playback Speed</string>
+    <string name="setting_playback_speed">Playback speed</string>
     <string name="setting_playback_speed_desc">Adjusts how fast the reciter reads during Listen playback</string>
-    <string name="setting_pause_to_repeat">Shadow-Recite Pause Gap</string>
+    <string name="setting_pause_to_repeat">Pause to repeat</string>
     <string name="setting_pause_to_repeat_desc">Silent pause after each ayah so you can repeat aloud from memory</string>
     <string name="pause_gap_off_desc">Next ayah plays right away</string>
     <string name="pause_gap_short_desc">Brief breath pause (0.5×)</string>
@@ -361,7 +361,7 @@
     <string name="action_delete">Delete</string>
 
     <!-- Local JSON Backup & Restore -->
-    <string name="setting_backup_title">Local Backup &amp; Restore</string>
+    <string name="setting_backup_title">Backup and restore</string>
     <string name="setting_backup_desc">Export or restore your memorization records, session logs, word heatmaps, pace plans, and Salah presets as a private JSON file. No cloud account needed.</string>
     <string name="backup_export_btn">Export JSON</string>
     <string name="backup_import_btn">Import JSON</string>
@@ -518,7 +518,7 @@
     <string name="palette_sakura_cream">Sakura Cream</string>
 
     <!-- Built-In Auto-Update -->
-    <string name="setting_auto_update_title">Built-In Auto-Update</string>
+    <string name="setting_auto_update_title">Updates</string>
     <string name="setting_app_version_info">Installed version: v%1$s (build %2$d)</string>
     <string name="setting_auto_update_desc">Automatically checks GitHub Releases for new Ikhfa builds and refreshes offline translations inside the app.</string>
     <string name="setting_auto_update_toggle">Auto-check on launch</string>
@@ -531,9 +531,9 @@
     <string name="update_status_available">New version (build %1$d) is ready to download.</string>
     <string name="update_status_store_unavailable">App updates via Google Play are unavailable for sideloaded builds. Translations were checked.</string>
     <string name="update_status_error">Update check failed: %1$s</string>
-    <string name="update_action_check_now">Check for Updates</string>
+    <string name="update_action_check_now">Check for updates</string>
     <string name="update_action_download">Update</string>
-    <string name="update_action_restart_install">Install Update</string>
+    <string name="update_action_restart_install">Install update</string>
     <string name="update_action_open_store">Open Play Store</string>
     <string name="update_banner_available_title">Update available</string>
     <string name="update_banner_available_desc">Download the latest Ikhfa improvements in the background.</string>
@@ -560,7 +560,7 @@
     <string name="audio_notif_shadow_pause">Pause to repeat…</string>
     <string name="audio_mgr_title">Audio &amp; Offline Storage</string>
     <string name="audio_mgr_total_storage">Offline audio stored: %1$s</string>
-    <string name="audio_mgr_isolated_note">Each reciter uses its own isolated folder — switching reciters never deletes cached files.</string>
+    <string name="audio_mgr_isolated_note">Each reciter has its own folder, so switching reciters never deletes cached files.</string>
     <string name="audio_mgr_wifi_only">Download on Wi-Fi only</string>
     <string name="audio_mgr_wifi_only_desc">Pause batch audio downloads automatically on cellular data</string>
     <string name="audio_mgr_waiting_wifi">Waiting for Wi-Fi connection…</string>
@@ -569,18 +569,18 @@
     <string name="audio_mgr_pause">Pause</string>
     <string name="audio_mgr_resume">Resume</string>
     <string name="audio_mgr_cancel">Cancel</string>
-    <string name="audio_mgr_download_for">Offline Downloads · %1$s</string>
-    <string name="audio_mgr_download_whole_quran">Whole Quran (114 Surahs)</string>
-    <string name="audio_mgr_download_by_juz">Download by Juz</string>
-    <string name="audio_mgr_manage_by_surah">Manage by Surah</string>
+    <string name="audio_mgr_download_for">Download for %1$s</string>
+    <string name="audio_mgr_download_whole_quran">Whole Quran (114 surahs)</string>
+    <string name="audio_mgr_download_by_juz">By juz</string>
+    <string name="audio_mgr_manage_by_surah">By surah</string>
     <string name="audio_mgr_reciter_usage">Cached: %1$s (%2$d ayat)</string>
-    <string name="audio_mgr_reciters_heading">Reciters (%1$d Verified)</string>
+    <string name="audio_mgr_reciters_heading">Reciters (%1$d verified)</string>
     <string name="audio_mgr_clear_cache_cd">Clear offline cache for %1$s</string>
-    <string name="audio_mgr_clear_confirm_title">Clear Reciter Cache?</string>
+    <string name="audio_mgr_clear_confirm_title">Clear reciter cache?</string>
     <string name="audio_mgr_clear_confirm_body">Remove cached offline audio for %1$s (%2$s)? Downloads for other reciters stay untouched.</string>
-    <string name="audio_mgr_clear_action">Clear Cache</string>
-    <string name="audio_mgr_pick_juz_title">Download Audio by Juz</string>
-    <string name="audio_mgr_surah_dialog_title">Surah Audio · %1$s</string>
+    <string name="audio_mgr_clear_action">Clear cache</string>
+    <string name="audio_mgr_pick_juz_title">Download by juz</string>
+    <string name="audio_mgr_surah_dialog_title">Surah audio · %1$s</string>
 
     <!-- Offline Arabic Fonts & Preview Cards -->
     <string name="setting_arabic_font_preview_hint">Compare scripts live at your chosen font size</string>
@@ -625,7 +625,7 @@
     <string name="tajweed_idgham_desc">Smooth merging of Noon Sakinah or Tanween into ي ر م ل و ن.</string>
 
     <!-- Mistake Feedback & Recite Auto-Scroll -->
-    <string name="setting_mistake_feedback">Mistake Feedback Style</string>
+    <string name="setting_mistake_feedback">Mistake feedback</string>
     <string name="setting_mistake_feedback_desc">Choose how Ikhfa alerts you when a recited word differs or is skipped</string>
     <string name="feedback_vibration_only">Vibration only</string>
     <string name="feedback_vibration_only_desc">Subtle haptic tap on mismatch or skip without interrupting your flow</string>
@@ -659,16 +659,16 @@
     <string name="summary_continue_remaining">Continue ayat %1$d–%2$d</string>
 
     <!-- Categorized Settings & Bookmark Removal -->
-    <string name="settings_cat_appearance">Appearance &amp; Language</string>
-    <string name="settings_cat_recitation">Recitation &amp; Hifz</string>
-    <string name="settings_cat_audio">Audio &amp; Offline Storage</string>
-    <string name="settings_cat_system">Backup, Updates &amp; About</string>
+    <string name="settings_cat_appearance">Appearance and language</string>
+    <string name="settings_cat_recitation">Recitation and hifz</string>
+    <string name="settings_cat_audio">Audio and offline storage</string>
+    <string name="settings_cat_system">Backup, updates and about</string>
     <string name="reader_bookmark_removed">Removed bookmark for %1$s · Ayah %2$d</string>
     <string name="cd_remove_bookmark_ayah">Remove bookmark for ayah %1$d</string>
     <string name="cd_remove_bookmark">Remove bookmark</string>
     <string name="mushaf_style_15line_short">15-Line</string>
     <string name="mushaf_style_flow_short">Flow</string>
-    <string name="settings_reminder_permission_denied">Notification permission was denied. Enable notifications in system settings to receive daily reminders.</string>
+    <string name="settings_reminder_permission_denied">Notifications are blocked for Ikhfa, so the reminder cannot appear. Allow notifications in your phone settings, then turn the reminder on again.</string>
 
     <!-- Multi-Surah Queue, Mini-Player, Tabbed Display Settings & Mushaf Polish -->
     <string name="action_clear">Clear</string>
@@ -818,7 +818,7 @@
     <!-- Practice & Recite Hub -->
     <string name="practice_hub_title">Practice &amp; Recite</string>
     <string name="practice_recite_hero_title">Live Recite Studio</string>
-    <string name="practice_recite_hero_desc">Recite aloud with real-time word matching, smart fade, and instant hesitation cues.</string>
+    <string name="practice_recite_hero_desc">Recite aloud with real-time word matching, gradual hiding, and instant hesitation cues.</string>
     <string name="practice_commute_hero_title">Eyes-Closed Commute Mode</string>
     <string name="practice_commute_hero_desc">Pure OLED dark session with spoken feedback and shake-to-peek while on the move.</string>
     <string name="practice_salah_hero_title">Salah Prep Rehearsal</string>
@@ -1094,5 +1094,28 @@
     <string name="commute_complete_plain">Passage complete</string>
     <string name="commute_shake_menu_on">Shake for next word (on)</string>
     <string name="commute_shake_menu_off">Shake for next word (off)</string>
+
+    <!-- Rooms: Settings, About, update banner (task 6) -->
+    <string name="settings_tab_look">Look</string>
+    <string name="settings_tab_reciting">Reciting</string>
+    <string name="settings_tab_audio">Audio</string>
+    <string name="settings_tab_app">App</string>
+    <string name="settings_colour_named">Colour: %1$s</string>
+    <string name="settings_reading_display">Reading display</string>
+    <string name="settings_reading_display_desc">Text, page, tajweed and translation</string>
+    <string name="settings_seconds">%1$d seconds</string>
+    <string name="settings_hint_shorter">Shorter pause</string>
+    <string name="settings_hint_longer">Longer pause</string>
+    <string name="settings_reciter_heading">Reciter</string>
+    <string name="settings_percent">%1$d percent</string>
+    <string name="settings_juz_cd">Download juz %1$d</string>
+    <string name="settings_downloaded">downloaded</string>
+    <string name="settings_download_surah_cd">Download %1$s</string>
+    <string name="settings_clear_surah_cd">Clear cached audio for %1$s</string>
+    <string name="settings_clear_surah_title">Clear this surah?</string>
+    <string name="settings_clear_surah_body">Remove the cached audio of %1$s by %2$s?</string>
+    <string name="settings_reminder_switch">Remind me</string>
+    <string name="settings_backup_working">Working on your backup…</string>
+    <string name="about_version">Version %1$s</string>
 </resources>
 

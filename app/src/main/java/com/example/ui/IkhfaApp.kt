@@ -399,7 +399,7 @@ fun IkhfaApp(
                             appUpdateController.completeDownloadedUpdate()
                         },
                         onDismiss = { appUpdateController.dismissBanner() },
-                        modifier = Modifier.align(Alignment.TopCenter)
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }
