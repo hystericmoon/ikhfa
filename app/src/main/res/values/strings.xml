@@ -494,12 +494,12 @@
     <!-- Unified Search & Curated Topic Collections -->
     <string name="unified_search_title">Search &amp; Topics</string>
     <string name="unified_search_hint">Search Arabic, translation, 2:255, hadith, or notes…</string>
-    <string name="unified_search_empty_hint">Try an Arabic word, translation phrase, verse coordinate (e.g. 2:255), or topic.</string>
+    <string name="unified_search_empty_hint">Try an Arabic word, words from the translation, a topic, or an ayah number like 2:255.</string>
     <string name="search_scope_all">All</string>
     <string name="search_scope_quran">Quran</string>
     <string name="search_scope_hadith">Hadith</string>
     <string name="search_scope_notes">Notes</string>
-    <string name="topics_heading">Curated Topic Collections</string>
+    <string name="topics_heading">Topics</string>
 
     <!-- 60:30:10 Deep & Soft Color Palettes -->
     <string name="palette_cat_deep">Deep</string>
@@ -1120,4 +1120,18 @@
     <string name="hadithbooks_spoken_missing">not downloaded</string>
     <string name="hadithbooks_spoken_failed">download failed</string>
     <string name="hadithbooks_percent">%1$d%%</string>
+
+
+    <!-- Rooms: search (Task 5) -->
+    <string name="search_room_title">Search</string>
+    <string name="search_field_placeholder">Word or 2:255</string>
+    <string name="search_recite_result_cd">Recite %1$s</string>
+    <string name="search_juz_suffix">, juz %1$d</string>
+    <string name="search_note_on">Your note on %1$s</string>
+    <string name="search_books_none">Search looks inside the books you have downloaded. You have none yet.</string>
+    <string name="search_books_none_btn">Open Six Books</string>
+    <string name="search_topic_expanded">Expanded</string>
+    <string name="search_topic_collapsed">Collapsed</string>
+    <string name="search_heading_count">%1$s (%2$d)</string>
+    <string name="search_searching">Searching</string>
 </resources>
