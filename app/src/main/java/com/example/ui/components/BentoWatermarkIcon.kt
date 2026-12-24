@@ -18,7 +18,6 @@ enum class BentoWatermarkKind {
     QURAN,
     MEMORIZATION,
     PRACTICE,
-    GAMES,
     HADITH
 }
 
@@ -124,35 +123,6 @@ fun BentoWatermarkIcon(
                 val stemTop = cradleTop + cradleR * 1.88f
                 drawLine(color = tint, start = Offset(cx, stemTop), end = Offset(cx, h * 0.86f), strokeWidth = sw, cap = StrokeCap.Round)
                 drawLine(color = tint, start = Offset(cx - w * 0.15f, h * 0.86f), end = Offset(cx + w * 0.15f, h * 0.86f), strokeWidth = sw, cap = StrokeCap.Round)
-            }
-
-            BentoWatermarkKind.GAMES -> {
-                // Refined geometric puzzle piece outline
-                val l = w * 0.20f
-                val t = h * 0.24f
-                val r = w * 0.76f
-                val b = h * 0.80f
-                val midX = (l + r) * 0.5f
-                val midY = (t + b) * 0.5f
-                val tab = w * 0.11f
-
-                val path = Path().apply {
-                    moveTo(l + w * 0.06f, t)
-                    lineTo(midX - tab * 0.75f, t)
-                    cubicTo(midX - tab, t - tab * 1.4f, midX + tab, t - tab * 1.4f, midX + tab * 0.75f, t)
-                    lineTo(r - w * 0.06f, t)
-                    quadraticTo(r, t, r, t + h * 0.06f)
-                    lineTo(r, midY - tab * 0.75f)
-                    cubicTo(r + tab * 1.4f, midY - tab, r + tab * 1.4f, midY + tab, r, midY + tab * 0.75f)
-                    lineTo(r, b - h * 0.06f)
-                    quadraticTo(r, b, r - w * 0.06f, b)
-                    lineTo(l + w * 0.06f, b)
-                    quadraticTo(l, b, l, b - h * 0.06f)
-                    lineTo(l, t + h * 0.06f)
-                    quadraticTo(l, t, l + w * 0.06f, t)
-                    close()
-                }
-                drawPath(path, color = tint, style = stroke)
             }
 
             BentoWatermarkKind.HADITH -> {

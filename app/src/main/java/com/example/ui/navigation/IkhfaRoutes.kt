@@ -7,8 +7,6 @@ object IkhfaRoutes {
     const val ROUTE_PRACTICE = "practice"
     const val ROUTE_SETTINGS = "settings"
     const val ROUTE_READER_SETTINGS = "reader_settings"
-    const val ROUTE_IMAM_TEST = "imam_test"
-    const val ROUTE_SURAH_PUZZLE = "surah_puzzle"
     const val ROUTE_SEARCH = "unified_search"
 
     const val ARG_SURAH_NUMBER = "surahNumber"

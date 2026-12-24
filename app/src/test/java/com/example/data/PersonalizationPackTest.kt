@@ -1,9 +1,7 @@
 package com.example.data
 
 import com.example.memorization.SpacedRepetition
-import com.example.puzzle.PuzzleSortOrder
 import com.example.recognition.GeminiRecognitionEngine
-import com.example.ui.puzzle.SurahPuzzleUiState
 import com.example.ui.reader.resolveMushafPagePrimaryRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -244,12 +242,6 @@ class PersonalizationPackTest {
         assertTrue(prefs.isAyahBookmarked(18, 10))
         assertTrue(prefs.isAyahBookmarked(2, 255))
         assertFalse(prefs.isAyahBookmarked(1, 1))
-    }
-
-    @Test
-    fun surahPuzzleUiState_defaultsToSurahOrder() {
-        val defaultState = SurahPuzzleUiState()
-        assertEquals(PuzzleSortOrder.SURAH_ORDER, defaultState.sortOrder)
     }
 
     @Test

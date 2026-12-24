@@ -60,9 +60,6 @@ import com.example.memorization.MemorizationRepository
 import com.example.memorization.MemorizationStatus
 import com.example.memorization.SpacedRepetition
 import com.example.memorization.localEpochDay
-import com.example.puzzle.PuzzleProgressRepository
-import com.example.puzzle.PuzzleProgressSnapshot
-import com.example.puzzle.SurahPuzzleEngine
 import com.example.recognition.RecognitionEngine
 import com.example.recognition.TajweedCoachEngine
 import com.example.ui.components.AboutDialog
@@ -86,7 +83,6 @@ import com.example.ui.hadith.HadithViewModel
 import com.example.ui.home.BentoHomeScreen
 import com.example.ui.home.BentoHomeUiState
 import com.example.ui.localization.ProvideLocalizedStrings
-import com.example.ui.memorization.ImamTestScreen
 import com.example.ui.memorization.MemorizationScreen
 import com.example.ui.memorization.MemorizationViewModel
 import com.example.ui.navigation.ActiveHub
@@ -94,8 +90,6 @@ import com.example.ui.navigation.ContextualDockCatalog
 import com.example.ui.navigation.IkhfaRoutes
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.practice.PracticeHubScreen
-import com.example.ui.puzzle.SurahPuzzleScreen
-import com.example.ui.puzzle.SurahPuzzleViewModel
 import com.example.ui.reader.ReaderScreen
 import com.example.ui.reader.ReaderViewModel
 import com.example.ui.recite.CommuteMurajaahScreen
@@ -127,7 +121,6 @@ fun IkhfaApp(
     madinahLineLayoutRepository: MadinahLineLayoutRepository? = null,
     translationRepository: TranslationRepository,
     latinTransliterationRepository: LatinTransliterationRepository,
-    puzzleProgressRepository: PuzzleProgressRepository,
     hadithRepository: HadithRepository,
     tafsirRepository: TafsirRepository,
     memorizationRepository: MemorizationRepository,
@@ -175,7 +168,6 @@ fun IkhfaApp(
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val allSessions by memorizationRepository.allSessions.collectAsStateWithLifecycle(initialValue = emptyList())
     val bookmarkedHadithIds by hadithRepository.bookmarkedIds.collectAsStateWithLifecycle(initialValue = emptySet())
-    val puzzleProgress by puzzleProgressRepository.progress.collectAsStateWithLifecycle(initialValue = PuzzleProgressSnapshot())
     val appUpdateState by appUpdateController.uiState.collectAsStateWithLifecycle()
     val appUpdateBannerDismissed by appUpdateController.bannerDismissed.collectAsStateWithLifecycle()
 
@@ -191,13 +183,6 @@ fun IkhfaApp(
     }
 
     val surahByNumber = remember(allSurahs) { allSurahs.associateBy { it.number } }
-    val juz30PuzzleStars = remember(allSurahs, puzzleProgress) {
-        allSurahs.filter { it.number in SurahPuzzleEngine.JUZ_30_SURAH_RANGE }
-            .sumOf { surah ->
-                val stages = SurahPuzzleEngine.computeStages(surah.number, surah.ayahCount)
-                puzzleProgress.starsForSurah(surah.number, stages.size)
-            }
-    }
     val effectiveStreakDays = remember(allSessions, preferences.streakShieldUsedEpochDay, todayEpochDay) {
         val activeDays = allSessions.mapTo(HashSet()) { localEpochDay(it.completedAtMillis) }
         SpacedRepetition.calculateStreakDaysWithShield(
@@ -299,12 +284,8 @@ fun IkhfaApp(
             var practiceTab by rememberSaveable { mutableStateOf(PracticeHubTab.RECITE_STUDIO) }
             var hadithTab by rememberSaveable { mutableStateOf(HadithHubTab.LIBRARY) }
             var settingsTab by rememberSaveable { mutableStateOf(SettingsHubTab.STYLE_PROFILES) }
-            var isPuzzleGameplayActive by rememberSaveable { mutableStateOf(false) }
 
-            val activeHub = ContextualDockCatalog.resolveActiveHub(
-                currentRoute = currentRoute,
-                isPuzzleGameplayActive = isPuzzleGameplayActive
-            )
+            val activeHub = ContextualDockCatalog.resolveActiveHub(currentRoute)
             val isOnHome = currentRoute == null || currentRoute == IkhfaRoutes.ROUTE_HOME
             val glassTunerState = rememberGlassTunerState()
 
@@ -352,11 +333,6 @@ fun IkhfaApp(
                 }
                 ActiveHub.MEMORIZATION -> memorizationTab.name
                 ActiveHub.PRACTICE -> practiceTab.name
-                ActiveHub.GAMES -> if (currentRoute == IkhfaRoutes.ROUTE_IMAM_TEST) {
-                    ContextualDockCatalog.GAMES_IMAM_TEST
-                } else {
-                    ContextualDockCatalog.GAMES_PUZZLE
-                }
                 ActiveHub.HADITH -> hadithTab.name
                 ActiveHub.SETTINGS -> settingsTab.name
                 null -> ""
@@ -390,26 +366,6 @@ fun IkhfaApp(
                     }
                     ActiveHub.PRACTICE -> {
                         practiceTab = PracticeHubTab.valueOf(dest.id)
-                    }
-                    ActiveHub.GAMES -> when (dest.id) {
-                        ContextualDockCatalog.GAMES_PUZZLE -> {
-                            if (currentRoute != IkhfaRoutes.ROUTE_SURAH_PUZZLE) {
-                                audioPlayer.stop()
-                                navController.navigate(IkhfaRoutes.ROUTE_SURAH_PUZZLE) {
-                                    popUpTo(IkhfaRoutes.ROUTE_HOME) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
-                        ContextualDockCatalog.GAMES_IMAM_TEST -> {
-                            if (currentRoute != IkhfaRoutes.ROUTE_IMAM_TEST) {
-                                audioPlayer.stop()
-                                navController.navigate(IkhfaRoutes.ROUTE_IMAM_TEST) {
-                                    popUpTo(IkhfaRoutes.ROUTE_HOME) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
                     }
                     ActiveHub.HADITH -> {
                         hadithTab = HadithHubTab.valueOf(dest.id)
@@ -487,7 +443,6 @@ fun IkhfaApp(
                                                     streakDays = effectiveStreakDays,
                                                     activeHideMode = preferences.defaultHideMode,
                                                     whisperHintsEnabled = preferences.handsFreeWhisperEnabled,
-                                                    juz30PuzzleStars = juz30PuzzleStars,
                                                     savedHadithCount = bookmarkedHadithIds.size,
                                                     offlineHadithCount = offlineHadithCount
                                                 ),
@@ -514,12 +469,6 @@ fun IkhfaApp(
                                                 onOpenPracticeHub = {
                                                     practiceTab = PracticeHubTab.RECITE_STUDIO
                                                     navController.navigate(IkhfaRoutes.ROUTE_PRACTICE) {
-                                                        launchSingleTop = true
-                                                    }
-                                                },
-                                                onOpenGamesHub = {
-                                                    audioPlayer.stop()
-                                                    navController.navigate(IkhfaRoutes.ROUTE_SURAH_PUZZLE) {
                                                         launchSingleTop = true
                                                     }
                                                 },
@@ -698,60 +647,6 @@ fun IkhfaApp(
                                                     navController.navigate(
                                                         IkhfaRoutes.commuteRoute(surah, start, end)
                                                     )
-                                                },
-                                                onNavigateBack = navigateBackToHome
-                                            )
-                                        }
-
-                                        // 7. Games & Test Hub: Juz 30 Surah Puzzle (dock hides during active gameplay)
-                                        composable(route = IkhfaRoutes.ROUTE_SURAH_PUZZLE) {
-                                            val puzzleViewModel: SurahPuzzleViewModel = viewModel(
-                                                factory = remember(
-                                                    quranRepository,
-                                                    translationRepository,
-                                                    latinTransliterationRepository,
-                                                    puzzleProgressRepository,
-                                                    audioPlayer
-                                                ) {
-                                                    SurahPuzzleViewModel.Factory(
-                                                        quranRepository = quranRepository,
-                                                        translationRepository = translationRepository,
-                                                        latinTransliterationRepository = latinTransliterationRepository,
-                                                        puzzleProgressRepository = puzzleProgressRepository,
-                                                        audioPlayer = audioPlayer,
-                                                        activeTranslationKeyProvider = {
-                                                            preferencesViewModel.preferences.value?.selectedTranslationKey.orEmpty()
-                                                        }
-                                                    )
-                                                }
-                                            )
-                                            SurahPuzzleScreen(
-                                                viewModel = puzzleViewModel,
-                                                audioPlayer = audioPlayer,
-                                                preferences = preferences,
-                                                onNavigateBack = navigateBackToHome,
-                                                onGameplayActiveChanged = { active ->
-                                                    isPuzzleGameplayActive = active
-                                                }
-                                            )
-                                        }
-
-                                        // 7b. Games & Test Hub: Imam Test
-                                        composable(route = IkhfaRoutes.ROUTE_IMAM_TEST) {
-                                            val memorizedPairs = remember(allMemorization) {
-                                                allMemorization.entries
-                                                    .filter { it.value != MemorizationStatus.NOT_STARTED }
-                                                    .map { it.key }
-                                                    .toSet()
-                                            }
-                                            ImamTestScreen(
-                                                quranRepository = quranRepository,
-                                                audioPlayer = audioPlayer,
-                                                preferences = preferences,
-                                                memorizedPairs = memorizedPairs,
-                                                onLaunchRecitePrompt = { surah, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(IkhfaRoutes.reciteRoute(surah, start, end))
                                                 },
                                                 onNavigateBack = navigateBackToHome
                                             )

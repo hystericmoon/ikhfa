@@ -1,7 +1,7 @@
 # Ikhfa — Bento Home & Dynamic Contextual Navigation Spec
 
 ## Overview
-Reconstruct Ikhfa's top-level navigation and home architecture from a Surah-first 4-tab layout into a calm **Bento Home** hub with **sticky branding + Settings**, **5 balanced Bento cards**, a **bottom-docked floating Search pill**, and **dynamic contextual bottom docks** inside each feature hub.
+Reconstruct Ikhfa's top-level navigation and home architecture from a Surah-first 4-tab layout into a calm **Bento Home** hub with **sticky branding + Settings**, **4 balanced Bento cards**, a **bottom-docked floating Search pill**, and **dynamic contextual bottom docks** inside each feature hub.
 
 ---
 
@@ -16,16 +16,17 @@ Build strictly on top of existing `IkhfaTheme` tokens (`Palettes603010.kt`, `Ikh
 - **No search input** in the top bar.
 
 ### Bento Grid Layout & Proportions
-- **Columns:** `2` equal columns on phones (`maxWidth < 600.dp`), `3` equal columns on tablets (`maxWidth >= 600.dp`, centered `widthIn(max = 840.dp)`).
+- **Phone (`maxWidth < 600.dp`):** Quran hero full width; `Memorization | Practice` side by side; Hadith full width.
+- **Tablet (`maxWidth >= 600.dp`, centered `widthIn(max = 840.dp)`):** row 1 is Quran (weight `2`) + Memorization (weight `1`); row 2 is `Practice | Hadith` as equal halves.
 - **Grid Gaps:** `12.dp` horizontal and `12.dp` vertical spacing between all cards.
 - **Outer Padding:** `16.dp` horizontal, `12.dp` top, `navBarsPadding + 96.dp` bottom clearance so cards scroll freely behind/above the floating Search pill.
 - **Card Geometry:** `RoundedCornerShape(24.dp)` on all Bento tiles, `16.dp` internal padding (`18.dp` on Hero), `1.dp` border stroke.
 - **Press Feedback:** Gentle scale-to-`0.97f` press response (honoring system animation preferences).
 
-### 60:30:10 Color Role Assignment Across the 5 Bento Cards
-Give the Bento grid clear visual hierarchy instead of five identical neutral cards:
+### 60:30:10 Color Role Assignment Across the 4 Bento Cards
+Give the Bento grid clear visual hierarchy instead of four identical neutral cards:
 
-1. **Quran & Mushaf (Hero, spans 2 cols on both Phone & Tablet):**
+1. **Quran & Mushaf (Hero, full width on Phone, 2/3 width on Tablet):**
    - Container: `primaryContainer` · Border: `1.dp` `primary.copy(alpha = 0.45f)` · Content: `onPrimaryContainer`
    - Icon box (`40.dp`, `RoundedCornerShape(12.dp)`): `primary` fill, `onPrimary` icon
    - Live `Item` pill: `surfaceContainerLowest` fill, `onPrimaryContainer` text, `1.dp` `outlineVariant` border
@@ -34,15 +35,11 @@ Give the Bento grid clear visual hierarchy instead of five identical neutral car
    - Container: `secondaryContainer` · Border: `1.dp` `outlineVariant` · Content: `onSecondaryContainer`
    - Icon box (`40.dp`, `12.dp` radius): `surfaceContainerLowest` fill, `primary` icon
    - Live `Item` pill: `surfaceContainerLowest` fill, `onSecondaryContainer` text
-3. **Practice & Recite (1 col — Quiet Neutral Surface):**
+3. **Practice & Recite (half width — Quiet Neutral Surface):**
    - Container: `surfaceContainerLow` · Border: `1.dp` `outlineVariant` · Content: `onSurface`
    - Icon box (`40.dp`, `12.dp` radius): `primaryContainer` fill, `onPrimaryContainer` icon
    - Live `Item` pill: `surfaceContainerLowest` fill, `primary` text
-4. **Games & Test (1 col — 10% Accent Highlight):**
-   - Container: `tertiaryContainer` · Border: `1.dp` `tertiary.copy(alpha = 0.45f)` · Content: `onTertiaryContainer`
-   - Icon box (`40.dp`, `12.dp` radius): `tertiary` fill, `onTertiary` icon
-   - Live `Item` pill: `surfaceContainerLowest` fill, `onTertiaryContainer` text
-5. **Hadith Library (1 col — Quiet Neutral Surface):**
+4. **Hadith Library (full width on Phone, half on Tablet — Quiet Neutral Surface):**
    - Container: `surfaceContainerLow` · Border: `1.dp` `outlineVariant` · Content: `onSurface`
    - Icon box (`40.dp`, `12.dp` radius): `primaryContainer` fill, `onPrimaryContainer` icon
    - Live `Item` pill: `surfaceContainerLowest` fill, `primary` text
@@ -74,18 +71,15 @@ Inside each grouped feature hub, show a contextual `FloatingLiquidGlassBottomDoc
    - Full-screen `ReaderScreen` keeps its existing reading/listening toolbars unobstructed.
 2. **Memorization & Map Hub**
    - Contextual tabs: **`Today`** *(Due Queue + Sabaq/Sabqi/Manzil)* · **`Plans`** *(Pace Plans + Daily Goal + Streak Shield)* · **`Weak Spots`** *(Mistake Heatmap + Recent Sessions + Juz Progress)* · **`Mastery Map`** *(604-Page Grid + 16-Week Heatmap)*
-   - Remove the redundant 6-item `FloatingActionButtonMenu` and remove buried Puzzle/Imam cards from `MemorizationScreen`.
+   - Remove the redundant 6-item `FloatingActionButtonMenu`.
    - Keep `IkhfaWidgetProvider` (`EXTRA_OPEN_REVIEW`) deep-linking cleanly into Memorization `Today` with Back returning to `ROUTE_HOME`.
 3. **Practice & Recite Hub**
    - Groups all 3 oral recitation workflows: **`Recite Studio`** · **`Commute Mode`** *(eyes-closed OLED + shake-to-peek)* · **`Salah Prep`** *(Rak'ah 1 & 2 presets)*
    - Provide quick Surah/range launch inside Practice so users don't have to detour through the Surah list first.
-4. **Games & Test Hub**
-   - Contextual tabs: **`Surah Puzzle (Juz 30)`** · **`Imam Test`**
-   - Automatically hides the dock during active puzzle/recite gameplay so touch targets stay clean.
-5. **Hadith Hub**
+4. **Hadith Hub**
    - Contextual tabs: **`Library`** · **`Saved`** *(Bookmarks)* · **`Topics`** *(Category & Filter picker)*
    - Keep `HadithHifzSheet` intact inside Hadith detail.
-6. **Settings & Style Hub** *(opened from sticky top-right Settings icon)*
+5. **Settings & Style Hub** *(opened from sticky top-right Settings icon)*
    - Contextual tabs: **`Style & Profiles`** *(1-Tap Study Profiles, Theme, 60:30:10 Palettes, Language, Mushaf defaults)* · **`Recitation`** *(Hide Modes, Concealment, Strictness, Whisper, Gemini/Offline engine)* · **`Offline Audio`** *(Reciters, Speed, Pause Gap, Whole-Quran/Juz/Surah Storage Manager)* · **`System`** *(Translations, Daily Reminder, Local JSON Backup/Restore, App Updates, About)*
 
 ---
