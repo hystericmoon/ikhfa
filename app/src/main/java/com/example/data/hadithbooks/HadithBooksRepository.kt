@@ -269,18 +269,28 @@ class HadithBooksRepository(
         when (query) {
             is HadithQuery.Number -> books
                 .filter { query.bookKey == null || it == query.bookKey }
-                .flatMap { store.findByNumber(it, query.number, request) }
+                .flatMap { key -> requestFor(key, request)?.let { store.findByNumber(key, query.number, it) }.orEmpty() }
                 // Stable, so book order and a, b, c survive.
                 .sortedByDescending { it.tier }
-            is HadithQuery.Text -> books.flatMap {
+            is HadithQuery.Text -> books.flatMap { key ->
                 currentCoroutineContext().ensureActive()
-                store.search(it, query, request)
+                requestFor(key, request)?.let { store.search(key, query, it) }.orEmpty()
             }.sortedWith(
                 compareByDescending<HadithMatch> { it.tier }.thenByDescending { it.score }
                     .thenBy { m -> catalog.indexOfFirst { it.key == m.bookKey } }.thenBy { it.id }
             )
             HadithQuery.None -> emptyList()
         }
+
+    /**
+     * The source has no grades for Bukhari and Muslim, both sahih by name, so a grade filter is
+     * answered for them here: all of the book for "sahih", none of it otherwise (null).
+     */
+    private fun requestFor(bookKey: String, request: HadithSearchRequest): HadithSearchRequest? = when {
+        request.gradeWord == null || book(bookKey)?.hasGrading != false -> request
+        request.gradeWord == "sahih" -> request.copy(gradeWord = null)
+        else -> null
+    }
 
     override suspend fun sections(bookKey: String) = withContext(io) { store.sections(bookKey) }
 

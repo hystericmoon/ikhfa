@@ -24,25 +24,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.StickyNote2
-import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -64,9 +59,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
-import com.example.data.RevelationType
 import com.example.data.ArabicFontOption
 import com.example.data.ScriptStyle
+import com.example.data.hadithbooks.HadithSearchRequest
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassChromeTokens
@@ -78,8 +73,6 @@ import com.example.ui.components.GlassSearchBar
 import com.example.ui.components.GlassTopBar
 import com.example.ui.components.SquircleShape
 import com.example.ui.components.resolveArabicFontFamily
-import com.example.ui.hadith.HadithCollectionFilter
-import com.example.ui.hadith.HadithGradeFilter
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
 
@@ -97,12 +90,12 @@ fun UnifiedSearchScreen(
     onOpenHadith: (hadithId: String) -> Unit,
     onNavigateBack: () -> Unit,
     onOpenBookHadith: (ref: String) -> Unit = {},
-    onSeeAllBookHits: (query: String) -> Unit = {}
+    onSeeAllBookHits: (HadithSearchRequest) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val language = LocalAppLanguage.current
     val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
-    var showJuzPickerSheet by rememberSaveable { mutableStateOf(false) }
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     GlassScreenCanvas { backdrop, tokens ->
         Column(
@@ -118,17 +111,7 @@ fun UnifiedSearchScreen(
                 backContentDescription = lString(R.string.cd_back),
                 backTestTag = "unified_search_back_btn",
                 backdrop = backdrop,
-                tokens = tokens,
-                actions = {
-                    if (state.filters.hasAnyFilter) {
-                        GlassPillButton(
-                            text = lString(R.string.search_filters_clear_all),
-                            onClick = viewModel::clearAllFilters,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                            testTag = "search_clear_filters_btn"
-                        )
-                    }
-                }
+                tokens = tokens
             )
 
             Box(
@@ -153,158 +136,14 @@ fun UnifiedSearchScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
 
-                    // Scope Selector Row (All / Quran / Hadith / Notes / Topics)
-                    val scopes = listOf(
-                        SearchScope.ALL to R.string.search_scope_all,
-                        SearchScope.QURAN to R.string.search_scope_quran,
-                        SearchScope.HADITH to R.string.search_scope_hadith,
-                        SearchScope.NOTES to R.string.search_scope_notes,
-                        SearchScope.TOPICS to R.string.search_scope_topics
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.testTag("search_scope_row")
-                    ) {
-                        items(scopes, key = { it.first.name }) { (scope, labelRes) ->
-                            val selected = state.scope == scope
-                            GlassPillButton(
-                                text = lString(labelRes),
-                                leadingIcon = if (selected) Icons.Filled.Check else null,
-                                selected = selected,
-                                onClick = { viewModel.onScopeSelected(scope) },
-                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
-                                testTag = "search_scope_${scope.name.lowercase()}"
-                            )
-                        }
-                    }
+                    SearchScopeTabs(selected = state.scope, onSelect = viewModel::onScopeSelected)
 
-                    // Multi-Facet Filter Strip (adapts to selected scope)
-                    if (state.scope != SearchScope.TOPICS) {
-                        val showQuranFacets = state.scope == SearchScope.ALL ||
-                            state.scope == SearchScope.QURAN ||
-                            state.scope == SearchScope.NOTES
-                        val showHadithFacets = state.scope == SearchScope.ALL ||
-                            state.scope == SearchScope.HADITH
-
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.testTag("search_facets_row")
-                        ) {
-                            if (showQuranFacets) {
-                                item(key = "facet_juz") {
-                                    val juz = state.filters.selectedJuz
-                                    GlassPillButton(
-                                        text = if (juz != null) {
-                                            lString(R.string.search_filter_juz_value, juz)
-                                        } else {
-                                            lString(R.string.search_filter_juz_all)
-                                        },
-                                        selected = juz != null,
-                                        onClick = { showJuzPickerSheet = true },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_juz"
-                                    )
-                                }
-                                item(key = "facet_meccan") {
-                                    GlassPillButton(
-                                        text = lString(R.string.search_filter_revelation_meccan),
-                                        selected = state.filters.revelationFilter == RevelationType.MECCAN,
-                                        onClick = { viewModel.setRevelationFilter(RevelationType.MECCAN) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_meccan"
-                                    )
-                                }
-                                item(key = "facet_medinan") {
-                                    GlassPillButton(
-                                        text = lString(R.string.search_filter_revelation_medinan),
-                                        selected = state.filters.revelationFilter == RevelationType.MEDINAN,
-                                        onClick = { viewModel.setRevelationFilter(RevelationType.MEDINAN) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_medinan"
-                                    )
-                                }
-                                if (state.scope != SearchScope.NOTES) {
-                                    item(key = "facet_mem_memorized") {
-                                        GlassPillButton(
-                                            text = lString(R.string.search_filter_mem_memorized),
-                                            selected = state.filters.memorizationFilter == SearchMemorizationFilter.MEMORIZED,
-                                            onClick = { viewModel.setMemorizationFilter(SearchMemorizationFilter.MEMORIZED) },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                            testTag = "search_facet_memorized"
-                                        )
-                                    }
-                                    item(key = "facet_mem_learning") {
-                                        GlassPillButton(
-                                            text = lString(R.string.search_filter_mem_learning),
-                                            selected = state.filters.memorizationFilter == SearchMemorizationFilter.LEARNING,
-                                            onClick = { viewModel.setMemorizationFilter(SearchMemorizationFilter.LEARNING) },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                            testTag = "search_facet_learning"
-                                        )
-                                    }
-                                    item(key = "facet_mem_weak") {
-                                        GlassPillButton(
-                                            text = lString(R.string.search_filter_mem_weak),
-                                            selected = state.filters.memorizationFilter == SearchMemorizationFilter.WEAK_SPOTS,
-                                            onClick = { viewModel.setMemorizationFilter(SearchMemorizationFilter.WEAK_SPOTS) },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                            testTag = "search_facet_weak_spots"
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (showHadithFacets) {
-                                item(key = "facet_bukhari") {
-                                    GlassPillButton(
-                                        text = lString(R.string.hadith_filter_bukhari),
-                                        selected = state.filters.hadithCollectionFilter == HadithCollectionFilter.BUKHARI,
-                                        onClick = { viewModel.setHadithCollectionFilter(HadithCollectionFilter.BUKHARI) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_bukhari"
-                                    )
-                                }
-                                item(key = "facet_muslim") {
-                                    GlassPillButton(
-                                        text = lString(R.string.hadith_filter_muslim),
-                                        selected = state.filters.hadithCollectionFilter == HadithCollectionFilter.MUSLIM,
-                                        onClick = { viewModel.setHadithCollectionFilter(HadithCollectionFilter.MUSLIM) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_muslim"
-                                    )
-                                }
-                                item(key = "facet_sahih") {
-                                    GlassPillButton(
-                                        text = lString(R.string.hadith_filter_sahih),
-                                        selected = state.filters.hadithGradeFilter == HadithGradeFilter.SAHIH,
-                                        onClick = { viewModel.setHadithGradeFilter(HadithGradeFilter.SAHIH) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_sahih"
-                                    )
-                                }
-                                item(key = "facet_hasan") {
-                                    GlassPillButton(
-                                        text = lString(R.string.hadith_filter_hasan),
-                                        selected = state.filters.hadithGradeFilter == HadithGradeFilter.HASAN,
-                                        onClick = { viewModel.setHadithGradeFilter(HadithGradeFilter.HASAN) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_hasan"
-                                    )
-                                }
-                                item(key = "facet_offline") {
-                                    GlassPillButton(
-                                        text = lString(R.string.search_filter_hadith_offline),
-                                        leadingIcon = Icons.Outlined.CloudDone,
-                                        selected = state.filters.hadithOfflineOnly,
-                                        onClick = viewModel::toggleHadithOfflineOnly,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                        testTag = "search_facet_offline"
-                                    )
-                                }
-                            }
-                        }
+                    if (state.scope.usesQuranFilters || state.scope.usesHadithFilters) {
+                        SearchFilterRow(
+                            filters = state.activeFilters,
+                            viewModel = viewModel,
+                            onOpenSheet = { showFilterSheet = true }
+                        )
                     }
 
                     if (state.isIndexing) {
@@ -411,7 +250,7 @@ fun UnifiedSearchScreen(
                                     }
                                 }
                             } else {
-                                if (state.query.isBlank() && state.filters.hasAnyFilter) {
+                                if (state.query.isBlank() && state.activeFilters.hasAnyFilter) {
                                     item(key = "facet_browse_banner") {
                                         Text(
                                             text = lString(R.string.search_facet_browse_hint),
@@ -421,12 +260,10 @@ fun UnifiedSearchScreen(
                                     }
                                 }
 
-                                val totalHits = state.quranHits.size + state.hadithHits.size + state.noteHits.size +
-                                    (state.bookHits?.total ?: 0)
-                                if (!state.isSearching && totalHits == 0) {
+                                if (!state.isSearching && state.totalHits == 0) {
                                     item(key = "no_hits") {
                                         val noNotesYet = state.scope == SearchScope.NOTES &&
-                                            state.query.isBlank() && !state.filters.hasAnyFilter
+                                            state.query.isBlank()
                                         GlassCard(
                                             cornerRadius = 28.dp,
                                             modifier = Modifier.fillMaxWidth()
@@ -456,7 +293,7 @@ fun UnifiedSearchScreen(
                                                     color = tokens.cardMutedInk,
                                                     textAlign = TextAlign.Center
                                                 )
-                                                if (state.filters.hasAnyFilter) {
+                                                if (state.activeFilters.hasAnyFilter) {
                                                     GlassPillButton(
                                                         text = lString(R.string.search_filters_clear_all),
                                                         onClick = viewModel::clearAllFilters
@@ -596,7 +433,7 @@ fun UnifiedSearchScreen(
                                             )
                                             GlassPillButton(
                                                 text = lString(R.string.hadithbooks_see_all),
-                                                onClick = { onSeeAllBookHits(state.query.trim()) },
+                                                onClick = { state.bookRequest?.let(onSeeAllBookHits) },
                                                 testTag = "search_books_see_all"
                                             )
                                         }
@@ -668,58 +505,22 @@ fun UnifiedSearchScreen(
             }
         }
 
-        if (showJuzPickerSheet) {
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ModalBottomSheet(
-                onDismissRequest = { showJuzPickerSheet = false },
-                sheetState = sheetState,
-                shape = SquircleShape(28.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = lString(R.string.search_filter_juz_sheet_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        GlassPillButton(
-                            text = lString(R.string.search_filter_juz_all),
-                            selected = state.filters.selectedJuz == null,
-                            onClick = {
-                                viewModel.setJuzFilter(null)
-                                showJuzPickerSheet = false
-                            },
-                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
-                        )
-                        (1..30).forEach { juz ->
-                            GlassPillButton(
-                                text = lString(R.string.search_filter_juz_value, juz),
-                                selected = state.filters.selectedJuz == juz,
-                                onClick = {
-                                    viewModel.setJuzFilter(juz)
-                                    showJuzPickerSheet = false
-                                },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-            }
+        if (showFilterSheet) {
+            SearchFilterSheet(
+                state = state,
+                viewModel = viewModel,
+                onDismiss = { showFilterSheet = false }
+            )
         }
     }
 }
+
+private val UnifiedSearchUiState.totalHits: Int
+    get() = quranHits.size + hadithHits.size + noteHits.size + (bookHits?.total ?: 0)
+
+/** The number for "Show n results", or null while there is no settled number to promise. */
+internal val UnifiedSearchUiState.resultCount: Int?
+    get() = if (isIndexing || isSearching || showsTopics) null else totalHits
 
 @Composable
 private fun QuranHitInnerBlock(

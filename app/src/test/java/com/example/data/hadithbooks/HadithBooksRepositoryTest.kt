@@ -178,6 +178,21 @@ class HadithBooksRepositoryTest {
     }
 
     @Test
+    fun `books without grading count as sahih`() = runBlocking {
+        val repo = repository(listOf(muslim, other))
+        repo.install("muslim", "tirmidhi")
+        suspend fun books(query: String, grade: String) =
+            repo.search(HadithSearchRequest(query, gradeWord = grade)).entries.map { it.ref }.toSet()
+
+        assertEquals(setOf("muslim:1", "muslim:2", "muslim:3", "muslim:4", "muslim:5"), books("sample", "sahih"))
+        assertEquals("by number too", setOf("muslim:2"), books("muslim 8a", "sahih"))
+        assertEquals("Muslim is not hasan", setOf("tirmidhi:1"), books("sell", "hasan") + books("text", "hasan"))
+        assertEquals(emptySet<String>(), books("muslim 8a", "hasan"))
+        assertEquals("graded books keep their own rule", emptySet<String>(), books("sholat", "sahih"))
+        assertEquals("nothing graded weak in Muslim", 2, repo.find("text", hideWeak = true).total)
+    }
+
+    @Test
     fun `removing a book deletes its file and its results`() = runBlocking {
         val repo = repository(listOf(muslim, other))
         repo.install("muslim", "tirmidhi")

@@ -578,9 +578,15 @@ fun IkhfaApp(
                                                     hadithTab = HadithHubTab.BOOKS
                                                     navController.navigate(IkhfaRoutes.bookHadithRoute(ref))
                                                 },
-                                                onSeeAllBookHits = { query ->
+                                                onSeeAllBookHits = { request ->
                                                     hadithTab = HadithHubTab.BOOKS
-                                                    navController.navigate(IkhfaRoutes.bookSearchRoute(query))
+                                                    navController.navigate(
+                                                        IkhfaRoutes.bookSearchRoute(
+                                                            query = request.query,
+                                                            collection = request.bookKeys?.singleOrNull(),
+                                                            grade = request.gradeWord
+                                                        )
+                                                    )
                                                 },
                                                 onNavigateBack = navigateBack
                                             )
@@ -604,6 +610,16 @@ fun IkhfaApp(
                                                     type = NavType.StringType
                                                     nullable = true
                                                     defaultValue = null
+                                                },
+                                                navArgument(IkhfaRoutes.ARG_BOOK_COLLECTION) {
+                                                    type = NavType.StringType
+                                                    nullable = true
+                                                    defaultValue = null
+                                                },
+                                                navArgument(IkhfaRoutes.ARG_BOOK_GRADE) {
+                                                    type = NavType.StringType
+                                                    nullable = true
+                                                    defaultValue = null
                                                 }
                                             )
                                         ) { entry ->
@@ -622,7 +638,12 @@ fun IkhfaApp(
                                             LaunchedEffect(booksViewModel, bookRef, bookQuery) {
                                                 if (!openedFromOutside && (bookRef != null || bookQuery != null)) {
                                                     openedFromOutside = true
-                                                    booksViewModel.openFromOutside(bookRef, bookQuery)
+                                                    booksViewModel.openFromOutside(
+                                                        ref = bookRef,
+                                                        query = bookQuery,
+                                                        bookKey = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_COLLECTION),
+                                                        gradeWord = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_GRADE)
+                                                    )
                                                 }
                                             }
                                             val requestedHadithId = entry.arguments?.getString(IkhfaRoutes.ARG_HADITH_ID)

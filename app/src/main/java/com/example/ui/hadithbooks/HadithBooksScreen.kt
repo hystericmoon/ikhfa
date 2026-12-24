@@ -103,6 +103,7 @@ import com.example.ui.components.GlassPillButton
 import com.example.ui.components.GlassScreenCanvas
 import com.example.ui.components.GlassSearchBar
 import com.example.ui.components.GlassTopBar
+import com.example.ui.components.RemovableFilterChip
 import com.example.ui.components.SquircleShape
 import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.components.resolveArabicFontFamily
@@ -509,8 +510,8 @@ private fun Results(state: HadithBooksUiState, viewModel: HadithBooksViewModel) 
     val listState = rememberLazyListState()
     val results = state.results
     var shownQuery by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(state.resultsQuery, state.bookFilter, state.hideWeak) {
-        val key = "${state.resultsQuery}|${state.bookFilter}|${state.hideWeak}"
+    LaunchedEffect(state.resultsQuery, state.bookFilter, state.hideWeak, state.gradeWord) {
+        val key = "${state.resultsQuery}|${state.bookFilter}|${state.hideWeak}|${state.gradeWord}"
         if (shownQuery != key) {
             shownQuery = key
             listState.scrollToItem(0)
@@ -531,6 +532,15 @@ private fun Results(state: HadithBooksUiState, viewModel: HadithBooksViewModel) 
                 }
                 FilterPill(lString(R.string.hadithbooks_filter_hide_weak), state.hideWeak, "hadithbooks_filter_weak") {
                     viewModel.setHideWeak(!state.hideWeak)
+                }
+                state.gradeWord?.let { grade ->
+                    RemovableFilterChip(
+                        label = lString(
+                            if (grade == "hasan") R.string.hadith_filter_hasan else R.string.hadith_filter_sahih
+                        ),
+                        onRemove = viewModel::clearGrade,
+                        testTag = "hadithbooks_filter_grade"
+                    )
                 }
             }
         }
@@ -581,7 +591,7 @@ private fun Results(state: HadithBooksUiState, viewModel: HadithBooksViewModel) 
                                     color = tokens.cardMutedInk
                                 )
                             }
-                            if (state.bookFilter != null || state.hideWeak) {
+                            if (state.bookFilter != null || state.hideWeak || state.gradeWord != null) {
                                 GlassPillButton(
                                     text = lString(R.string.hadithbooks_clear_filters),
                                     onClick = viewModel::clearFilters,
