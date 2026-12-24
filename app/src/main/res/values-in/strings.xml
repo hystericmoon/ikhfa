@@ -994,5 +994,17 @@
     <string name="room_gem_known">Sudah hafal</string>
     <string name="room_of">%1$d dari %2$d</string>
     <string name="room_gem_number">%1$d, %2$s</string>
+
+    <!-- Rooms: Quran list and ayah sheets -->
+    <string name="quran_last_read_status">Terakhir dibaca %1$s %2$s</string>
+    <string name="quran_search_surahs_cd">Cari surah</string>
+    <string name="quran_menu_listen_queue">Antrean dengar</string>
+    <string name="quran_menu_reading_display">Tampilan baca</string>
+    <string name="quran_playing_now">Diputar</string>
+    <string name="quran_queue_order_spoken">Antrean %1$d</string>
+    <string name="surah_fallback_name">Surah %1$d</string>
+    <string name="tafsir_src_ibn_kathir">Ibnu Katsir</string>
+    <string name="tafsir_src_kemenag">Kemenag</string>
+    <string name="tafsir_src_saadi">السعدي</string>
 </resources>
 

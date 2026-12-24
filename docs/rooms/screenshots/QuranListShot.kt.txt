@@ -1,0 +1,291 @@
+package com.example
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppColorPalette
+import com.example.data.AppLanguage
+import com.example.data.AppThemeMode
+import com.example.data.ArabicFontOption
+import com.example.data.AudioLoopMode
+import com.example.data.AudioPlaybackState
+import com.example.data.Ayah
+import com.example.data.ReadingBookmark
+import com.example.data.SurahQueueItem
+import com.example.memorization.AyahMemorizationEntity
+import com.example.memorization.AyahNoteEntity
+import com.example.memorization.MemorizationDatabase
+import com.example.memorization.MemorizationRepository
+import com.example.memorization.MemorizationStatus
+import com.example.ui.components.AyahNoteSheet
+import com.example.ui.components.SavedBookmarksSheet
+import com.example.ui.localization.ProvideLocalizedStrings
+import com.example.ui.reader.ListenPlayerBar
+import com.example.ui.surahlist.SurahListScreen
+import com.example.ui.surahlist.SurahListViewModel
+import com.example.ui.theme.IkhfaTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+abstract class QuranListShotBase(
+    private val prefix: String,
+    private val mode: AppThemeMode,
+    private val palette: AppColorPalette,
+    private val lang: AppLanguage = AppLanguage.ENGLISH,
+    private val scale: Float = 1f,
+    private val includeExtras: Boolean = false
+) {
+    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    private val screen = mutableStateOf<@Composable () -> Unit>({})
+
+    private fun settle(steps: Int = 18) {
+        repeat(steps) {
+            rule.mainClock.advanceTimeBy(100)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(15)
+        }
+    }
+
+    private fun capture(name: String) {
+        settle()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        val window = dialog?.window ?: rule.activity.window
+        val v = window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.view.PixelCopy.request(
+            window,
+            bmp,
+            {},
+            android.os.Handler(android.os.Looper.getMainLooper())
+        )
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        File(out, "$prefix-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun seedMemorization(ctx: Context) = runBlocking {
+        val dao = MemorizationDatabase.getInstance(ctx).memorizationDao()
+        val now = java.time.LocalDate.now().toEpochDay() + 30
+        // Al-Faatiha (7/7 known), Al-Baqara (120/286 learning), Aal-i-Imraan (40/200 learning), Juz 29 & 30 complete
+        val rows = buildList {
+            for (a in 1..7) add(AyahMemorizationEntity(1, a, 1, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = now))
+            for (a in 1..120) add(AyahMemorizationEntity(2, a, 1, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = now))
+            for (a in 121..130) add(AyahMemorizationEntity(2, a, 1, MemorizationStatus.MEMORIZING.name, nextReviewEpochDay = now))
+            for (a in 1..40) add(AyahMemorizationEntity(3, a, 3, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = now))
+            for (j in listOf(29, 30)) {
+                for (a in 1..MemorizationRepository.JUZ_AYAH_COUNTS[j - 1]) {
+                    add(AyahMemorizationEntity(100 - j, a + 100, j, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = now))
+                }
+            }
+        }
+        dao.upsertAll(rows)
+    }
+
+    @Test
+    fun render() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        seedMemorization(ctx)
+        val graph = IkhfaAppGraph.get(ctx)
+        val vm = SurahListViewModel(graph.quranRepository, graph.memorizationRepository)
+        val bookmarks = listOf(ReadingBookmark(2, 255), ReadingBookmark(67, 1), ReadingBookmark(18, 10))
+        val lastRead = ReadingBookmark(2, 255)
+        val playing = AudioPlaybackState(
+            isPlaying = true,
+            surah = 2,
+            currentAyah = 255,
+            rangeStartAyah = 1,
+            rangeEndAyah = 286,
+            loopMode = AudioLoopMode.LOOP_ALL_QUEUE,
+            surahQueue = listOf(SurahQueueItem(2, 286), SurahQueueItem(67, 30)),
+            surahQueueIndex = 0
+        )
+
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            IkhfaTheme(mode, palette) {
+                ProvideLocalizedStrings(lang) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        key(screen.value) { screen.value() }
+                    }
+                }
+            }
+        }
+
+        // 1. Default Quran list
+        rule.runOnUiThread {
+            screen.value = {
+                SurahListScreen(
+                    viewModel = vm,
+                    savedBookmarks = bookmarks,
+                    lastReadBookmark = lastRead,
+                    onNavigateBack = {},
+                    onOpenSurah = { _, _ -> }
+                )
+            }
+        }
+        settle(24)
+        capture("list")
+
+        if (!includeExtras) return
+
+        // 2. Search mode active
+        rule.onNodeWithTag("quran_search_btn").performClick()
+        settle(10)
+        rule.onNode(hasSetTextAction()).performTextInput("Mulk")
+        capture("search")
+
+        // Reset search
+        vm.onSearchQueryChange("")
+
+        // 3. Queue-select mode
+        rule.runOnUiThread {
+            screen.value = {
+                SurahListScreen(
+                    viewModel = vm,
+                    isQueueSelectMode = true,
+                    savedBookmarks = bookmarks,
+                    lastReadBookmark = lastRead,
+                    onNavigateBack = {},
+                    onOpenSurah = { _, _ -> }
+                )
+            }
+        }
+        settle(16)
+        rule.onNodeWithTag("surah_item_1").performClick()
+        rule.onNodeWithTag("surah_item_3").performClick()
+        capture("queue")
+
+        // 4. Mini player active
+        rule.runOnUiThread {
+            screen.value = {
+                SurahListScreen(
+                    viewModel = vm,
+                    audioState = playing,
+                    savedBookmarks = bookmarks,
+                    lastReadBookmark = lastRead,
+                    onNavigateBack = {},
+                    onOpenSurah = { _, _ -> }
+                )
+            }
+        }
+        capture("miniplayer")
+
+        // 5. Saved bookmarks sheet
+        val surahsByNum = runBlocking { graph.quranRepository.getSurahs().associateBy { it.number } }
+        rule.runOnUiThread {
+            screen.value = {
+                SavedBookmarksSheet(
+                    savedBookmarks = bookmarks,
+                    lastReadBookmark = lastRead,
+                    surahLookup = { surahsByNum[it] },
+                    onJumpToBookmark = { _, _ -> },
+                    onRemoveBookmark = { _, _ -> },
+                    onDismiss = {}
+                )
+            }
+        }
+        capture("saved-sheet")
+
+        // 6. Listen player bar (expanded)
+        rule.runOnUiThread {
+            screen.value = {
+                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+                    ListenPlayerBar(
+                        audioState = playing.copy(repeatPerAyah = 3, playbackSpeed = 1.25f, loopRange = true),
+                        surahName = "Al-Baqara",
+                        maxAyahInSurah = 286,
+                        onTogglePlayPause = {},
+                        onPrevAyah = {},
+                        onNextAyah = {},
+                        onStop = {},
+                        onCycleRepeat = {},
+                        onToggleLoopRange = {},
+                        onCycleSpeed = {},
+                        onCyclePauseGap = {},
+                        onApplyRange = { _, _ -> }
+                    )
+                }
+            }
+        }
+        settle(10)
+        rule.onNodeWithTag("listen_sheet_handle").performClick()
+        capture("listen-player")
+
+        // 7. Ayah note sheet
+        val sampleAyah = Ayah(
+            surah = 67,
+            ayah = 1,
+            juz = 29,
+            displayWords = listOf("تَبَٰرَكَ", "ٱلَّذِى", "بِيَدِهِ", "ٱلْمُلْكُ"),
+            matchWords = listOf("تبارك", "الذي", "بيده", "الملك")
+        )
+        rule.runOnUiThread {
+            screen.value = {
+                AyahNoteSheet(
+                    ayah = sampleAyah,
+                    surahLabel = "Al-Mulk",
+                    existingNote = AyahNoteEntity(67, 1, "Starts with Tabaraka — anchor for Juz 29", "MNEMONIC"),
+                    arabicFontOption = ArabicFontOption.AMIRI_QURAN,
+                    onSave = { _, _ -> },
+                    onDelete = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        capture("note-sheet")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class QuranListShotLight : QuranListShotBase("light", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeExtras = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class QuranListShotDark : QuranListShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class QuranListShotGold : QuranListShotBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class QuranListShotId160 : QuranListShotBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
+class QuranListShotTablet : QuranListShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)

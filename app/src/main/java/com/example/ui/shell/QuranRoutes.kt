@@ -16,8 +16,8 @@ internal fun NavGraphBuilder.quranRoutes(shell: AppShell) {
         // Surah list.
         composable(route = IkhfaRoutes.ROUTE_SURAH_LIST) {
             val listViewModel: SurahListViewModel = viewModel(
-                factory = remember(quranRepository) {
-                    SurahListViewModel.Factory(quranRepository)
+                factory = remember(quranRepository, memorizationRepository) {
+                    SurahListViewModel.Factory(quranRepository, memorizationRepository)
                 }
             )
             SurahListScreen(

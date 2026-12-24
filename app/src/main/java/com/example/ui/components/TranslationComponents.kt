@@ -2,47 +2,40 @@ package com.example.ui.components
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.BaselineShift
@@ -52,15 +45,19 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import com.example.R
 import com.example.data.AyahTranslation
 import com.example.data.FootnoteEntry
 import com.example.data.FootnoteParser
 import com.example.data.TranslationMeta
 import com.example.ui.localization.lString
+import com.example.ui.room.RoomButton
+import com.example.ui.room.RoomButtonRow
+import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomSheet
+import com.example.ui.room.RoomType
+import com.example.ui.room.roomColors
 import java.text.DateFormat
 import java.util.Date
 
@@ -79,7 +76,7 @@ fun AyahLatinTransliterationBlock(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Text(
             text = latinText,
-            style = MaterialTheme.typography.bodyMedium.copy(
+            style = RoomType.Body.copy(
                 fontFamily = FontFamily.SansSerif,
                 fontSize = fontSizeSp.sp,
                 lineHeight = (fontSizeSp * 1.45f).sp,
@@ -112,7 +109,8 @@ fun AyahTranslationBlock(
     translationFontSizeSp: Float = 14.5f
 ) {
     val context = LocalContext.current
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val colors = roomColors()
+    val primaryColor = colors.accent
     val footnoteEntries = remember(translation.footnotes) {
         FootnoteParser.parseFootnotes(translation.footnotes)
     }
@@ -169,44 +167,45 @@ fun AyahTranslationBlock(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp)
+                .padding(top = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = annotatedText,
-                style = MaterialTheme.typography.bodyMedium.copy(
+                style = RoomType.Body.copy(
                     localeList = translationLocale,
                     fontSize = translationFontSizeSp.sp,
                     lineHeight = (translationFontSizeSp * 1.42f).sp
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.muted,
                 modifier = Modifier.fillMaxWidth()
             )
 
             // Accessible >=48dp touch targets for every footnote marker in this ayah
             if (footnoteEntries.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     footnoteEntries.forEach { entry ->
                         val cdText = lString(R.string.cd_open_footnote, entry.number)
-                        Surface(
-                            onClick = {
-                                onOpenFootnote(translation.ayah, footnoteEntries, entry.number)
-                            },
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        Box(
                             modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.button)
+                                .clickable(role = Role.Button) {
+                                    onOpenFootnote(translation.ayah, footnoteEntries, entry.number)
+                                }
                                 .semantics { contentDescription = cdText }
-                                .testTag("footnote_btn_${translation.ayah}_${entry.number}")
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .testTag("footnote_btn_${translation.ayah}_${entry.number}"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "[${entry.number}]",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                style = RoomType.Action,
+                                color = colors.accent
                             )
                         }
                     }
@@ -214,9 +213,6 @@ fun AyahTranslationBlock(
             }
 
             if (showAttribution) {
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Mandatory QuranEnc attribution under translation (deduplicated publisher)
                 val (titleLine, captionLine) = formatTranslationAttributionLines(
                     title = meta.title,
                     publisher = meta.publisher,
@@ -226,38 +222,22 @@ fun AyahTranslationBlock(
                 )
                 Text(
                     text = listOfNotNull(titleLine.takeIf { it.isNotBlank() }, captionLine).joinToString(" · "),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    style = RoomType.Small,
+                    color = colors.muted
                 )
             }
 
             if (showFullFooterActions) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    TextButton(
+                RoomButtonRow {
+                    RoomButton(
+                        text = lString(R.string.translation_about_btn),
                         onClick = { onOpenAboutTranslation(meta) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("about_translation_btn_${translation.ayah}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Text(
-                            text = lString(R.string.translation_about_btn),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    TextButton(
+                        style = RoomButtonStyle.TEXT,
+                        icon = RoomIcons.Info,
+                        modifier = Modifier.testTag("about_translation_btn_${translation.ayah}")
+                    )
+                    RoomButton(
+                        text = lString(R.string.translation_report_issue),
                         onClick = {
                             val url = FootnoteParser.reportIssueUrl(
                                 translationKey = meta.key,
@@ -269,24 +249,9 @@ fun AyahTranslationBlock(
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }
                         },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("report_translation_btn_${translation.ayah}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Flag,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Text(
-                            text = lString(R.string.translation_report_issue),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                        style = RoomButtonStyle.TEXT,
+                        modifier = Modifier.testTag("report_translation_btn_${translation.ayah}")
+                    )
                 }
             }
         }
@@ -325,8 +290,7 @@ fun formatTranslationAttributionLines(
 }
 
 /**
- * Single Surah-level QuranEnc attribution and feedback card rendered cleanly once at the end
- * of a Surah instead of repeating action buttons on every verse.
+ * Single Surah-level QuranEnc attribution and feedback block rendered once at the end of a Surah.
  */
 @Composable
 fun SurahTranslationFooterCard(
@@ -336,6 +300,7 @@ fun SurahTranslationFooterCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = roomColors()
     val sourcePrefix = lString(R.string.translation_source_prefix)
     val (titleLine, captionLine) = formatTranslationAttributionLines(
         title = meta.title,
@@ -345,126 +310,61 @@ fun SurahTranslationFooterCard(
         sourcePrefix = sourcePrefix
     )
 
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("surah_translation_footer_card")
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.lifted)
+            .padding(16.dp)
+            .testTag("surah_translation_footer_card"),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = titleLine,
+                style = RoomType.Button,
+                color = colors.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (captionLine != null) {
                 Text(
-                    text = titleLine,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = captionLine,
+                    style = RoomType.Small,
+                    color = colors.muted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (captionLine != null) {
-                    Text(
-                        text = captionLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
+        }
 
-            HorizontalDivider(
-                thickness = 0.75.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
+        HorizontalDivider(color = colors.hairline)
+
+        RoomButtonRow {
+            RoomButton(
+                text = lString(R.string.translation_about_btn),
+                onClick = { onOpenAboutTranslation(meta) },
+                style = RoomButtonStyle.TEXT,
+                icon = RoomIcons.Info,
+                modifier = Modifier.testTag("about_translation_btn_surah")
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    onClick = { onOpenAboutTranslation(meta) },
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("about_translation_btn_surah")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = lString(R.string.translation_about_btn),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+            RoomButton(
+                text = lString(R.string.translation_report_issue_short),
+                onClick = {
+                    val url = FootnoteParser.reportIssueUrl(
+                        translationKey = meta.key,
+                        surah = surahNumber,
+                        ayah = 1,
+                        language = meta.language
+                    )
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }
-                }
-
-                Surface(
-                    onClick = {
-                        val url = FootnoteParser.reportIssueUrl(
-                            translationKey = meta.key,
-                            surah = surahNumber,
-                            ayah = 1,
-                            language = meta.language
-                        )
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }
-                    },
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("report_translation_btn_surah")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Flag,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = lString(R.string.translation_report_issue_short),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+                },
+                style = RoomButtonStyle.TEXT,
+                modifier = Modifier.testTag("report_translation_btn_surah")
+            )
         }
     }
 }
@@ -478,80 +378,42 @@ fun FootnoteBottomSheet(
     meta: TranslationMeta?,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val localeList = remember(meta?.language) {
         LocaleList(if (meta?.language == "id" || meta?.language == "in") "id" else "en")
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = SquircleShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    RoomSheet(
+        onDismiss = onDismiss,
+        title = lString(R.string.footnotes_all_title, ayahNumber)
     ) {
+        val colors = roomColors()
+
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = lString(R.string.footnotes_all_title, ayahNumber),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Text(lString(R.string.action_close))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 entries.forEach { entry ->
                     val highlighted = entry.number == selectedNumber
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (highlighted) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    val shape = RoundedCornerShape(18.dp)
+                    Text(
+                        text = entry.body,
+                        style = RoomType.Body.copy(
+                            localeList = localeList,
+                            lineHeight = 23.sp
                         ),
+                        color = colors.ink,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = entry.body,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                localeList = localeList,
-                                lineHeight = 23.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                            .clip(shape)
+                            .background(colors.lifted)
+                            .border(
+                                width = if (highlighted) 2.dp else 1.dp,
+                                color = if (highlighted) colors.accent else colors.hairline,
+                                shape = shape
+                            )
+                            .padding(16.dp)
+                    )
                 }
 
                 if (meta != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = lString(
                             R.string.translation_source_line,
@@ -560,8 +422,9 @@ fun FootnoteBottomSheet(
                             meta.source,
                             meta.version
                         ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        style = RoomType.Small,
+                        color = colors.muted,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -575,7 +438,6 @@ fun AboutTranslationSheet(
     meta: TranslationMeta,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val formattedDate = remember(meta.lastUpdate) {
         if (meta.lastUpdate > 0L) {
             DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(meta.lastUpdate * 1000L))
@@ -584,74 +446,44 @@ fun AboutTranslationSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = SquircleShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    RoomSheet(
+        onDismiss = onDismiss,
+        title = lString(R.string.about_translation_title)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = lString(R.string.about_translation_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.action_close))
-                }
-            }
+        val colors = roomColors()
 
-            Spacer(modifier = Modifier.height(12.dp))
-
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = meta.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = RoomType.RowTitle,
+                color = colors.ink
             )
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = lString(R.string.about_translation_publisher, meta.publisher),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = RoomType.Body,
+                color = colors.muted
             )
             Text(
                 text = lString(R.string.about_translation_version, meta.version, meta.source),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
+                style = RoomType.Small,
+                color = colors.accent
             )
             Text(
                 text = lString(R.string.about_translation_updated, formattedDate),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = RoomType.Small,
+                color = colors.muted
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(
+                color = colors.hairline,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
 
             // Keep translation's own info text completely intact
             Text(
                 text = meta.description,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
-                color = MaterialTheme.colorScheme.onSurface
+                style = RoomType.Body.copy(lineHeight = 23.sp),
+                color = colors.ink
             )
         }
     }

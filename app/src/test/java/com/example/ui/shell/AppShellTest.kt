@@ -289,12 +289,12 @@ class AppShellTest {
         val harness = Harness()
         rule.setContent { ShellHost(IkhfaRoutes.ROUTE_SURAH_LIST, harness) }
 
-        waitForTag("surah_list_back_btn")
+        waitForTag("surah_list_bookmarks_btn")
         assertNoDockOrRail()
 
         rule.runOnUiThread { harness.quranQueue.value = true }
-        waitForTag("queue_select_close_btn")
-        rule.onNodeWithTag("queue_select_close_btn").assertIsDisplayed()
+        waitForTag("queue_selection_action_bar")
+        rule.onNodeWithTag("queue_selection_action_bar").assertIsDisplayed()
         assertNoDockOrRail()
     }
 

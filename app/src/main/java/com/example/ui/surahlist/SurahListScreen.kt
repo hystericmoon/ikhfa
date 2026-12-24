@@ -1,67 +1,47 @@
 package com.example.ui.surahlist
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
@@ -74,33 +54,41 @@ import com.example.R
 import com.example.data.AppLanguage
 import com.example.data.AudioLoopMode
 import com.example.data.AudioPlaybackState
-import com.example.data.JuzInfo
 import com.example.data.ReadingBookmark
 import com.example.data.RevelationType
 import com.example.data.SurahInfo
 import com.example.data.SurahQueueItem
-import com.example.ui.LocalBottomDockClearance
-import com.example.ui.components.ExpressiveLoadingBox
-import com.example.ui.components.GlassCard
-import com.example.ui.components.GlassChromeTokens
-import com.example.ui.components.GlassHeaderOrbButton
-import com.example.ui.components.GlassInnerOrbButton
-import com.example.ui.components.GlassPillBadge
-import com.example.ui.components.GlassPillButton
-import com.example.ui.components.GlassScreenCanvas
-import com.example.ui.components.GlassSearchBar
-import com.example.ui.components.GlassTopBar
-import com.example.ui.components.LocalPaperGlassBackdrop
-import com.example.ui.components.OpticalGlassPreset
-import com.example.ui.components.OpticalGlassSurface
 import com.example.ui.components.SavedBookmarksSheet
-import com.example.ui.components.SquircleShape
-import com.example.ui.components.rememberGlassChromeTokens
+import com.example.ui.home.JuzStrength
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
+import com.example.ui.room.GemNumber
+import com.example.ui.room.GemState
+import com.example.ui.room.JuzStrip
+import com.example.ui.room.Room
+import com.example.ui.room.RoomArt
+import com.example.ui.room.RoomButton
+import com.example.ui.room.RoomButtonRow
+import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomEmpty
+import com.example.ui.room.RoomIconButton
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomLoading
+import com.example.ui.room.RoomMark
+import com.example.ui.room.RoomMenu
+import com.example.ui.room.RoomMenuItem
+import com.example.ui.room.RoomPlayButton
+import com.example.ui.room.RoomProgress
+import com.example.ui.room.RoomRow
+import com.example.ui.room.RoomScaffold
+import com.example.ui.room.RoomType
+import com.example.ui.room.RoomTextField
+import com.example.ui.room.gemStateLabel
+import com.example.ui.room.rememberRoomHeaderState
+import com.example.ui.room.roomColors
 import com.example.ui.theme.AmiriFontFamily
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SurahListScreen(
     viewModel: SurahListViewModel,
@@ -125,275 +113,258 @@ fun SurahListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val language = LocalAppLanguage.current
-    val bottomDockClearance = LocalBottomDockClearance.current
+    val listState = rememberLazyListState()
+    val headerState = rememberRoomHeaderState()
+    val coroutineScope = rememberCoroutineScope()
+    val searchFocusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     var selectedSurahNumbers by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
     var selectedQueueLoopMode by rememberSaveable { mutableStateOf(AudioLoopMode.LOOP_ALL_QUEUE) }
     var showBookmarksSheet by rememberSaveable { mutableStateOf(false) }
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var activeJuz by rememberSaveable { mutableIntStateOf(1) }
+    var stripPinnedJuz by rememberSaveable { mutableStateOf<Int?>(null) }
+    var stripDrivingScroll by remember { mutableStateOf(false) }
+
+    val successState = uiState as? SurahListUiState.Success
+    val allSurahsByNumber = remember(successState) {
+        successState?.allSurahs?.associateBy { it.number }.orEmpty()
+    }
 
     LaunchedEffect(isQueueSelectMode) {
-        if (isQueueSelectMode && selectedSurahNumbers.isEmpty() && audioState.surahQueue.isNotEmpty()) {
-            selectedSurahNumbers = audioState.surahQueue.map { it.surah }
-            selectedQueueLoopMode = audioState.loopMode
-        } else if (!isQueueSelectMode) {
+        if (isQueueSelectMode) {
+            if (isSearching) {
+                isSearching = false
+                viewModel.onSearchQueryChange("")
+            }
+            if (selectedSurahNumbers.isEmpty() && audioState.surahQueue.isNotEmpty()) {
+                selectedSurahNumbers = audioState.surahQueue.map { it.surah }
+                selectedQueueLoopMode = audioState.loopMode
+            }
+        } else {
             selectedSurahNumbers = emptyList()
         }
     }
 
-    BackHandler(enabled = isQueueSelectMode) {
+    LaunchedEffect(isSearching) {
+        if (isSearching) {
+            searchFocusRequester.requestFocus()
+            keyboard?.show()
+        } else {
+            keyboard?.hide()
+        }
+    }
+
+    // List scroll updates the juz strip marker only during user scrolls, never during strip-driven jumps.
+    LaunchedEffect(listState, successState?.filteredSurahs) {
+        val surahs = successState?.filteredSurahs.orEmpty()
+        if (surahs.isEmpty()) return@LaunchedEffect
+        snapshotFlow { listState.isScrollInProgress to listState.firstVisibleItemIndex }
+            .collect { (scrolling, firstIndex) ->
+                if (scrolling && !stripDrivingScroll) {
+                    stripPinnedJuz = null
+                    val juz = juzForSurahIndex(surahs, firstIndex)
+                    if (juz != activeJuz) activeJuz = juz
+                }
+            }
+    }
+
+    val closeSearch: () -> Unit = {
+        isSearching = false
+        viewModel.onSearchQueryChange("")
+        keyboard?.hide()
+    }
+
+    val closeQueueMode: () -> Unit = {
         onQueueSelectModeChange(false)
         selectedSurahNumbers = emptyList()
     }
 
-    val allSurahsByNumber = remember(uiState) {
-        (uiState as? SurahListUiState.Success)?.allSurahs?.associateBy { it.number }.orEmpty()
-    }
+    BackHandler(enabled = isSearching) { closeSearch() }
+    BackHandler(enabled = !isSearching && isQueueSelectMode) { closeQueueMode() }
 
     val showMiniPlayer = !isQueueSelectMode && audioState.surah != null
-    val overlayExtraBottomPadding = if (showMiniPlayer) 120.dp else 0.dp
+    val hasSearchText = successState?.searchQuery?.isNotBlank() == true
 
-    GlassScreenCanvas { backdrop, tokens ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (isQueueSelectMode) {
-                GlassTopBar(
-                    title = if (selectedSurahNumbers.isEmpty()) {
-                        lString(R.string.surah_queue_select_title)
-                    } else {
-                        lString(R.string.surah_queue_selected_count, selectedSurahNumbers.size)
-                    },
-                    onNavigateBack = {
-                        onQueueSelectModeChange(false)
-                        selectedSurahNumbers = emptyList()
-                    },
-                    backIcon = Icons.Filled.Close,
-                    backContentDescription = lString(R.string.action_close),
-                    backTestTag = "queue_select_close_btn",
-                    backdrop = backdrop,
-                    tokens = tokens,
-                    actions = {
-                        if (selectedSurahNumbers.isNotEmpty()) {
-                            GlassPillButton(
-                                text = lString(R.string.action_clear),
-                                onClick = { selectedSurahNumbers = emptyList() },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                testTag = "queue_select_clear_btn"
-                            )
-                        }
-                    }
-                )
-            } else {
-                GlassTopBar(
-                    title = lString(R.string.home_bento_quran_title),
-                    onNavigateBack = onNavigateBack,
-                    backIcon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    backContentDescription = lString(R.string.hub_back_to_home_cd),
-                    backTestTag = "surah_list_back_btn",
-                    backdrop = backdrop,
-                    tokens = tokens,
-                    actions = {
-                        GlassHeaderOrbButton(
-                            icon = if (savedBookmarks.isNotEmpty()) {
-                                Icons.Filled.Bookmark
-                            } else {
-                                Icons.Outlined.BookmarkBorder
-                            },
-                            contentDescription = lString(R.string.cd_open_saved_bookmarks),
-                            onClick = { showBookmarksSheet = true },
-                            iconTint = if (savedBookmarks.isNotEmpty()) tokens.accentInk else tokens.cardPrimaryInk,
-                            backdrop = backdrop,
-                            testTag = "surah_list_bookmarks_btn"
-                        )
-                    }
+    val lastReadStatus = remember(lastReadBookmark, allSurahsByNumber) {
+        lastReadBookmark?.let { bm ->
+            val name = allSurahsByNumber[bm.surahNumber]?.transliteration
+            name to "${bm.surahNumber}:${bm.ayahNumber}"
+        }
+    }
+    val statusText = when {
+        isQueueSelectMode || isSearching -> null
+        lastReadStatus != null -> lString(
+            R.string.quran_last_read_status,
+            lastReadStatus.first ?: lString(R.string.surah_fallback_name, lastReadBookmark!!.surahNumber),
+            lastReadStatus.second
+        )
+        else -> null
+    }
+
+    val headerTitle = when {
+        isQueueSelectMode && selectedSurahNumbers.isEmpty() -> lString(R.string.surah_queue_select_title)
+        isQueueSelectMode -> lString(R.string.surah_queue_selected_count, selectedSurahNumbers.size)
+        else -> lString(R.string.home_bento_quran_title)
+    }
+
+    val backAction: (() -> Unit)? = when {
+        isSearching -> closeSearch
+        isQueueSelectMode -> closeQueueMode
+        else -> onNavigateBack
+    }
+
+    RoomScaffold(
+        room = Room.QURAN,
+        title = headerTitle,
+        onBack = backAction,
+        status = statusText,
+        onStatusClick = if (statusText != null) onResumeReading else null,
+        largeTitle = !isQueueSelectMode && !isSearching,
+        titleContent = if (isSearching) {
+            {
+                RoomTextField(
+                    value = successState?.searchQuery.orEmpty(),
+                    onValueChange = viewModel::onSearchQueryChange,
+                    placeholder = lString(R.string.search_surah_hint),
+                    leadingIcon = RoomIcons.Search,
+                    onClear = { viewModel.onSearchQueryChange("") },
+                    focusRequester = searchFocusRequester,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("search_surah_input")
                 )
             }
-
-            // Sticky multi-Surah queue action banner directly under top bar
-            AnimatedVisibility(
-                visible = isQueueSelectMode,
-                enter = slideInVertically { -it / 2 } + fadeIn(),
-                exit = slideOutVertically { -it / 2 } + fadeOut()
-            ) {
-                QueueSelectionActionBanner(
-                    selectedCount = selectedSurahNumbers.size,
-                    loopMode = selectedQueueLoopMode,
-                    tokens = tokens,
-                    onCycleLoopMode = {
-                        selectedQueueLoopMode = when (selectedQueueLoopMode) {
-                            AudioLoopMode.OFF -> AudioLoopMode.LOOP_CURRENT_SURAH
-                            AudioLoopMode.LOOP_CURRENT_SURAH -> AudioLoopMode.LOOP_ALL_QUEUE
-                            AudioLoopMode.LOOP_ALL_QUEUE -> AudioLoopMode.OFF
-                        }
-                    },
-                    onCancel = {
-                        onQueueSelectModeChange(false)
-                        selectedSurahNumbers = emptyList()
-                    },
-                    onStartQueue = {
-                        val queue = selectedSurahNumbers.mapNotNull { num ->
-                            allSurahsByNumber[num]?.let { info ->
-                                SurahQueueItem(surah = info.number, ayahCount = info.ayahCount)
-                            }
-                        }
-                        if (queue.isNotEmpty()) {
-                            onPlaySurahQueue(queue, selectedQueueLoopMode)
-                            onQueueSelectModeChange(false)
-                            selectedSurahNumbers = emptyList()
-                        }
-                    }
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                when (val state = uiState) {
-                    is SurahListUiState.Loading -> {
-                        ExpressiveLoadingBox(
-                            caption = lString(R.string.loading_quran),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(32.dp)
+        } else {
+            null
+        },
+        actions = {
+            when {
+                isSearching -> Unit
+                isQueueSelectMode -> {
+                    if (selectedSurahNumbers.isNotEmpty()) {
+                        RoomButton(
+                            text = lString(R.string.action_clear),
+                            onClick = { selectedSurahNumbers = emptyList() },
+                            style = RoomButtonStyle.TEXT,
+                            modifier = Modifier.testTag("queue_select_clear_btn")
                         )
-                    }
-
-                    is SurahListUiState.Error -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            GlassCard(
-                                cornerRadius = 28.dp,
-                                modifier = Modifier.widthIn(max = 420.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    Text(
-                                        text = lString(R.string.error_loading_quran),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = tokens.cardPrimaryInk
-                                    )
-                                    GlassPillButton(
-                                        text = lString(R.string.action_retry),
-                                        onClick = { viewModel.loadSurahs() },
-                                        emphasized = true,
-                                        testTag = "retry_load_button"
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    is SurahListUiState.Success -> {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .widthIn(max = 840.dp)
-                                .testTag("surah_list"),
-                            contentPadding = PaddingValues(
-                                top = 10.dp,
-                                bottom = bottomDockClearance + overlayExtraBottomPadding + 16.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            item(key = "search_bar") {
-                                GlassSearchBar(
-                                    query = state.searchQuery,
-                                    onQueryChange = viewModel::onSearchQueryChange,
-                                    placeholder = lString(R.string.search_surah_hint),
-                                    clearContentDescription = lString(R.string.cd_clear_search),
-                                    inputTestTag = "search_surah_input",
-                                    clearTestTag = "clear_search_button",
-                                    backdrop = backdrop,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                            }
-
-                            item(key = "juz_filters") {
-                                JuzFilterRow(
-                                    juzs = state.juzs,
-                                    selectedJuz = state.selectedJuz,
-                                    onSelectJuz = viewModel::onJuzSelected,
-                                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
-                                )
-                            }
-
-                            if (state.filteredSurahs.isEmpty()) {
-                                item(key = "empty_search") {
-                                    EmptySearchState(
-                                        tokens = tokens,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                                    )
-                                }
-                            } else {
-                                items(
-                                    items = state.filteredSurahs,
-                                    key = { it.number }
-                                ) { surah ->
-                                    val targetAyah = surah.startAyahForJuz(state.selectedJuz)
-                                    val queueOrder = selectedSurahNumbers.indexOf(surah.number)
-                                    val isPlayingSurah = audioState.surah == surah.number
-                                    SurahRow(
-                                        surah = surah,
-                                        language = language,
-                                        selectedJuz = state.selectedJuz,
-                                        juzStartAyah = targetAyah,
-                                        isSelectMode = isQueueSelectMode,
-                                        selectionOrderIndex = queueOrder.takeIf { it >= 0 },
-                                        isCurrentlyPlaying = isPlayingSurah,
-                                        tokens = tokens,
-                                        onClick = {
-                                            if (isQueueSelectMode) {
-                                                selectedSurahNumbers = if (surah.number in selectedSurahNumbers) {
-                                                    selectedSurahNumbers - surah.number
-                                                } else {
-                                                    selectedSurahNumbers + surah.number
-                                                }
-                                            } else {
-                                                onOpenSurah(surah.number, targetAyah)
-                                            }
-                                        },
-                                        modifier = Modifier.padding(horizontal = 16.dp)
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
-
-                // Floating liquid-glass Mini-Player hovering cleanly above the floating dock
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showMiniPlayer,
-                    enter = slideInVertically { it / 2 } + fadeIn(),
-                    exit = slideOutVertically { it / 2 } + fadeOut(),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 16.dp, end = 16.dp, bottom = bottomDockClearance + 4.dp)
-                        .widthIn(max = 600.dp)
-                ) {
-                    val playingSurahNum = audioState.surah
-                    val playingSurahInfo = playingSurahNum?.let { allSurahsByNumber[it] }
-                    if (playingSurahNum != null) {
+                else -> {
+                    RoomIconButton(
+                        icon = RoomIcons.Search,
+                        contentDescription = lString(R.string.quran_search_surahs_cd),
+                        onClick = { isSearching = true },
+                        modifier = Modifier.testTag("quran_search_btn")
+                    )
+                    RoomIconButton(
+                        icon = if (savedBookmarks.isNotEmpty()) RoomIcons.SaveFilled else RoomIcons.Save,
+                        contentDescription = lString(R.string.cd_open_saved_bookmarks),
+                        onClick = { showBookmarksSheet = true },
+                        modifier = Modifier.testTag("surah_list_bookmarks_btn")
+                    )
+                    RoomMenu(
+                        items = listOf(
+                            RoomMenuItem(
+                                label = lString(R.string.quran_menu_listen_queue),
+                                icon = RoomIcons.Queue,
+                                testTag = "quran_menu_queue",
+                                onClick = onToggleQueue
+                            ),
+                            RoomMenuItem(
+                                label = lString(R.string.quran_menu_reading_display),
+                                icon = RoomIcons.TextSize,
+                                testTag = "quran_menu_display",
+                                onClick = onOpenDisplay
+                            )
+                        ),
+                        modifier = Modifier.testTag("quran_more_menu_btn")
+                    )
+                }
+            }
+        },
+        art = if (!isQueueSelectMode && !isSearching) {
+            { RoomArt(Room.QURAN) }
+        } else {
+            null
+        },
+        signature = when {
+            isQueueSelectMode -> {
+                {
+                    Text(
+                        text = lString(R.string.surah_queue_select_hint),
+                        style = RoomType.Body,
+                        color = roomColors().ink,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+            }
+            !hasSearchText -> {
+                {
+                    val strengths = successState?.juzStrengths ?: List(30) { JuzStrength.UNTOUCHED }
+                    JuzStrip(
+                        strengths = strengths,
+                        current = activeJuz,
+                        onJuzChange = { juz ->
+                            activeJuz = juz
+                            stripPinnedJuz = juz
+                            val state = successState ?: return@JuzStrip
+                            val targetIndex = surahIndexForJuz(state.filteredSurahs, state.juzs, juz)
+                            if (targetIndex >= 0) {
+                                coroutineScope.launch {
+                                    stripDrivingScroll = true
+                                    try {
+                                        listState.scrollToItem(targetIndex)
+                                    } finally {
+                                        stripDrivingScroll = false
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+            else -> null
+        },
+        headerState = headerState,
+        bottomBar = when {
+            isQueueSelectMode -> {
+                {
+                    QueueSelectionBottomBar(
+                        selectedCount = selectedSurahNumbers.size,
+                        loopMode = selectedQueueLoopMode,
+                        onCycleLoopMode = {
+                            selectedQueueLoopMode = when (selectedQueueLoopMode) {
+                                AudioLoopMode.OFF -> AudioLoopMode.LOOP_CURRENT_SURAH
+                                AudioLoopMode.LOOP_CURRENT_SURAH -> AudioLoopMode.LOOP_ALL_QUEUE
+                                AudioLoopMode.LOOP_ALL_QUEUE -> AudioLoopMode.OFF
+                            }
+                        },
+                        onCancel = closeQueueMode,
+                        onStartQueue = {
+                            val queue = selectedSurahNumbers.mapNotNull { num ->
+                                allSurahsByNumber[num]?.let { info ->
+                                    SurahQueueItem(surah = info.number, ayahCount = info.ayahCount)
+                                }
+                            }
+                            if (queue.isNotEmpty()) {
+                                onPlaySurahQueue(queue, selectedQueueLoopMode)
+                                closeQueueMode()
+                            }
+                        }
+                    )
+                }
+            }
+            showMiniPlayer -> {
+                {
+                    audioState.surah?.let { playingSurahNum ->
+                        val surahName = allSurahsByNumber[playingSurahNum]?.transliteration
+                            ?: lString(R.string.surah_fallback_name, playingSurahNum)
                         SurahListMiniPlayerBar(
                             audioState = audioState,
-                            surahName = playingSurahInfo?.transliteration ?: "Surah $playingSurahNum",
-                            tokens = tokens,
+                            surahName = surahName,
                             onOpenPlayingSurah = {
                                 onOpenSurah(playingSurahNum, audioState.currentAyah ?: 1)
                             },
@@ -403,6 +374,76 @@ fun SurahListScreen(
                             onCycleLoopMode = onCycleLoopMode,
                             onStop = onStopAudio
                         )
+                    }
+                }
+            }
+            else -> null
+        }
+    ) { _ ->
+        when (val state = uiState) {
+            is SurahListUiState.Loading -> {
+                RoomLoading(label = lString(R.string.loading_quran))
+            }
+
+            is SurahListUiState.Error -> {
+                SurahListErrorState(
+                    message = lString(R.string.error_loading_quran),
+                    retryLabel = lString(R.string.action_retry),
+                    onRetry = viewModel::loadSurahs
+                )
+            }
+
+            is SurahListUiState.Success -> {
+                if (state.filteredSurahs.isEmpty()) {
+                    RoomEmpty(
+                        message = lString(R.string.empty_search_subtitle),
+                        title = lString(R.string.empty_search_title),
+                        actionLabel = if (state.searchQuery.isNotBlank()) lString(R.string.cd_clear_search) else null,
+                        onAction = { viewModel.onSearchQueryChange("") }
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("surah_list"),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+                    ) {
+                        items(
+                            items = state.filteredSurahs,
+                            key = { it.number }
+                        ) { surah ->
+                            val progress = state.surahProgress[surah.number]
+                            val memorizedShare = surahMemorizedShare(surah, progress)
+                            val gemState = surahGemState(surah, progress)
+                            val pinnedJuz = stripPinnedJuz?.takeIf { it in surah.juzNumbers }
+                            val targetAyah = surah.startAyahForJuz(pinnedJuz)
+                            val queueOrder = selectedSurahNumbers.indexOf(surah.number)
+                            val isPlayingSurah = audioState.surah == surah.number
+
+                            SurahListRow(
+                                surah = surah,
+                                language = language,
+                                gemState = gemState,
+                                memorizedShare = memorizedShare,
+                                pinnedJuz = pinnedJuz,
+                                juzStartAyah = targetAyah,
+                                isSelectMode = isQueueSelectMode,
+                                selectionOrderIndex = queueOrder.takeIf { it >= 0 },
+                                isCurrentlyPlaying = isPlayingSurah,
+                                onClick = {
+                                    if (isQueueSelectMode) {
+                                        selectedSurahNumbers = if (surah.number in selectedSurahNumbers) {
+                                            selectedSurahNumbers - surah.number
+                                        } else {
+                                            selectedSurahNumbers + surah.number
+                                        }
+                                    } else {
+                                        onOpenSurah(surah.number, targetAyah)
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -422,97 +463,151 @@ fun SurahListScreen(
 }
 
 @Composable
-private fun QueueSelectionActionBanner(
+private fun SurahListRow(
+    surah: SurahInfo,
+    language: AppLanguage,
+    gemState: GemState,
+    memorizedShare: Float,
+    pinnedJuz: Int?,
+    juzStartAyah: Int,
+    isSelectMode: Boolean,
+    selectionOrderIndex: Int?,
+    isCurrentlyPlaying: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = roomColors()
+    val revelationLabel = when (surah.revelationType) {
+        RevelationType.MECCAN -> lString(R.string.revelation_meccan)
+        RevelationType.MEDINAN -> lString(R.string.revelation_medinan)
+    }
+    val ayahCountLabel = lString(R.string.surah_ayah_count, surah.ayahCount)
+    val meaning = surah.localizedMeaning(language)
+        .takeIf { it.isNotBlank() && !it.equals(surah.transliteration, ignoreCase = true) }
+
+    val baseLine = if (meaning != null) "$meaning, $ayahCountLabel" else ayahCountLabel
+    val juzNote = if (pinnedJuz != null && juzStartAyah > 1) {
+        lString(R.string.surah_juz_starts_at, pinnedJuz, juzStartAyah)
+    } else {
+        null
+    }
+    val playingNote = if (!isSelectMode && isCurrentlyPlaying) {
+        lString(R.string.quran_playing_now)
+    } else {
+        null
+    }
+    val supporting = listOfNotNull(baseLine, juzNote, playingNote).joinToString(" · ")
+
+    val stateSpoken = if (isSelectMode && selectionOrderIndex != null) {
+        lString(R.string.quran_queue_order_spoken, selectionOrderIndex + 1)
+    } else {
+        gemStateLabel(gemState)
+    }
+    val spoken = listOfNotNull(
+        surah.number.toString(),
+        surah.transliteration,
+        supporting,
+        revelationLabel,
+        stateSpoken
+    ).joinToString(", ")
+
+    val isSelected = selectionOrderIndex != null
+
+    RoomRow(
+        title = surah.transliteration,
+        supporting = supporting,
+        onClick = onClick,
+        progress = memorizedShare.takeIf { it > 0f },
+        checked = if (isSelectMode) isSelected else null,
+        spokenLabel = spoken,
+        leading = {
+            if (isSelectMode && selectionOrderIndex != null) {
+                GemNumber(
+                    number = selectionOrderIndex + 1,
+                    state = GemState.KNOWN,
+                    spokenLabel = lString(R.string.quran_queue_order_spoken, selectionOrderIndex + 1)
+                )
+            } else {
+                GemNumber(number = surah.number, state = gemState)
+            }
+        },
+        trailing = {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = surah.arabicName,
+                    fontFamily = AmiriFontFamily,
+                    fontSize = 24.sp,
+                    lineHeight = 32.sp,
+                    style = RoomType.RowTitle.copy(
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.sp,
+                        localeList = LocaleList("ar")
+                    ),
+                    color = if (!isSelectMode && isCurrentlyPlaying) colors.accent else colors.ink,
+                    maxLines = 1
+                )
+            }
+        },
+        modifier = Modifier.testTag("surah_item_${surah.number}")
+    )
+}
+
+@Composable
+private fun QueueSelectionBottomBar(
     selectedCount: Int,
     loopMode: AudioLoopMode,
-    tokens: GlassChromeTokens,
     onCycleLoopMode: () -> Unit,
     onCancel: () -> Unit,
     onStartQueue: () -> Unit
 ) {
+    val colors = roomColors()
     val loopLabel = when (loopMode) {
         AudioLoopMode.OFF -> lString(R.string.audio_loop_off)
         AudioLoopMode.LOOP_CURRENT_SURAH -> lString(R.string.audio_loop_surah)
         AudioLoopMode.LOOP_ALL_QUEUE -> lString(R.string.audio_loop_all)
     }
-    val loopIcon = when (loopMode) {
-        AudioLoopMode.LOOP_CURRENT_SURAH -> Icons.Filled.RepeatOne
-        else -> Icons.Filled.Repeat
-    }
     val loopActive = loopMode != AudioLoopMode.OFF
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .background(colors.ground)
+            .drawBehind {
+                val h = 1.dp.toPx()
+                drawRect(colors.hairline, Offset.Zero, Size(size.width, h))
+            }
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .testTag("queue_selection_action_bar"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        GlassCard(
-            cornerRadius = 24.dp,
+        RoomButtonRow {
+            RoomButton(
+                text = loopLabel,
+                onClick = onCycleLoopMode,
+                style = if (loopActive) RoomButtonStyle.SECONDARY else RoomButtonStyle.TEXT,
+                icon = RoomIcons.Repeat,
+                modifier = Modifier.testTag("queue_select_loop_toggle")
+            )
+            RoomButton(
+                text = if (selectedCount > 0) {
+                    lString(R.string.surah_queue_play_action, selectedCount)
+                } else {
+                    lString(R.string.action_listen)
+                },
+                onClick = onStartQueue,
+                style = RoomButtonStyle.PRIMARY,
+                icon = RoomIcons.Play,
+                enabled = selectedCount > 0,
+                modifier = Modifier.testTag("play_selected_surahs_btn")
+            )
+        }
+        RoomButton(
+            text = lString(R.string.action_cancel),
+            onClick = onCancel,
+            style = RoomButtonStyle.TEXT,
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 840.dp)
-                .testTag("queue_selection_action_bar")
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = lString(R.string.surah_queue_select_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.cardMutedInk,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GlassPillButton(
-                        text = lString(R.string.action_cancel),
-                        onClick = onCancel,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                        testTag = "queue_select_cancel_btn"
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    GlassPillButton(
-                        text = loopLabel,
-                        leadingIcon = loopIcon,
-                        selected = loopActive,
-                        onClick = onCycleLoopMode,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        testTag = "queue_select_loop_toggle"
-                    )
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    GlassPillButton(
-                        text = if (selectedCount > 0) {
-                            lString(R.string.surah_queue_play_action, selectedCount)
-                        } else {
-                            lString(R.string.action_listen)
-                        },
-                        leadingIcon = Icons.Filled.PlayArrow,
-                        emphasized = true,
-                        enabled = selectedCount > 0,
-                        onClick = onStartQueue,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        testTag = "play_selected_surahs_btn"
-                    )
-                }
-            }
-        }
+                .testTag("queue_select_cancel_btn")
+        )
     }
 }
 
@@ -520,7 +615,6 @@ private fun QueueSelectionActionBanner(
 private fun SurahListMiniPlayerBar(
     audioState: AudioPlaybackState,
     surahName: String,
-    tokens: GlassChromeTokens,
     onOpenPlayingSurah: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onPreviousSurah: () -> Unit,
@@ -528,354 +622,128 @@ private fun SurahListMiniPlayerBar(
     onCycleLoopMode: () -> Unit,
     onStop: () -> Unit
 ) {
-    val backdrop = LocalPaperGlassBackdrop.current
+    val colors = roomColors()
     val currentAyah = audioState.currentAyah ?: 1
     val rangeTotal = (audioState.rangeEndAyah - audioState.rangeStartAyah + 1).coerceAtLeast(1)
     val ayahProgress = ((currentAyah - audioState.rangeStartAyah + 1).toFloat() / rangeTotal.toFloat())
         .coerceIn(0f, 1f)
-
+    val showPause = audioState.isPlaying || audioState.isInShadowPause
     val loopLabel = when (audioState.loopMode) {
         AudioLoopMode.OFF -> lString(R.string.audio_loop_off)
         AudioLoopMode.LOOP_CURRENT_SURAH -> lString(R.string.audio_loop_surah)
         AudioLoopMode.LOOP_ALL_QUEUE -> lString(R.string.audio_loop_all)
     }
-    val loopIcon = when (audioState.loopMode) {
-        AudioLoopMode.LOOP_CURRENT_SURAH -> Icons.Filled.RepeatOne
-        else -> Icons.Filled.Repeat
-    }
     val loopActive = audioState.loopMode != AudioLoopMode.OFF
 
-    OpticalGlassSurface(
-        shape = SquircleShape(26.dp),
-        cornerRadius = 26.dp,
-        preset = OpticalGlassPreset.CRYSTAL,
-        backdrop = backdrop,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("surah_list_mini_player")
+            .background(colors.ground)
+            .drawBehind {
+                val h = 1.dp.toPx()
+                drawRect(colors.hairline, Offset.Zero, Size(size.width, h))
+            }
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .testTag("surah_list_mini_player"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            LinearProgressIndicator(
-                progress = { ayahProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = tokens.cardHairlineInk,
-                drawStopIndicator = {}
-            )
+        RoomProgress(
+            progress = ayahProgress,
+            label = lString(R.string.room_of, currentAyah, audioState.rangeEndAyah.coerceAtLeast(1))
+        )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = onOpenPlayingSurah)
+                    .heightIn(min = 48.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val queuePrefix = if (audioState.isMultiSurahQueue) {
+                    " · ${audioState.surahQueueIndex + 1}/${audioState.surahQueue.size}"
+                } else {
+                    ""
+                }
+                Text(
+                    text = "$surahName$queuePrefix",
+                    style = RoomType.RowTitle,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${lString(R.string.reader_ayah_label, currentAyah)}/${audioState.rangeEndAyah} · ${audioState.reciter.displayName}",
+                    style = RoomType.Small,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            RoomIconButton(
+                icon = RoomIcons.Close,
+                contentDescription = lString(R.string.cd_stop_audio),
+                onClick = onStop,
+                modifier = Modifier.testTag("mini_player_stop")
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val loopFill = if (loopActive) colors.accent else colors.button
+            val loopInk = if (loopActive) colors.onAccent else colors.ink
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 2.dp),
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(loopFill)
+                    .clickable(role = Role.Button, onClick = onCycleLoopMode)
+                    .semantics { contentDescription = loopLabel }
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .testTag("mini_player_loop"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onOpenPlayingSurah)
-                        .padding(vertical = 2.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.GraphicEq,
-                            contentDescription = null,
-                            tint = tokens.accentInk,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = surahName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.cardPrimaryInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (audioState.isMultiSurahQueue) {
-                            GlassPillBadge(
-                                text = "${audioState.surahQueueIndex + 1}/${audioState.surahQueue.size}",
-                                highlighted = true
-                            )
-                        }
-                    }
-                    Text(
-                        text = "${lString(R.string.reader_ayah_label, currentAyah)}/${audioState.rangeEndAyah} · ${audioState.reciter.displayName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.cardMutedInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                GlassInnerOrbButton(
-                    icon = Icons.Filled.Close,
-                    contentDescription = lString(R.string.cd_stop_audio),
-                    onClick = onStop,
-                    orbSize = 36.dp,
-                    iconSize = 16.dp,
-                    testTag = "mini_player_stop"
+                Icon(RoomIcons.Repeat, contentDescription = null, modifier = Modifier.size(20.dp), tint = loopInk)
+                Text(
+                    text = loopLabel,
+                    style = RoomType.Action,
+                    color = loopInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                GlassPillButton(
-                    text = loopLabel,
-                    leadingIcon = loopIcon,
-                    selected = loopActive,
-                    onClick = onCycleLoopMode,
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                    testTag = "mini_player_loop"
+                RoomIconButton(
+                    icon = RoomIcons.Previous,
+                    contentDescription = lString(R.string.cd_prev_surah),
+                    onClick = onPreviousSurah,
+                    modifier = Modifier.testTag("mini_player_prev_surah")
                 )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    GlassInnerOrbButton(
-                        icon = Icons.Filled.SkipPrevious,
-                        contentDescription = lString(R.string.cd_prev_surah),
-                        onClick = onPreviousSurah,
-                        orbSize = 38.dp,
-                        iconSize = 19.dp,
-                        testTag = "mini_player_prev_surah"
-                    )
-
-                    if (audioState.isLoading) {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                color = tokens.accentInk,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    } else {
-                        GlassInnerOrbButton(
-                            icon = if (audioState.isPlaying || audioState.isInShadowPause) {
-                                Icons.Filled.Pause
-                            } else {
-                                Icons.Filled.PlayArrow
-                            },
-                            contentDescription = if (audioState.isPlaying || audioState.isInShadowPause) {
-                                lString(R.string.cd_pause_audio)
-                            } else {
-                                lString(R.string.cd_play_audio)
-                            },
-                            active = true,
-                            orbSize = 44.dp,
-                            iconSize = 22.dp,
-                            onClick = onTogglePlayPause,
-                            testTag = "mini_player_play_pause"
-                        )
-                    }
-
-                    GlassInnerOrbButton(
-                        icon = Icons.Filled.SkipNext,
-                        contentDescription = lString(R.string.cd_next_surah),
-                        onClick = onNextSurah,
-                        orbSize = 38.dp,
-                        iconSize = 19.dp,
-                        testTag = "mini_player_next_surah"
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun JuzFilterRow(
-    juzs: List<JuzInfo>,
-    selectedJuz: Int?,
-    onSelectJuz: (Int?) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "juz_all") {
-            val isAllSelected = selectedJuz == null
-            GlassPillButton(
-                text = lString(R.string.filter_all_juz),
-                leadingIcon = if (isAllSelected) Icons.Filled.Check else null,
-                selected = isAllSelected,
-                onClick = { onSelectJuz(null) },
-                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
-                testTag = "juz_filter_all"
-            )
-        }
-
-        items(items = juzs, key = { it.number }) { juz ->
-            val isSelected = selectedJuz == juz.number
-            GlassPillButton(
-                text = lString(R.string.filter_juz_label, juz.number),
-                leadingIcon = if (isSelected) Icons.Filled.Check else null,
-                selected = isSelected,
-                onClick = { onSelectJuz(juz.number) },
-                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
-                testTag = "juz_filter_chip_${juz.number}"
-            )
-        }
-    }
-}
-
-@Composable
-private fun SurahRow(
-    surah: SurahInfo,
-    language: AppLanguage,
-    selectedJuz: Int?,
-    juzStartAyah: Int,
-    tokens: GlassChromeTokens,
-    isSelectMode: Boolean = false,
-    selectionOrderIndex: Int? = null,
-    isCurrentlyPlaying: Boolean = false,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val revelationLabel = when (surah.revelationType) {
-        RevelationType.MECCAN -> lString(R.string.revelation_meccan)
-        RevelationType.MEDINAN -> lString(R.string.revelation_medinan)
-    }
-
-    val meaning = surah.localizedMeaning(language)
-    val metaSubtitle = listOfNotNull(
-        meaning.takeIf { it.isNotBlank() && !it.equals(surah.transliteration, ignoreCase = true) },
-        revelationLabel,
-        lString(R.string.surah_ayah_count, surah.ayahCount)
-    ).joinToString(" · ")
-
-    val isSelected = selectionOrderIndex != null
-    val isHighlighted = (isSelectMode && isSelected) || (!isSelectMode && isCurrentlyPlaying)
-
-    GlassCard(
-        cornerRadius = 24.dp,
-        borderTint = if (isHighlighted) MaterialTheme.colorScheme.primary else null,
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("surah_item_${surah.number}")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {}
-                .heightIn(min = 72.dp)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = when {
-                    isSelectMode && isSelected -> MaterialTheme.colorScheme.primary
-                    !isSelectMode && isCurrentlyPlaying -> tokens.activeFill
-                    else -> tokens.pillFill
-                },
-                border = BorderStroke(
-                    width = if (isSelectMode && isSelected) 0.dp else 0.9.dp,
-                    color = when {
-                        isHighlighted -> tokens.activeBorder
-                        else -> tokens.pillBorder
-                    }
-                ),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    when {
-                        isSelectMode && isSelected -> {
-                            Text(
-                                text = (selectionOrderIndex + 1).toString(),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                        !isSelectMode && isCurrentlyPlaying -> {
-                            Icon(
-                                imageVector = Icons.Filled.GraphicEq,
-                                contentDescription = null,
-                                tint = tokens.activeContent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        else -> {
-                            Text(
-                                text = surah.number.toString(),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tokens.buttonContent
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = surah.transliteration,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = if (isCurrentlyPlaying && !isSelectMode) {
-                        tokens.accentInk
-                    } else {
-                        tokens.cardPrimaryInk
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                RoomPlayButton(
+                    playing = showPause,
+                    onClick = onTogglePlayPause,
+                    contentDescription = lString(if (showPause) R.string.cd_pause_audio else R.string.cd_play_audio),
+                    loading = audioState.isLoading,
+                    modifier = Modifier.testTag("mini_player_play_pause")
                 )
-                Text(
-                    text = metaSubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.cardMutedInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (selectedJuz != null && juzStartAyah > 1) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = lString(R.string.surah_juz_starts_at, selectedJuz, juzStartAyah),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.accentInk
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(
-                    text = surah.arabicName,
-                    fontFamily = AmiriFontFamily,
-                    fontSize = 23.sp,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.sp,
-                        localeList = LocaleList("ar")
-                    ),
-                    maxLines = 1,
-                    color = tokens.cardPrimaryInk
+                RoomIconButton(
+                    icon = RoomIcons.Next,
+                    contentDescription = lString(R.string.cd_next_surah),
+                    onClick = onNextSurah,
+                    modifier = Modifier.testTag("mini_player_next_surah")
                 )
             }
         }
@@ -883,37 +751,34 @@ private fun SurahRow(
 }
 
 @Composable
-private fun EmptySearchState(
-    tokens: GlassChromeTokens,
-    modifier: Modifier = Modifier
+private fun SurahListErrorState(
+    message: String,
+    retryLabel: String,
+    onRetry: () -> Unit
 ) {
-    GlassCard(
-        cornerRadius = 28.dp,
-        modifier = modifier
+    val colors = roomColors()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.MenuBook,
-                contentDescription = null,
-                tint = tokens.cardMutedInk,
-                modifier = Modifier.size(38.dp)
-            )
+            RoomMark(size = 120.dp)
             Text(
-                text = lString(R.string.empty_search_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = tokens.cardPrimaryInk
+                text = message,
+                style = RoomType.Body,
+                color = colors.muted
             )
-            Text(
-                text = lString(R.string.empty_search_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.cardMutedInk
+            RoomButton(
+                text = retryLabel,
+                onClick = onRetry,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("retry_load_button")
             )
         }
     }
