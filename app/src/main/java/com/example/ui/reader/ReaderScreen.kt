@@ -159,6 +159,7 @@ import com.example.ui.components.WordInspectorSheet
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.opticalGlassBackdropSource
 import com.example.ui.components.rememberOpticalGlassBackdrop
 import com.example.ui.components.resolveArabicFontFamily
@@ -1470,7 +1471,7 @@ private fun SurahOpeningHeader(
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
-                    text = formattedBismillah,
+                    text = rememberQuranDrawText(formattedBismillah, preferences.arabicFontOption, preferences.scriptStyle),
                     fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                     fontSize = bismillahSize.sp,
                     lineHeight = (bismillahSize * 1.75f).sp,
@@ -1724,12 +1725,14 @@ private fun AyahReaderItem(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 formattedWords.forEachIndexed { wIdx, word ->
-                    val styled = remember(word, preferences.tajweedColorsEnabled, enabledRules, tColors) {
+                    val styled = remember(word, preferences.tajweedColorsEnabled, enabledRules, tColors, preferences.arabicFontOption, preferences.scriptStyle) {
                         buildTajweedAnnotatedString(
                             text = word,
                             enabled = preferences.tajweedColorsEnabled,
                             colors = tColors,
-                            enabledRules = enabledRules
+                            enabledRules = enabledRules,
+                            font = preferences.arabicFontOption,
+                            scriptStyle = preferences.scriptStyle
                         )
                     }
                     Text(
@@ -1746,7 +1749,7 @@ private fun AyahReaderItem(
                     )
                 }
                 Text(
-                    text = formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle),
+                    text = formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption),
                     fontFamily = fontFamily,
                     fontSize = (preferences.arabicFontSizeSp * 0.85f).sp,
                     lineHeight = (preferences.arabicFontSizeSp * preferences.arabicLineHeightMultiplier).sp,
@@ -2184,7 +2187,8 @@ private fun MushafAyahTranslationSheet(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = "$arabicText ${formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle)}",
+                        text = rememberQuranDrawText(arabicText, preferences.arabicFontOption, preferences.scriptStyle) +
+                            " " + formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption),
                         fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                         fontSize = 24.sp,
                         lineHeight = 40.sp,

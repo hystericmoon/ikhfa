@@ -89,6 +89,7 @@ import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.recognition.RecognitionErrorType
 import com.example.recognition.RecognitionStatus
+import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.ExpressiveWavyCircularProgress
 import com.example.ui.components.LocalGlassTunerState
 import com.example.ui.components.LocalPaperGlassBackdrop
@@ -343,7 +344,11 @@ fun CommuteMurajaahScreen(
                         if (lastPeekedWord != null) {
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                 Text(
-                                    text = QuranScriptFormatter.format(lastPeekedWord!!, preferences.scriptStyle),
+                                    text = rememberQuranDrawText(
+                                        QuranScriptFormatter.format(lastPeekedWord!!, preferences.scriptStyle),
+                                        preferences.arabicFontOption,
+                                        preferences.scriptStyle
+                                    ),
                                     fontFamily = arabicFontFamily,
                                     fontSize = 36.sp,
                                     color = oledText,

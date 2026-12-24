@@ -1,5 +1,6 @@
 package com.example.ui.search
 
+import com.example.ui.components.rememberQuranDrawText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import com.example.R
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.RevelationType
+import com.example.data.ArabicFontOption
 import com.example.data.ScriptStyle
 import com.example.ui.components.ExpressiveLoadingBox
 import com.example.ui.components.GlassCard
@@ -392,6 +394,7 @@ fun UnifiedSearchScreen(
                                                     QuranHitInnerBlock(
                                                         hit = hit,
                                                         arabicFont = arabicFont,
+                                                        arabicFontOption = preferences.arabicFontOption,
                                                         scriptStyle = preferences.scriptStyle,
                                                         tokens = tokens,
                                                         onRead = { onOpenReader(hit.surah, hit.ayah) },
@@ -478,6 +481,7 @@ fun UnifiedSearchScreen(
                                             QuranHitInnerBlock(
                                                 hit = hit,
                                                 arabicFont = arabicFont,
+                                                arabicFontOption = preferences.arabicFontOption,
                                                 scriptStyle = preferences.scriptStyle,
                                                 tokens = tokens,
                                                 onRead = { onOpenReader(hit.surah, hit.ayah) },
@@ -683,6 +687,7 @@ fun UnifiedSearchScreen(
 private fun QuranHitInnerBlock(
     hit: QuranSearchHit,
     arabicFont: androidx.compose.ui.text.font.FontFamily,
+    arabicFontOption: ArabicFontOption,
     scriptStyle: ScriptStyle,
     tokens: GlassChromeTokens,
     onRead: () -> Unit,
@@ -708,7 +713,11 @@ private fun QuranHitInnerBlock(
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Text(
-                text = QuranScriptFormatter.format(hit.arabicText, scriptStyle),
+                text = rememberQuranDrawText(
+                    QuranScriptFormatter.format(hit.arabicText, scriptStyle),
+                    arabicFontOption,
+                    scriptStyle
+                ),
                 fontFamily = arabicFont,
                 fontSize = 22.sp,
                 lineHeight = 40.sp,

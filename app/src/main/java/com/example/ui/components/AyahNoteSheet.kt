@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.ArabicFontOption
+import com.example.data.ScriptStyle
 import com.example.data.Ayah
 import com.example.memorization.AyahNoteEntity
 import com.example.ui.localization.lString
@@ -130,7 +131,7 @@ fun AyahNoteSheet(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = ayah.displayText,
+                        text = rememberQuranDrawText(ayah.displayText, arabicFontOption, ScriptStyle.UTHMANI),
                         fontFamily = resolveArabicFontFamily(arabicFontOption),
                         fontSize = 20.sp,
                         lineHeight = 36.sp,

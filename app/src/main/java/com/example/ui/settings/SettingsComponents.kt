@@ -1,5 +1,8 @@
 package com.example.ui.settings
 
+import com.example.ui.components.rememberQuranDrawText
+import com.example.data.ScriptStyle
+import com.example.data.ArabicFontOption
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -212,6 +215,7 @@ internal fun HideModeVisualOptionCard(
     mode: HideMode,
     concealmentStyle: ConcealmentStyle,
     arabicFontFamily: FontFamily,
+    arabicFontOption: ArabicFontOption,
     title: String,
     description: String,
     selected: Boolean,
@@ -319,7 +323,8 @@ internal fun HideModeVisualOptionCard(
                                 firstLetter = firstLetter,
                                 state = states[idx],
                                 concealmentStyle = concealmentStyle,
-                                arabicFontFamily = arabicFontFamily
+                                arabicFontFamily = arabicFontFamily,
+                                arabicFontOption = arabicFontOption
                             )
                         }
                     }
@@ -335,7 +340,8 @@ private fun MiniArabicPreviewToken(
     firstLetter: String,
     state: MiniTokenVisual,
     concealmentStyle: ConcealmentStyle,
-    arabicFontFamily: FontFamily
+    arabicFontFamily: FontFamily,
+    arabicFontOption: ArabicFontOption
 ) {
     val tokens = rememberGlassChromeTokens()
     val statusColors = recitationStatusColors
@@ -364,7 +370,7 @@ private fun MiniArabicPreviewToken(
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = label,
+                    text = rememberQuranDrawText(label, arabicFontOption, ScriptStyle.UTHMANI),
                     fontFamily = arabicFontFamily,
                     fontSize = 12.sp,
                     color = tokens.cardMutedInk,
@@ -381,7 +387,7 @@ private fun MiniArabicPreviewToken(
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = firstLetter,
+                    text = rememberQuranDrawText(firstLetter, arabicFontOption, ScriptStyle.UTHMANI),
                     fontFamily = arabicFontFamily,
                     fontSize = 13.sp,
                     color = tokens.cardMutedInk
@@ -396,7 +402,7 @@ private fun MiniArabicPreviewToken(
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = word,
+                    text = rememberQuranDrawText(word, arabicFontOption, ScriptStyle.UTHMANI),
                     fontFamily = arabicFontFamily,
                     fontSize = 14.sp,
                     color = statusColors.correctText
@@ -406,7 +412,7 @@ private fun MiniArabicPreviewToken(
         MiniTokenVisual.VISIBLE,
         MiniTokenVisual.DIMMED -> {
             Text(
-                text = word,
+                text = rememberQuranDrawText(word, arabicFontOption, ScriptStyle.UTHMANI),
                 fontFamily = arabicFontFamily,
                 fontSize = 14.sp,
                 color = tokens.cardPrimaryInk,
@@ -422,6 +428,7 @@ private fun MiniArabicPreviewToken(
 internal fun ConcealmentStyleVisualCard(
     style: ConcealmentStyle,
     arabicFontFamily: FontFamily,
+    arabicFontOption: ArabicFontOption,
     title: String,
     description: String,
     selected: Boolean,
@@ -449,7 +456,8 @@ internal fun ConcealmentStyleVisualCard(
                 firstLetter = "ا…",
                 state = MiniTokenVisual.HIDDEN,
                 concealmentStyle = style,
-                arabicFontFamily = arabicFontFamily
+                arabicFontFamily = arabicFontFamily,
+                arabicFontOption = arabicFontOption
             )
             Text(
                 text = title,

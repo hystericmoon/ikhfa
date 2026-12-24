@@ -103,6 +103,7 @@ import com.example.ui.components.ExpressiveToggleOption
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
 import com.example.ui.theme.ReadingSurfaceColors
@@ -1055,7 +1056,7 @@ private fun MushafPrintedPagePanel(
                                     is QuranScriptFormatter.MushafLineItem.BismillahLine -> {
                                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                             Text(
-                                                text = lineItem.text,
+                                                text = rememberQuranDrawText(lineItem.text, preferences.arabicFontOption, preferences.scriptStyle),
                                                 fontFamily = fontFamily,
                                                 fontSize = (baseLineFontSizeSp * 0.94f).sp,
                                                 lineHeight = (baseLineFontSizeSp * 1.48f).sp,
@@ -1173,7 +1174,7 @@ private fun MushafPrintedPagePanel(
                                             }
                                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                                 Text(
-                                                    text = formattedBismillah,
+                                                    text = rememberQuranDrawText(formattedBismillah, preferences.arabicFontOption, preferences.scriptStyle),
                                                     fontFamily = fontFamily,
                                                     fontSize = (preferences.arabicFontSizeSp * 0.88f).sp,
                                                     lineHeight = (preferences.arabicFontSizeSp * 1.85f).sp,
@@ -1250,13 +1251,17 @@ private fun MushafPrintedPagePanel(
                                                             word,
                                                             preferences.tajweedColorsEnabled,
                                                             enabledRules,
-                                                            tColors
+                                                            tColors,
+                                                            preferences.arabicFontOption,
+                                                            preferences.scriptStyle
                                                         ) {
                                                             buildTajweedAnnotatedString(
                                                                 text = word,
                                                                 enabled = preferences.tajweedColorsEnabled,
                                                                 colors = tColors,
-                                                                enabledRules = enabledRules
+                                                                enabledRules = enabledRules,
+                                                                font = preferences.arabicFontOption,
+                                                                scriptStyle = preferences.scriptStyle
                                                             )
                                                         }
                                                         val wordBg = when {
@@ -1316,7 +1321,7 @@ private fun MushafPrintedPagePanel(
                                                 }
 
                                                 val isSajdah = QuranScriptFormatter.isSajdahAyah(ayah.surah, ayah.ayah)
-                                                val markerText = formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle) +
+                                                val markerText = formatArabicAyahMarker(ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption) +
                                                     if (isSajdah) " ۩" else ""
                                                 Text(
                                                     text = markerText,

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.ScriptStyle
 import com.example.data.Ayah
 import com.example.data.ReaderPreferences
 import com.example.data.TafsirEntry
@@ -139,7 +140,7 @@ fun TafsirBottomSheet(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = ayah.displayText,
+                        text = rememberQuranDrawText(ayah.displayText, preferences.arabicFontOption, ScriptStyle.UTHMANI),
                         fontFamily = arabicFontFamily,
                         fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(22f, 34f).sp,
                         lineHeight = (preferences.arabicFontSizeSp * 1.65f).coerceIn(36f, 58f).sp,

@@ -71,6 +71,7 @@ import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.quranDrawText
 import com.example.ui.localization.lString
 import com.example.ui.theme.ReadingSurfaceColors
 import com.example.ui.theme.TajweedColors
@@ -221,14 +222,14 @@ internal fun MushafJustifiedTextLine(
     val peekWordCd = lString(R.string.cd_peek_hidden_word)
 
     // Estimate horizontal width of this line so dense lines smoothly scale down slightly and NEVER wrap raggedly
-    val lineConcatText = remember(lineItem.tokens, preferences.ayahNumberStyle) {
+    val lineConcatText = remember(lineItem.tokens, preferences.ayahNumberStyle, preferences.arabicFontOption, preferences.scriptStyle) {
         buildString {
             lineItem.tokens.forEachIndexed { idx, tok ->
                 if (idx > 0) append(' ')
                 when (tok) {
-                    is QuranScriptFormatter.MushafLineToken.Word -> append(tok.displayText)
+                    is QuranScriptFormatter.MushafLineToken.Word -> append(quranDrawText(tok.displayText, preferences.arabicFontOption, preferences.scriptStyle))
                     is QuranScriptFormatter.MushafLineToken.AyahMarker -> {
-                        append(formatArabicAyahMarker(tok.ayah.ayah, preferences.ayahNumberStyle))
+                        append(formatArabicAyahMarker(tok.ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption))
                         if (tok.isSajdah) append(" ۩")
                     }
                 }
@@ -293,13 +294,17 @@ internal fun MushafJustifiedTextLine(
                             token.displayText,
                             preferences.tajweedColorsEnabled,
                             enabledRules,
-                            tajweedColors
+                            tajweedColors,
+                            preferences.arabicFontOption,
+                            preferences.scriptStyle
                         ) {
                             buildTajweedAnnotatedString(
                                 text = token.displayText,
                                 enabled = preferences.tajweedColorsEnabled,
                                 colors = tajweedColors,
-                                enabledRules = enabledRules
+                                enabledRules = enabledRules,
+                                font = preferences.arabicFontOption,
+                                scriptStyle = preferences.scriptStyle
                             )
                         }
 
@@ -378,7 +383,8 @@ internal fun MushafJustifiedTextLine(
                                 if (marker != null) {
                                     val markerText = formatArabicAyahMarker(
                                         marker.ayah.ayah,
-                                        preferences.ayahNumberStyle
+                                        preferences.ayahNumberStyle,
+                                        preferences.arabicFontOption
                                     ) + if (marker.isSajdah) " ۩" else ""
                                     Text(
                                         text = markerText,
@@ -407,7 +413,8 @@ internal fun MushafJustifiedTextLine(
                             selectedAyah.ayah.ayah == ayah.ayah
                         val markerText = formatArabicAyahMarker(
                             ayah.ayah,
-                            preferences.ayahNumberStyle
+                            preferences.ayahNumberStyle,
+                            preferences.arabicFontOption
                         ) + if (marker.isSajdah) " ۩" else ""
                         var markerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 

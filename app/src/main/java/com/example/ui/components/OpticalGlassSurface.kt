@@ -118,6 +118,33 @@ fun OpticalGlassPreset.defaultSpec(isDarkSurface: Boolean): OpticalGlassSpec = w
 }
 
 /**
+ * The body tint for the paths without the AGSL shader (haze frost, or a plain fill), which add
+ * their own opacity on top of the spec.
+ *
+ * At that opacity the tone has to agree with [isDarkGlass], because the ink on the surface is
+ * chosen from it: a spec that asks for a zero-alpha black tint on light glass (the search pill)
+ * would otherwise become a near-black fill under dark ink. Custom tint colors are kept.
+ */
+internal fun fallbackGlassTint(
+    tint: Color,
+    isDarkGlass: Boolean,
+    isDarkBg: Boolean,
+    blurred: Boolean
+): Color {
+    val tone = when {
+        !isDarkGlass && tint == GlassTintTone.BLACK.color -> GlassTintTone.WHITE.color
+        isDarkGlass && tint == GlassTintTone.WHITE.color -> GlassTintTone.BLACK.color
+        else -> tint
+    }
+    val alpha = when {
+        isDarkGlass -> if (blurred) 0.78f else 0.84f
+        isDarkBg -> if (blurred) 0.68f else 0.62f
+        else -> if (blurred) 0.74f else 0.76f
+    }
+    return tone.copy(alpha = alpha)
+}
+
+/**
  * Shared backdrop layer recorded from a sibling background/content container
  * so floating optical-glass chrome can refract live scrolling ink & paper washes
  * without ever causing recursive layer draws.
@@ -438,9 +465,7 @@ fun OpticalGlassSurface(
 
     // On the AGSL path no haze source is recorded; the unmeasured first frame draws the plain tint.
     val hazeStyle = if (hazeState != null && !canUseAgsl) {
-        val fallbackTint = effectiveTint.copy(
-            alpha = if (spec.isDarkGlass) 0.78f else if (isDarkBg) 0.68f else 0.74f
-        )
+        val fallbackTint = fallbackGlassTint(effectiveTint, spec.isDarkGlass, isDarkBg, blurred = true)
         remember(fallbackTint, colorScheme.surfaceContainerLow, spec.frost) {
             HazeStyle(
                 backgroundColor = colorScheme.surfaceContainerLow,
@@ -457,9 +482,7 @@ fun OpticalGlassSurface(
         renderEffect != null -> Modifier
         hazeState != null && hazeStyle != null -> Modifier.hazeEffect(state = hazeState, style = hazeStyle)
         else -> Modifier.background(
-            color = effectiveTint.copy(
-                alpha = if (spec.isDarkGlass) 0.84f else if (isDarkBg) 0.62f else 0.76f
-            )
+            color = fallbackGlassTint(effectiveTint, spec.isDarkGlass, isDarkBg, blurred = false)
         )
     }
 

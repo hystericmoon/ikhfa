@@ -352,6 +352,7 @@ fun SettingsScreen(
                                                 mode = mode,
                                                 concealmentStyle = preferences.concealmentStyle,
                                                 arabicFontFamily = arabicFont,
+                                                arabicFontOption = preferences.arabicFontOption,
                                                 title = lString(titleRes),
                                                 description = lString(descRes),
                                                 selected = preferences.defaultHideMode == mode,
@@ -387,6 +388,7 @@ fun SettingsScreen(
                                             ConcealmentStyleVisualCard(
                                                 style = style,
                                                 arabicFontFamily = arabicFont,
+                                                arabicFontOption = preferences.arabicFontOption,
                                                 title = lString(titleRes),
                                                 description = lString(descRes),
                                                 selected = preferences.concealmentStyle == style,
