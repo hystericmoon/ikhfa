@@ -106,7 +106,7 @@ fun BentoHomeScreen(
     val bgStyle = tuner?.backgroundStyle ?: PaperBackgroundStyle.CLEAN_PAPER
     val useLightInk = inkColors.isDark || bgStyle == PaperBackgroundStyle.NOIR_MIST
     val primaryInk = if (useLightInk) Color.White else inkColors.ink
-    val mutedInk = if (useLightInk) Color.White.copy(alpha = 0.78f) else inkColors.inkMuted
+    val mutedInk = if (useLightInk) Color.White.copy(alpha = 0.78f) else inkColors.ink.copy(alpha = 0.78f)
     val hairlineInk = if (useLightInk) Color.White.copy(alpha = 0.16f) else inkColors.inkRule
     val cardUseLightInk = tuner?.cardUsesLightInk(useLightInk) ?: useLightInk
     val cardPrimaryInk = if (cardUseLightInk) Color.White else Color(0xFF141619)
@@ -828,7 +828,7 @@ private fun BentoLiveItemPill(
         color = if (inkColors.isDark) {
             Color.Black.copy(alpha = 0.26f)
         } else {
-            androidx.compose.ui.graphics.lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.11f)
+            colorScheme.primary.copy(alpha = 0.11f)
         },
         border = BorderStroke(
             0.8.dp,

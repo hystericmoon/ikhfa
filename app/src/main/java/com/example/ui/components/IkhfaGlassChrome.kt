@@ -140,7 +140,7 @@ fun rememberGlassChromeTokens(): GlassChromeTokens {
         val pillFill = if (cardUseLightInk) {
             Color.Black.copy(alpha = 0.26f)
         } else {
-            lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.11f)
+            colorScheme.primary.copy(alpha = 0.11f)
         }
         val pillBorder = if (cardUseLightInk) {
             Color.White.copy(alpha = 0.14f)
