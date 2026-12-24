@@ -571,9 +571,15 @@ fun IkhfaApp(
                                                     hadithTab = HadithHubTab.BOOKS
                                                     navController.navigate(IkhfaRoutes.bookHadithRoute(ref))
                                                 },
-                                                onSeeAllBookHits = { query ->
+                                                onSeeAllBookHits = { request ->
                                                     hadithTab = HadithHubTab.BOOKS
-                                                    navController.navigate(IkhfaRoutes.bookSearchRoute(query))
+                                                    navController.navigate(
+                                                        IkhfaRoutes.bookSearchRoute(
+                                                            query = request.query,
+                                                            collection = request.bookKeys?.singleOrNull(),
+                                                            grade = request.gradeWord
+                                                        )
+                                                    )
                                                 },
                                                 onNavigateBack = navigateBack
                                             )

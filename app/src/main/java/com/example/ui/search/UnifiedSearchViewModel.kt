@@ -40,7 +40,10 @@ enum class SearchScope {
     QURAN,
     HADITH,
     NOTES,
-    TOPICS
+    TOPICS;
+
+    val usesQuranFilters: Boolean get() = this == ALL || this == QURAN
+    val usesHadithFilters: Boolean get() = this == ALL || this == HADITH
 }
 
 enum class SearchMemorizationFilter {
@@ -68,6 +71,36 @@ data class UnifiedSearchFilters(
 
     val hasAnyFilter: Boolean
         get() = activeCount > 0
+
+    /** The filters that narrow results in [scope]; the others are kept, but do nothing there. */
+    fun appliedTo(scope: SearchScope): UnifiedSearchFilters {
+        val none = UnifiedSearchFilters()
+        val quran = if (scope.usesQuranFilters) this else none
+        val hadith = if (scope.usesHadithFilters) this else none
+        return UnifiedSearchFilters(
+            selectedJuz = quran.selectedJuz,
+            revelationFilter = quran.revelationFilter,
+            memorizationFilter = quran.memorizationFilter,
+            hadithCollectionFilter = hadith.hadithCollectionFilter,
+            hadithGradeFilter = hadith.hadithGradeFilter,
+            hadithOfflineOnly = hadith.hadithOfflineOnly
+        )
+    }
+
+    /** These filters with the ones that apply in [scope] taken off. */
+    fun clearedFor(scope: SearchScope): UnifiedSearchFilters {
+        val none = UnifiedSearchFilters()
+        val quran = if (scope.usesQuranFilters) none else this
+        val hadith = if (scope.usesHadithFilters) none else this
+        return UnifiedSearchFilters(
+            selectedJuz = quran.selectedJuz,
+            revelationFilter = quran.revelationFilter,
+            memorizationFilter = quran.memorizationFilter,
+            hadithCollectionFilter = hadith.hadithCollectionFilter,
+            hadithGradeFilter = hadith.hadithGradeFilter,
+            hadithOfflineOnly = hadith.hadithOfflineOnly
+        )
+    }
 
     val hasQuranFilters: Boolean
         get() = selectedJuz != null ||
@@ -138,14 +171,20 @@ data class UnifiedSearchUiState(
     val noteHits: List<NoteSearchHit> = emptyList(),
     /** First few hits from the installed Six Books, and how many there are in all. */
     val bookHits: HadithSearchPage? = null,
+    /** The search that produced [bookHits], so "See all" asks for the same one. */
+    val bookRequest: HadithSearchRequest? = null,
     val selectedTopicId: String? = null,
     val topicPreviewHits: List<QuranSearchHit> = emptyList(),
     val topics: List<CuratedTopicCollection> = CURATED_TOPICS
 ) {
+    /** The filters in force in the current scope. */
+    val activeFilters: UnifiedSearchFilters
+        get() = filters.appliedTo(scope)
+
     /** A blank Notes scope lists the notes themselves, not the curated topics. */
     val showsTopics: Boolean
         get() = scope == SearchScope.TOPICS ||
-            (scope != SearchScope.NOTES && query.isBlank() && !filters.hasAnyFilter)
+            (scope != SearchScope.NOTES && query.isBlank() && !activeFilters.hasAnyFilter)
 }
 
 /** Process-wide normalized search text, so reopening Search doesn't redo ~6k ayat. */
@@ -336,35 +375,20 @@ class UnifiedSearchViewModel(
         scheduleSearch(debounceMs = 0L)
     }
 
-    fun setRevelationFilter(revelation: RevelationType?) {
-        _uiState.update {
-            val next = if (it.filters.revelationFilter == revelation) null else revelation
-            it.copy(filters = it.filters.copy(revelationFilter = next))
-        }
-        scheduleSearch(debounceMs = 0L)
-    }
+    fun setRevelationFilter(revelation: RevelationType?) =
+        setFilters { it.copy(revelationFilter = revelation) }
 
-    fun setMemorizationFilter(filter: SearchMemorizationFilter) {
-        _uiState.update {
-            val next = if (it.filters.memorizationFilter == filter) SearchMemorizationFilter.ALL else filter
-            it.copy(filters = it.filters.copy(memorizationFilter = next))
-        }
-        scheduleSearch(debounceMs = 0L)
-    }
+    fun setMemorizationFilter(filter: SearchMemorizationFilter) =
+        setFilters { it.copy(memorizationFilter = filter) }
 
-    fun setHadithCollectionFilter(filter: HadithCollectionFilter) {
-        _uiState.update {
-            val next = if (it.filters.hadithCollectionFilter == filter) HadithCollectionFilter.ALL else filter
-            it.copy(filters = it.filters.copy(hadithCollectionFilter = next))
-        }
-        scheduleSearch(debounceMs = 0L)
-    }
+    fun setHadithCollectionFilter(filter: HadithCollectionFilter) =
+        setFilters { it.copy(hadithCollectionFilter = filter) }
 
-    fun setHadithGradeFilter(filter: HadithGradeFilter) {
-        _uiState.update {
-            val next = if (it.filters.hadithGradeFilter == filter) HadithGradeFilter.ALL else filter
-            it.copy(filters = it.filters.copy(hadithGradeFilter = next))
-        }
+    fun setHadithGradeFilter(filter: HadithGradeFilter) =
+        setFilters { it.copy(hadithGradeFilter = filter) }
+
+    private fun setFilters(change: (UnifiedSearchFilters) -> UnifiedSearchFilters) {
+        _uiState.update { it.copy(filters = change(it.filters)) }
         scheduleSearch(debounceMs = 0L)
     }
 
@@ -375,8 +399,9 @@ class UnifiedSearchViewModel(
         scheduleSearch(debounceMs = 0L)
     }
 
+    /** Takes off the filters of the current scope. */
     fun clearAllFilters() {
-        _uiState.update { it.copy(filters = UnifiedSearchFilters()) }
+        _uiState.update { it.copy(filters = it.filters.clearedFor(it.scope)) }
         scheduleSearch(debounceMs = 0L)
     }
 
@@ -392,6 +417,7 @@ class UnifiedSearchViewModel(
                     hadithHits = emptyList(),
                     noteHits = emptyList(),
                     bookHits = null,
+                    bookRequest = null,
                     topics = filteredTopics
                 )
             }
@@ -401,7 +427,7 @@ class UnifiedSearchViewModel(
         searchJob = viewModelScope.launch {
             if (debounceMs > 0L) delay(debounceMs)
             val current = _uiState.value
-            runSearch(current.query, current.scope, current.filters)
+            runSearch(current.query, current.scope, current.activeFilters)
         }
     }
 
@@ -628,12 +654,16 @@ class UnifiedSearchViewModel(
             Triple(quranResults, hadithResults, noteResults)
         }
 
-        val bookHits = searchBooks(trimmed, scope, filters)
+        val bookRequest = bookRequest(trimmed, scope, filters)
+        val bookHits = bookRequest
+            ?.let { hadithBooks?.search(it, limit = BOOK_HITS_SHOWN) }
+            ?.takeIf { it.total > 0 }
 
         _uiState.update {
             it.copy(
                 isSearching = false,
                 bookHits = bookHits,
+                bookRequest = bookRequest,
                 quranHits = qHits,
                 hadithHits = hHits,
                 noteHits = nHits,
@@ -642,13 +672,12 @@ class UnifiedSearchViewModel(
         }
     }
 
-    private suspend fun searchBooks(
+    private fun bookRequest(
         query: String,
         scope: SearchScope,
         filters: UnifiedSearchFilters
-    ): HadithSearchPage? {
-        val books = hadithBooks ?: return null
-        if (scope != SearchScope.ALL && scope != SearchScope.HADITH) return null
+    ): HadithSearchRequest? {
+        if (hadithBooks == null || !scope.usesHadithFilters) return null
         // "2:255" asks for a verse.
         if (query.isEmpty() || (scope == SearchScope.ALL && ':' in query)) return null
         val collection = when (filters.hadithCollectionFilter) {
@@ -661,8 +690,7 @@ class UnifiedSearchViewModel(
             HadithGradeFilter.HASAN -> "hasan"
             else -> null
         }
-        val request = HadithSearchRequest(query = query, bookKeys = collection, gradeWord = grade)
-        return books.search(request, limit = BOOK_HITS_SHOWN).takeIf { it.total > 0 }
+        return HadithSearchRequest(query = query, bookKeys = collection, gradeWord = grade)
     }
 
     companion object {
