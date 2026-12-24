@@ -126,15 +126,16 @@ fun rememberGlassChromeTokens(): GlassChromeTokens {
             Color(0xFF141619).copy(alpha = 0.14f)
         }
         val buttonFill = if (cardUseLightInk) {
-            Color.Black.copy(alpha = 0.30f)
+            Color.White.copy(alpha = 0.12f)
         } else {
-            lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.14f)
+            // Raised, not grey: a grey fill reads as a disabled control.
+            Color.White.copy(alpha = 0.70f)
         }
         val buttonContent = if (cardUseLightInk) Color.White else Color(0xFF141619)
         val buttonBorder = if (cardUseLightInk) {
-            Color.White.copy(alpha = 0.18f)
+            Color.White.copy(alpha = 0.32f)
         } else {
-            colorScheme.primary.copy(alpha = 0.20f)
+            colorScheme.primary.copy(alpha = 0.42f)
         }
         val pillFill = if (cardUseLightInk) {
             Color.Black.copy(alpha = 0.26f)

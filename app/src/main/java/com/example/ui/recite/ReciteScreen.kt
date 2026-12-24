@@ -1092,7 +1092,8 @@ private fun ReciteControlBar(
                             .fillMaxWidth()
                             .height(4.dp),
                         color = tokens.accentInk,
-                        trackColor = tokens.cardHairlineInk
+                        trackColor = tokens.cardHairlineInk,
+                        drawStopIndicator = {}
                     )
                 }
 

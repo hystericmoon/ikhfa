@@ -632,8 +632,8 @@ private fun FillMissingAyahBody(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = tokens.buttonFill,
-                                border = BorderStroke(0.9.dp, tokens.buttonBorder),
+                                color = tokens.pillFill,
+                                border = BorderStroke(0.9.dp, tokens.pillBorder),
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {

@@ -301,7 +301,7 @@ private fun ConsistencyHeatmapCard(
     tokens: GlassChromeTokens
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val emptyCellColor = tokens.buttonFill
+    val emptyCellColor = tokens.pillFill
 
     GlassCard(
         cornerRadius = 28.dp,

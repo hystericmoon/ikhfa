@@ -371,11 +371,11 @@ private fun Juz30SurahPuzzleCard(
                 color = if (isMastered) {
                     statusColors.correctText.copy(alpha = 0.18f)
                 } else {
-                    tokens.buttonFill
+                    tokens.pillFill
                 },
                 border = BorderStroke(
                     0.9.dp,
-                    if (isMastered) statusColors.correctText.copy(alpha = 0.45f) else tokens.buttonBorder
+                    if (isMastered) statusColors.correctText.copy(alpha = 0.45f) else tokens.pillBorder
                 ),
                 modifier = Modifier.size(44.dp)
             ) {

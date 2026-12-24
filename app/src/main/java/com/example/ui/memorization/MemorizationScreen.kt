@@ -626,9 +626,7 @@ private fun CompactReviewSummaryCard(
                                 }
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = tokens.cardMutedInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = tokens.cardMutedInk
                         )
                     }
                 }

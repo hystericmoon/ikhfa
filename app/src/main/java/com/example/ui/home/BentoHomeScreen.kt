@@ -116,15 +116,15 @@ fun BentoHomeScreen(
     val cardHairlineInk = if (cardUseLightInk) Color.White.copy(alpha = 0.16f) else Color(0xFF141619).copy(alpha = 0.14f)
     val cardWatermarkTint = if (cardUseLightInk) Color.White else Color(0xFF141619)
     val cardButtonFill = if (cardUseLightInk) {
-        Color.Black.copy(alpha = 0.30f)
+        Color.White.copy(alpha = 0.12f)
     } else {
-        androidx.compose.ui.graphics.lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.14f)
+        Color.White.copy(alpha = 0.70f)
     }
     val cardButtonContent = if (cardUseLightInk) Color.White else Color(0xFF141619)
     val cardButtonBorder = if (cardUseLightInk) {
-        Color.White.copy(alpha = 0.18f)
+        Color.White.copy(alpha = 0.32f)
     } else {
-        colorScheme.primary.copy(alpha = 0.20f)
+        colorScheme.primary.copy(alpha = 0.42f)
     }
     val cornerDp = (tuner?.cornerRadiusDp ?: 61f).dp
     val bgIconSizeDp = 80.dp
@@ -837,7 +837,7 @@ private fun BentoFeatureCard(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                     color = subtitleColor,
-                    maxLines = 2,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -858,7 +858,7 @@ private fun BentoFeatureCard(
                         fontSize = 11.5.sp
                     ),
                     color = badgeTextColor,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
                 )

@@ -157,7 +157,8 @@ fun ExpressiveWavyLinearProgress(
         progress = { animated },
         color = color,
         trackColor = trackColor,
-        modifier = modifier
+        modifier = modifier,
+        stopSize = 0.dp
     )
 }
 

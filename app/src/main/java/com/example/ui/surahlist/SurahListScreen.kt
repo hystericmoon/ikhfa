@@ -557,7 +557,8 @@ private fun SurahListMiniPlayerBar(
                     .fillMaxWidth()
                     .height(2.5.dp),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = tokens.cardHairlineInk
+                trackColor = tokens.cardHairlineInk,
+                drawStopIndicator = {}
             )
 
             Row(
@@ -779,13 +780,13 @@ private fun SurahRow(
                 color = when {
                     isSelectMode && isSelected -> MaterialTheme.colorScheme.primary
                     !isSelectMode && isCurrentlyPlaying -> tokens.activeFill
-                    else -> tokens.buttonFill
+                    else -> tokens.pillFill
                 },
                 border = BorderStroke(
                     width = if (isSelectMode && isSelected) 0.dp else 0.9.dp,
                     color = when {
                         isHighlighted -> tokens.activeBorder
-                        else -> tokens.buttonBorder
+                        else -> tokens.pillBorder
                     }
                 ),
                 modifier = Modifier.size(40.dp)
@@ -843,7 +844,7 @@ private fun SurahRow(
                     text = metaSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.cardMutedInk,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (selectedJuz != null && juzStartAyah > 1) {

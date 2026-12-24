@@ -818,7 +818,7 @@
     <string name="home_bento_quran_resume_cta">Lanjut</string>
     <string name="home_bento_hifz_title">Hafalan &amp; Peta</string>
     <string name="home_bento_hifz_subtitle">Antrean, rencana &amp; peta 604 hal.</string>
-    <string name="home_bento_hifz_badge">%1$d jatuh · %2$dh</string>
+    <string name="home_bento_hifz_badge">%1$d jatuh tempo · streak %2$d hari</string>
     <string name="home_bento_practice_title">Latihan &amp; Setoran</string>
     <string name="home_bento_practice_subtitle">Studio setoran, komuter &amp; shalat</string>
     <string name="home_bento_practice_badge_whisper">%1$s · Bisik</string>
