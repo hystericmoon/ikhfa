@@ -292,12 +292,9 @@ fun FloatingLiquidGlassSearchPill(
     }
     val searchPrimaryInk = if (searchUseLightInk) Color.White else Color(0xFF141619)
     val searchMutedInk = if (searchUseLightInk) Color.White.copy(alpha = 0.78f) else Color(0xFF141619).copy(alpha = 0.68f)
-    val filterBgColor = if (searchUseLightInk) {
-        Color.Black.copy(alpha = 0.30f)
-    } else {
-        androidx.compose.ui.graphics.lerp(Color.Black, colorScheme.primary, 0.25f).copy(alpha = 0.14f)
-    }
-    val filterContentColor = if (searchUseLightInk) Color.White else Color(0xFF141619)
+    // Tonal, not grey: a grey chip reads as disabled.
+    val filterBgColor = colorScheme.secondaryContainer
+    val filterContentColor = colorScheme.onSecondaryContainer
     val pillShape = RoundedCornerShape(999.dp)
 
     val interactionSource = remember { MutableInteractionSource() }
