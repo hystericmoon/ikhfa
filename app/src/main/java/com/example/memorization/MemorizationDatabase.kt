@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
@@ -227,6 +228,49 @@ interface MemorizationDao {
 
     @Query("DELETE FROM ayah_notes WHERE surah = :surah AND ayah = :ayah")
     suspend fun deleteNote(surah: Int, ayah: Int)
+
+    @Transaction
+    suspend fun writeSession(
+        session: RecitationSessionEntity,
+        memorization: List<AyahMemorizationEntity>,
+        heatmaps: List<WordHeatmapEntity>
+    ) {
+        insertSession(session)
+        if (memorization.isNotEmpty()) upsertAll(memorization)
+        if (heatmaps.isNotEmpty()) upsertWordHeatmaps(heatmaps)
+    }
+
+    /** All-or-nothing restore; sessions, plans and presets already present are not inserted again. */
+    @Transaction
+    suspend fun importBackup(
+        memorization: List<AyahMemorizationEntity>,
+        sessions: List<RecitationSessionEntity>,
+        heatmaps: List<WordHeatmapEntity>,
+        plans: List<HifzPlanEntity>,
+        presets: List<SalahPresetEntity>,
+        notes: List<AyahNoteEntity>
+    ): BackupImportResult {
+        val newSessions = newByKey(getAllSessionsOnce(), sessions) {
+            listOf(it.surah, it.startAyah, it.endAyah, it.completedAtMillis)
+        }
+        val newPlans = newByKey(getAllHifzPlansOnce(), plans) { it.copy(id = 0) }
+        val newPresets = newByKey(getAllSalahPresetsOnce(), presets) { it.copy(id = 0) }
+
+        if (memorization.isNotEmpty()) upsertAll(memorization)
+        newSessions.forEach { insertSession(it) }
+        if (heatmaps.isNotEmpty()) upsertWordHeatmaps(heatmaps)
+        newPlans.forEach { insertHifzPlan(it) }
+        newPresets.forEach { insertSalahPreset(it) }
+        if (notes.isNotEmpty()) upsertNotes(notes)
+
+        return BackupImportResult(
+            memorizationCount = memorization.size,
+            sessionCount = newSessions.size,
+            heatmapCount = heatmaps.size,
+            planCount = newPlans.size,
+            presetCount = newPresets.size
+        )
+    }
 }
 
 @Database(

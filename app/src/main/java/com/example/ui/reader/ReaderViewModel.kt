@@ -15,6 +15,7 @@ import com.example.data.MadinahPageLineMap
 import com.example.data.MushafPageContent
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranRepository
+import com.example.data.ScriptStyle
 import com.example.data.SurahInfo
 import com.example.data.TranslationMeta
 import com.example.data.TranslationRepository
@@ -24,10 +25,16 @@ import com.example.memorization.MemorizationRepository
 import com.example.memorization.MemorizationStatus
 import com.example.memorization.WordHeatmapEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -156,9 +163,51 @@ class ReaderViewModel(
     )
 
     private var loadedTranslationKey: String? = null
+    private var mushafPageJob: Job? = null
+    // Declared before init: loadSurah can run eagerly on Main.immediate and write here.
+    private val mushafPageCache = java.util.concurrent.ConcurrentHashMap<Int, MushafPageContent>()
 
     init {
         loadSurah()
+        loadLatinWhenShown()
+        loadSimilarCountsWhenEnabled()
+    }
+
+    private fun loadLatinWhenShown() {
+        viewModelScope.launch {
+            preferencesRepository.preferences
+                .map { it.showLatinTransliteration }
+                .distinctUntilChanged()
+                .collect { show ->
+                    if (show && latinState.value.isEmpty()) {
+                        runCatching {
+                            latinState.value =
+                                latinTransliterationRepository.getSurahTransliterations(surahNumber)
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun loadSimilarCountsWhenEnabled() {
+        viewModelScope.launch {
+            combine(
+                baseLoad.filterIsInstance<BaseLoadState.Loaded>().map { it.ayat },
+                preferencesRepository.preferences.map { it.mutashabihatAlertsEnabled }
+            ) { ayat, enabled -> ayat.takeIf { enabled } }
+                .distinctUntilChanged()
+                .collectLatest { ayat ->
+                    if (ayat == null || similarCountsState.value.isNotEmpty()) return@collectLatest
+                    // Whole-Quran indexing: let the first frames of the reader go first.
+                    delay(SIMILAR_COUNTS_DELAY_MS)
+                    runCatching {
+                        similarCountsState.value = mutashabihatRepository.findSimilarCountsForSurah(
+                            surah = surahNumber,
+                            ayahNumbers = ayat.map { it.ayah }
+                        )
+                    }
+                }
+        }
     }
 
     fun loadSurah() {
@@ -178,25 +227,13 @@ class ReaderViewModel(
                 )
 
                 // Load authentic Madani Mushaf page for initial ayah
-                launch {
-                    val pageNum = quranRepository.getPageNumberForAyah(surahNumber, safeInitialAyah)
-                    mushafPageState.value = quranRepository.getMushafPage(pageNum)
-                }
-
-                // Load offline Latin transliteration for this surah
-                launch {
+                mushafPageJob?.cancel()
+                mushafPageJob = viewModelScope.launch {
                     runCatching {
-                        latinState.value = latinTransliterationRepository.getSurahTransliterations(surahNumber)
-                    }
-                }
-
-                // Compute whole-Quran Mutashabihat counts in background
-                launch {
-                    runCatching {
-                        similarCountsState.value = mutashabihatRepository.findSimilarCountsForSurah(
-                            surah = surahNumber,
-                            ayahNumbers = ayat.map { it.ayah }
-                        )
+                        val pageNum = quranRepository.getPageNumberForAyah(surahNumber, safeInitialAyah)
+                        val page = quranRepository.getMushafPage(pageNum)
+                        if (page != null) mushafPageCache[page.pageNumber] = page
+                        mushafPageState.value = page
                     }
                 }
             } catch (e: Exception) {
@@ -204,8 +241,6 @@ class ReaderViewModel(
             }
         }
     }
-
-    private val mushafPageCache = java.util.concurrent.ConcurrentHashMap<Int, MushafPageContent>()
 
     suspend fun loadMushafPage(pageNumber: Int): MushafPageContent {
         val clamped = pageNumber.coerceIn(1, 604)
@@ -223,14 +258,21 @@ class ReaderViewModel(
         )
     }
 
-    suspend fun loadMushafPageLineMap(pageNumber: Int): MadinahPageLineMap? {
+    fun peekMushafPage(pageNumber: Int): MushafPageContent? = mushafPageCache[pageNumber]
+
+    suspend fun loadMushafPageLineMap(pageNumber: Int, scriptStyle: ScriptStyle): MadinahPageLineMap? {
         return runCatching {
-            madinahLineLayoutRepository?.getPageLineMap(pageNumber.coerceIn(1, 604))
+            madinahLineLayoutRepository?.getPageLineMap(pageNumber.coerceIn(1, 604), scriptStyle)
         }.getOrNull()
     }
 
+    fun peekMushafPageLineMap(pageNumber: Int, scriptStyle: ScriptStyle): MadinahPageLineMap? =
+        madinahLineLayoutRepository?.peekPageLineMap(pageNumber, scriptStyle)
+
     fun navigateMushafPage(pageNumber: Int) {
-        viewModelScope.launch {
+        // Only the latest request may land, or a slow earlier page would pull the pager back.
+        mushafPageJob?.cancel()
+        mushafPageJob = viewModelScope.launch {
             runCatching {
                 mushafPageState.value = loadMushafPage(pageNumber)
             }
@@ -335,10 +377,11 @@ class ReaderViewModel(
         }
     }
 
-    fun bookmarkAyah(ayahNumber: Int) {
+    /** Records the "last read" position used by Resume; saved bookmarks are untouched. */
+    fun saveReadingPosition(surah: Int, ayahNumber: Int) {
         viewModelScope.launch {
             preferencesRepository.saveBookmark(
-                surahNumber = surahNumber,
+                surahNumber = surah,
                 ayahNumber = ayahNumber
             )
         }
@@ -390,6 +433,10 @@ class ReaderViewModel(
         viewModelScope.launch {
             memorizationRepository.setSurahStatus(loaded.ayat, status)
         }
+    }
+
+    private companion object {
+        const val SIMILAR_COUNTS_DELAY_MS = 600L
     }
 
     private data class ReaderAuxData(

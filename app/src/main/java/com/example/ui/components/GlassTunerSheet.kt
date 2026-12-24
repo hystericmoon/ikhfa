@@ -32,9 +32,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.AppColorPalette
 import com.example.data.AppThemeMode
 import com.example.data.PaletteCategory
+import com.example.ui.localization.lString
 import com.example.ui.theme.resolveColorScheme
 
 /**
@@ -54,6 +56,7 @@ fun GlassTunerPanel(
     modifier: Modifier = Modifier
 ) {
     val isDarkBg = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val closeCd = lString(R.string.appearance_sheet_close_cd)
 
     Column(
         modifier = modifier
@@ -78,7 +81,7 @@ fun GlassTunerPanel(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Appearance",
+                text = lString(R.string.appearance_sheet_title),
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
@@ -93,7 +96,7 @@ fun GlassTunerPanel(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close appearance sheet",
+                    contentDescription = closeCd,
                     tint = Color.White,
                     modifier = Modifier.size(16.dp)
                 )
@@ -150,7 +153,12 @@ fun GlassTunerPanel(
                             .border(1.1.dp, swatchBorder, CircleShape)
                     )
                     Text(
-                        text = preset.label,
+                        text = lString(
+                            when (preset) {
+                                GlassLookPreset.GLASS -> R.string.glass_look_glass
+                                GlassLookPreset.FROSTED_GLASS -> R.string.glass_look_frosted
+                            }
+                        ),
                         color = if (active) Color(0xFF141619) else Color.White,
                         fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
@@ -170,9 +178,9 @@ fun GlassTunerPanel(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf(
-                AppThemeMode.SYSTEM to "System",
-                AppThemeMode.LIGHT to "Light",
-                AppThemeMode.DARK to "Dark"
+                AppThemeMode.SYSTEM to lString(R.string.theme_system),
+                AppThemeMode.LIGHT to lString(R.string.theme_light),
+                AppThemeMode.DARK to lString(R.string.theme_dark)
             ).forEach { (mode, label) ->
                 val active = themeMode == mode
                 Box(

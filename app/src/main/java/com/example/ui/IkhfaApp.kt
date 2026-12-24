@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -15,10 +16,12 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -46,6 +50,7 @@ import com.example.data.LatinTransliterationRepository
 import com.example.data.MadinahLineLayoutRepository
 import com.example.data.MutashabihatRepository
 import com.example.data.QuranRepository
+import com.example.data.ReaderPreferences
 import com.example.data.RecognitionEngineMode
 import com.example.data.SurahInfo
 import com.example.data.TafsirRepository
@@ -54,6 +59,7 @@ import com.example.data.UserPreferencesRepository
 import com.example.memorization.MemorizationRepository
 import com.example.memorization.MemorizationStatus
 import com.example.memorization.SpacedRepetition
+import com.example.memorization.localEpochDay
 import com.example.puzzle.PuzzleProgressRepository
 import com.example.puzzle.PuzzleProgressSnapshot
 import com.example.puzzle.SurahPuzzleEngine
@@ -104,7 +110,9 @@ import com.example.ui.theme.IkhfaTheme
 import com.example.update.AppUpdateController
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /**
  * Extra bottom clearance needed by scrollable content inside hubs so items scroll
@@ -143,14 +151,28 @@ fun IkhfaApp(
             )
         }
     )
-    val preferences by preferencesViewModel.preferences.collectAsStateWithLifecycle()
+    val loadedPreferences = preferencesViewModel.preferences.collectAsStateWithLifecycle()
+    if (loadedPreferences.value == null) {
+        // Composing on defaults would flash Onboarding (and run effects) before DataStore has emitted.
+        IkhfaTheme {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+        }
+        return
+    }
+    // Delegated so preference reads stay scoped to where they happen, not captured by value.
+    val preferences by remember(loadedPreferences) {
+        derivedStateOf { loadedPreferences.value ?: ReaderPreferences() }
+    }
     val availableTranslations by preferencesViewModel.availableTranslations.collectAsStateWithLifecycle()
     val isCheckingUpdates by preferencesViewModel.isCheckingTranslationUpdates.collectAsStateWithLifecycle()
     val lastUpdateResult by preferencesViewModel.lastUpdateResult.collectAsStateWithLifecycle()
     val backupState by preferencesViewModel.backupState.collectAsStateWithLifecycle()
     val audioDownloadState by audioDownloadManager.state.collectAsStateWithLifecycle()
     val allMemorization by memorizationRepository.allMemorization.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val dueReviewQueue by memorizationRepository.observeDueReviewQueue().collectAsStateWithLifecycle(initialValue = emptyList())
+    val todayEpochDay = localEpochDay()
+    val dueReviewQueue by remember(memorizationRepository) {
+        memorizationRepository.observeDueReviewQueue()
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val allSessions by memorizationRepository.allSessions.collectAsStateWithLifecycle(initialValue = emptyList())
     val bookmarkedHadithIds by hadithRepository.bookmarkedIds.collectAsStateWithLifecycle(initialValue = emptySet())
     val puzzleProgress by puzzleProgressRepository.progress.collectAsStateWithLifecycle(initialValue = PuzzleProgressSnapshot())
@@ -176,12 +198,11 @@ fun IkhfaApp(
                 puzzleProgress.starsForSurah(surah.number, stages.size)
             }
     }
-    val effectiveStreakDays = remember(allSessions, preferences.streakShieldUsedEpochDay) {
-        val activeDays = allSessions.mapTo(HashSet()) { TimeUnit.MILLISECONDS.toDays(it.completedAtMillis) }
-        val today = memorizationRepository.currentEpochDay()
+    val effectiveStreakDays = remember(allSessions, preferences.streakShieldUsedEpochDay, todayEpochDay) {
+        val activeDays = allSessions.mapTo(HashSet()) { localEpochDay(it.completedAtMillis) }
         SpacedRepetition.calculateStreakDaysWithShield(
             activeEpochDays = activeDays,
-            todayEpochDay = today,
+            todayEpochDay = todayEpochDay,
             shieldEpochDay = preferences.streakShieldUsedEpochDay
         )
     }
@@ -190,13 +211,17 @@ fun IkhfaApp(
         audioDownloadManager.setWifiOnly(preferences.audioDownloadWifiOnly)
     }
     val audioPlayerState by audioPlayer.state.collectAsStateWithLifecycle()
-    var wasDownloadingSurah by remember { mutableStateOf(false) }
-    LaunchedEffect(audioPlayerState.downloadProgress) {
-        val isDownloadingNow = audioPlayerState.downloadProgress != null
-        if (wasDownloadingSurah && !isDownloadingNow) {
-            audioDownloadManager.refreshStorageStats()
-        }
-        wasDownloadingSurah = isDownloadingNow
+    LaunchedEffect(audioPlayer, audioDownloadManager) {
+        var wasDownloading = false
+        audioPlayer.state
+            .map { it.downloadProgress != null }
+            .distinctUntilChanged()
+            .collect { isDownloading ->
+                if (wasDownloading && !isDownloading) {
+                    audioDownloadManager.refreshStorageStats()
+                }
+                wasDownloading = isDownloading
+            }
     }
 
     val playUpdateLauncher = rememberLauncherForActivityResult(
@@ -292,10 +317,24 @@ fun IkhfaApp(
                 }
             }
 
+            // A second tap while the pop transition runs must not pop again and empty the NavHost.
+            val navigateBack: () -> Unit = {
+                val current = navController.currentBackStackEntry
+                if (current?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
+                    if (navController.previousBackStackEntry == null) {
+                        navigateBackToHome()
+                    } else {
+                        navController.popBackStack()
+                    }
+                }
+            }
+
             // Deep-link from Home Screen Widget into Memorization Today with Back returning to Home
             var handledWidgetTick by rememberSaveable { mutableIntStateOf(0) }
             LaunchedEffect(openReviewRequestTick) {
                 if (openReviewRequestTick > handledWidgetTick) {
+                    // On a cold start this can run before NavHost has set its graph.
+                    navController.currentBackStackEntryFlow.first()
                     handledWidgetTick = openReviewRequestTick
                     memorizationTab = MemorizationHubTab.TODAY
                     navController.navigate(IkhfaRoutes.ROUTE_REVIEW) {
@@ -422,7 +461,14 @@ fun IkhfaApp(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .opticalGlassBackdropSource(contentGlassBackdrop)
-                                        .hazeSource(state = dockHazeState)
+                                        // API 33+ samples contentGlassBackdrop instead.
+                                        .then(
+                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                                Modifier.hazeSource(state = dockHazeState)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                 ) {
                                     NavHost(
                                         navController = navController,
@@ -563,7 +609,7 @@ fun IkhfaApp(
                                                     hadithTab = HadithHubTab.LIBRARY
                                                     navController.navigate(IkhfaRoutes.hadithRoute(hadithId))
                                                 },
-                                                onNavigateBack = { navController.popBackStack() }
+                                                onNavigateBack = navigateBack
                                             )
                                         }
 
@@ -597,11 +643,7 @@ fun IkhfaApp(
                                                 onSelectTab = { hadithTab = it },
                                                 initialHadithId = pendingHadithId,
                                                 onInitialHadithConsumed = { consumedHadithId = requestedHadithId },
-                                                onNavigateBack = {
-                                                    if (!navController.popBackStack()) {
-                                                        navigateBackToHome()
-                                                    }
-                                                }
+                                                onNavigateBack = navigateBack
                                             )
                                         }
 
@@ -678,7 +720,7 @@ fun IkhfaApp(
                                                         puzzleProgressRepository = puzzleProgressRepository,
                                                         audioPlayer = audioPlayer,
                                                         activeTranslationKeyProvider = {
-                                                            preferencesViewModel.preferences.value.selectedTranslationKey
+                                                            preferencesViewModel.preferences.value?.selectedTranslationKey.orEmpty()
                                                         }
                                                     )
                                                 }
@@ -796,9 +838,7 @@ fun IkhfaApp(
                                         }
 
                                         composable(route = IkhfaRoutes.ROUTE_READER_SETTINGS) {
-                                            renderSettings(settingsTab) {
-                                                navController.popBackStack()
-                                            }
+                                            renderSettings(settingsTab, navigateBack)
                                         }
 
                                         // Full-screen Mushaf / Quran Reader (unobstructed — no bottom dock)
@@ -852,7 +892,7 @@ fun IkhfaApp(
                                                 onToggleMushafDisplayStyle = preferencesViewModel::setMushafDisplayStyle,
                                                 onPlaybackSpeedChange = preferencesViewModel::setPlaybackSpeed,
                                                 onPauseGapChange = preferencesViewModel::setPauseToRepeatFactor,
-                                                onNavigateBack = { navController.popBackStack() },
+                                                onNavigateBack = navigateBack,
                                                 onNavigateToSurah = { nextSurah ->
                                                     navController.navigate(IkhfaRoutes.readerRoute(nextSurah, 1)) {
                                                         popUpTo(IkhfaRoutes.ROUTE_READER) { inclusive = true }
@@ -949,7 +989,7 @@ fun IkhfaApp(
                                             ReciteScreen(
                                                 viewModel = reciteViewModel,
                                                 preferences = preferences,
-                                                onNavigateBack = { navController.popBackStack() },
+                                                onNavigateBack = navigateBack,
                                                 onJumpToAyah = { surah, ayah ->
                                                     navController.navigate(IkhfaRoutes.readerRoute(surah, ayah))
                                                 }
@@ -1023,7 +1063,7 @@ fun IkhfaApp(
                                                 viewModel = commuteViewModel,
                                                 audioPlayer = audioPlayer,
                                                 preferences = preferences,
-                                                onNavigateBack = { navController.popBackStack() }
+                                                onNavigateBack = navigateBack
                                             )
                                         }
                                     }

@@ -61,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -116,6 +117,9 @@ private enum class PageAnchorViewMode {
     RECALL
 }
 
+/** A finished line-map lookup; [map] is null when the page has none and the fallback layout applies. */
+private class LineMapLoad(val map: MadinahPageLineMap?)
+
 /**
  * Resolves the primary Surah and inclusive ayah range represented on a Mushaf page,
  * used by the context-aware bottom dock (Listen / Recite / Commute) and top bar.
@@ -151,7 +155,9 @@ fun MushafPageView(
     isHeaderExpanded: Boolean = true,
     onToggleHeader: () -> Unit = {},
     loadPage: suspend (Int) -> MushafPageContent,
+    peekPage: (Int) -> MushafPageContent? = { null },
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap? = { null },
+    peekPageLineMap: (Int) -> MadinahPageLineMap? = { null },
     bookmarkedAyahKeys: Set<Pair<Int, Int>> = emptySet(),
     notedAyahKeys: Set<Pair<Int, Int>> = emptySet(),
     onNavigatePage: (Int) -> Unit,
@@ -189,7 +195,9 @@ fun MushafPageView(
                 isHeaderExpanded = isHeaderExpanded,
                 onToggleHeader = onToggleHeader,
                 loadPage = loadPage,
+                peekPage = peekPage,
                 loadPageLineMap = loadPageLineMap,
+                peekPageLineMap = peekPageLineMap,
                 bookmarkedAyahKeys = bookmarkedAyahKeys,
                 notedAyahKeys = notedAyahKeys,
                 onNavigatePage = onNavigatePage,
@@ -215,7 +223,9 @@ fun MushafPageView(
                 isHeaderExpanded = isHeaderExpanded,
                 onToggleHeader = onToggleHeader,
                 loadPage = loadPage,
+                peekPage = peekPage,
                 loadPageLineMap = loadPageLineMap,
+                peekPageLineMap = peekPageLineMap,
                 bookmarkedAyahKeys = bookmarkedAyahKeys,
                 notedAyahKeys = notedAyahKeys,
                 onNavigatePage = onNavigatePage,
@@ -245,7 +255,9 @@ private fun MushafSinglePagePager(
     isHeaderExpanded: Boolean,
     onToggleHeader: () -> Unit,
     loadPage: suspend (Int) -> MushafPageContent,
+    peekPage: (Int) -> MushafPageContent?,
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap?,
+    peekPageLineMap: (Int) -> MadinahPageLineMap?,
     bookmarkedAyahKeys: Set<Pair<Int, Int>>,
     notedAyahKeys: Set<Pair<Int, Int>>,
     onNavigatePage: (Int) -> Unit,
@@ -263,9 +275,16 @@ private fun MushafSinglePagePager(
         pageCount = { 604 }
     )
 
+    val currentPageNumber by rememberUpdatedState(page.pageNumber)
+    val currentOnNavigatePage by rememberUpdatedState(onNavigatePage)
+    // Page the pager itself asked for: its arrival must not scroll a pager that has since moved on.
+    var requestedByPager by remember { mutableIntStateOf(0) }
+
     LaunchedEffect(page.pageNumber) {
+        val fromPager = page.pageNumber == requestedByPager
+        requestedByPager = 0
         val targetIdx = (page.pageNumber - 1).coerceIn(0, 603)
-        if (pagerState.currentPage != targetIdx) {
+        if (!fromPager && pagerState.currentPage != targetIdx) {
             pagerState.scrollToPage(targetIdx)
         }
     }
@@ -274,8 +293,10 @@ private fun MushafSinglePagePager(
         snapshotFlow { pagerState.settledPage + 1 }
             .distinctUntilChanged()
             .collect { settledPageNumber ->
-                if (settledPageNumber != page.pageNumber) {
-                    onNavigatePage(settledPageNumber)
+                val expected = requestedByPager.takeIf { it != 0 } ?: currentPageNumber
+                if (settledPageNumber != expected) {
+                    requestedByPager = settledPageNumber
+                    currentOnNavigatePage(settledPageNumber)
                 }
             }
     }
@@ -292,27 +313,31 @@ private fun MushafSinglePagePager(
         ) { pagerIdx ->
             val targetPageNum = pagerIdx + 1
             var pageContent by remember(targetPageNum) {
-                mutableStateOf(if (targetPageNum == page.pageNumber) page else null)
+                mutableStateOf(if (targetPageNum == page.pageNumber) page else peekPage(targetPageNum))
             }
-            var pageLineMap by remember(targetPageNum) { mutableStateOf<MadinahPageLineMap?>(null) }
+            var lineMapLoad by remember(targetPageNum) {
+                mutableStateOf(peekPageLineMap(targetPageNum)?.let { LineMapLoad(it) })
+            }
 
             LaunchedEffect(targetPageNum) {
                 if (pageContent == null || pageContent?.pageNumber != targetPageNum) {
                     pageContent = runCatching { loadPage(targetPageNum) }.getOrNull()
                 }
             }
-            LaunchedEffect(targetPageNum) {
-                pageLineMap = runCatching { loadPageLineMap(targetPageNum) }.getOrNull()
+            LaunchedEffect(targetPageNum, preferences.scriptStyle) {
+                lineMapLoad = LineMapLoad(runCatching { loadPageLineMap(targetPageNum) }.getOrNull())
             }
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val loaded = pageContent
-                if (loaded == null) {
+                val lineMap = lineMapLoad
+                // Waiting for the map avoids laying the page out twice.
+                if (loaded == null || lineMap == null) {
                     MushafLoadingPlaceholder(surfaceColors = surfaceColors, accent = editionPalette.borderPrimary)
                 } else {
                     MushafSinglePageScreen(
                         page = loaded,
-                        pageLineMap = pageLineMap,
+                        pageLineMap = lineMap.map,
                         surahMap = surahMap,
                         preferences = preferences,
                         surfaceColors = surfaceColors,
@@ -360,7 +385,9 @@ private fun MushafTwoPageSpreadPager(
     isHeaderExpanded: Boolean,
     onToggleHeader: () -> Unit,
     loadPage: suspend (Int) -> MushafPageContent,
+    peekPage: (Int) -> MushafPageContent?,
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap?,
+    peekPageLineMap: (Int) -> MadinahPageLineMap?,
     bookmarkedAyahKeys: Set<Pair<Int, Int>>,
     notedAyahKeys: Set<Pair<Int, Int>>,
     onNavigatePage: (Int) -> Unit,
@@ -379,9 +406,16 @@ private fun MushafTwoPageSpreadPager(
         pageCount = { 302 }
     )
 
+    val currentPageNumber by rememberUpdatedState(page.pageNumber)
+    val currentOnNavigatePage by rememberUpdatedState(onNavigatePage)
+    // Page the pager itself asked for: its arrival must not scroll a pager that has since moved on.
+    var requestedByPager by remember { mutableIntStateOf(0) }
+
     LaunchedEffect(page.pageNumber) {
+        val fromPager = page.pageNumber == requestedByPager
+        requestedByPager = 0
         val targetSpread = ((page.pageNumber - 1) / 2).coerceIn(0, 301)
-        if (pagerState.currentPage != targetSpread) {
+        if (!fromPager && pagerState.currentPage != targetSpread) {
             pagerState.scrollToPage(targetSpread)
         }
     }
@@ -390,10 +424,11 @@ private fun MushafTwoPageSpreadPager(
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect { settledSpread ->
-                val oddPage = settledSpread * 2 + 1
-                val evenPage = oddPage + 1
-                if (page.pageNumber != oddPage && page.pageNumber != evenPage) {
-                    onNavigatePage(oddPage)
+                val expected = requestedByPager.takeIf { it != 0 } ?: currentPageNumber
+                if ((expected - 1) / 2 != settledSpread) {
+                    val oddPage = settledSpread * 2 + 1
+                    requestedByPager = oddPage
+                    currentOnNavigatePage(oddPage)
                 }
             }
     }
@@ -416,13 +451,17 @@ private fun MushafTwoPageSpreadPager(
             val evenPageNum = (oddPageNum + 1).coerceAtMost(604)
 
             var oddPage by remember(oddPageNum) {
-                mutableStateOf(if (page.pageNumber == oddPageNum) page else null)
+                mutableStateOf(if (page.pageNumber == oddPageNum) page else peekPage(oddPageNum))
             }
             var evenPage by remember(evenPageNum) {
-                mutableStateOf(if (page.pageNumber == evenPageNum) page else null)
+                mutableStateOf(if (page.pageNumber == evenPageNum) page else peekPage(evenPageNum))
             }
-            var oddLineMap by remember(oddPageNum) { mutableStateOf<MadinahPageLineMap?>(null) }
-            var evenLineMap by remember(evenPageNum) { mutableStateOf<MadinahPageLineMap?>(null) }
+            var oddLineMap by remember(oddPageNum) {
+                mutableStateOf(peekPageLineMap(oddPageNum)?.let { LineMapLoad(it) })
+            }
+            var evenLineMap by remember(evenPageNum) {
+                mutableStateOf(peekPageLineMap(evenPageNum)?.let { LineMapLoad(it) })
+            }
 
             LaunchedEffect(oddPageNum) {
                 if (oddPage == null || oddPage?.pageNumber != oddPageNum) {
@@ -434,11 +473,11 @@ private fun MushafTwoPageSpreadPager(
                     evenPage = runCatching { loadPage(evenPageNum) }.getOrNull()
                 }
             }
-            LaunchedEffect(oddPageNum) {
-                oddLineMap = runCatching { loadPageLineMap(oddPageNum) }.getOrNull()
+            LaunchedEffect(oddPageNum, preferences.scriptStyle) {
+                oddLineMap = LineMapLoad(runCatching { loadPageLineMap(oddPageNum) }.getOrNull())
             }
-            LaunchedEffect(evenPageNum) {
-                evenLineMap = runCatching { loadPageLineMap(evenPageNum) }.getOrNull()
+            LaunchedEffect(evenPageNum, preferences.scriptStyle) {
+                evenLineMap = LineMapLoad(runCatching { loadPageLineMap(evenPageNum) }.getOrNull())
             }
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -490,12 +529,13 @@ private fun MushafTwoPageSpreadPager(
                                 .fillMaxHeight()
                         ) {
                             val loadedEven = evenPage
-                            if (loadedEven == null) {
+                            val evenMap = evenLineMap
+                            if (loadedEven == null || evenMap == null) {
                                 MushafLoadingPlaceholder(surfaceColors, editionPalette.borderPrimary)
                             } else {
                                 MushafPrintedPagePanel(
                                     page = loadedEven,
-                                    pageLineMap = evenLineMap,
+                                    pageLineMap = evenMap.map,
                                     surahMap = surahMap,
                                     preferences = preferences,
                                     surfaceColors = surfaceColors,
@@ -541,12 +581,13 @@ private fun MushafTwoPageSpreadPager(
                                 .fillMaxHeight()
                         ) {
                             val loadedOdd = oddPage
-                            if (loadedOdd == null) {
+                            val oddMap = oddLineMap
+                            if (loadedOdd == null || oddMap == null) {
                                 MushafLoadingPlaceholder(surfaceColors, editionPalette.borderPrimary)
                             } else {
                                 MushafPrintedPagePanel(
                                     page = loadedOdd,
-                                    pageLineMap = oddLineMap,
+                                    pageLineMap = oddMap.map,
                                     surahMap = surahMap,
                                     preferences = preferences,
                                     surfaceColors = surfaceColors,

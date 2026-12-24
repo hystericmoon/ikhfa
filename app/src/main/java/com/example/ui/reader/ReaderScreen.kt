@@ -2,6 +2,7 @@ package com.example.ui.reader
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -172,8 +173,72 @@ import com.example.ui.theme.tajweedColors
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Dispatchers
+import com.example.data.AudioPlaybackState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.produceState
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val READING_POSITION_SETTLE_MS = 800L
+
+private data class ReaderAudio(
+    val surah: Int?,
+    val currentAyah: Int?,
+    val downloadProgress: Pair<Int, Int>?
+)
+
+private fun AudioPlaybackState.toReaderAudio() = ReaderAudio(surah, currentAyah, downloadProgress)
+
+/** Collects the full playback state here so its frequent updates only recompose the player bar. */
+@Composable
+private fun ReaderListenBar(
+    audioPlayer: EveryAyahAudioPlayer,
+    surahMap: Map<Int, SurahInfo>,
+    readerSurah: SurahInfo,
+    surfaceColors: ReadingSurfaceColors,
+    backdrop: OpticalGlassBackdrop,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onPlaybackSpeedChange: (Float) -> Unit,
+    onPauseGapChange: (Float) -> Unit
+) {
+    val audioState by audioPlayer.state.collectAsStateWithLifecycle()
+    val playingSurahInfo = audioState.surah?.let { surahMap[it] } ?: readerSurah
+    ListenPlayerBar(
+        audioState = audioState,
+        surahName = playingSurahInfo.transliteration,
+        maxAyahInSurah = playingSurahInfo.ayahCount,
+        onTogglePlayPause = { audioPlayer.togglePlayPause() },
+        onPrevAyah = { audioPlayer.previousAyah() },
+        onNextAyah = { audioPlayer.nextAyah() },
+        onStop = { audioPlayer.stop() },
+        onCycleRepeat = { audioPlayer.setRepeatPerAyah(it) },
+        onToggleLoopRange = { audioPlayer.setLoopRange(it) },
+        onCycleSpeed = { spd ->
+            audioPlayer.setPlaybackSpeed(spd)
+            onPlaybackSpeedChange(spd)
+        },
+        onCyclePauseGap = { gap ->
+            audioPlayer.setPauseToRepeatFactor(gap)
+            onPauseGapChange(gap)
+        },
+        onApplyRange = { start, end ->
+            audioPlayer.playRange(playingSurahInfo.number, start, end)
+        },
+        surfaceColors = surfaceColors,
+        backdrop = backdrop,
+        hazeState = hazeState
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun ReaderScreen(
     viewModel: ReaderViewModel,
@@ -196,7 +261,10 @@ fun ReaderScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val mutashabihatState by viewModel.mutashabihatSheetState.collectAsStateWithLifecycle()
     val wordOccurrences by viewModel.wordOccurrences.collectAsStateWithLifecycle()
-    val audioState by audioPlayer.state.collectAsStateWithLifecycle()
+    // Only what the screen renders: position ticks and shadow-pause countdowns stay in the player bar.
+    val audioState by remember(audioPlayer) {
+        audioPlayer.state.map { it.toReaderAudio() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = audioPlayer.state.value.toReaderAudio())
     val language = LocalAppLanguage.current
     val localizedResources = LocalLocalizedResources.current
     val context = LocalContext.current
@@ -229,13 +297,59 @@ fun ReaderScreen(
     }
 
     val successState = uiState as? ReaderUiState.Success
+    // Saving "last read" emits new preferences; content gets an instance that only changes when it matters.
+    val contentPreferences = preferences.copy(bookmark = null).let { current -> remember(current) { current } }
 
     val isAudioActive = audioState.surah != null
     val isMushafMode = preferences.readerLayoutMode == ReaderLayoutMode.MUSHAF_PAGE
 
+    // Once per navigation entry: returning from Settings/Recite or rotating keeps the reading position.
+    var scrolledToStartOf by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(successState?.surah?.number, successState?.initialAyah) {
-        if (successState != null && successState.initialAyah > 1) {
+        if (successState == null) return@LaunchedEffect
+        val target = "${successState.surah.number}:${successState.initialAyah}"
+        if (scrolledToStartOf == target) return@LaunchedEffect
+        if (successState.initialAyah > 1) {
             listState.scrollToItem(index = successState.initialAyah)
+        }
+        scrolledToStartOf = target
+    }
+
+    val lastRead by rememberUpdatedState(preferences.bookmark)
+
+    // Last read, ayah layout: the first visible ayah once scrolling has settled.
+    LaunchedEffect(successState?.surah?.number, isMushafMode) {
+        val state = successState ?: return@LaunchedEffect
+        if (isMushafMode || state.ayat.isEmpty()) return@LaunchedEffect
+        var userScrolled = false
+        snapshotFlow { listState.isScrollInProgress to listState.firstVisibleItemIndex }
+            .onEach { (scrolling, _) -> if (scrolling) userScrolled = true }
+            .debounce(READING_POSITION_SETTLE_MS)
+            .filter { (scrolling, _) -> !scrolling }
+            .map { (_, index) -> (index - 1).coerceIn(0, state.ayat.lastIndex) }
+            .distinctUntilChanged()
+            .collect { ayahIndex ->
+                // Merely opening the same surah must not move the stored position.
+                if (userScrolled || lastRead?.surahNumber != state.surah.number) {
+                    viewModel.saveReadingPosition(state.surah.number, state.ayat[ayahIndex].ayah)
+                }
+            }
+    }
+
+    // Last read, mushaf layout: the first ayah of the settled page (which may be another surah).
+    val mushafPage = successState?.activeMushafPage
+    var openedMushafPage by rememberSaveable { mutableStateOf(0) }
+    var hasTurnedMushafPage by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(mushafPage?.pageNumber, isMushafMode) {
+        val state = successState ?: return@LaunchedEffect
+        if (!isMushafMode || mushafPage == null) return@LaunchedEffect
+        if (openedMushafPage == 0) openedMushafPage = mushafPage.pageNumber
+        if (mushafPage.pageNumber != openedMushafPage) hasTurnedMushafPage = true
+        delay(READING_POSITION_SETTLE_MS)
+        if (hasTurnedMushafPage) {
+            mushafPage.ayat.firstOrNull()?.let { viewModel.saveReadingPosition(it.surah, it.ayah) }
+        } else if (lastRead?.surahNumber != state.surah.number) {
+            viewModel.saveReadingPosition(state.surah.number, state.initialAyah)
         }
     }
 
@@ -298,11 +412,15 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(listState.isScrollInProgress, isAtTopOfSurah, isMushafMode) {
-        if (!isMushafMode && listState.isScrollInProgress && !isAtTopOfSurah) {
-            manualExpandedWhileScrolled = false
-            isHeaderExpanded = false
-        }
+    LaunchedEffect(listState, isMushafMode) {
+        if (isMushafMode) return@LaunchedEffect
+        snapshotFlow { listState.isScrollInProgress && !isAtTopOfSurah }
+            .collect { scrollingBelowTop ->
+                if (scrollingBelowTop) {
+                    manualExpandedWhileScrolled = false
+                    isHeaderExpanded = false
+                }
+            }
     }
 
     val surfaceColors = resolveReadingSurfaceColors(preferences.readingSurface)
@@ -318,31 +436,15 @@ fun ReaderScreen(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             if (isAudioActive && successState != null) {
-                val playingSurahInfo = audioState.surah?.let { successState.surahMap[it] } ?: successState.surah
-                ListenPlayerBar(
-                    audioState = audioState,
-                    surahName = playingSurahInfo.transliteration,
-                    maxAyahInSurah = playingSurahInfo.ayahCount,
-                    onTogglePlayPause = { audioPlayer.togglePlayPause() },
-                    onPrevAyah = { audioPlayer.previousAyah() },
-                    onNextAyah = { audioPlayer.nextAyah() },
-                    onStop = { audioPlayer.stop() },
-                    onCycleRepeat = { audioPlayer.setRepeatPerAyah(it) },
-                    onToggleLoopRange = { audioPlayer.setLoopRange(it) },
-                    onCycleSpeed = { spd ->
-                        audioPlayer.setPlaybackSpeed(spd)
-                        onPlaybackSpeedChange(spd)
-                    },
-                    onCyclePauseGap = { gap ->
-                        audioPlayer.setPauseToRepeatFactor(gap)
-                        onPauseGapChange(gap)
-                    },
-                    onApplyRange = { start, end ->
-                        audioPlayer.playRange(playingSurahInfo.number, start, end)
-                    },
+                ReaderListenBar(
+                    audioPlayer = audioPlayer,
+                    surahMap = successState.surahMap,
+                    readerSurah = successState.surah,
                     surfaceColors = surfaceColors,
                     backdrop = readerBackdrop,
-                    hazeState = hazeState
+                    hazeState = hazeState,
+                    onPlaybackSpeedChange = onPlaybackSpeedChange,
+                    onPauseGapChange = onPauseGapChange
                 )
             }
         }
@@ -404,14 +506,21 @@ fun ReaderScreen(
                             .fillMaxSize()
                             .background(surfaceColors.canvasBackground)
                             .opticalGlassBackdropSource(readerBackdrop)
-                            .hazeSource(hazeState),
+                            // API 33+ samples readerBackdrop instead.
+                            .then(
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                    Modifier.hazeSource(hazeState)
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         if (isMushafMode && state.activeMushafPage != null) {
                             MushafPageView(
                                 page = state.activeMushafPage,
                                 surahMap = state.surahMap,
-                                preferences = preferences,
+                                preferences = contentPreferences,
                                 playingSurah = audioState.surah,
                                 playingAyah = audioState.currentAyah,
                                 topHeaderClearanceDp = 64.dp,
@@ -419,7 +528,9 @@ fun ReaderScreen(
                                 isHeaderExpanded = isHeaderExpanded,
                                 onToggleHeader = { isHeaderExpanded = !isHeaderExpanded },
                                 loadPage = viewModel::loadMushafPage,
-                                loadPageLineMap = viewModel::loadMushafPageLineMap,
+                                peekPage = viewModel::peekMushafPage,
+                                loadPageLineMap = { viewModel.loadMushafPageLineMap(it, preferences.scriptStyle) },
+                                peekPageLineMap = { viewModel.peekMushafPageLineMap(it, preferences.scriptStyle) },
                                 bookmarkedAyahKeys = bookmarkedKeys,
                                 notedAyahKeys = state.allAyahNotes.keys,
                                 onNavigatePage = viewModel::navigateMushafPage,
@@ -487,16 +598,20 @@ fun ReaderScreen(
                                 }
                             )
                         } else {
-                            val cachedCount = remember(
+                            // One file check per ayah, so off the main thread.
+                            val cachedCount by produceState(
+                                0,
                                 state.surah.number,
                                 preferences.selectedReciter,
                                 audioState.downloadProgress
                             ) {
-                                audioPlayer.countCachedAyat(
-                                    preferences.selectedReciter,
-                                    state.surah.number,
-                                    state.surah.ayahCount
-                                )
+                                value = withContext(Dispatchers.IO) {
+                                    audioPlayer.countCachedAyat(
+                                        preferences.selectedReciter,
+                                        state.surah.number,
+                                        state.surah.ayahCount
+                                    )
+                                }
                             }
 
                             LazyColumn(
@@ -513,7 +628,7 @@ fun ReaderScreen(
                                 item(key = "surah_header_${state.surah.number}") {
                                     SurahOpeningHeader(
                                         surah = state.surah,
-                                        preferences = preferences,
+                                        preferences = contentPreferences,
                                         surfaceColors = surfaceColors,
                                         cachedAudioCount = cachedCount,
                                         downloadProgress = audioState.downloadProgress,
@@ -532,7 +647,8 @@ fun ReaderScreen(
 
                                 items(
                                     items = state.ayat,
-                                    key = { "${it.surah}:${it.ayah}" }
+                                    key = { "${it.surah}:${it.ayah}" },
+                                    contentType = { "ayah" }
                                 ) { ayah ->
                                     val isBookmarked = preferences.isAyahBookmarked(ayah.surah, ayah.ayah)
                                     val isPlayingThisAyah = audioState.surah == ayah.surah &&
@@ -547,7 +663,7 @@ fun ReaderScreen(
 
                                     AyahReaderItem(
                                         ayah = ayah,
-                                        preferences = preferences,
+                                        preferences = contentPreferences,
                                         surfaceColors = surfaceColors,
                                         isBookmarked = isBookmarked,
                                         isPlayingAudio = isPlayingThisAyah,
@@ -678,9 +794,9 @@ fun ReaderScreen(
                             )
                         } else if (!isMushafMode) {
                             val tuner = LocalGlassTunerState.current
-                            val toolbarSpec = tuner?.toSpec(
-                                basePreset = OpticalGlassPreset.CRYSTAL,
-                                isDarkSurface = surfaceColors.isDark
+                            val toolbarSpec = tuner?.toReaderChromeSpec(
+                                isDarkSurface = surfaceColors.isDark,
+                                chromeColor = surfaceColors.chromeBackground
                             )
                             OpticalGlassSurface(
                                 shape = RoundedCornerShape(999.dp),
@@ -823,8 +939,10 @@ fun ReaderScreen(
     }
 
     activeWordInspection?.let { req ->
-        val heatmap = successState?.wordHeatmaps?.get(req.ayah.ayah to req.wordIndex)
-        val simCount = successState?.similarCountsByAyah?.get(req.ayah.ayah) ?: 0
+        // Both maps are keyed by ayah number within this reader's surah only.
+        val ownSurahState = successState?.takeIf { it.surah.number == req.ayah.surah }
+        val heatmap = ownSurahState?.wordHeatmaps?.get(req.ayah.ayah to req.wordIndex)
+        val simCount = ownSurahState?.similarCountsByAyah?.get(req.ayah.ayah) ?: 0
         val surahMap = successState?.surahMap.orEmpty()
         WordInspectorSheet(
             request = req,
@@ -966,9 +1084,9 @@ private fun FloatingReaderGlassHeader(
 ) {
     val pillShape = RoundedCornerShape(999.dp)
     val tuner = LocalGlassTunerState.current
-    val chromeSpec = tuner?.toSpec(
-        basePreset = OpticalGlassPreset.CRYSTAL,
-        isDarkSurface = surfaceColors.isDark
+    val chromeSpec = tuner?.toReaderChromeSpec(
+        isDarkSurface = surfaceColors.isDark,
+        chromeColor = surfaceColors.chromeBackground
     )
 
     Box(
@@ -1438,6 +1556,14 @@ private fun AyahReaderItem(
         )
     }
     val memCd = lString(R.string.cd_memorization_status, ayah.ayah)
+    val bodyLarge = MaterialTheme.typography.bodyLarge
+    val arabicStyle = remember(bodyLarge) {
+        bodyLarge.copy(
+            fontWeight = FontWeight.Normal,
+            letterSpacing = 0.sp,
+            localeList = LocaleList("ar")
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1611,11 +1737,7 @@ private fun AyahReaderItem(
                         fontFamily = fontFamily,
                         fontSize = preferences.arabicFontSizeSp.sp,
                         lineHeight = (preferences.arabicFontSizeSp * preferences.arabicLineHeightMultiplier).sp,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = FontWeight.Normal,
-                            letterSpacing = 0.sp,
-                            localeList = LocaleList("ar")
-                        ),
+                        style = arabicStyle,
                         color = surfaceColors.primaryInk,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.extraSmall)
@@ -1628,11 +1750,7 @@ private fun AyahReaderItem(
                     fontFamily = fontFamily,
                     fontSize = (preferences.arabicFontSizeSp * 0.85f).sp,
                     lineHeight = (preferences.arabicFontSizeSp * preferences.arabicLineHeightMultiplier).sp,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.sp,
-                        localeList = LocaleList("ar")
-                    ),
+                    style = arabicStyle,
                     color = surfaceColors.ornamentAccent,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )
@@ -1881,9 +1999,9 @@ private fun MushafDockedActionBar(
 ) {
     val pillShape = RoundedCornerShape(999.dp)
     val tuner = LocalGlassTunerState.current
-    val dockSpec = tuner?.toSpec(
-        basePreset = OpticalGlassPreset.CRYSTAL,
-        isDarkSurface = surfaceColors.isDark
+    val dockSpec = tuner?.toReaderChromeSpec(
+        isDarkSurface = surfaceColors.isDark,
+        chromeColor = surfaceColors.chromeBackground
     )
 
     // Authentic Quran RTL navigation: Next Page (<) on LEFT, Previous Page (>) on RIGHT

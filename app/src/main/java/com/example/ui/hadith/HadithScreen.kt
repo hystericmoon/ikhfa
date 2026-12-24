@@ -334,8 +334,9 @@ fun HadithScreen(
                         }
                     }
 
-                    // Clean single horizontal strip for Starter + root categories
-                    LazyRow(
+                    // Clean single horizontal strip for Starter + root categories.
+                    // Saved lists every category, so category chips would have no effect there.
+                    if (!state.showBookmarkedOnly) LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -360,7 +361,7 @@ fun HadithScreen(
                     }
 
                     // Dismissible active-topic pill when filtered from Topics tab
-                    state.selectedSubcategory?.let { selectedSub ->
+                    state.selectedSubcategory?.takeIf { !state.showBookmarkedOnly }?.let { selectedSub ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -377,8 +378,12 @@ fun HadithScreen(
                         }
                     }
 
+                    val canLoadMore = !state.showBookmarkedOnly &&
+                        state.hasMorePages &&
+                        state.selectedCategoryId != HadithRepository.CATEGORY_STARTER
+
                     when {
-                        state.isLoadingList -> {
+                        state.isLoadingList && !state.showBookmarkedOnly -> {
                             ExpressiveLoadingBox(
                                 caption = lString(R.string.hadith_loading),
                                 modifier = Modifier
@@ -387,7 +392,7 @@ fun HadithScreen(
                             )
                         }
 
-                        state.listError != null && state.filteredHadiths.isEmpty() -> {
+                        !state.showBookmarkedOnly && state.listError != null && state.filteredHadiths.isEmpty() -> {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -453,7 +458,7 @@ fun HadithScreen(
                                                 testTag = "hadith_reset_filters_btn"
                                             )
                                         }
-                                        if (state.hasMorePages && state.selectedCategoryId != HadithRepository.CATEGORY_STARTER) {
+                                        if (canLoadMore) {
                                             GlassPillButton(
                                                 text = if (state.isLoadingMore) {
                                                     lString(R.string.hadith_loading_more)
@@ -494,7 +499,7 @@ fun HadithScreen(
                                     )
                                 }
 
-                                if (state.hasMorePages && state.selectedCategoryId != HadithRepository.CATEGORY_STARTER) {
+                                if (canLoadMore) {
                                     item(key = "hadith_load_more") {
                                         GlassPillButton(
                                             text = if (state.isLoadingMore) {
@@ -543,18 +548,44 @@ fun HadithScreen(
             )
         }
 
-        if (state.isLoadingDetail) {
+        if (state.isLoadingDetail || state.detailError != null) {
             ModalBottomSheet(
                 onDismissRequest = viewModel::closeHadithDetail,
                 shape = SquircleShape(28.dp),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             ) {
-                ExpressiveLoadingBox(
-                    caption = lString(R.string.hadith_loading),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp)
-                )
+                if (state.isLoadingDetail) {
+                    ExpressiveLoadingBox(
+                        caption = lString(R.string.hadith_loading),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .navigationBarsPadding()
+                            .padding(bottom = 24.dp)
+                            .testTag("hadith_detail_error"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = lString(R.string.hadith_detail_error),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        GlassPillButton(
+                            text = lString(R.string.action_retry),
+                            selected = true,
+                            onClick = { state.failedDetailId?.let(viewModel::openHadith) },
+                            testTag = "hadith_detail_retry_btn"
+                        )
+                    }
+                }
             }
         }
 
@@ -758,8 +789,14 @@ private fun HadithListCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // A blank title marks a saved hadith whose content isn't on this device
+                val isUnavailable = summary.title.isBlank()
                 Text(
-                    text = summary.title,
+                    text = if (isUnavailable) {
+                        lString(R.string.hadith_saved_unavailable_title, summary.id)
+                    } else {
+                        summary.title
+                    },
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = tokens.cardPrimaryInk,
                     maxLines = 3,
@@ -795,7 +832,11 @@ private fun HadithListCard(
                         )
                     } else {
                         Text(
-                            text = metaParts.ifEmpty { "HadeethEnc.com" },
+                            text = if (isUnavailable) {
+                                lString(R.string.hadith_saved_unavailable_subtitle)
+                            } else {
+                                metaParts.ifEmpty { "HadeethEnc.com" }
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.cardMutedInk,
                             maxLines = 1,

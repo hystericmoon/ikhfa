@@ -919,5 +919,21 @@
     <string name="cd_expand_reader_header">Tampilkan kontrol pembaca</string>
     <string name="cd_collapse_reader_header">Sembunyikan kontrol pembaca</string>
     <string name="recite_gemini_fallback_notice">Kuota Gemini Cloud penuh — otomatis beralih ke pengenalan suara di perangkat untuk sesi ini.</string>
+
+    <!-- Hadith, Search, Appearance, Session report -->
+    <string name="hadith_detail_error">Hadis ini tidak bisa dimuat. Periksa koneksi Anda lalu coba lagi.</string>
+    <string name="hadith_saved_unavailable_title">Hadis tersimpan #%1$s</string>
+    <string name="hadith_saved_unavailable_subtitle">Tidak tersedia offline · Ketuk untuk memuat</string>
+    <string name="search_notes_empty_title">Belum ada catatan</string>
+    <string name="search_notes_empty_hint">Catatan yang Anda tambahkan pada ayat saat membaca akan muncul di sini.</string>
+    <string name="appearance_sheet_title">Tampilan</string>
+    <string name="appearance_sheet_close_cd">Tutup panel tampilan</string>
+    <string name="glass_look_glass">Kaca</string>
+    <string name="glass_look_frosted">Kaca Buram</string>
+    <string name="home_glass_style_cd">Gaya Kaca</string>
+    <string name="share_session_report_subject">Laporan bacaan Ikhfa</string>
+    <string name="share_session_report_body">"Ikhfa (إخفاء) — Laporan Bacaan Tasmi\'\nSurah: %1$s (%2$s)\nBagian: Ayat %3$d–%4$d\nAkurasi: %5$d%%  |  Durasi: %6$s\nBenar: %7$d · Terlewat: %8$d · Keliru: %9$d · Bantuan: %10$d · Jeda ragu: %11$d\n%12$s"</string>
+    <string name="share_session_report_mistakes_none">"\nKesalahan: Tidak ada — bacaan bersih!"</string>
+    <string name="share_session_report_mistakes_heading">"\nKesalahan untuk ditinjau:"</string>
 </resources>
 

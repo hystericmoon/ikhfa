@@ -29,11 +29,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -118,6 +120,8 @@ class AppUpdateController(
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeCheckJob: Job? = null
     private var activeDownloadJob: Job? = null
+    @Volatile
+    private var activeDownloadCall: Call? = null
 
     private var cachedUpdateInfo: AppUpdateInfo? = null
     private var pendingGithubRelease: GithubReleaseInfo? = null
@@ -338,6 +342,8 @@ class AppUpdateController(
 
             withContext(Dispatchers.Main) {
                 onChecked(now)
+                // A check that started earlier must not wipe the files or state of a running download.
+                if (activeDownloadJob?.isActive == true) return@withContext
                 result.fold(
                     onSuccess = { outcome ->
                         when (outcome) {
@@ -473,8 +479,7 @@ class AppUpdateController(
             val result = runCatching {
                 val updatesDir = File(appContext.cacheDir, UPDATES_DIR).apply { mkdirs() }
                 val finalFile = cachedApkFileFor(release.versionCode, release.assetId)
-                val partFile = File(updatesDir, "${finalFile.name}.part")
-                if (partFile.exists()) partFile.delete()
+                updatesDir.listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
 
                 val request = Request.Builder()
                     .url(release.apkUrl)
@@ -483,48 +488,58 @@ class AppUpdateController(
                     .get()
                     .build()
 
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IllegalStateException("Download failed (HTTP ${response.code})")
-                    }
-                    val body = response.body ?: throw IllegalStateException("Empty download response")
-                    val totalBytes = body.contentLength().takeIf { it > 0L } ?: release.apkSizeBytes
+                // Unique per attempt: a cancelled download may still be unwinding.
+                val partFile = File.createTempFile("${finalFile.name}.", ".part", updatesDir)
+                val call = httpClient.newCall(request)
+                activeDownloadCall = call
+                try {
+                    call.execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw IllegalStateException("Download failed (HTTP ${response.code})")
+                        }
+                        val body = response.body ?: throw IllegalStateException("Empty download response")
+                        val totalBytes = body.contentLength().takeIf { it > 0L } ?: release.apkSizeBytes
 
-                    var downloaded = 0L
-                    var lastReportMillis = 0L
-                    val buffer = ByteArray(16 * 1024)
+                        var downloaded = 0L
+                        var lastReportMillis = 0L
+                        val buffer = ByteArray(16 * 1024)
 
-                    body.byteStream().use { input ->
-                        FileOutputStream(partFile).use { output ->
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                val now = System.currentTimeMillis()
-                                if (now - lastReportMillis >= 120L) {
-                                    lastReportMillis = now
-                                    _uiState.value = AppUpdateUiState.Downloading(downloaded, totalBytes)
+                        body.byteStream().use { input ->
+                            FileOutputStream(partFile).use { output ->
+                                while (true) {
+                                    ensureActive()
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    output.write(buffer, 0, read)
+                                    downloaded += read
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastReportMillis >= 120L) {
+                                        lastReportMillis = now
+                                        _uiState.value = AppUpdateUiState.Downloading(downloaded, totalBytes)
+                                    }
                                 }
+                                output.flush()
                             }
-                            output.flush()
                         }
-                    }
 
-                    if (finalFile.exists()) finalFile.delete()
-                    if (!partFile.renameTo(finalFile)) {
-                        partFile.copyTo(finalFile, overwrite = true)
-                        partFile.delete()
-                    }
-
-                    updatesDir.listFiles()?.forEach { file ->
-                        if (file.name != finalFile.name) {
-                            file.delete()
+                        if (finalFile.exists()) finalFile.delete()
+                        if (!partFile.renameTo(finalFile)) {
+                            partFile.copyTo(finalFile, overwrite = true)
+                            partFile.delete()
                         }
+
+                        updatesDir.listFiles()?.forEach { file ->
+                            if (file.name != finalFile.name) {
+                                file.delete()
+                            }
+                        }
+                        finalFile
                     }
-                    finalFile
+                } finally {
+                    partFile.delete()
                 }
             }
+            ensureActive()
 
             withContext(Dispatchers.Main) {
                 result.fold(
@@ -723,6 +738,7 @@ class AppUpdateController(
     fun dispose() {
         activeCheckJob?.cancel()
         activeDownloadJob?.cancel()
+        activeDownloadCall?.cancel()
         ioScope.cancel()
         if (listenerRegistered) {
             runCatching { appUpdateManager.unregisterListener(installStateListener) }

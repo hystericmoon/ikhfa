@@ -81,7 +81,12 @@ fun ImamTestScreen(
     var continueAyatCount by rememberSaveable { mutableIntStateOf(3) }
     var allAyat by remember { mutableStateOf<List<Ayah>>(emptyList()) }
     var surahMap by remember { mutableStateOf<Map<Int, SurahInfo>>(emptyMap()) }
-    var currentPromptAyah by remember { mutableStateOf<Ayah?>(null) }
+    // Saved as numbers so the prompt survives a trip to Recite and back
+    var promptSurah by rememberSaveable { mutableIntStateOf(0) }
+    var promptAyah by rememberSaveable { mutableIntStateOf(0) }
+    val currentPromptAyah = remember(allAyat, promptSurah, promptAyah) {
+        allAyat.firstOrNull { it.surah == promptSurah && it.ayah == promptAyah }
+    }
     var revealAnswer by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -98,13 +103,15 @@ fun ImamTestScreen(
             else -> allAyat
         }
         if (pool.isNotEmpty()) {
-            currentPromptAyah = pool[Random.nextInt(pool.size)]
+            val picked = pool[Random.nextInt(pool.size)]
+            promptSurah = picked.surah
+            promptAyah = picked.ayah
             revealAnswer = false
         }
     }
 
     LaunchedEffect(allAyat, selectedJuz) {
-        if (allAyat.isNotEmpty() && currentPromptAyah == null) {
+        if (allAyat.isNotEmpty() && promptSurah == 0) {
             pickRandomPrompt()
         }
     }
@@ -175,7 +182,7 @@ fun ImamTestScreen(
                                             selected = selectedJuz == 0,
                                             onClick = {
                                                 selectedJuz = 0
-                                                currentPromptAyah = null
+                                                pickRandomPrompt()
                                             },
                                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                                         )
@@ -187,7 +194,7 @@ fun ImamTestScreen(
                                         selected = selectedJuz == j,
                                         onClick = {
                                             selectedJuz = j
-                                            currentPromptAyah = null
+                                            pickRandomPrompt()
                                         },
                                         contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                                     )

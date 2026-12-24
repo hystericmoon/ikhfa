@@ -115,6 +115,32 @@ class GlassTunerState {
         )
     }
 
+    /**
+     * Calm glass for chrome floating directly over Quran text (reader header, dock, player).
+     *
+     * The shared [toSpec] optics are tuned for large cards over soft washes. On a ~50.dp pill a
+     * 35.dp bevel covers the entire surface, so ink underneath turned into warped, rainbow-split
+     * strokes behind the labels. Here the lens is confined to a thin rim, colours never split,
+     * and the body carries enough of the reading surface's own tone to keep labels legible.
+     */
+    fun toReaderChromeSpec(isDarkSurface: Boolean, chromeColor: Color): OpticalGlassSpec {
+        val frosted = activeLookPreset == GlassLookPreset.FROSTED_GLASS
+        return OpticalGlassSpec(
+            refractionDp = 3.dp,
+            frost = 1.6f,
+            dispersion = 0f,
+            bevelDp = 8.dp,
+            tintAlpha = if (frosted) 0.92f else 0.82f,
+            elevationDp = 6.dp,
+            borderWidthDp = 1.dp,
+            borderAlpha = borderAlpha,
+            rimLight = 0.22f,
+            sheen = 0f,
+            isDarkGlass = isDarkSurface,
+            tintColorOverride = chromeColor
+        )
+    }
+
     // Locked Search pill spec: BLACK@0% / f=0.64 / r=12dp / p=0.19 / b=6dp / rim=0.51 / bdr=0% / sh=0dp
     fun toSearchSpec(isDarkSurface: Boolean): OpticalGlassSpec = OpticalGlassSpec(
         refractionDp = 12.dp,

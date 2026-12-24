@@ -919,5 +919,21 @@
     <string name="cd_expand_reader_header">Show reader controls</string>
     <string name="cd_collapse_reader_header">Hide reader controls</string>
     <string name="recite_gemini_fallback_notice">Gemini Cloud limit reached — switched automatically to On-Device speech recognition for this session.</string>
+
+    <!-- Hadith, Search, Appearance, Session report -->
+    <string name="hadith_detail_error">Couldn\'t load this hadith. Check your connection and try again.</string>
+    <string name="hadith_saved_unavailable_title">Saved hadith #%1$s</string>
+    <string name="hadith_saved_unavailable_subtitle">Not available offline · Tap to load</string>
+    <string name="search_notes_empty_title">No notes yet</string>
+    <string name="search_notes_empty_hint">Notes you add to ayat while reading appear here.</string>
+    <string name="appearance_sheet_title">Appearance</string>
+    <string name="appearance_sheet_close_cd">Close appearance sheet</string>
+    <string name="glass_look_glass">Glass</string>
+    <string name="glass_look_frosted">Frosted Glass</string>
+    <string name="home_glass_style_cd">Glass Style</string>
+    <string name="share_session_report_subject">Ikhfa recitation report</string>
+    <string name="share_session_report_body">"Ikhfa (إخفاء) — Tasmi\' Recitation Report\nSurah: %1$s (%2$s)\nPassage: Ayat %3$d–%4$d\nAccuracy: %5$d%%  |  Duration: %6$s\nCorrect: %7$d · Skipped: %8$d · Wrong: %9$d · Hints: %10$d · Hesitations: %11$d\n%12$s"</string>
+    <string name="share_session_report_mistakes_none">"\nMistakes: None — clean recitation!"</string>
+    <string name="share_session_report_mistakes_heading">"\nMistakes to review:"</string>
 </resources>
 

@@ -66,6 +66,7 @@ data class AlignmentSnapshot(
  *   - >= 0.8 -> CORRECT (if matched ahead of cursor, words in between are marked SKIPPED).
  *   - Supports 1-spoken <-> 2-expected merges and 2-spoken <-> 1-expected splits (tajweed elongation).
  *   - Harmless immediate repetition of the just-recited word does not move cursor backward or penalize.
+ *   - A just-recited word that also appears ahead is read as a repeat, unless the next word confirms the jump.
  *   - No match >= 0.5 for 2 consecutive words -> marks current expected word WRONG and advances cursor.
  */
 class RecitationAligner(
@@ -87,6 +88,7 @@ class RecitationAligner(
     private var consecutiveMissCount: Int = 0
     private var bufferedMissedSpoken: SpokenForm? = null
     private var lastMatchedSpoken: SpokenForm? = null
+    private var pendingJump: MatchCandidate? = null
     private var hintsUsed: Int = 0
     private var openingBismillahStep: Int = 0
     private var openingTaawwudhStep: Int = 0
@@ -130,6 +132,7 @@ class RecitationAligner(
         consecutiveMissCount = 0
         bufferedMissedSpoken = null
         lastMatchedSpoken = null
+        pendingJump = null
         hintsUsed = 0
         openingBismillahStep = 0
         openingTaawwudhStep = 0
@@ -140,7 +143,7 @@ class RecitationAligner(
      * Feeds a single recognized Arabic word (or whitespace-separated phrase) into the aligner.
      */
     fun processSpokenText(rawText: String): AlignmentSnapshot {
-        val rawTokens = rawText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val rawTokens = rawText.trim().split(WHITESPACE_REGEX).filter { it.isNotBlank() }
         val startOffset = if (cursor == 0) leadingClippedRitualCount(rawTokens) else 0
         for (i in startOffset until rawTokens.size) {
             processWord(rawTokens[i])
@@ -159,6 +162,9 @@ class RecitationAligner(
         if (consumeOpeningRitualWord(spokenNorm)) {
             return snapshot()
         }
+
+        confirmPendingJump(spoken)
+        if (cursor >= items.size) return snapshot()
 
         val windowEnd = minOf(cursor + WINDOW_SIZE, items.size)
 
@@ -191,6 +197,11 @@ class RecitationAligner(
         val chosenMatch = chooseBestMatch(singleMatch, mergeMatch)
 
         if (chosenMatch != null && chosenMatch.similarity >= matchThreshold) {
+            // e.g. An-Nas: repeating "برب الناس" must not jump to the "الناس" of the next ayah
+            if (chosenMatch.startIndex > cursor && isRecentCorrectRepeat(spoken)) {
+                pendingJump = chosenMatch
+                return snapshot()
+            }
             markSkippedBefore(chosenMatch.startIndex)
             for (idx in chosenMatch.startIndex until chosenMatch.startIndex + chosenMatch.span) {
                 items[idx] = items[idx].copy(status = WordStatus.CORRECT)
@@ -226,6 +237,24 @@ class RecitationAligner(
         }
 
         return snapshot()
+    }
+
+    /** Applies a held-back jump when [spoken] continues from its target rather than from the cursor. */
+    private fun confirmPendingJump(spoken: SpokenForm) {
+        val jump = pendingJump ?: return
+        pendingJump = null
+        val next = jump.startIndex + jump.span
+        if (next >= items.size ||
+            similarityExpectedAt(spoken, next) < matchThreshold ||
+            similarityExpectedAt(spoken, cursor) >= matchThreshold
+        ) return
+        markSkippedBefore(jump.startIndex)
+        for (idx in jump.startIndex until next) {
+            items[idx] = items[idx].copy(status = WordStatus.CORRECT)
+        }
+        cursor = next
+        consecutiveMissCount = 0
+        bufferedMissedSpoken = null
     }
 
     private fun isRecentCorrectRepeat(spoken: SpokenForm): Boolean {
@@ -401,6 +430,7 @@ class RecitationAligner(
         const val MISS_THRESHOLD = 0.5
         const val CONSECUTIVE_MISSES_FOR_WRONG = 2
 
+        private val WHITESPACE_REGEX = Regex("\\s+")
         private val TAAWWUDH_SEQUENCE = listOf(
             "اعوذ", "بالله", "من", "الشيطان", "الرجيم"
         )

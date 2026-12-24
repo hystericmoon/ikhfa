@@ -248,10 +248,13 @@ half4 main(float2 fragCoord) {
 
     // Per-channel RGB chromatic dispersion along the curved rim
     float localSplit = uDisp * (0.16 + 1.40 * rimSlope);
-    half rc = sampleFrost(fragCoord + bend * (1.0 + localSplit), localFrost).r;
-    half gc = sampleFrost(fragCoord + bend, localFrost).g;
-    half bc = sampleFrost(fragCoord + bend * (1.0 - localSplit), localFrost).b;
-    float3 refracted = float3(rc, gc, bc);
+    // Skip the two extra 12-tap passes wherever the split is sub-pixel (flat interior, or no dispersion)
+    float3 refracted = float3(sampleFrost(fragCoord + bend, localFrost));
+    float2 split = bend * localSplit;
+    if (dot(split, split) > 0.0625) {
+        refracted.r = sampleFrost(fragCoord + bend + split, localFrost).r;
+        refracted.b = sampleFrost(fragCoord + bend - split, localFrost).b;
+    }
 
     // Slight crown-glass vibrancy boost
     float luma = dot(refracted, float3(0.299, 0.587, 0.114));
@@ -433,7 +436,8 @@ fun OpticalGlassSurface(
         null
     }
 
-    val hazeStyle = if (hazeState != null && renderEffect == null) {
+    // On the AGSL path no haze source is recorded; the unmeasured first frame draws the plain tint.
+    val hazeStyle = if (hazeState != null && !canUseAgsl) {
         val fallbackTint = effectiveTint.copy(
             alpha = if (spec.isDarkGlass) 0.78f else if (isDarkBg) 0.68f else 0.74f
         )

@@ -35,6 +35,7 @@ data class HadithUiState(
     val selectedCategoryId: String = HadithRepository.CATEGORY_STARTER,
     val selectedSubcategoryId: String? = null,
     val hadiths: List<HadithSummary> = emptyList(),
+    val savedHadiths: List<HadithSummary> = emptyList(),
     val searchQuery: String = "",
     val showOfflineOnly: Boolean = false,
     val showBookmarkedOnly: Boolean = false,
@@ -48,7 +49,8 @@ data class HadithUiState(
     val listError: String? = null,
     val selectedDetail: HadithDetail? = null,
     val isLoadingDetail: Boolean = false,
-    val detailError: String? = null
+    val detailError: String? = null,
+    val failedDetailId: String? = null
 ) {
     val activeCategoryId: String
         get() = selectedSubcategoryId ?: selectedCategoryId
@@ -72,7 +74,8 @@ data class HadithUiState(
     val filteredHadiths: List<HadithSummary>
         get() {
             val q = normalizeForMatch(searchQuery.trim())
-            return hadiths.filter { item ->
+            val source = if (showBookmarkedOnly) savedWithLoaded() else hadiths
+            return source.filter { item ->
                 val matchesOffline = !showOfflineOnly || item.isOfflineCached
                 val matchesBookmark = !showBookmarkedOnly || item.id in bookmarkedIds
                 val matchesCollection = matchesCollectionFilter(item.attribution, collectionFilter)
@@ -84,6 +87,13 @@ data class HadithUiState(
                 matchesOffline && matchesBookmark && matchesCollection && matchesGrade && matchesQuery
             }
         }
+
+    // Saved spans every category; rows already loaded in the current list carry the freshest metadata
+    private fun savedWithLoaded(): List<HadithSummary> {
+        val loadedById = hadiths.associateBy { it.id }
+        val savedIds = savedHadiths.mapTo(HashSet()) { it.id }
+        return savedHadiths.map { loadedById[it.id] ?: it } + hadiths.filter { it.id !in savedIds }
+    }
 
     companion object {
         private val combiningMarksRegex = Regex("\\p{Mn}+")
@@ -146,6 +156,7 @@ class HadithViewModel(
     private var loadMoreJob: Job? = null
     private var detailJob: Job? = null
     private var categoriesTreeJob: Job? = null
+    private var savedJob: Job? = null
 
     private val _uiState = MutableStateFlow(HadithUiState())
     val uiState: StateFlow<HadithUiState> = _uiState.asStateFlow()
@@ -154,6 +165,7 @@ class HadithViewModel(
         viewModelScope.launch {
             repository.bookmarkedIds.collect { ids ->
                 _uiState.update { it.copy(bookmarkedIds = ids) }
+                refreshSaved()
             }
         }
         loadInitial()
@@ -168,7 +180,16 @@ class HadithViewModel(
             rootCategoryId = snapshot.selectedCategoryId,
             subcategoryId = snapshot.selectedSubcategoryId
         )
-        snapshot.selectedDetail?.let { openHadith(it.id) }
+        refreshSaved()
+        (snapshot.selectedDetail?.id ?: snapshot.failedDetailId)?.let { openHadith(it) }
+    }
+
+    private fun refreshSaved() {
+        savedJob?.cancel()
+        savedJob = viewModelScope.launch {
+            val saved = runCatching { repository.getSavedHadiths(currentLanguage) }.getOrNull() ?: return@launch
+            _uiState.update { it.copy(savedHadiths = saved) }
+        }
     }
 
     private fun loadInitial() {
@@ -265,9 +286,10 @@ class HadithViewModel(
                 }.onFailure { err ->
                     _uiState.update {
                         it.copy(
+                            hadiths = emptyList(),
                             isLoadingList = false,
                             hasMorePages = false,
-                            listError = err.message
+                            listError = err.message.orEmpty()
                         )
                     }
                 }
@@ -314,10 +336,12 @@ class HadithViewModel(
 
     fun toggleBookmarkedOnly() {
         _uiState.update { it.copy(showBookmarkedOnly = !it.showBookmarkedOnly) }
+        refreshSaved()
     }
 
     fun setBookmarkedOnly(enabled: Boolean) {
         _uiState.update { it.copy(showBookmarkedOnly = enabled) }
+        if (enabled) refreshSaved()
     }
 
     fun setCollectionFilter(filter: HadithCollectionFilter) {
@@ -346,7 +370,7 @@ class HadithViewModel(
     fun openHadith(hadithId: String) {
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingDetail = true, detailError = null) }
+            _uiState.update { it.copy(isLoadingDetail = true, detailError = null, failedDetailId = null) }
             val res = repository.getHadithDetail(hadithId, currentLanguage)
             res.onSuccess { detail ->
                 _uiState.update { current ->
@@ -367,8 +391,11 @@ class HadithViewModel(
                         isLoadingDetail = false
                     )
                 }
+                refreshSaved()
             }.onFailure { err ->
-                _uiState.update { it.copy(isLoadingDetail = false, detailError = err.message) }
+                _uiState.update {
+                    it.copy(isLoadingDetail = false, detailError = err.message.orEmpty(), failedDetailId = hadithId)
+                }
             }
         }
     }
@@ -376,7 +403,9 @@ class HadithViewModel(
     fun closeHadithDetail() {
         detailJob?.cancel()
         detailJob = null
-        _uiState.update { it.copy(selectedDetail = null, isLoadingDetail = false, detailError = null) }
+        _uiState.update {
+            it.copy(selectedDetail = null, isLoadingDetail = false, detailError = null, failedDetailId = null)
+        }
     }
 
     class Factory(

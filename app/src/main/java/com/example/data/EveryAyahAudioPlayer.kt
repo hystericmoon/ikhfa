@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +26,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -85,6 +88,58 @@ data class AudioPlaybackState(
         get() = surahQueue.size > 1
 }
 
+private const val MIN_VALID_AUDIO_BYTES = 1024L
+private const val SHADOW_PAUSE_TICK_MS = 500L
+
+private fun isValidAudioFile(file: File): Boolean = file.exists() && file.length() > MIN_VALID_AUDIO_BYTES
+
+/**
+ * Cancellable download of one ayah into [target]. Cancelling the coroutine also aborts the
+ * blocking OkHttp call.
+ */
+internal suspend fun downloadAudioFile(client: OkHttpClient, url: String, target: File) {
+    val call = client.newCall(
+        Request.Builder()
+            .url(url)
+            .header("User-Agent", "IkhfaApp/1.0")
+            .build()
+    )
+    suspendCancellableCoroutine<Unit> { continuation ->
+        continuation.invokeOnCancellation { call.cancel() }
+        Dispatchers.IO.asExecutor().execute {
+            continuation.resumeWith(runCatching { writeAudioFile(call, target) })
+        }
+    }
+}
+
+// The player and the batch downloader can fetch the same ayah at once, so each writes its own temp file.
+private fun writeAudioFile(call: Call, target: File) {
+    call.execute().use { resp ->
+        if (!resp.isSuccessful) {
+            throw IllegalStateException("Audio server returned HTTP ${resp.code}")
+        }
+        val body = resp.body ?: throw IllegalStateException("Empty audio response")
+        target.parentFile?.mkdirs()
+        val temp = File.createTempFile("${target.name}.", ".tmp", target.parentFile)
+        try {
+            body.byteStream().use { input ->
+                temp.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            val expected = body.contentLength()
+            if (!isValidAudioFile(temp) || (expected > 0L && temp.length() < expected)) {
+                throw IllegalStateException("Audio download was empty or truncated")
+            }
+            if (!temp.renameTo(target) && !isValidAudioFile(target)) {
+                temp.copyTo(target, overwrite = true)
+            }
+        } finally {
+            runCatching { temp.delete() }
+        }
+    }
+}
+
 /**
  * EveryAyah per-ayah MP3 player with local offline caching, per-ayah repeat N times,
  * range looping, variable playback speed (0.75x-1.5x), shadow-recite "Pause to Repeat" gap,
@@ -120,7 +175,7 @@ class EveryAyahAudioPlayer(
         when (focusChange) {
             AudioManager.AUDIOFOCUS_LOSS,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                if (_state.value.isPlaying || _state.value.isInShadowPause) {
+                if (isActivePlayback()) {
                     pausePlayback()
                 }
             }
@@ -130,7 +185,7 @@ class EveryAyahAudioPlayer(
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
-                if (_state.value.isPlaying || _state.value.isInShadowPause) {
+                if (isActivePlayback()) {
                     pausePlayback()
                 }
             }
@@ -141,10 +196,13 @@ class EveryAyahAudioPlayer(
         AudioServiceBridge.audioPlayer = this
     }
 
+    private fun isActivePlayback(): Boolean =
+        _state.value.let { it.isPlaying || it.isLoading || it.isInShadowPause }
+
     fun setReciter(reciter: ReciterOption) {
         if (_state.value.reciter == reciter) return
         val cur = _state.value
-        val wasPlaying = cur.isPlaying
+        val wasPlaying = cur.isPlaying || cur.isLoading
         val surah = cur.surah
         val ayah = cur.currentAyah
         val start = cur.rangeStartAyah
@@ -155,6 +213,12 @@ class EveryAyahAudioPlayer(
                 startAyahPlayback(surah, ayah)
             } else {
                 playRange(surah, start, end, startFromAyah = ayah)
+            }
+        } else if (mediaPlayer != null) {
+            // Paused: the loaded player still has the old voice.
+            releasePlayer()
+            _state.update {
+                it.copy(durationMs = 0L, positionMs = 0L, positionUpdatedAtMs = SystemClock.elapsedRealtime())
             }
         }
     }
@@ -235,7 +299,7 @@ class EveryAyahAudioPlayer(
     fun playSingleAyahOnce(surah: Int, ayah: Int, maxDurationMs: Long? = null) {
         shadowPauseJob?.cancel()
         playJob?.cancel()
-        releasePlayer()
+        releasePlayer(keepFocus = true)
 
         val reciter = _state.value.reciter
         val speed = _state.value.playbackSpeed
@@ -245,12 +309,20 @@ class EveryAyahAudioPlayer(
                 currentAyah = ayah,
                 rangeStartAyah = ayah,
                 rangeEndAyah = ayah,
+                surahQueue = emptyList(),
+                surahQueueIndex = 0,
+                currentRepeatIteration = 1,
                 isLoading = true,
                 isPlaying = false,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
                 errorMessage = null
             )
+        }
+
+        if (!requestAudioFocusAndNoisy()) {
+            settleWithoutFocus()
+            return
         }
 
         playJob = scope.launch {
@@ -261,18 +333,7 @@ class EveryAyahAudioPlayer(
                 cachedFile = file
                 if (!isActive) return@launch
 
-                val mp = withContext(Dispatchers.IO) {
-                    MediaPlayer().apply {
-                        setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .build()
-                        )
-                        setDataSource(file.absolutePath)
-                        prepare()
-                    }
-                }
+                val mp = createPreparedPlayer(file)
                 if (!isActive) {
                     runCatching { mp.release() }
                     return@launch
@@ -282,7 +343,6 @@ class EveryAyahAudioPlayer(
                     releasePlayer()
                     _state.update { it.copy(isPlaying = false, isLoading = false) }
                 }
-                requestAudioFocusAndNoisy()
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
@@ -302,6 +362,8 @@ class EveryAyahAudioPlayer(
                     // Remove potentially corrupt cached audio so next attempt re-downloads cleanly
                     runCatching { cachedFile.delete() }
                 }
+                releaseUnadopted(preparedMp)
+                abandonAudioFocusAndNoisy()
                 Log.e(TAG, "Unable to play single ayah cue $surah:$ayah", e)
                 _state.update {
                     it.copy(
@@ -391,12 +453,16 @@ class EveryAyahAudioPlayer(
 
     fun pausePlayback() {
         shadowPauseJob?.cancel()
+        if (_state.value.isLoading) {
+            playJob?.cancel()
+        }
         val pos = runCatching { mediaPlayer?.currentPosition?.toLong() }.getOrNull() ?: _state.value.positionMs
         _state.update {
             it.copy(
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
                 isPlaying = false,
+                isLoading = false,
                 positionMs = pos.coerceAtLeast(0L),
                 positionUpdatedAtMs = SystemClock.elapsedRealtime()
             )
@@ -408,6 +474,10 @@ class EveryAyahAudioPlayer(
     }
 
     fun togglePlayPause() {
+        if (_state.value.isInShadowPause || _state.value.isLoading) {
+            pausePlayback()
+            return
+        }
         shadowPauseJob?.cancel()
         _state.update { it.copy(shadowPauseRemainingMs = 0L, shadowPauseTotalMs = 0L) }
         val mp = mediaPlayer
@@ -425,7 +495,7 @@ class EveryAyahAudioPlayer(
                     )
                 }
             } else {
-                requestAudioFocusAndNoisy()
+                if (!requestAudioFocusAndNoisy()) return
                 val pos = runCatching { mp.currentPosition.toLong() }.getOrDefault(cur.positionMs)
                 runCatching {
                     mp.playbackParams = mp.playbackParams.setSpeed(cur.playbackSpeed)
@@ -677,7 +747,8 @@ class EveryAyahAudioPlayer(
                 positionUpdatedAtMs = 0L
             )
         }
-        stopMediaService()
+        // AudioPlaybackService stops itself on surah == null. Calling stopService() before it
+        // reached startForeground() would crash the app.
     }
 
     fun downloadSurahForOffline(surah: Int, ayahCount: Int, reciter: ReciterOption = _state.value.reciter) {
@@ -721,7 +792,7 @@ class EveryAyahAudioPlayer(
     private fun startAyahPlayback(surah: Int, ayah: Int) {
         shadowPauseJob?.cancel()
         playJob?.cancel()
-        releasePlayer()
+        releasePlayer(keepFocus = true)
 
         val reciter = _state.value.reciter
         val speed = _state.value.playbackSpeed
@@ -733,6 +804,12 @@ class EveryAyahAudioPlayer(
                 shadowPauseTotalMs = 0L,
                 errorMessage = null
             )
+        }
+
+        // Requested before loading so that noisy/focus-loss events can also cancel a pending load.
+        if (!requestAudioFocusAndNoisy()) {
+            settleWithoutFocus()
+            return
         }
 
         playJob = scope.launch {
@@ -752,7 +829,6 @@ class EveryAyahAudioPlayer(
                 attachActiveListeners(mp)
                 val rawDurationMs = runCatching { mp.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
                 lastAyahDurationMs = rawDurationMs.coerceIn(1_500L, 45_000L)
-                requestAudioFocusAndNoisy()
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
@@ -773,6 +849,8 @@ class EveryAyahAudioPlayer(
                 if (preparedMp == null && cachedFile != null) {
                     runCatching { cachedFile.delete() }
                 }
+                releaseUnadopted(preparedMp)
+                abandonAudioFocusAndNoisy()
                 Log.e(TAG, "Unable to load/play EveryAyah $surah:$ayah", e)
                 _state.update {
                     it.copy(
@@ -785,16 +863,38 @@ class EveryAyahAudioPlayer(
         }
     }
 
-    private suspend fun createPreparedPlayer(file: File): MediaPlayer = withContext(Dispatchers.IO) {
-        MediaPlayer().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .build()
-            )
-            setDataSource(file.absolutePath)
-            prepare()
+    private fun releaseUnadopted(player: MediaPlayer?) {
+        if (player != null && player !== mediaPlayer) {
+            runCatching { player.release() }
+        }
+    }
+
+    private fun settleWithoutFocus() {
+        abandonAudioFocusAndNoisy()
+        _state.update { it.copy(isLoading = false, isPlaying = false) }
+    }
+
+    private suspend fun createPreparedPlayer(file: File): MediaPlayer {
+        var created: MediaPlayer? = null
+        var delivered = false
+        try {
+            val prepared = withContext(Dispatchers.IO) {
+                MediaPlayer().also { created = it }.apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .build()
+                    )
+                    setDataSource(file.absolutePath)
+                    prepare()
+                }
+            }
+            delivered = true
+            return prepared
+        } finally {
+            // Covers prepare() failures and cancellation while returning from the IO dispatcher.
+            if (!delivered) runCatching { created?.release() }
         }
     }
 
@@ -817,6 +917,7 @@ class EveryAyahAudioPlayer(
                     errorMessage = "Audio playback error ($what)"
                 )
             }
+            abandonAudioFocusAndNoisy()
             true
         }
     }
@@ -896,7 +997,7 @@ class EveryAyahAudioPlayer(
             val pauseMs = ((lastAyahDurationMs / cur.playbackSpeed) * pauseFactor)
                 .toLong()
                 .coerceIn(1_500L, 25_000L)
-            releasePlayer()
+            releasePlayer(keepFocus = true)
             _state.update {
                 it.copy(
                     isPlaying = false,
@@ -916,7 +1017,7 @@ class EveryAyahAudioPlayer(
                 }
                 var remaining = pauseMs
                 while (remaining > 0L && isActive) {
-                    val step = minOf(100L, remaining)
+                    val step = minOf(SHADOW_PAUSE_TICK_MS, remaining)
                     delay(step)
                     remaining -= step
                     _state.update { it.copy(shadowPauseRemainingMs = remaining) }
@@ -1005,40 +1106,8 @@ class EveryAyahAudioPlayer(
         ayah: Int
     ): File = withContext(Dispatchers.IO) {
         val target = cacheFileFor(reciter, surah, ayah)
-        if (target.exists() && target.length() > 1024) {
-            return@withContext target
-        }
-
-        val url = buildEveryAyahUrl(reciter, surah, ayah)
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "IkhfaApp/1.0")
-            .build()
-
-        okHttpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                throw IllegalStateException("Audio server returned HTTP ${resp.code}")
-            }
-            val body = resp.body ?: throw IllegalStateException("Empty audio response")
-            target.parentFile?.mkdirs()
-            val temp = File(target.parentFile, "${target.name}.tmp")
-            try {
-                body.byteStream().use { input ->
-                    temp.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                if (temp.length() <= 1024L) {
-                    throw IllegalStateException("Audio download was empty or truncated")
-                }
-                if (!temp.renameTo(target)) {
-                    temp.copyTo(target, overwrite = true)
-                    temp.delete()
-                }
-            } catch (e: Exception) {
-                runCatching { temp.delete() }
-                throw e
-            }
+        if (!isValidAudioFile(target)) {
+            downloadAudioFile(okHttpClient, buildEveryAyahUrl(reciter, surah, ayah), target)
         }
         target
     }
@@ -1061,15 +1130,10 @@ class EveryAyahAudioPlayer(
         }
     }
 
-    private fun stopMediaService() {
-        runCatching {
-            context.stopService(Intent(context, AudioPlaybackService::class.java))
-        }
-    }
-
-    private fun requestAudioFocusAndNoisy() {
-        val am = audioManager ?: return
-        runCatching {
+    /** Returns false only when the system refused audio focus. */
+    private fun requestAudioFocusAndNoisy(): Boolean {
+        val am = audioManager ?: return true
+        val result = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val req = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(
@@ -1090,7 +1154,8 @@ class EveryAyahAudioPlayer(
                     AudioManager.AUDIOFOCUS_GAIN
                 )
             }
-        }
+        }.getOrNull()
+        if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) return false
         if (!noisyReceiverRegistered) {
             runCatching {
                 val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
@@ -1103,6 +1168,7 @@ class EveryAyahAudioPlayer(
                 noisyReceiverRegistered = true
             }
         }
+        return true
     }
 
     private fun abandonAudioFocusAndNoisy() {
@@ -1123,9 +1189,9 @@ class EveryAyahAudioPlayer(
         }
     }
 
-    private fun releasePlayer() {
+    private fun releasePlayer(keepFocus: Boolean = false) {
         clearNextPreload()
-        abandonAudioFocusAndNoisy()
+        if (!keepFocus) abandonAudioFocusAndNoisy()
         mediaPlayer?.let { mp ->
             runCatching {
                 if (mp.isPlaying) mp.stop()

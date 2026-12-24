@@ -78,6 +78,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.EveryAyahAudioPlayer
@@ -134,6 +136,17 @@ fun CommuteMurajaahScreen(
         if (uiState.hideMode == HideMode.SHOW_ALL) {
             viewModel.setHideMode(HideMode.HIDE_UPCOMING)
         }
+    }
+
+    // Stop listening in the background, and save progress however the screen is left
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if ((context as? Activity)?.isChangingConfigurations != true) {
+            viewModel.stopReciting()
+            viewModel.recordProgress()
+        }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.recordProgress() }
     }
 
     // Keep screen awake
@@ -395,7 +408,7 @@ fun CommuteMurajaahScreen(
                             .clip(CircleShape)
                             .clickable(role = Role.Button) {
                                 if (isReciting) {
-                                    viewModel.stopReciting()
+                                    viewModel.stopAndRecord()
                                 } else {
                                     val granted = ContextCompat.checkSelfPermission(
                                         context,
@@ -569,6 +582,7 @@ fun CommuteMurajaahScreen(
                             active = false,
                             onClick = {
                                 viewModel.stopReciting()
+                                viewModel.recordProgress()
                                 audioPlayer.stop()
                                 onNavigateBack()
                             }

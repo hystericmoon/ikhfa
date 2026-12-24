@@ -50,6 +50,7 @@ class AudioPlaybackService : Service() {
     private var cachedArtBitmap: Bitmap? = null
     private var arabicTypeface: Typeface? = null
     private var latinTypeface: Typeface? = null
+    private var latestStartId: Int = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -60,15 +61,17 @@ class AudioPlaybackService : Service() {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
                     val player = AudioServiceBridge.audioPlayer ?: return
-                    if (!player.state.value.isPlaying) {
+                    val playback = player.state.value
+                    if (!playback.isPlaying && !playback.isLoading && !playback.isInShadowPause) {
                         player.togglePlayPause()
                     }
                 }
 
                 override fun onPause() {
                     val player = AudioServiceBridge.audioPlayer ?: return
-                    if (player.state.value.isPlaying) {
-                        player.togglePlayPause()
+                    val playback = player.state.value
+                    if (playback.isPlaying || playback.isLoading || playback.isInShadowPause) {
+                        player.pausePlayback()
                     }
                 }
 
@@ -94,6 +97,7 @@ class AudioPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         val player = AudioServiceBridge.audioPlayer
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
@@ -475,7 +479,8 @@ class AudioPlaybackService : Service() {
                 stopForeground(true)
             }
         }
-        stopSelf()
+        // Ignored by the system while a newer start is still queued.
+        stopSelf(latestStartId)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

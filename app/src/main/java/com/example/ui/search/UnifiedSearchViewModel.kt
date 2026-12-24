@@ -22,6 +22,7 @@ import com.example.ui.hadith.HadithUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 enum class SearchScope {
     ALL,
@@ -134,7 +136,35 @@ data class UnifiedSearchUiState(
     val selectedTopicId: String? = null,
     val topicPreviewHits: List<QuranSearchHit> = emptyList(),
     val topics: List<CuratedTopicCollection> = CURATED_TOPICS
-)
+) {
+    /** A blank Notes scope lists the notes themselves, not the curated topics. */
+    val showsTopics: Boolean
+        get() = scope == SearchScope.TOPICS ||
+            (scope != SearchScope.NOTES && query.isBlank() && !filters.hasAnyFilter)
+}
+
+/** Process-wide normalized search text, so reopening Search doesn't redo ~6k ayat. */
+private object SearchCorpusCache {
+    @Volatile
+    private var arabic: Map<Pair<Int, Int>, String> = emptyMap()
+    private val loweredTranslations = ConcurrentHashMap<String, Map<Pair<Int, Int>, String>>()
+
+    fun normalizedArabic(ayat: List<Ayah>): Map<Pair<Int, Int>, String> {
+        arabic.takeIf { it.size == ayat.size }?.let { return it }
+        return ayat.associate { a ->
+            (a.surah to a.ayah) to ArabicNormalizer.normalize(a.matchWords.joinToString(" "))
+        }.also { arabic = it }
+    }
+
+    fun loweredTranslations(
+        cacheKey: String,
+        translations: Map<Pair<Int, Int>, AyahTranslation>
+    ): Map<Pair<Int, Int>, String> {
+        loweredTranslations[cacheKey]?.takeIf { it.size == translations.size }?.let { return it }
+        return translations.mapValues { it.value.text.lowercase() }
+            .also { loweredTranslations[cacheKey] = it }
+    }
+}
 
 val CURATED_TOPICS = listOf(
     CuratedTopicCollection(
@@ -242,6 +272,7 @@ class UnifiedSearchViewModel(
     private var ayatByKey: Map<Pair<Int, Int>, Ayah> = emptyMap()
     private var normalizedArabicByKey: Map<Pair<Int, Int>, String> = emptyMap()
     private var translationsByKey: Map<Pair<Int, Int>, AyahTranslation> = emptyMap()
+    private var loweredTranslationsByKey: Map<Pair<Int, Int>, String> = emptyMap()
     private var localHadiths: List<HadithDetail> = emptyList()
     private var allNotes: List<AyahNoteEntity> = emptyList()
     private var memorizationByKey: Map<Pair<Int, Int>, MemorizationStatus> = emptyMap()
@@ -259,14 +290,18 @@ class UnifiedSearchViewModel(
                 surahMap = quranRepository.getSurahs().associateBy { it.number }
                 allAyat = quranRepository.getAllAyat()
                 ayatByKey = allAyat.associateBy { it.surah to it.ayah }
-                normalizedArabicByKey = allAyat.associate { a ->
-                    (a.surah to a.ayah) to ArabicNormalizer.normalize(a.matchWords.joinToString(" "))
-                }
+                normalizedArabicByKey = SearchCorpusCache.normalizedArabic(allAyat)
                 val effKey = activeTranslationKey.ifBlank {
                     language.defaultTranslationKey()
                 }
                 translationsByKey = translationRepository.getAllTranslationsFlat(effKey)
                     .associateBy { it.surah to it.ayah }
+                // Version in the cache key: translations can be updated in place
+                val meta = translationRepository.getTranslationMeta(effKey)
+                loweredTranslationsByKey = SearchCorpusCache.loweredTranslations(
+                    "$effKey@${meta?.version}@${meta?.lastUpdate}",
+                    translationsByKey
+                )
                 localHadiths = hadithRepository.getAllLocalHadiths(language)
                 allNotes = memorizationRepository.allNotes.first()
                 memorizationByKey = runCatching { memorizationRepository.allMemorization.first() }.getOrDefault(emptyMap())
@@ -275,10 +310,8 @@ class UnifiedSearchViewModel(
                 }.getOrDefault(emptySet())
             }
             _uiState.update { it.copy(isIndexing = false) }
-            val snap = _uiState.value
-            if (snap.query.isNotBlank() || snap.filters.hasAnyFilter) {
-                runSearch(snap.query, snap.scope, snap.filters)
-            }
+            // Via searchJob, so a newer keystroke cancels this run instead of being overwritten by it
+            scheduleSearch(debounceMs = 0L)
         }
     }
 
@@ -344,7 +377,7 @@ class UnifiedSearchViewModel(
     private fun scheduleSearch(debounceMs: Long) {
         searchJob?.cancel()
         val snap = _uiState.value
-        if (snap.scope == SearchScope.TOPICS || (snap.query.isBlank() && !snap.filters.hasAnyFilter)) {
+        if (snap.showsTopics) {
             val filteredTopics = filterTopics(snap.query)
             _uiState.update {
                 it.copy(
@@ -357,6 +390,7 @@ class UnifiedSearchViewModel(
             }
             return
         }
+        if (snap.isIndexing) return
         searchJob = viewModelScope.launch {
             if (debounceMs > 0L) delay(debounceMs)
             val current = _uiState.value
@@ -402,7 +436,7 @@ class UnifiedSearchViewModel(
     ) {
         val trimmed = rawQuery.trim()
         val hasQuery = trimmed.isNotEmpty()
-        if (!hasQuery && !filters.hasAnyFilter) return
+        if (!hasQuery && !filters.hasAnyFilter && scope != SearchScope.NOTES) return
 
         _uiState.update { it.copy(isSearching = true) }
 
@@ -418,6 +452,7 @@ class UnifiedSearchViewModel(
             weakSpotKeys = runCatching {
                 memorizationRepository.weakSpotAyat.first().mapTo(HashSet()) { it.surah to it.ayah }
             }.getOrDefault(weakSpotKeys)
+            ensureActive() // runCatching above also swallows cancellation
 
             // 1. Quran search + multi-facet filters
             val quranResults = mutableListOf<QuranSearchHit>()
@@ -457,7 +492,15 @@ class UnifiedSearchViewModel(
                 }
 
                 if (quranResults.size < 40) {
-                    for (ayah in allAyat) {
+                    // Facet-only browsing shows one opening ayah per surah, unless a
+                    // memorization filter narrows down exact ayat
+                    val candidates = if (!hasQuery && filters.memorizationFilter == SearchMemorizationFilter.ALL) {
+                        facetBrowseAyat(allAyat, filters.selectedJuz)
+                    } else {
+                        allAyat
+                    }
+                    for (ayah in candidates) {
+                        ensureActive()
                         if (quranResults.size >= 40) break
                         val key = ayah.surah to ayah.ayah
                         val surahInfo = surahMap[ayah.surah]
@@ -472,13 +515,11 @@ class UnifiedSearchViewModel(
 
                         val trans = translationsByKey[key]
                         val matchesText = if (!hasQuery) {
-                            // In facet-only browse mode without memorization filter, show opening ayah of each matching surah
-                            // unless a specific memorization status/weak-spot filter narrows down exact ayat.
-                            filters.memorizationFilter != SearchMemorizationFilter.ALL || ayah.ayah == 1
+                            true
                         } else {
                             val arabicMatch = isArabicQuery &&
                                 normalizedArabicByKey[key]?.contains(normalizedArabicQuery) == true
-                            val transMatch = !isArabicQuery && trans?.text?.lowercase()?.contains(lower) == true
+                            val transMatch = !isArabicQuery && loweredTranslationsByKey[key]?.contains(lower) == true
                             val surahNameMatch = !isArabicQuery && trimmed.length >= 3 &&
                                 surahInfo?.transliteration?.lowercase()?.contains(lower) == true &&
                                 ayah.ayah == 1
@@ -509,6 +550,7 @@ class UnifiedSearchViewModel(
                 (scope == SearchScope.ALL && (hasQuery || filters.hasHadithFilters || !filters.hasQuranFilters))
             if (runHadith) {
                 for (h in localHadiths) {
+                    ensureActive()
                     if (hadithResults.size >= 25) break
                     if (!matchesHadithFacets(
                             attribution = h.attribution,
@@ -552,7 +594,9 @@ class UnifiedSearchViewModel(
             val runNotes = scope == SearchScope.NOTES || (scope == SearchScope.ALL && hasQuery)
             if (runNotes) {
                 for (n in notesSnapshot) {
-                    if (noteResults.size >= 20) break
+                    ensureActive()
+                    // Cap search matches only; a blank query is browsing all notes
+                    if (hasQuery && noteResults.size >= 20) break
                     val ayahObj = ayatByKey[n.surah to n.ayah]
                     val surahInfo = surahMap[n.surah]
                     if (filters.selectedJuz != null && ayahObj?.juz != filters.selectedJuz) continue
@@ -589,6 +633,14 @@ class UnifiedSearchViewModel(
     }
 
     companion object {
+        /** Ayat shown when browsing by facets: the first of each surah, within [juz] if given. */
+        fun facetBrowseAyat(ayat: List<Ayah>, juz: Int?): List<Ayah> =
+            if (juz == null) {
+                ayat.filter { it.ayah == 1 }
+            } else {
+                ayat.filter { it.juz == juz }.distinctBy { it.surah }
+            }
+
         fun matchesQuranFacets(
             ayah: Ayah,
             surahInfo: SurahInfo?,

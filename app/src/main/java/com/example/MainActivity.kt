@@ -11,53 +11,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import com.example.data.AssetLatinTransliterationRepository
-import com.example.data.AssetQuranRepository
-import com.example.data.AudioDownloadManager
-import com.example.data.AudioServiceBridge
-import com.example.data.DataStoreUserPreferencesRepository
-import com.example.data.DefaultMadinahLineLayoutRepository
-import com.example.data.EveryAyahAudioPlayer
-import com.example.data.HadithRepository
-import com.example.data.MadinahLineLayoutRepository
-import com.example.data.MutashabihatRepository
-import com.example.data.QuranEncTranslationRepository
 import com.example.data.RecognitionEngineMode
-import com.example.data.TafsirRepository
-import com.example.puzzle.DataStorePuzzleProgressRepository
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import com.example.memorization.MemorizationDatabase
-import com.example.memorization.MemorizationRepository
 import com.example.recognition.GeminiBackend
 import com.example.recognition.GeminiRecognitionEngine
-import com.example.recognition.GeminiTajweedCoachEngine
 import com.example.recognition.OnDeviceRecognitionEngine
-import com.example.recognition.TajweedCoachEngine
 import com.example.recognition.configureAppCheck
 import com.example.ui.IkhfaApp
-import com.example.update.AppUpdateController
 import com.example.widget.IkhfaWidgetProvider
-import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var sharedHttpClient: OkHttpClient
-    private lateinit var quranRepository: AssetQuranRepository
-    private lateinit var madinahLineLayoutRepository: MadinahLineLayoutRepository
-    private lateinit var translationRepository: QuranEncTranslationRepository
-    private lateinit var latinTransliterationRepository: AssetLatinTransliterationRepository
-    private lateinit var puzzleProgressRepository: DataStorePuzzleProgressRepository
-    private lateinit var hadithRepository: HadithRepository
-    private lateinit var tafsirRepository: TafsirRepository
-    private lateinit var memorizationRepository: MemorizationRepository
-    private lateinit var mutashabihatRepository: MutashabihatRepository
-    private lateinit var preferencesRepository: DataStoreUserPreferencesRepository
-    private lateinit var audioPlayer: EveryAyahAudioPlayer
-    private lateinit var audioDownloadManager: AudioDownloadManager
-    private lateinit var tajweedCoachEngine: TajweedCoachEngine
-    private lateinit var appUpdateController: AppUpdateController
+    private lateinit var graph: IkhfaAppGraph
     private var openReviewRequestTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,70 +35,48 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
 
-        sharedHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
-            .build()
+        graph = IkhfaAppGraph.get(this)
+        // Locals so that nothing retained by ViewModels captures this Activity.
+        val appContext = applicationContext
+        val httpClient = graph.httpClient
 
-        quranRepository = AssetQuranRepository(applicationContext)
-        madinahLineLayoutRepository = DefaultMadinahLineLayoutRepository(applicationContext, sharedHttpClient)
-        translationRepository = QuranEncTranslationRepository(applicationContext, sharedHttpClient)
-        latinTransliterationRepository = AssetLatinTransliterationRepository(applicationContext)
-        puzzleProgressRepository = DataStorePuzzleProgressRepository(applicationContext)
-        hadithRepository = HadithRepository(applicationContext, sharedHttpClient)
-        tafsirRepository = TafsirRepository(applicationContext, sharedHttpClient)
-        memorizationRepository = MemorizationRepository(
-            MemorizationDatabase.getInstance(applicationContext).memorizationDao()
-        )
-        mutashabihatRepository = MutashabihatRepository(quranRepository)
-        preferencesRepository = DataStoreUserPreferencesRepository(applicationContext)
-        audioPlayer = EveryAyahAudioPlayer(applicationContext, sharedHttpClient)
-        audioDownloadManager = AudioDownloadManager(applicationContext, quranRepository, sharedHttpClient)
-        tajweedCoachEngine = GeminiTajweedCoachEngine(applicationContext, sharedHttpClient)
-        appUpdateController = AppUpdateController(applicationContext, httpClient = sharedHttpClient)
-
-        lifecycleScope.launch {
-            runCatching {
-                val surahs = quranRepository.getSurahs()
-                val surahNames = surahs.associate { it.number to it.transliteration }
-                val arabicNames = surahs.associate { it.number to it.arabicName }
-                AudioServiceBridge.surahNameProvider = { num -> surahNames[num] ?: "Surah $num" }
-                AudioServiceBridge.surahArabicNameProvider = { num -> arabicNames[num].orEmpty() }
-            }
-        }
-
-        if (intent?.getBooleanExtra(IkhfaWidgetProvider.EXTRA_OPEN_REVIEW, false) == true) {
+        // IkhfaApp remembers which tick it handled across recreation, so the tick must survive too.
+        openReviewRequestTick = savedInstanceState?.getInt(KEY_REVIEW_TICK) ?: 0
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory &&
+            intent.getBooleanExtra(IkhfaWidgetProvider.EXTRA_OPEN_REVIEW, false)
+        ) {
             openReviewRequestTick = 1
         }
 
         setContent {
             IkhfaApp(
-                appContext = applicationContext,
-                quranRepository = quranRepository,
-                madinahLineLayoutRepository = madinahLineLayoutRepository,
-                translationRepository = translationRepository,
-                latinTransliterationRepository = latinTransliterationRepository,
-                puzzleProgressRepository = puzzleProgressRepository,
-                hadithRepository = hadithRepository,
-                tafsirRepository = tafsirRepository,
-                memorizationRepository = memorizationRepository,
-                mutashabihatRepository = mutashabihatRepository,
-                preferencesRepository = preferencesRepository,
-                audioPlayer = audioPlayer,
-                audioDownloadManager = audioDownloadManager,
-                tajweedCoachEngine = tajweedCoachEngine,
-                appUpdateController = appUpdateController,
+                appContext = appContext,
+                quranRepository = graph.quranRepository,
+                madinahLineLayoutRepository = graph.madinahLineLayoutRepository,
+                translationRepository = graph.translationRepository,
+                latinTransliterationRepository = graph.latinTransliterationRepository,
+                puzzleProgressRepository = graph.puzzleProgressRepository,
+                hadithRepository = graph.hadithRepository,
+                tafsirRepository = graph.tafsirRepository,
+                memorizationRepository = graph.memorizationRepository,
+                mutashabihatRepository = graph.mutashabihatRepository,
+                preferencesRepository = graph.preferencesRepository,
+                audioPlayer = graph.audioPlayer,
+                audioDownloadManager = graph.audioDownloadManager,
+                tajweedCoachEngine = graph.tajweedCoachEngine,
+                appUpdateController = graph.appUpdateController,
                 recognitionEngineFactory = { mode ->
                     when (mode) {
                         RecognitionEngineMode.GEMINI_CLOUD -> {
-                            if (GeminiBackend.isGeminiAvailable(applicationContext)) {
-                                GeminiRecognitionEngine(applicationContext, sharedHttpClient)
+                            if (GeminiBackend.isGeminiAvailable(appContext)) {
+                                GeminiRecognitionEngine(appContext, httpClient)
                             } else {
-                                OnDeviceRecognitionEngine(applicationContext, preferOffline = false)
+                                OnDeviceRecognitionEngine(appContext, preferOffline = false)
                             }
                         }
                         RecognitionEngineMode.ON_DEVICE_OFFLINE ->
-                            OnDeviceRecognitionEngine(applicationContext, preferOffline = true)
+                            OnDeviceRecognitionEngine(appContext, preferOffline = true)
                     }
                 },
                 openReviewRequestTick = openReviewRequestTick,
@@ -164,10 +106,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_REVIEW_TICK, openReviewRequestTick)
+    }
+
     override fun onResume() {
         super.onResume()
-        if (::appUpdateController.isInitialized) {
-            appUpdateController.onActivityResumed()
+        if (::graph.isInitialized) {
+            graph.appUpdateController.onActivityResumed()
         }
     }
 
@@ -177,12 +124,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (::audioPlayer.isInitialized) {
-            audioPlayer.release()
-        }
-        if (::appUpdateController.isInitialized) {
-            appUpdateController.dispose()
+        // The graph outlives the Activity: recreation keeps playback and downloads running.
+        if (isFinishing && ::graph.isInitialized) {
+            graph.audioPlayer.stop()
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        const val KEY_REVIEW_TICK = "open_review_request_tick"
     }
 }

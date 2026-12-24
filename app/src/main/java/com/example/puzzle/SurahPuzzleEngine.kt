@@ -214,8 +214,10 @@ object SurahPuzzleEngine {
             sum += (stageStarsMap["${surahNumber}_$idx"] ?: 0).coerceIn(0, 3)
         }
         if (sum == 0) return 0
-        val avg = (sum.toFloat() / stageCount.toFloat()).roundToInt()
-        return avg.coerceIn(1, 3)
+        val avg = (sum.toFloat() / stageCount.toFloat()).roundToInt().coerceIn(1, 3)
+        // 3 stars means mastered, so it needs every stage done.
+        val allDone = countCompletedStages(surahNumber, stageCount, stageStarsMap) == stageCount
+        return if (allDone) avg else minOf(avg, 2)
     }
 
     fun countCompletedStages(

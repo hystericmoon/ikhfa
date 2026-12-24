@@ -34,7 +34,15 @@ enum class RecognitionErrorType {
  */
 interface RecognitionEngine {
     fun start()
+
+    /** Stops listening. Words for audio already captured may still arrive, see [awaitDrain]. */
     fun stop()
+
+    /** Stops immediately, discarding audio that has not been transcribed yet. */
+    fun cancel() = stop()
+
+    /** Suspends until no more words can arrive after [stop]. */
+    suspend fun awaitDrain() {}
     val words: Flow<RecognizedWord>
 }
 

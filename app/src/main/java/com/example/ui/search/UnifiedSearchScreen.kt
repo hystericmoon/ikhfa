@@ -307,8 +307,7 @@ fun UnifiedSearchScreen(
                         )
                     } else {
                         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                        val showTopicsMode = state.scope == SearchScope.TOPICS ||
-                            (state.query.isBlank() && !state.filters.hasAnyFilter)
+                        val showTopicsMode = state.showsTopics
 
                         LazyColumn(
                             modifier = Modifier
@@ -417,6 +416,8 @@ fun UnifiedSearchScreen(
                                 val totalHits = state.quranHits.size + state.hadithHits.size + state.noteHits.size
                                 if (!state.isSearching && totalHits == 0) {
                                     item(key = "no_hits") {
+                                        val noNotesYet = state.scope == SearchScope.NOTES &&
+                                            state.query.isBlank() && !state.filters.hasAnyFilter
                                         GlassCard(
                                             cornerRadius = 28.dp,
                                             modifier = Modifier.fillMaxWidth()
@@ -429,13 +430,19 @@ fun UnifiedSearchScreen(
                                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
                                                 Text(
-                                                    text = lString(R.string.empty_search_title),
+                                                    text = lString(
+                                                        if (noNotesYet) R.string.search_notes_empty_title
+                                                        else R.string.empty_search_title
+                                                    ),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = tokens.cardPrimaryInk
                                                 )
                                                 Text(
-                                                    text = lString(R.string.unified_search_empty_hint),
+                                                    text = lString(
+                                                        if (noNotesYet) R.string.search_notes_empty_hint
+                                                        else R.string.unified_search_empty_hint
+                                                    ),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = tokens.cardMutedInk,
                                                     textAlign = TextAlign.Center

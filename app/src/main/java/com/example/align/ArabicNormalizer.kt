@@ -10,6 +10,8 @@ package com.example.align
  */
 object ArabicNormalizer {
 
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
     fun normalize(input: String): String = normalizeCore(input, unifyHamzaSeats = false)
 
     /**
@@ -53,7 +55,9 @@ object ArabicNormalizer {
                 sb.append(mapped)
             }
         }
-        return sb.toString().trim().replace(Regex("\\s+"), " ")
+        val trimmed = sb.toString().trim()
+        // Only ' ' survives the filter above, so only a double space can need collapsing.
+        return if (trimmed.contains("  ")) trimmed.replace(WHITESPACE_REGEX, " ") else trimmed
     }
 
     private val UTHMANI_VARIANT_PAIRS = listOf(

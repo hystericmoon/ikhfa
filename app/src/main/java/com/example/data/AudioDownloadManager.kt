@@ -21,7 +21,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 import java.util.Locale
 
@@ -88,7 +87,11 @@ class AudioDownloadManager(
     @Volatile
     private var wifiOnlyFlag: Boolean = true
 
+    private val batchLock = Any()
     private var activeJob: Job? = null
+    private var batchGeneration: Long = 0L
+    // Bumped by every enqueue/cancel so a batch still resolving its ayah list can be dropped.
+    private var latestRequest: Long = 0L
 
     init {
         AudioServiceBridge.downloadManager = this
@@ -101,22 +104,24 @@ class AudioDownloadManager(
 
     fun enqueueWholeQuran(reciter: ReciterOption, wifiOnly: Boolean) {
         wifiOnlyFlag = wifiOnly
+        val request = nextRequest()
         scope.launch {
             val allAyat = runCatching { quranRepository.getAllAyat() }.getOrDefault(emptyList())
             val pairs = allAyat.map { it.surah to it.ayah }
-            startBatch(reciter = reciter, scopeLabel = "Whole Quran (114 Surahs)", ayatPairs = pairs)
+            startBatch(reciter, "Whole Quran (114 Surahs)", pairs, request)
         }
     }
 
     fun enqueueJuz(reciter: ReciterOption, juzNumber: Int, wifiOnly: Boolean) {
         wifiOnlyFlag = wifiOnly
         val safeJuz = juzNumber.coerceIn(1, 30)
+        val request = nextRequest()
         scope.launch {
             val juzAyat = runCatching {
                 quranRepository.getAllAyat().filter { it.juz == safeJuz }
             }.getOrDefault(emptyList())
             val pairs = juzAyat.map { it.surah to it.ayah }
-            startBatch(reciter = reciter, scopeLabel = "Juz $safeJuz", ayatPairs = pairs)
+            startBatch(reciter, "Juz $safeJuz", pairs, request)
         }
     }
 
@@ -124,7 +129,7 @@ class AudioDownloadManager(
         wifiOnlyFlag = wifiOnly
         val safeSurah = surahNumber.coerceIn(1, 114)
         val pairs = (1..ayahCount.coerceAtLeast(1)).map { safeSurah to it }
-        startBatch(reciter = reciter, scopeLabel = "Surah $safeSurah", ayatPairs = pairs)
+        startBatch(reciter, "Surah $safeSurah", pairs, nextRequest())
     }
 
     fun pause() {
@@ -137,23 +142,37 @@ class AudioDownloadManager(
         if (!_state.value.isRunning) return
         pausedFlag = false
         _state.update { it.copy(isPaused = false, errorMessage = null) }
+        // The service may be gone (for example after a dataSync timeout).
+        startDownloadService()
     }
 
     fun cancel() {
-        pausedFlag = false
-        activeJob?.cancel()
-        activeJob = null
-        _state.update {
-            it.copy(
-                isRunning = false,
-                isPaused = false,
-                isWaitingForWifi = false,
-                currentSurah = null,
-                errorMessage = null
-            )
+        synchronized(batchLock) {
+            latestRequest++
+            batchGeneration++
+            pausedFlag = false
+            activeJob?.cancel()
+            activeJob = null
+            _state.update {
+                it.copy(
+                    isRunning = false,
+                    isPaused = false,
+                    isWaitingForWifi = false,
+                    currentSurah = null,
+                    errorMessage = null
+                )
+            }
         }
-        stopDownloadService()
         refreshStorageStats()
+    }
+
+    private fun nextRequest(): Long = synchronized(batchLock) { ++latestRequest }
+
+    /** Applies [transform] only while [generation] is still the current batch. */
+    private fun updateBatch(generation: Long, transform: (BatchAudioDownloadState) -> BatchAudioDownloadState) {
+        synchronized(batchLock) {
+            if (generation == batchGeneration) _state.update(transform)
+        }
     }
 
     fun refreshStorageStats() {
@@ -228,157 +247,141 @@ class AudioDownloadManager(
     private fun startBatch(
         reciter: ReciterOption,
         scopeLabel: String,
-        ayatPairs: List<Pair<Int, Int>>
+        ayatPairs: List<Pair<Int, Int>>,
+        request: Long
     ) {
         if (ayatPairs.isEmpty()) return
-        activeJob?.cancel()
-        pausedFlag = false
+        val allCached = ayatPairs.all { (surah, ayah) -> isCached(reciter, surah, ayah) }
+        synchronized(batchLock) {
+            if (request != latestRequest) return
+            activeJob?.cancel()
+            activeJob = null
+            pausedFlag = false
+            val generation = ++batchGeneration
 
-        _state.update {
-            it.copy(
-                isRunning = true,
-                isPaused = false,
-                isWaitingForWifi = false,
-                reciter = reciter,
-                scopeLabel = scopeLabel,
-                completedAyat = 0,
-                totalAyat = ayatPairs.size,
-                currentSurah = ayatPairs.first().first,
-                errorMessage = null
-            )
+            updateBatch(generation) {
+                it.copy(
+                    isRunning = !allCached,
+                    isPaused = false,
+                    isWaitingForWifi = false,
+                    reciter = reciter,
+                    scopeLabel = scopeLabel,
+                    completedAyat = if (allCached) ayatPairs.size else 0,
+                    totalAyat = ayatPairs.size,
+                    currentSurah = if (allCached) null else ayatPairs.first().first,
+                    errorMessage = null
+                )
+            }
+            if (!allCached) {
+                startDownloadService()
+                activeJob = launchBatch(generation, reciter, ayatPairs)
+            }
         }
-        startDownloadService()
+        if (allCached) refreshStorageStats()
+    }
 
-        activeJob = scope.launch {
-            var completed = 0
-            var consecutiveErrors = 0
-            try {
-                for ((surah, ayah) in ayatPairs) {
-                    if (!isActive) break
+    private fun isCached(reciter: ReciterOption, surah: Int, ayah: Int): Boolean {
+        val file = EveryAyahAudioPlayer.cacheFileFor(context, reciter, surah, ayah)
+        return file.exists() && file.length() > 1024L
+    }
 
-                    // Pause loop
+    private fun launchBatch(
+        generation: Long,
+        reciter: ReciterOption,
+        ayatPairs: List<Pair<Int, Int>>
+    ): Job = scope.launch {
+        var completed = 0
+        var consecutiveErrors = 0
+        try {
+            for ((surah, ayah) in ayatPairs) {
+                if (!isActive) break
+
+                // Pause loop
+                while (pausedFlag && isActive) {
+                    delay(250L)
+                }
+                if (!isActive) break
+
+                // Skip network if already cached locally
+                val target = EveryAyahAudioPlayer.cacheFileFor(context, reciter, surah, ayah)
+                if (target.exists() && target.length() > 1024L) {
+                    completed++
+                    if (completed % 5 == 0 || completed == ayatPairs.size) {
+                        updateBatch(generation) {
+                            it.copy(completedAyat = completed, currentSurah = surah, isWaitingForWifi = false)
+                        }
+                    }
+                    continue
+                }
+
+                // Enforce Wi-Fi-only preference cleanly
+                while (wifiOnlyFlag && !isOnUnmeteredWifi() && isActive) {
+                    updateBatch(generation) { it.copy(isWaitingForWifi = true) }
+                    delay(1_500L)
                     while (pausedFlag && isActive) {
                         delay(250L)
                     }
-                    if (!isActive) break
+                }
+                if (!isActive) break
+                if (_state.value.isWaitingForWifi) {
+                    updateBatch(generation) { it.copy(isWaitingForWifi = false) }
+                }
 
-                    // Skip network if already cached locally
-                    val target = EveryAyahAudioPlayer.cacheFileFor(context, reciter, surah, ayah)
-                    if (target.exists() && target.length() > 1024L) {
-                        completed++
-                        if (completed % 5 == 0 || completed == ayatPairs.size) {
-                            _state.update {
-                                it.copy(completedAyat = completed, currentSurah = surah, isWaitingForWifi = false)
-                            }
-                        }
-                        continue
+                try {
+                    downloadAudioFile(
+                        okHttpClient,
+                        EveryAyahAudioPlayer.buildEveryAyahUrl(reciter, surah, ayah),
+                        target
+                    )
+                    consecutiveErrors = 0
+                    completed++
+                    updateBatch(generation) {
+                        it.copy(
+                            completedAyat = completed,
+                            currentSurah = surah,
+                            errorMessage = null
+                        )
                     }
-
-                    // Enforce Wi-Fi-only preference cleanly
-                    while (wifiOnlyFlag && !isOnUnmeteredWifi() && isActive) {
-                        _state.update { it.copy(isWaitingForWifi = true) }
-                        delay(1_500L)
-                        while (pausedFlag && isActive) {
-                            delay(250L)
-                        }
+                    if (completed % 10 == 0) {
+                        refreshStorageStats()
                     }
-                    if (!isActive) break
-                    if (_state.value.isWaitingForWifi) {
-                        _state.update { it.copy(isWaitingForWifi = false) }
-                    }
-
-                    try {
-                        downloadFileAtomic(reciter, surah, ayah, target)
-                        consecutiveErrors = 0
-                        completed++
-                        _state.update {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    consecutiveErrors++
+                    Log.w(TAG, "Error downloading ${reciter.id} $surah:$ayah (${consecutiveErrors}x)", e)
+                    if (consecutiveErrors >= 5) {
+                        updateBatch(generation) {
                             it.copy(
-                                completedAyat = completed,
-                                currentSurah = surah,
-                                errorMessage = null
+                                isPaused = true,
+                                errorMessage = e.localizedMessage ?: "Network interrupted"
                             )
                         }
-                        if (completed % 10 == 0) {
-                            refreshStorageStats()
+                        synchronized(batchLock) {
+                            if (generation == batchGeneration) pausedFlag = true
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        consecutiveErrors++
-                        Log.w(TAG, "Error downloading ${reciter.id} $surah:$ayah (${consecutiveErrors}x)", e)
-                        if (consecutiveErrors >= 5) {
-                            _state.update {
-                                it.copy(
-                                    isPaused = true,
-                                    errorMessage = e.localizedMessage ?: "Network interrupted"
-                                )
-                            }
-                            pausedFlag = true
-                            // Wait for user to resume or cancel
-                            while (pausedFlag && isActive) {
-                                delay(300L)
-                            }
-                            consecutiveErrors = 0
-                        } else {
-                            delay(600L)
+                        // Wait for user to resume or cancel
+                        while (pausedFlag && isActive) {
+                            delay(300L)
                         }
+                        consecutiveErrors = 0
+                    } else {
+                        delay(600L)
                     }
                 }
-            } finally {
-                val finishedCleanly = completed >= ayatPairs.size
-                _state.update {
-                    it.copy(
-                        isRunning = false,
-                        isPaused = false,
-                        isWaitingForWifi = false,
-                        completedAyat = completed,
-                        currentSurah = if (finishedCleanly) null else it.currentSurah
-                    )
-                }
-                stopDownloadService()
-                refreshStorageStats()
             }
-        }
-    }
-
-    private fun downloadFileAtomic(
-        reciter: ReciterOption,
-        surah: Int,
-        ayah: Int,
-        target: File
-    ) {
-        val url = EveryAyahAudioPlayer.buildEveryAyahUrl(reciter, surah, ayah)
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "IkhfaApp/1.0")
-            .build()
-        okHttpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                throw IllegalStateException("HTTP ${resp.code}")
+        } finally {
+            val finishedCleanly = completed >= ayatPairs.size
+            updateBatch(generation) {
+                it.copy(
+                    isRunning = false,
+                    isPaused = false,
+                    isWaitingForWifi = false,
+                    completedAyat = completed,
+                    currentSurah = if (finishedCleanly) null else it.currentSurah
+                )
             }
-            val body = resp.body ?: throw IllegalStateException("Empty body")
-            target.parentFile?.mkdirs()
-            val temp = File(target.parentFile, "${target.name}.tmp")
-            try {
-                body.byteStream().use { input ->
-                    temp.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                if (temp.length() <= 1024L) {
-                    throw IllegalStateException("Truncated audio file")
-                }
-                if (!temp.renameTo(target)) {
-                    temp.copyTo(target, overwrite = true)
-                    temp.delete()
-                }
-            } catch (e: CancellationException) {
-                runCatching { temp.delete() }
-                throw e
-            } catch (e: Exception) {
-                runCatching { temp.delete() }
-                throw e
-            }
+            refreshStorageStats()
         }
     }
 
@@ -403,12 +406,6 @@ class AudioDownloadManager(
             }
         }.onFailure { e ->
             Log.w(TAG, "Unable to start AudioDownloadService foreground: ${e.message}")
-        }
-    }
-
-    private fun stopDownloadService() {
-        runCatching {
-            context.stopService(Intent(context, AudioDownloadService::class.java))
         }
     }
 

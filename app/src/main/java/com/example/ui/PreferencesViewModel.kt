@@ -54,10 +54,11 @@ class PreferencesViewModel(
     private val memorizationRepository: MemorizationRepository
 ) : ViewModel() {
 
-    val preferences: StateFlow<ReaderPreferences> = preferencesRepository.preferences.stateIn(
+    /** Null until DataStore has emitted the stored preferences. */
+    val preferences: StateFlow<ReaderPreferences?> = preferencesRepository.preferences.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ReaderPreferences()
+        initialValue = null
     )
 
     private val _availableTranslations = MutableStateFlow<List<TranslationMeta>>(emptyList())
@@ -116,7 +117,7 @@ class PreferencesViewModel(
     }
 
     fun checkForTranslationUpdates() {
-        val activeKey = preferences.value.selectedTranslationKey
+        val activeKey = preferences.value?.selectedTranslationKey ?: return
         if (activeKey.isBlank() || _isCheckingTranslationUpdates.value) return
         viewModelScope.launch {
             _isCheckingTranslationUpdates.value = true
@@ -243,7 +244,7 @@ class PreferencesViewModel(
 
     fun applyStudyProfile(profile: StudyProfile) {
         viewModelScope.launch {
-            if (preferences.value.activeStudyProfile == profile) {
+            if (preferences.value?.activeStudyProfile == profile) {
                 preferencesRepository.clearStudyProfile()
             } else {
                 preferencesRepository.applyStudyProfile(profile)

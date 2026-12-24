@@ -34,6 +34,7 @@ class AudioDownloadService : Service() {
     private var lastNotifyMs: Long = 0L
     private var lastPaused: Boolean? = null
     private var lastWaitingWifi: Boolean? = null
+    private var latestStartId: Int = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -41,6 +42,7 @@ class AudioDownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         val manager = AudioServiceBridge.downloadManager
         when (intent?.action) {
             ACTION_PAUSE -> {
@@ -196,7 +198,8 @@ class AudioDownloadService : Service() {
                 stopForeground(true)
             }
         }
-        stopSelf()
+        // Ignored by the system while a newer start is still queued.
+        stopSelf(latestStartId)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

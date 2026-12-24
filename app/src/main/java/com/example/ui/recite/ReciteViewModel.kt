@@ -7,6 +7,7 @@ import com.example.align.AlignmentSnapshot
 import com.example.align.ExpectedWord
 import com.example.align.RecitationAligner
 import com.example.align.SmartFadePlanner
+import com.example.align.WordStatus
 import com.example.data.AlignerStrictness
 import com.example.data.Ayah
 import com.example.data.AyahTranslation
@@ -21,7 +22,11 @@ import com.example.recognition.FallbackAwareRecognitionEngine
 import com.example.recognition.RecognitionEngine
 import com.example.recognition.RecognitionStatus
 import com.example.recognition.StatusAwareRecognitionEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ReciteUiState(
     val isLoading: Boolean = true,
@@ -49,6 +55,7 @@ data class ReciteUiState(
     val switchedToOnDeviceFallback: Boolean = false,
     val audioLevel: Float = 0f,
     val elapsedSeconds: Long = 0L,
+    val isFinishing: Boolean = false, // waiting for the last audio to be transcribed
     val showSummary: Boolean = false,
     val summaryTranslations: Map<Int, AyahTranslation> = emptyMap(),
     val summaryTranslationMeta: TranslationMeta? = null
@@ -83,9 +90,19 @@ class ReciteViewModel(
 
     private var aligner: RecitationAligner? = null
     private var timerJob: Job? = null
-    private var sessionRecorded: Boolean = false
+    private var finishJob: Job? = null
+    private var timerPausedByEngine: Boolean = false
+
+    // What has already been saved, so a paused and resumed recitation is never counted twice
+    private var recordedWords: Set<Int> = emptySet()
+    private var recordedHints: Int = 0
+    private var recordedSeconds: Long = 0L
+
+    // Outlives viewModelScope: progress is also saved while the screen is being torn down
+    private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastCursorAdvanceMillis: Long = 0L
     private var lastWhisperedCursor: Int = -1
+    private val requestedRange = initialStartAyah to initialEndAyah
 
     init {
         observeEngine()
@@ -137,9 +154,23 @@ class ReciteViewModel(
             viewModelScope.launch {
                 recognitionEngine.status.collect { status ->
                     _uiState.update { it.copy(recognitionStatus = status) }
-                    if (status is RecognitionStatus.Error) {
-                        timerJob?.cancel()
-                        timerJob = null
+                    when (status) {
+                        is RecognitionStatus.Error -> {
+                            timerJob?.cancel()
+                            timerJob = null
+                        }
+                        // The engine gave up on its own (silence)
+                        RecognitionStatus.Idle -> {
+                            if (timerJob != null) {
+                                timerJob?.cancel()
+                                timerJob = null
+                                timerPausedByEngine = true
+                            }
+                        }
+                        RecognitionStatus.Listening,
+                        RecognitionStatus.Transcribing -> {
+                            if (timerPausedByEngine) startTimer()
+                        }
                     }
                 }
             }
@@ -157,6 +188,10 @@ class ReciteViewModel(
                 }
             }
         }
+    }
+
+    fun retryLoad() {
+        loadSurah(requestedRange.first, requestedRange.second)
     }
 
     private fun loadSurah(reqStart: Int, reqEnd: Int) {
@@ -185,7 +220,7 @@ class ReciteViewModel(
     }
 
     fun configureRange(startAyah: Int, endAyah: Int) {
-        stopReciting()
+        discardRecognition()
         val ayat = _uiState.value.allSurahAyat
         if (ayat.isEmpty()) return
 
@@ -218,7 +253,7 @@ class ReciteViewModel(
             matchThreshold = alignerStrictness.matchThreshold
         )
         aligner = newAligner
-        sessionRecorded = false
+        clearRecordedProgress()
         lastCursorAdvanceMillis = 0L
         lastWhisperedCursor = -1
 
@@ -307,6 +342,7 @@ class ReciteViewModel(
         if (_uiState.value.showSummary) {
             resetSession()
         }
+        abandonFinish()
         lastCursorAdvanceMillis = System.currentTimeMillis()
         lastWhisperedCursor = -1
         startTimer()
@@ -314,10 +350,85 @@ class ReciteViewModel(
     }
 
     fun stopReciting() {
-        timerJob?.cancel()
-        timerJob = null
+        stopTimer()
         recognitionEngine.stop()
         audioPlayer.stop()
+    }
+
+    /** Stops and saves once the trailing audio has been transcribed. */
+    fun stopAndRecord() {
+        stopReciting()
+        viewModelScope.launch {
+            recognitionEngine.awaitDrain()
+            recordProgress()
+        }
+    }
+
+    /** Saves whatever has been recited and not yet saved. Safe to call repeatedly. */
+    fun recordProgress() {
+        persistScope.launch { persistProgress() }
+    }
+
+    private fun stopTimer() {
+        timerJob?.cancel()
+        timerJob = null
+        timerPausedByEngine = false
+    }
+
+    private fun discardRecognition() {
+        abandonFinish()
+        stopTimer()
+        recognitionEngine.cancel()
+        audioPlayer.stop()
+    }
+
+    private fun abandonFinish() {
+        if (finishJob?.isActive != true) return
+        recordProgress()
+        finishJob?.cancel()
+        _uiState.update { it.copy(isFinishing = false) }
+    }
+
+    private fun clearRecordedProgress() {
+        recordedWords = emptySet()
+        recordedHints = 0
+        recordedSeconds = 0L
+    }
+
+    private suspend fun persistProgress() {
+        val state = _uiState.value
+        val snap = state.snapshot ?: return
+        val surah = state.surah ?: return
+        val previous = recordedWords
+        val fresh = snap.words.filter {
+            it.status != WordStatus.PENDING && it.expected.globalIndex !in previous
+        }
+        if (fresh.isEmpty()) return
+
+        // Claimed before the first suspension so a concurrent call cannot save them again
+        val correct = fresh.count { it.status == WordStatus.CORRECT }
+        val hints = (snap.hintsUsed - recordedHints).coerceAtLeast(0)
+        val seconds = (state.elapsedSeconds - recordedSeconds).coerceAtLeast(0L)
+        recordedWords = previous + fresh.map { it.expected.globalIndex }
+        recordedHints = snap.hintsUsed
+        recordedSeconds = state.elapsedSeconds
+
+        memorizationRepository.recordSessionAndScheduleReview(
+            surah = surah.number,
+            startAyah = state.startAyah,
+            endAyah = state.endAyah,
+            juzByAyah = state.allSurahAyat.associate { it.ayah to it.juz },
+            hideMode = state.hideMode.key,
+            accuracyPercent = ((correct.toDouble() / fresh.size) * 100.0).toInt(),
+            correctCount = correct,
+            skippedCount = fresh.count { it.status == WordStatus.SKIPPED },
+            wrongCount = fresh.count { it.status == WordStatus.WRONG },
+            hintsUsed = hints,
+            durationSeconds = seconds,
+            alignedWords = snap.words,
+            hesitatedWordGlobalIndices = state.hesitatedWordGlobalIndices,
+            previouslyRecorded = previous
+        )
     }
 
     fun peekWord(globalIndex: Int) {
@@ -338,9 +449,9 @@ class ReciteViewModel(
     }
 
     fun resetSession() {
-        stopReciting()
+        discardRecognition()
         val currentAligner = aligner ?: return
-        sessionRecorded = false
+        clearRecordedProgress()
         lastCursorAdvanceMillis = 0L
         lastWhisperedCursor = -1
         _uiState.update {
@@ -361,12 +472,21 @@ class ReciteViewModel(
     }
 
     fun finishSession() {
+        // Late words from the drain can complete the range and re-enter here
+        if (finishJob?.isActive == true) return
         stopReciting()
-        val state = _uiState.value
-        val snap = state.snapshot ?: return
-        val surah = state.surah ?: return
+        if (_uiState.value.snapshot == null) return
+        val surah = _uiState.value.surah ?: return
 
-        viewModelScope.launch {
+        finishJob = viewModelScope.launch {
+            _uiState.update { it.copy(isFinishing = true) }
+            try {
+                recognitionEngine.awaitDrain()
+            } finally {
+                // Also runs if the screen is left while still waiting
+                withContext(NonCancellable) { persistProgress() }
+            }
+
             val meta = if (activeTranslationKey.isNotBlank()) {
                 runCatching { translationRepository.getTranslationMeta(activeTranslationKey) }.getOrNull()
             } else {
@@ -379,38 +499,20 @@ class ReciteViewModel(
                 emptyMap()
             }
 
-            if (!sessionRecorded && snap.evaluatedWords > 0) {
-                sessionRecorded = true
-                val juzByAyah = state.allSurahAyat.associate { it.ayah to it.juz }
-                memorizationRepository.recordSessionAndScheduleReview(
-                    surah = surah.number,
-                    startAyah = state.startAyah,
-                    endAyah = state.endAyah,
-                    juzByAyah = juzByAyah,
-                    hideMode = state.hideMode.key,
-                    accuracyPercent = snap.accuracyPercent,
-                    correctCount = snap.correctCount,
-                    skippedCount = snap.skippedCount,
-                    wrongCount = snap.wrongCount,
-                    hintsUsed = snap.hintsUsed,
-                    durationSeconds = state.elapsedSeconds,
-                    alignedWords = snap.words,
-                    hesitatedWordGlobalIndices = state.hesitatedWordGlobalIndices
-                )
-
-                // Refresh fragile words for immediate next Smart Fade pass
-                val fragileKeys = runCatching {
-                    memorizationRepository.getFragileWordKeysInRange(surah.number, state.startAyah, state.endAyah)
-                }.getOrDefault(emptySet())
-                val fragileGlobals = snap.words
-                    .filter { (it.expected.ayah to it.expected.wordIndexInAyah) in fragileKeys }
-                    .map { it.expected.globalIndex }
-                    .toSet()
-                _uiState.update { it.copy(fragileWordGlobalIndices = fragileGlobals) }
-            }
+            // Refresh fragile words for immediate next Smart Fade pass
+            val state = _uiState.value
+            val fragileKeys = runCatching {
+                memorizationRepository.getFragileWordKeysInRange(surah.number, state.startAyah, state.endAyah)
+            }.getOrDefault(emptySet())
+            val fragileGlobals = state.snapshot?.words.orEmpty()
+                .filter { (it.expected.ayah to it.expected.wordIndexInAyah) in fragileKeys }
+                .map { it.expected.globalIndex }
+                .toSet()
 
             _uiState.update {
                 it.copy(
+                    fragileWordGlobalIndices = fragileGlobals,
+                    isFinishing = false,
                     showSummary = true,
                     summaryTranslations = transMap,
                     summaryTranslationMeta = meta
@@ -420,6 +522,7 @@ class ReciteViewModel(
     }
 
     private fun startTimer() {
+        timerPausedByEngine = false
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
             while (isActive) {
@@ -451,7 +554,9 @@ class ReciteViewModel(
     }
 
     override fun onCleared() {
-        stopReciting()
+        stopTimer()
+        recognitionEngine.cancel()
+        audioPlayer.stop()
         super.onCleared()
     }
 

@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -423,9 +424,7 @@ class DataStoreUserPreferencesRepository(
 
     override suspend fun saveBookmark(surahNumber: Int, ayahNumber: Int) {
         context.ikhfaDataStore.edit { prefs ->
-            prefs[KEY_BOOKMARK_SURAH] = surahNumber
-            prefs[KEY_BOOKMARK_AYAH] = ayahNumber
-            prefs[KEY_BOOKMARK_UPDATED_AT] = System.currentTimeMillis()
+            writeLastRead(prefs, surahNumber, ayahNumber, System.currentTimeMillis())
         }
     }
 
@@ -464,20 +463,6 @@ class DataStoreUserPreferencesRepository(
                 it.surahNumber == surahNumber && it.ayahNumber == ayahNumber
             }
             prefs[KEY_SAVED_BOOKMARKS] = encodeSavedBookmarks(updated)
-        }
-    }
-
-    private fun readCurrentBookmarks(prefs: androidx.datastore.preferences.core.Preferences): List<ReadingBookmark> {
-        return if (prefs.contains(KEY_SAVED_BOOKMARKS)) {
-            parseSavedBookmarks(prefs[KEY_SAVED_BOOKMARKS].orEmpty())
-        } else {
-            val s = prefs[KEY_BOOKMARK_SURAH]
-            val a = prefs[KEY_BOOKMARK_AYAH]
-            if (s != null && a != null && s in 1..114 && a >= 1) {
-                listOf(ReadingBookmark(s, a, prefs[KEY_BOOKMARK_UPDATED_AT] ?: 0L))
-            } else {
-                emptyList()
-            }
         }
     }
 
@@ -584,6 +569,31 @@ class DataStoreUserPreferencesRepository(
         val KEY_AUTO_UPDATE_ENABLED = booleanPreferencesKey("auto_update_enabled")
         val KEY_AUTO_UPDATE_WIFI_ONLY = booleanPreferencesKey("auto_update_wifi_only")
         val KEY_LAST_APP_UPDATE_CHECK = longPreferencesKey("last_app_update_check_ms")
+
+        private fun readCurrentBookmarks(prefs: Preferences): List<ReadingBookmark> {
+            return if (prefs.contains(KEY_SAVED_BOOKMARKS)) {
+                parseSavedBookmarks(prefs[KEY_SAVED_BOOKMARKS].orEmpty())
+            } else {
+                val s = prefs[KEY_BOOKMARK_SURAH]
+                val a = prefs[KEY_BOOKMARK_AYAH]
+                if (s != null && a != null && s in 1..114 && a >= 1) {
+                    listOf(ReadingBookmark(s, a, prefs[KEY_BOOKMARK_UPDATED_AT] ?: 0L))
+                } else {
+                    emptyList()
+                }
+            }
+        }
+
+        internal fun writeLastRead(prefs: MutablePreferences, surahNumber: Int, ayahNumber: Int, nowMillis: Long) {
+            // Without a saved list, the last-read position doubles as the one legacy bookmark:
+            // freeze that list first so moving the position doesn't replace or invent bookmarks.
+            if (!prefs.contains(KEY_SAVED_BOOKMARKS)) {
+                prefs[KEY_SAVED_BOOKMARKS] = encodeSavedBookmarks(readCurrentBookmarks(prefs))
+            }
+            prefs[KEY_BOOKMARK_SURAH] = surahNumber
+            prefs[KEY_BOOKMARK_AYAH] = ayahNumber
+            prefs[KEY_BOOKMARK_UPDATED_AT] = nowMillis
+        }
 
         internal fun parseSavedBookmarks(raw: String): List<ReadingBookmark> {
             if (raw.isBlank()) return emptyList()

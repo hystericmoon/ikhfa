@@ -321,14 +321,9 @@ fun MemorizationScreen(
                                             tokens = tokens,
                                             onDelete = { viewModel.deletePlan(progress.plan.id) },
                                             onPracticeToday = {
-                                                val targetSurah = progress.plan.targetSurah
-                                                    ?: state.surahMap.values.firstOrNull {
-                                                        progress.plan.targetJuz != null && progress.plan.targetJuz in it.juzNumbers
-                                                    }?.number
-                                                    ?: 78
-                                                val maxA = state.surahMap[targetSurah]?.ayahCount ?: 10
-                                                val quota = progress.todayQuotaAyat.coerceIn(1, maxA)
-                                                onStartReviewRecite(targetSurah, 1, quota)
+                                                state.planPracticeRanges[progress.plan.id]?.let {
+                                                    onStartReviewRecite(it.surah, it.startAyah, it.endAyah)
+                                                }
                                             }
                                         )
                                     }

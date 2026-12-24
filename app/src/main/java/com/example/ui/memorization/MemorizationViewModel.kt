@@ -29,6 +29,33 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+data class PlanPracticeRange(val surah: Int, val startAyah: Int, val endAyah: Int)
+
+/**
+ * The passage to practise for a plan: [quota] ayat from the first non-memorized ayah of its target,
+ * staying inside one surah and inside the target. [slots] must be in mushaf order.
+ */
+internal fun nextPlanPracticeRange(
+    plan: HifzPlanEntity,
+    slots: List<PageAyahSlot>,
+    memorized: Set<Pair<Int, Int>>,
+    quota: Int
+): PlanPracticeRange? {
+    val target = slots.filter {
+        when (plan.planType) {
+            "MEMORIZE_JUZ" -> it.juz == plan.targetJuz
+            "MEMORIZE_SURAH" -> it.surah == plan.targetSurah
+            else -> true
+        }
+    }
+    val start = target.firstOrNull { (it.surah to it.ayah) !in memorized }
+        ?: target.firstOrNull()
+        ?: return null
+    val lastWanted = start.ayah + quota.coerceAtLeast(1) - 1
+    val end = target.last { it.surah == start.surah && it.ayah <= lastWanted }
+    return PlanPracticeRange(start.surah, start.ayah, end.ayah)
+}
+
 data class MemorizationUiState(
     val streakDays: Int = 0,
     val totalMemorizedAyat: Int = 0,
@@ -37,6 +64,7 @@ data class MemorizationUiState(
     val dueQueue: List<ReviewQueueItem> = emptyList(),
     val weakSpots: List<WeakSpotAyah> = emptyList(),
     val planProgressList: List<AdaptivePlanProgress> = emptyList(),
+    val planPracticeRanges: Map<Long, PlanPracticeRange> = emptyMap(),
     val salahPresets: List<SalahPresetEntity> = emptyList(),
     val juzProgress: List<JuzProgress> = emptyList(),
     val recentSessions: List<RecitationSessionEntity> = emptyList(),
@@ -147,6 +175,10 @@ class MemorizationViewModel(
             }
             MemorizationRepository.computeAdaptivePlanProgress(plan, completed, today)
         }
+        val planPracticeRanges = planProgressList.mapNotNull { progress ->
+            nextPlanPracticeRange(progress.plan, pageSlots, memorizedPairs, progress.todayQuotaAyat)
+                ?.let { progress.plan.id to it }
+        }.toMap()
 
         val sabaqPlan = HifzInsightsEngine.buildSabaqSabqiManzilPlan(
             entities = entities,
@@ -176,6 +208,7 @@ class MemorizationViewModel(
             dueQueue = dueQueue,
             weakSpots = extras.weakSpots,
             planProgressList = planProgressList,
+            planPracticeRanges = planPracticeRanges,
             salahPresets = extras.presets,
             juzProgress = juzProgress,
             recentSessions = sessions,

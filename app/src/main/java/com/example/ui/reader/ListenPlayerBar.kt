@@ -103,7 +103,7 @@ fun ListenPlayerBar(
     val tokens = rememberGlassChromeTokens()
     val tuner = LocalGlassTunerState.current
     val playerSpec = surfaceColors?.let { sc ->
-        tuner?.toSpec(OpticalGlassPreset.CRYSTAL, isDarkSurface = sc.isDark)
+        tuner?.toReaderChromeSpec(isDarkSurface = sc.isDark, chromeColor = sc.chromeBackground)
     }
     val primaryInk = surfaceColors?.primaryInk ?: tokens.cardPrimaryInk
     val mutedInk = surfaceColors?.secondaryInk ?: tokens.cardMutedInk

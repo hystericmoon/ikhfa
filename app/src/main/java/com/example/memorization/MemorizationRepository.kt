@@ -4,13 +4,57 @@ import com.example.align.AlignedWord
 import com.example.align.WordStatus
 import com.example.data.Ayah
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
+import java.util.TimeZone
 import kotlin.math.ceil
+
+/** Calendar day in [zone] as days since 1970-01-01, so streaks and due dates roll at local midnight. */
+fun localEpochDay(millis: Long = System.currentTimeMillis(), zone: TimeZone = TimeZone.getDefault()): Long =
+    Math.floorDiv(millis + zone.getOffset(millis), 86_400_000L)
+
+private const val DAY_POLL_MS = 60_000L
+
+// Polled rather than slept until midnight: delay() does not advance in deep sleep and the zone can change.
+private fun observeLocalEpochDay(): Flow<Long> = flow {
+    while (true) {
+        emit(localEpochDay())
+        delay(DAY_POLL_MS)
+    }
+}.distinctUntilChanged()
+
+/**
+ * Per-ayah session accuracy for ayat whose words have all been evaluated and that contain at least
+ * one word outside [previouslyRecorded] (global indices already saved by this session).
+ */
+internal fun fullyRecitedAyahAccuracy(
+    words: List<AlignedWord>,
+    previouslyRecorded: Set<Int> = emptySet()
+): Map<Int, Int> = words
+    .groupBy { it.expected.ayah }
+    .filterValues { ayahWords ->
+        ayahWords.none { it.status == WordStatus.PENDING } &&
+            ayahWords.any { it.expected.globalIndex !in previouslyRecorded }
+    }
+    .mapValues { (_, ayahWords) ->
+        val correct = ayahWords.count { it.status == WordStatus.CORRECT }
+        ((correct.toDouble() / ayahWords.size.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+    }
+
+/** Items of [incoming] whose natural key is in neither [existing] nor earlier in [incoming]. */
+internal fun <T, K> newByKey(existing: List<T>, incoming: List<T>, key: (T) -> K): List<T> {
+    val seen = existing.mapTo(HashSet()) { key(it) }
+    return incoming.filter { seen.add(key(it)) }
+}
 
 data class ReviewQueueItem(
     val surah: Int,
@@ -58,7 +102,7 @@ data class BackupImportResult(
 class MemorizationRepository(
     private val dao: MemorizationDao
 ) {
-    fun currentEpochDay(): Long = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis())
+    fun currentEpochDay(): Long = localEpochDay()
 
     val allMemorization: Flow<Map<Pair<Int, Int>, MemorizationStatus>> =
         dao.observeAllMemorization().map { list ->
@@ -71,9 +115,10 @@ class MemorizationRepository(
 
     val allSessions: Flow<List<RecitationSessionEntity>> = dao.observeAllSessions()
 
-    val streakDays: Flow<Int> = dao.observeActiveSessionDays().map { days ->
-        SpacedRepetition.calculateStreakDays(days.toSet(), currentEpochDay())
-    }
+    val streakDays: Flow<Int> =
+        combine(dao.observeActiveSessionDays(), observeLocalEpochDay()) { days, today ->
+            SpacedRepetition.calculateStreakDays(days.toSet(), today)
+        }
 
     val hifzPlans: Flow<List<HifzPlanEntity>> = dao.observeHifzPlans()
 
@@ -136,12 +181,11 @@ class MemorizationRepository(
             .toSet()
     }
 
-    fun observeDueReviewQueue(): Flow<List<ReviewQueueItem>> {
-        val today = currentEpochDay()
-        return dao.observeDueReviews(today).map { dueList ->
-            groupContiguousReviewRanges(dueList)
-        }
-    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeDueReviewQueue(): Flow<List<ReviewQueueItem>> =
+        observeLocalEpochDay()
+            .flatMapLatest { today -> dao.observeDueReviews(today) }
+            .map { dueList -> groupContiguousReviewRanges(dueList) }
 
     fun observeSurahStatuses(surah: Int): Flow<Map<Int, MemorizationStatus>> =
         dao.observeSurahMemorization(surah).map { list ->
@@ -193,6 +237,12 @@ class MemorizationRepository(
         dao.upsertAll(entries)
     }
 
+    /**
+     * Saves a recitation session. With [alignedWords], only fully recited ayat are scheduled (each on
+     * its own accuracy) and the session row spans the evaluated ayat; without, the whole range is
+     * scheduled on [accuracyPercent]. [previouslyRecorded] holds global word indices this recitation
+     * has already saved, so a resumed session is not counted twice.
+     */
     suspend fun recordSessionAndScheduleReview(
         surah: Int,
         startAyah: Int,
@@ -206,38 +256,48 @@ class MemorizationRepository(
         hintsUsed: Int,
         durationSeconds: Long,
         alignedWords: List<AlignedWord> = emptyList(),
-        hesitatedWordGlobalIndices: Set<Int> = emptySet()
+        hesitatedWordGlobalIndices: Set<Int> = emptySet(),
+        previouslyRecorded: Set<Int> = emptySet()
     ) {
         val now = System.currentTimeMillis()
         val today = currentEpochDay()
+        val newWords = alignedWords.filter { it.expected.globalIndex !in previouslyRecorded }
+        val evaluatedAyat = newWords
+            .filter { it.status != WordStatus.PENDING }
+            .map { it.expected.ayah }
+        if (alignedWords.isNotEmpty() && evaluatedAyat.isEmpty()) return
 
-        dao.insertSession(
-            RecitationSessionEntity(
-                surah = surah,
-                startAyah = startAyah,
-                endAyah = endAyah,
-                hideMode = hideMode,
-                accuracyPercent = accuracyPercent,
-                correctCount = correctCount,
-                skippedCount = skippedCount,
-                wrongCount = wrongCount,
-                hintsUsed = hintsUsed,
-                durationSeconds = durationSeconds,
-                completedAtMillis = now,
-                epochDay = today
-            )
+        val session = RecitationSessionEntity(
+            surah = surah,
+            startAyah = evaluatedAyat.minOrNull() ?: startAyah,
+            endAyah = evaluatedAyat.maxOrNull() ?: endAyah,
+            hideMode = hideMode,
+            accuracyPercent = accuracyPercent,
+            correctCount = correctCount,
+            skippedCount = skippedCount,
+            wrongCount = wrongCount,
+            hintsUsed = hintsUsed,
+            durationSeconds = durationSeconds,
+            completedAtMillis = now,
+            epochDay = today
         )
+
+        val accuracyByAyah = if (alignedWords.isEmpty()) {
+            (startAyah..endAyah).associateWith { accuracyPercent }
+        } else {
+            fullyRecitedAyahAccuracy(alignedWords, previouslyRecorded)
+        }
 
         val existingMap = dao.getRangeMemorization(surah, startAyah, endAyah)
             .associateBy { it.ayah }
 
-        val updated = (startAyah..endAyah).map { ayahNum ->
+        val updated = accuracyByAyah.map { (ayahNum, ayahAccuracy) ->
             val prev = existingMap[ayahNum]
             val prevStatus = parseStatus(prev?.status)
             val schedule = SpacedRepetition.computeNextReview(
                 currentIntervalDays = prev?.intervalDays ?: 0,
                 reviewCount = prev?.reviewCount ?: 0,
-                accuracyPercent = accuracyPercent,
+                accuracyPercent = ayahAccuracy,
                 todayEpochDay = today,
                 currentStatus = prevStatus
             )
@@ -246,22 +306,21 @@ class MemorizationRepository(
                 ayah = ayahNum,
                 juz = prev?.juz ?: (juzByAyah[ayahNum] ?: 1),
                 status = schedule.suggestedStatus.name,
-                lastAccuracy = accuracyPercent,
+                lastAccuracy = ayahAccuracy,
                 reviewCount = (prev?.reviewCount ?: 0) + 1,
                 intervalDays = schedule.nextIntervalDays,
                 nextReviewEpochDay = schedule.nextReviewEpochDay,
                 updatedAtMillis = now
             )
         }
-        dao.upsertAll(updated)
 
         // Update word-level mistake, peek, and hesitation heatmap
-        if (alignedWords.isNotEmpty()) {
+        val heatmapUpdates = mutableListOf<WordHeatmapEntity>()
+        if (newWords.isNotEmpty()) {
             val existingHeatmaps = dao.getWordHeatmapsInRange(surah, startAyah, endAyah)
                 .associateBy { it.ayah to it.wordIndex }
-            val heatmapUpdates = mutableListOf<WordHeatmapEntity>()
 
-            for (word in alignedWords) {
+            for (word in newWords) {
                 val exp = word.expected
                 val hesitated = exp.globalIndex in hesitatedWordGlobalIndices
                 val prev = existingHeatmaps[exp.ayah to exp.wordIndexInAyah]
@@ -291,10 +350,9 @@ class MemorizationRepository(
                     )
                 }
             }
-            if (heatmapUpdates.isNotEmpty()) {
-                dao.upsertWordHeatmaps(heatmapUpdates)
-            }
         }
+
+        dao.writeSession(session, updated, heatmapUpdates)
     }
 
     suspend fun createHifzPlan(
@@ -504,9 +562,8 @@ class MemorizationRepository(
                 )
             }
         }
-        if (memEntries.isNotEmpty()) dao.upsertAll(memEntries)
 
-        var sessCount = 0
+        val sessions = mutableListOf<RecitationSessionEntity>()
         root.optJSONArray("sessions")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
@@ -514,7 +571,7 @@ class MemorizationRepository(
                 val startAyah = o.optInt("startAyah", -1)
                 val endAyah = o.optInt("endAyah", -1)
                 if (surah !in 1..114 || startAyah !in 1..286 || endAyah !in startAyah..286) continue
-                dao.insertSession(
+                sessions.add(
                     RecitationSessionEntity(
                         surah = surah,
                         startAyah = startAyah,
@@ -530,7 +587,6 @@ class MemorizationRepository(
                         epochDay = o.optLong("epochDay", today).coerceAtLeast(0L)
                     )
                 )
-                sessCount++
             }
         }
 
@@ -558,9 +614,8 @@ class MemorizationRepository(
                 )
             }
         }
-        if (heatEntries.isNotEmpty()) dao.upsertWordHeatmaps(heatEntries)
 
-        var planCount = 0
+        val plans = mutableListOf<HifzPlanEntity>()
         root.optJSONArray("hifzPlans")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
@@ -568,7 +623,7 @@ class MemorizationRepository(
                 if (title.isBlank()) continue
                 val rawJuz = if (o.isNull("targetJuz")) null else o.optInt("targetJuz", -1).takeIf { it in 1..30 }
                 val rawSurah = if (o.isNull("targetSurah")) null else o.optInt("targetSurah", -1).takeIf { it in 1..114 }
-                dao.insertHifzPlan(
+                plans.add(
                     HifzPlanEntity(
                         title = title,
                         planType = o.optString("planType", "MEMORIZE_JUZ").trim().take(32).ifBlank { "MEMORIZE_JUZ" },
@@ -579,11 +634,10 @@ class MemorizationRepository(
                         targetDays = o.optInt("targetDays", 30).coerceIn(1, 3650)
                     )
                 )
-                planCount++
             }
         }
 
-        var presetCount = 0
+        val presets = mutableListOf<SalahPresetEntity>()
         root.optJSONArray("salahPresets")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
@@ -598,7 +652,7 @@ class MemorizationRepository(
                     r1S !in 1..114 || r1Start !in 1..286 || r1End !in r1Start..286 ||
                     r2S !in 1..114 || r2Start !in 1..286 || r2End !in r2Start..286
                 ) continue
-                dao.insertSalahPreset(
+                presets.add(
                     SalahPresetEntity(
                         title = title,
                         rakah1Surah = r1S,
@@ -610,7 +664,6 @@ class MemorizationRepository(
                         createdAtMillis = o.optLong("createdAtMillis", now).coerceAtLeast(0L)
                     )
                 )
-                presetCount++
             }
         }
 
@@ -633,15 +686,7 @@ class MemorizationRepository(
                 )
             }
         }
-        if (noteEntries.isNotEmpty()) dao.upsertNotes(noteEntries)
-
-        BackupImportResult(
-            memorizationCount = memEntries.size,
-            sessionCount = sessCount,
-            heatmapCount = heatEntries.size,
-            planCount = planCount,
-            presetCount = presetCount
-        )
+        dao.importBackup(memEntries, sessions, heatEntries, plans, presets, noteEntries)
     }
 
     private fun parseStatus(raw: String?): MemorizationStatus =

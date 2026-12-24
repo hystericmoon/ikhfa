@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 private const val TAG = "OnDeviceRecogEngine"
 
+private val WHITESPACE_REGEX = Regex("\\s+")
+
 /**
  * Second [RecognitionEngine] implementation using Android's [SpeechRecognizer]
  * configured for Arabic ("ar-SA").
@@ -275,7 +277,7 @@ class OnDeviceRecognitionEngine(
     }
 
     private fun emitNewTokens(text: String, isFinal: Boolean) {
-        val tokens = text.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val tokens = text.trim().split(WHITESPACE_REGEX).filter { it.isNotBlank() }
         if (tokens.isEmpty()) return
 
         val startIdx = if (isFinal) {

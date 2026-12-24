@@ -466,6 +466,7 @@ private fun BentoStickyTopBar(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val settingsCd = lString(R.string.home_settings_cd)
+    val glassStyleCd = lString(R.string.home_glass_style_cd)
 
     Surface(
         color = Color.Transparent,
@@ -539,7 +540,7 @@ private fun BentoStickyTopBar(
                                     role = Role.Button,
                                     onClick = onToggleTuner
                                 )
-                                .semantics { contentDescription = "Glass Style" }
+                                .semantics { contentDescription = glassStyleCd }
                                 .testTag("home_glass_tuner_button"),
                             contentAlignment = Alignment.Center
                         ) {

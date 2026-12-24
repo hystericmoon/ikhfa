@@ -85,11 +85,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.align.AlignedWord
@@ -215,6 +218,12 @@ fun ReciteScreen(
     val isActiveRecording = uiState.recognitionStatus is RecognitionStatus.Listening ||
         uiState.recognitionStatus is RecognitionStatus.Transcribing
 
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (isActiveRecording && (context as? Activity)?.isChangingConfigurations != true) {
+            viewModel.stopReciting()
+        }
+    }
+
     GlassScreenCanvas { backdrop, tokens ->
         val surah = uiState.surah
         val topTitle = if (surah != null) {
@@ -273,7 +282,9 @@ fun ReciteScreen(
                 )
             },
             bottomBar = {
-                if (!uiState.isLoading && !uiState.showSummary && uiState.snapshot != null) {
+                if (!uiState.isLoading && !uiState.isFinishing && !uiState.showSummary &&
+                    uiState.snapshot != null
+                ) {
                     ReciteControlBar(
                         status = uiState.recognitionStatus,
                         audioLevel = uiState.audioLevel,
@@ -295,7 +306,29 @@ fun ReciteScreen(
                 contentAlignment = Alignment.TopCenter
             ) {
                 when {
-                    uiState.isLoading -> {
+                    uiState.errorMessage != null -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp)
+                                .testTag("recite_load_error"),
+                            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = lString(R.string.error_loading_quran),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tokens.primaryInk,
+                                textAlign = TextAlign.Center
+                            )
+                            GlassPillButton(
+                                text = lString(R.string.action_retry),
+                                onClick = { viewModel.retryLoad() }
+                            )
+                        }
+                    }
+
+                    uiState.isLoading || uiState.isFinishing -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = tokens.accentInk)
                         }

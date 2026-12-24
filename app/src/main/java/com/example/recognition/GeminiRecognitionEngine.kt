@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -49,6 +50,8 @@ private const val TAG = "GeminiRecogEngine"
 private const val SAMPLE_RATE_HZ = 16_000
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val DRAIN_TIMEOUT_MS = 8_000L
+private val WHITESPACE_REGEX = Regex("\\s+")
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -91,8 +94,11 @@ class GeminiRecognitionEngine(
     private val _switchedToOnDeviceFallback = MutableStateFlow(false)
     override val switchedToOnDeviceFallback: StateFlow<Boolean> = _switchedToOnDeviceFallback.asStateFlow()
 
-    private var captureJob: Job? = null
+    @Volatile
+    private var captureJob: Job? = null // null once stopped, including while draining
     private var transcribeJob: Job? = null
+    private var drainingJob: Job? = null
+    private var drainWatchdog: Job? = null
     private var chunkChannel: Channel<ByteArray>? = null
     private var fallbackOnDeviceEngine: OnDeviceRecognitionEngine? = null
     private var fallbackForwardJobs: List<Job> = emptyList()
@@ -121,7 +127,7 @@ class GeminiRecognitionEngine(
 
     @SuppressLint("MissingPermission")
     override fun start() {
-        stop()
+        cancel()
         _switchedToOnDeviceFallback.value = false
 
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
@@ -288,16 +294,46 @@ class GeminiRecognitionEngine(
         fallbackForwardJobs = emptyList()
         fallbackOnDeviceEngine?.stop()
         fallbackOnDeviceEngine = null
-        captureJob?.cancel()
+        val capture = captureJob
+        val transcribe = transcribeJob
+        val channel = chunkChannel
         captureJob = null
-        transcribeJob?.cancel()
         transcribeJob = null
-        chunkChannel?.close()
         chunkChannel = null
+        if (capture != null && transcribe != null && _status.value !is RecognitionStatus.Error) {
+            // Cancelling capture flushes the trailing chunk and closes the channel; the
+            // transcriber then finishes what is queued, within a time limit.
+            capture.invokeOnCompletion { channel?.close() }
+            capture.cancel()
+            drainingJob = transcribe
+            drainWatchdog = scope.launch {
+                if (withTimeoutOrNull(DRAIN_TIMEOUT_MS) { transcribe.join() } == null) {
+                    transcribe.cancel()
+                }
+            }
+        } else {
+            capture?.cancel()
+            transcribe?.cancel()
+            channel?.close()
+        }
         _audioLevel.value = 0f
         if (_status.value !is RecognitionStatus.Error) {
             _status.value = RecognitionStatus.Idle
         }
+    }
+
+    override fun cancel() {
+        drainWatchdog?.cancel()
+        drainWatchdog = null
+        drainingJob?.cancel()
+        drainingJob = null
+        transcribeJob?.cancel()
+        transcribeJob = null
+        stop()
+    }
+
+    override suspend fun awaitDrain() {
+        drainingJob?.join()
     }
 
     fun clearError() {
@@ -316,7 +352,8 @@ class GeminiRecognitionEngine(
     }
 
     private suspend fun switchToOnDeviceFallback() {
-        if (_switchedToOnDeviceFallback.value) return
+        // Never reopen the mic for a session the user already stopped.
+        if (_switchedToOnDeviceFallback.value || captureJob == null) return
         _switchedToOnDeviceFallback.value = true
 
         // Stop and release AudioRecord cleanly before starting SpeechRecognizer
@@ -352,7 +389,7 @@ class GeminiRecognitionEngine(
         }
 
         val wavBytes = wrapPcmAsWav(pcmBytes, SAMPLE_RATE_HZ, channels = 1, bitsPerSample = 16)
-        _status.value = RecognitionStatus.Transcribing
+        if (captureJob != null) _status.value = RecognitionStatus.Transcribing
 
         try {
             val transcript = if (GeminiBackend.isFirebaseInitialized(context)) {
@@ -557,7 +594,7 @@ class GeminiRecognitionEngine(
                 return emptyList()
             }
             return trimmed
-                .split(Regex("\\s+"))
+                .split(WHITESPACE_REGEX)
                 .filter { tok -> tok.any { it.code in 0x0600..0x06FF } }
         }
 

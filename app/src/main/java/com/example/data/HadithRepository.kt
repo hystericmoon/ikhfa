@@ -298,6 +298,48 @@ class HadithRepository(
     }
 
     /**
+     * Every bookmarked hadith, whatever its category, resolved without network access.
+     * Entries with no local content keep a blank title unless a cached list page knows it.
+     */
+    suspend fun getSavedHadiths(language: AppLanguage): List<HadithSummary> = withContext(Dispatchers.IO) {
+        ensureStarterLoaded()
+        val ids = _bookmarkedIds.value
+        if (ids.isEmpty()) return@withContext emptyList()
+        val langParam = if (language == AppLanguage.INDONESIAN) "id" else "en"
+        val starterById = getStarterHadiths(language).associateBy { it.id }
+        val listedById by lazy { cachedListSummaries(language, langParam) }
+
+        ids.map { id ->
+            starterById[id]
+                ?: cachedDetailSummary(id, langParam)
+                ?: listedById[id]
+                ?: HadithSummary(id = id, title = "", isOfflineCached = false)
+        }
+    }
+
+    private fun cachedDetailSummary(id: String, langParam: String): HadithSummary? {
+        val file = File(ensureCacheDir(), "detail_${sanitizeKey(id)}_${langParam}.json")
+        if (!file.exists()) return null
+        val detail = runCatching { parseDetailJson(file.readText(), langParam) }.getOrNull() ?: return null
+        return HadithSummary(
+            id = id,
+            title = detail.title,
+            isOfflineCached = true,
+            attribution = detail.attribution,
+            grade = detail.grade
+        )
+    }
+
+    private fun cachedListSummaries(language: AppLanguage, langParam: String): Map<String, HadithSummary> =
+        ensureCacheDir().listFiles { file ->
+            file.name.startsWith("list_") && file.name.contains("_${langParam}_p")
+        }.orEmpty().flatMap { file ->
+            runCatching {
+                parseListPageWithLocalMetadata(file.readText(), language, langParam, 1).items
+            }.getOrDefault(emptyList())
+        }.associateBy { it.id }
+
+    /**
      * Returns all bundled starter hadiths plus any locally cached HadeethEnc details
      * for instant offline unified search.
      */
@@ -359,8 +401,8 @@ class HadithRepository(
             if (cached.isSuccess) return@withContext cached
         }
 
-        // Page 1 offline fallback to bundled starter hadiths; never dump starter items onto page > 1
-        if (safePage == 1) {
+        // Starter hadiths only stand in for the starter list; under any other category they would be mislabelled
+        if (safePage == 1 && categoryId == CATEGORY_STARTER) {
             val starterFallback = getStarterHadiths(language)
             if (starterFallback.isNotEmpty()) {
                 return@withContext Result.success(

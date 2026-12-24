@@ -26,7 +26,11 @@ data class MadinahPageLineMap(
 )
 
 interface MadinahLineLayoutRepository {
-    suspend fun getPageLineMap(pageNumber: Int): MadinahPageLineMap?
+    /** [scriptStyle] limits which bundled word assets are loaded; null loads all of them. */
+    suspend fun getPageLineMap(pageNumber: Int, scriptStyle: ScriptStyle? = null): MadinahPageLineMap?
+
+    /** The result [getPageLineMap] would give, if it is already in memory. */
+    fun peekPageLineMap(pageNumber: Int, scriptStyle: ScriptStyle? = null): MadinahPageLineMap? = null
     suspend fun getBundledImlaeiWords(surah: Int, ayah: Int): List<String>?
 }
 
@@ -43,7 +47,10 @@ class DefaultMadinahLineLayoutRepository(
     private val httpClient: OkHttpClient
 ) : MadinahLineLayoutRepository {
 
+    private enum class Scripts { NONE, IMLAEI, INDOPAK, ALL }
+
     private val memoryCache = ConcurrentHashMap<Int, MadinahPageLineMap>()
+    private val enrichedCache = ConcurrentHashMap<Pair<Int, Scripts>, MadinahPageLineMap>()
     private val assetLoadMutex = Mutex()
     private val imlaeiAssetMutex = Mutex()
     private val indopakAssetMutex = Mutex()
@@ -70,40 +77,54 @@ class DefaultMadinahLineLayoutRepository(
         File(context.filesDir, CACHE_DIR_NAME).apply { mkdirs() }
     }
 
-    override suspend fun getPageLineMap(pageNumber: Int): MadinahPageLineMap? {
+    override suspend fun getPageLineMap(pageNumber: Int, scriptStyle: ScriptStyle?): MadinahPageLineMap? {
         val clamped = pageNumber.coerceIn(1, 604)
+        val scripts = scriptsFor(scriptStyle)
+        enrichedCache[clamped to scripts]?.let { return it }
+        val base = loadBasePageLineMap(clamped) ?: return null
+        val enriched = enrichWithBundledScripts(base, scripts)
+        enrichedCache[clamped to scripts] = enriched
+        return enriched
+    }
+
+    override fun peekPageLineMap(pageNumber: Int, scriptStyle: ScriptStyle?): MadinahPageLineMap? {
+        val clamped = pageNumber.coerceIn(1, 604)
+        val scripts = scriptsFor(scriptStyle)
+        enrichedCache[clamped to scripts]?.let { return it }
+        if (scripts != Scripts.NONE) return null
+        return bundledPageMaps[clamped] ?: memoryCache[clamped]
+    }
+
+    private fun scriptsFor(style: ScriptStyle?): Scripts = when (style) {
+        null -> Scripts.ALL
+        ScriptStyle.LPMQ -> Scripts.IMLAEI
+        ScriptStyle.INDO_PAK -> Scripts.INDOPAK
+        else -> Scripts.NONE
+    }
+
+    private suspend fun loadBasePageLineMap(clamped: Int): MadinahPageLineMap? {
         memoryCache[clamped]?.let { return it }
 
         ensureBundledLineMapChecked()
         bundledPageMaps[clamped]?.let { assetMap ->
-            val enriched = enrichWithBundledScripts(assetMap)
-            memoryCache[clamped] = enriched
-            return enriched
+            memoryCache[clamped] = assetMap
+            return assetMap
         }
 
-        val diskFile = File(cacheDir, "page_$clamped.json")
-        if (diskFile.exists()) {
-            val parsed = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
+            val diskFile = File(cacheDir, "page_$clamped.json")
+            val cached = if (diskFile.exists()) {
                 runCatching { parseCachedPageLineMap(diskFile.readText()) }.getOrNull()
+            } else {
+                null
             }
-            if (parsed != null && parsed.wordLineNumbers.isNotEmpty()) {
-                val enriched = enrichWithBundledScripts(parsed)
-                memoryCache[clamped] = enriched
-                return enriched
-            }
+            // Fetch from Quran.com API v4 and cache locally for instant offline reuse
+            cached?.takeIf { it.wordLineNumbers.isNotEmpty() }
+                ?: fetchAndCacheFromQuranCom(clamped, diskFile)
         }
-
-        // Fetch from Quran.com API v4 and cache locally for instant offline reuse
-        val fetched = withContext(Dispatchers.IO) {
-            fetchAndCacheFromQuranCom(clamped, diskFile)
-        }
-        if (fetched != null && fetched.wordLineNumbers.isNotEmpty()) {
-            val enriched = enrichWithBundledScripts(fetched)
-            memoryCache[clamped] = enriched
-            return enriched
-        }
-
-        return null
+        if (loaded == null || loaded.wordLineNumbers.isEmpty()) return null
+        memoryCache[clamped] = loaded
+        return loaded
     }
 
     override suspend fun getBundledImlaeiWords(surah: Int, ayah: Int): List<String>? {
@@ -111,20 +132,36 @@ class DefaultMadinahLineLayoutRepository(
         return bundledImlaeiByAyah[surah to ayah]
     }
 
-    private suspend fun enrichWithBundledScripts(map: MadinahPageLineMap): MadinahPageLineMap {
-        ensureBundledImlaeiChecked()
-        ensureBundledIndopakChecked()
-        if (bundledImlaeiByAyah.isEmpty() && bundledIndopakByAyah.isEmpty()) return map
+    private suspend fun enrichWithBundledScripts(
+        map: MadinahPageLineMap,
+        scripts: Scripts
+    ): MadinahPageLineMap {
+        if (scripts == Scripts.NONE) return map
+        val useImlaei = scripts == Scripts.IMLAEI || scripts == Scripts.ALL
+        val useIndopak = scripts == Scripts.INDOPAK || scripts == Scripts.ALL
+        if (useImlaei) ensureBundledImlaeiChecked()
+        if (useIndopak) ensureBundledIndopakChecked()
+        val imlaeiByAyah = if (useImlaei) bundledImlaeiByAyah else emptyMap()
+        val indopakByAyah = if (useIndopak) bundledIndopakByAyah else emptyMap()
+        if (imlaeiByAyah.isEmpty() && indopakByAyah.isEmpty()) return map
 
+        return withContext(Dispatchers.Default) { mergeScripts(map, imlaeiByAyah, indopakByAyah) }
+    }
+
+    private fun mergeScripts(
+        map: MadinahPageLineMap,
+        imlaeiByAyah: Map<Pair<Int, Int>, List<String>>,
+        indopakByAyah: Map<Pair<Int, Int>, List<String>>
+    ): MadinahPageLineMap {
         val mergedImlaei = LinkedHashMap(map.imlaeiWords)
         val mergedIndopak = LinkedHashMap(map.indopakWords)
         val ayahsOnPage = map.wordLineNumbers.keys.map { it.first to it.second }.toSet()
 
         for ((s, a) in ayahsOnPage) {
-            bundledImlaeiByAyah[s to a]?.forEachIndexed { idx, w ->
+            imlaeiByAyah[s to a]?.forEachIndexed { idx, w ->
                 if (w.isNotBlank()) mergedImlaei[Triple(s, a, idx)] = w
             }
-            bundledIndopakByAyah[s to a]?.forEachIndexed { idx, w ->
+            indopakByAyah[s to a]?.forEachIndexed { idx, w ->
                 if (w.isNotBlank()) mergedIndopak[Triple(s, a, idx)] = w
             }
         }
