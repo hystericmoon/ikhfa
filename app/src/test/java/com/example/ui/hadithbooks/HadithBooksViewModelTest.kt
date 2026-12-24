@@ -44,6 +44,9 @@ class HadithBooksViewModelTest {
         val started = mutableListOf<String>()
         val finished = mutableListOf<String>()
         var slow = "sample slow"
+        /** Above one page only for the paging tests. */
+        var sectionSize = 1
+        var hits: Int? = null
 
         fun entryOf(id: Int) = HadithEntry("muslim", id, "$id", "$id", 1, "Sample", null, "sample text", null, emptyList())
 
@@ -51,14 +54,17 @@ class HadithBooksViewModelTest {
             started += request.query
             delay(if (request.query == slow) 5_000 else 10)
             finished += request.query
-            return HadithSearchPage(request.query.length, listOf(entryOf(1)), listOf(request.query))
+            val total = hits ?: return HadithSearchPage(request.query.length, listOf(entryOf(1)), listOf(request.query))
+            val page = (offset until minOf(total, offset + limit)).map { entryOf(it + 1) }
+            return HadithSearchPage(total, page, listOf(request.query))
         }
 
         override fun download(bookKeys: Collection<String>) = Unit
         override fun cancel(bookKey: String) = Unit
         override fun remove(bookKey: String) = Unit
-        override suspend fun sections(bookKey: String) = listOf(HadithSection(1, "Sample", 2))
-        override suspend fun sectionPage(bookKey: String, section: Int, offset: Int, limit: Int) = listOf(entryOf(1))
+        override suspend fun sections(bookKey: String) = listOf(HadithSection(1, "Sample", sectionSize))
+        override suspend fun sectionPage(bookKey: String, section: Int, offset: Int, limit: Int) =
+            (offset until minOf(sectionSize, offset + limit)).map { entryOf(it + 1) }
         override suspend fun entry(bookKey: String, id: Int) = entryOf(id)
         override suspend fun findByNumber(bookKey: String, number: String): HadithEntry? = null
     }
@@ -135,6 +141,38 @@ class HadithBooksViewModelTest {
         assertEquals(2, viewModel.uiState.value.detail?.id)
         assertFalse(viewModel.back())
         assertFalse(viewModel.canStepBack(viewModel.uiState.value))
+    }
+
+    @Test
+    fun `another book arriving keeps the reading place and the loaded results`() = runTest(dispatcher) {
+        val source = FakeSource().apply {
+            sectionSize = 230
+            hits = 180
+        }
+        val viewModel = HadithBooksViewModel(source, SavedStateHandle())
+        advanceUntilIdle()
+        viewModel.onQueryChange("sample")
+        advanceUntilIdle()
+        viewModel.loadMoreResults()
+        advanceUntilIdle()
+        viewModel.openBook("muslim")
+        viewModel.openSection(1)
+        advanceUntilIdle()
+        repeat(3) {
+            viewModel.loadMoreSection()
+            advanceUntilIdle()
+        }
+        assertEquals(200, viewModel.uiState.value.sectionEntries.size)
+        assertEquals(100, viewModel.uiState.value.results!!.entries.size)
+
+        source.hits = 190
+        source.states.value = source.states.value!! + ("tirmidhi" to HadithBookState.Ready(3))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(200, state.sectionEntries.size)
+        assertEquals("the new book is searched", 190, state.results!!.total)
+        assertEquals(100, state.results!!.entries.size)
     }
 
     @Test

@@ -66,6 +66,8 @@ class HadithBooksViewModel(
     private var sectionJob: Job? = null
     private var detailJob: Job? = null
     private var loadingMore = false
+    private var knownInstalled: Set<String>? = null
+    private var resultsRequest: HadithSearchRequest? = null
 
     val catalog: List<HadithBook> get() = source.catalog
 
@@ -83,6 +85,10 @@ class HadithBooksViewModel(
     }
 
     private fun onInstalledChanged(installed: Set<String>) {
+        val before = knownInstalled
+        knownInstalled = installed
+        // Other books coming and going must not move the reader inside the open one.
+        fun changed(bookKey: String) = before == null || (bookKey in before) != (bookKey in installed)
         val state = _uiState.value
         if (state.openBook != null && state.openBook !in installed) {
             setBook(null)
@@ -94,10 +100,12 @@ class HadithBooksViewModel(
             saved[KEY_FILTER] = null
             _uiState.update { it.copy(bookFilter = null) }
         }
-        _uiState.value.openBook?.let(::loadSections)
-        _uiState.value.openSection?.let(::loadSection)
-        _uiState.value.detailRef?.let(::loadDetail)
-        search(debounce = false)
+        _uiState.value.openBook?.takeIf(::changed)?.let { book ->
+            loadSections(book)
+            _uiState.value.openSection?.let(::loadSection)
+        }
+        _uiState.value.detailRef?.takeIf { changed(it.substringBefore(':')) }?.let(::loadDetail)
+        search(debounce = false, keepLoaded = true)
     }
 
     // Search
@@ -133,19 +141,29 @@ class HadithBooksViewModel(
         hideWeak = state.hideWeak
     )
 
-    private fun search(debounce: Boolean) {
+    /** [keepLoaded]: the same search run again loads as many results as are on screen. */
+    private fun search(debounce: Boolean, keepLoaded: Boolean = false) {
         searchJob?.cancel()
         loadingMore = false
         val state = _uiState.value
         if (state.query.isBlank()) {
+            resultsRequest = null
             _uiState.update { it.copy(searching = false, results = null, resultsQuery = "") }
             return
         }
         _uiState.update { it.copy(searching = true) }
         searchJob = viewModelScope.launch {
             if (debounce) delay(DEBOUNCE_MS)
-            val page = source.search(request(state))
+            val request = request(state)
+            val loaded = state.results?.entries?.size ?: 0
+            val limit = if (keepLoaded && request == resultsRequest) {
+                maxOf(loaded, HadithBooksSource.PAGE_SIZE)
+            } else {
+                HadithBooksSource.PAGE_SIZE
+            }
+            val page = source.search(request, limit = limit)
             ensureActive()
+            resultsRequest = request
             _uiState.update { it.copy(searching = false, results = page, resultsQuery = state.query) }
         }
     }
