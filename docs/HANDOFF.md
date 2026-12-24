@@ -2,6 +2,24 @@
 
 State on 24 December 2026.
 
+## Read this first (24 December 2026, evening)
+Branch `claude/dazzling-planck-to0jd3` holds everything after Tasks 1-4, saved as work in progress. Do not merge it to `main` until the owner asks.
+
+- **New direction:** liquid glass everywhere, like Adwam, with Ikhfa's own art. See `rooms/glass/GLASS.md`. The owner has not picked yet. Nothing in the app uses it yet.
+- **Task 5** (Hadith, search) is built and merged here. The owner has seen the search screenshots, not the Hadith ones. Small copy and layout fixes are still to do (list below).
+- **Task 6:** reading display and onboarding are built and merged here. Settings is still being built.
+- **Task 7:** the new Home screen widget is merged here. Deleting old files waits: the glass parts are needed after all.
+
+Hadith fixes still to do:
+- The status line under the title should change with the tab (books, saved count, essentials).
+- Plain, sentence case copy: "Essentials", "Browse by topic", "Filters", "On this device only", "hadith" as the plural. Indonesian: "hadis" everywhere, not "hadits".
+- A picked topic is named twice. Empty states need a title.
+- `filteredHadiths` is worked out again on every redraw. Wrap it in `remember`.
+- The clear button in `RoomTextField` overlaps the underline.
+- Hadith and Search should share one filter button.
+
+Things to check in the reader: translation colour on true black paper in a light theme, and the gap before the last word of 1:1 with tajweed on.
+
 ## Branches
 | Branch | What it is |
 |---|---|

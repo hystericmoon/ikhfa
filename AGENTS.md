@@ -11,6 +11,7 @@ Android app (Kotlin, Jetpack Compose) for memorizing the Quran, with hadith. Rea
 - Never skip or weaken a test to get it to pass. Change one only when the specified behaviour changed.
 
 ## Design
+- The owner's newest direction is liquid glass: read `docs/rooms/glass/GLASS.md`. It changes the look, not the layouts, of `docs/rooms/DESIGN.md`.
 - `docs/rooms/DESIGN.md` is the approved design. The root `DESIGN.md` describes an older Home and is out of date.
 - Build screens from the parts in `ui/room` (`docs/rooms/PARTS.md`), not from the glass components.
 - Colours come from the theme, never raw hex. It must work in all 11 palettes, light and dark.
