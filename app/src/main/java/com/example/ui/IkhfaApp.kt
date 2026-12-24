@@ -1,14 +1,10 @@
 package com.example.ui
 
 import android.content.Context
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,24 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import com.example.data.AppThemeMode
 import com.example.data.AudioDownloadManager
 import com.example.data.EveryAyahAudioPlayer
 import com.example.data.HadithRepository
 import com.example.data.hadithbooks.HadithBooksSource
 import com.example.IkhfaAppGraph
-import com.example.ui.hadithbooks.HadithBooksScreen
-import com.example.ui.hadithbooks.HadithBooksViewModel
-import androidx.lifecycle.createSavedStateHandle
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.data.HideMode
 import com.example.data.LatinTransliterationRepository
 import com.example.data.MadinahLineLayoutRepository
 import com.example.data.MutashabihatRepository
@@ -64,60 +51,38 @@ import com.example.data.TafsirRepository
 import com.example.data.TranslationRepository
 import com.example.data.UserPreferencesRepository
 import com.example.memorization.MemorizationRepository
-import com.example.memorization.MemorizationStatus
 import com.example.memorization.SpacedRepetition
 import com.example.memorization.localEpochDay
 import com.example.recognition.RecognitionEngine
 import com.example.recognition.TajweedCoachEngine
-import com.example.ui.components.AboutDialog
 import com.example.ui.components.AppUpdateBanner
-import com.example.ui.components.ContextualNavigationRail
-import com.example.ui.components.DisplaySettingsSheet
-import com.example.ui.components.DockDestination
-import com.example.ui.components.FloatingLiquidGlassBottomDock
-import com.example.ui.components.FloatingLiquidGlassSearchPill
-import com.example.ui.components.GlassTunerPanel
 import com.example.ui.components.HadithHubTab
 import com.example.ui.components.LocalGlassTunerState
 import com.example.ui.components.MemorizationHubTab
 import com.example.ui.components.PracticeHubTab
 import com.example.ui.components.SettingsHubTab
-import com.example.ui.components.opticalGlassBackdropSource
 import com.example.ui.components.rememberGlassTunerState
-import com.example.ui.components.rememberOpticalGlassBackdrop
-import com.example.ui.hadith.HadithScreen
-import com.example.ui.hadith.HadithViewModel
-import com.example.ui.home.BentoHomeScreen
-import com.example.ui.home.BentoHomeUiState
 import com.example.ui.home.JuzStrength
 import com.example.ui.home.juzStrengths
 import com.example.ui.localization.ProvideLocalizedStrings
-import com.example.ui.memorization.MemorizationScreen
-import com.example.ui.memorization.MemorizationViewModel
-import com.example.ui.navigation.ActiveHub
-import com.example.ui.navigation.ContextualDockCatalog
 import com.example.ui.navigation.IkhfaRoutes
 import com.example.ui.onboarding.OnboardingScreen
-import com.example.ui.practice.PracticeHubScreen
-import com.example.ui.reader.ReaderScreen
-import com.example.ui.reader.ReaderViewModel
-import com.example.ui.recite.CommuteMurajaahScreen
-import com.example.ui.recite.ReciteScreen
-import com.example.ui.recite.ReciteViewModel
-import com.example.ui.search.UnifiedSearchScreen
-import com.example.ui.search.UnifiedSearchViewModel
-import com.example.ui.settings.SettingsScreen
-import com.example.ui.surahlist.SurahListScreen
-import com.example.ui.surahlist.SurahListViewModel
 import com.example.ui.theme.IkhfaTheme
 import com.example.update.AppUpdateController
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.rememberUpdatedState
+import com.example.ui.shell.AppSheets
+import com.example.ui.shell.AppShell
+import com.example.ui.shell.homeRoute
+import com.example.ui.shell.quranRoutes
+import com.example.ui.shell.readerRoutes
+import com.example.ui.shell.practiceRoutes
+import com.example.ui.shell.hadithRoutes
+import com.example.ui.shell.settingsRoutes
 
 /**
  * Extra bottom clearance needed by scrollable content inside hubs so items scroll
@@ -172,7 +137,7 @@ fun IkhfaApp(
     val isCheckingUpdates by preferencesViewModel.isCheckingTranslationUpdates.collectAsStateWithLifecycle()
     val lastUpdateResult by preferencesViewModel.lastUpdateResult.collectAsStateWithLifecycle()
     val backupState by preferencesViewModel.backupState.collectAsStateWithLifecycle()
-    val audioDownloadState by audioDownloadManager.state.collectAsStateWithLifecycle()
+    val audioDownloadStateHolder = audioDownloadManager.state.collectAsStateWithLifecycle()
     val allMemorization by memorizationRepository.allMemorization.collectAsStateWithLifecycle(initialValue = emptyMap())
     // The Memorize card's rosette: counted off the main thread, once per change.
     val homeJuzStrengths by remember(memorizationRepository) {
@@ -210,7 +175,7 @@ fun IkhfaApp(
     LaunchedEffect(preferences.audioDownloadWifiOnly) {
         audioDownloadManager.setWifiOnly(preferences.audioDownloadWifiOnly)
     }
-    val audioPlayerState by audioPlayer.state.collectAsStateWithLifecycle()
+    val audioPlayerStateHolder = audioPlayer.state.collectAsStateWithLifecycle()
     LaunchedEffect(audioPlayer, audioDownloadManager) {
         var wasDownloading = false
         audioPlayer.state
@@ -274,8 +239,8 @@ fun IkhfaApp(
         onDarkThemeChanged(isDark)
     }
 
-    var showAppearanceSheet by rememberSaveable { mutableStateOf(false) }
-    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+    val showAppearanceSheetState = rememberSaveable { mutableStateOf(false) }
+    val showAboutDialogState = rememberSaveable { mutableStateOf(false) }
 
     IkhfaTheme(
         themeMode = preferences.themeMode,
@@ -294,14 +259,13 @@ fun IkhfaApp(
             val currentRoute = backStackEntry?.destination?.route
 
             // Contextual hub tab states
-            var quranQueueSelectMode by rememberSaveable { mutableStateOf(false) }
-            var memorizationTab by rememberSaveable { mutableStateOf(MemorizationHubTab.TODAY) }
-            var practiceTab by rememberSaveable { mutableStateOf(PracticeHubTab.RECITE_STUDIO) }
-            var hadithTab by rememberSaveable { mutableStateOf(HadithHubTab.LIBRARY) }
-            var settingsTab by rememberSaveable { mutableStateOf(SettingsHubTab.STYLE_PROFILES) }
+            val queueSelectState = rememberSaveable { mutableStateOf(false) }
+            val memorizationTabState = rememberSaveable { mutableStateOf(MemorizationHubTab.TODAY) }
+            val practiceTabState = rememberSaveable { mutableStateOf(PracticeHubTab.RECITE_STUDIO) }
+            val hadithTabState = rememberSaveable { mutableStateOf(HadithHubTab.LIBRARY) }
+            val settingsTabState = rememberSaveable { mutableStateOf(SettingsHubTab.STYLE_PROFILES) }
+            var memorizationTab by memorizationTabState
 
-            val activeHub = ContextualDockCatalog.resolveActiveHub(currentRoute)
-            val isOnHome = currentRoute == null || currentRoute == IkhfaRoutes.ROUTE_HOME
             val glassTunerState = rememberGlassTunerState()
 
             val navigateBackToHome: () -> Unit = {
@@ -340,857 +304,111 @@ fun IkhfaApp(
                 }
             }
 
-            val selectedDockId: String = when (activeHub) {
-                ActiveHub.QURAN -> when {
-                    showAppearanceSheet -> ContextualDockCatalog.QURAN_STYLE
-                    quranQueueSelectMode -> ContextualDockCatalog.QURAN_QUEUE
-                    else -> ContextualDockCatalog.QURAN_SURAHS
-                }
-                ActiveHub.MEMORIZATION -> memorizationTab.name
-                ActiveHub.PRACTICE -> practiceTab.name
-                ActiveHub.HADITH -> hadithTab.name
-                ActiveHub.SETTINGS -> settingsTab.name
-                null -> ""
+            val preferencesState = rememberUpdatedState(preferences)
+            val availableTranslationsState = rememberUpdatedState(availableTranslations)
+            val isCheckingUpdatesState = rememberUpdatedState(isCheckingUpdates)
+            val lastUpdateResultState = rememberUpdatedState(lastUpdateResult)
+            val appUpdateStateState = rememberUpdatedState(appUpdateState)
+            val backupStateState = rememberUpdatedState(backupState)
+            val allSurahsState = rememberUpdatedState(allSurahs)
+            val surahByNumberState = rememberUpdatedState(surahByNumber)
+            val dueReviewQueueState = rememberUpdatedState(dueReviewQueue)
+            val effectiveStreakDaysState = rememberUpdatedState(effectiveStreakDays)
+            val offlineHadithCountState = rememberUpdatedState(offlineHadithCount)
+            val homeJuzStrengthsState = rememberUpdatedState(homeJuzStrengths)
+            // The routes keep this one instance; what changes is read through State.
+            val shell = remember(navController, appContext) {
+                AppShell(
+                    navController = navController,
+                    appContext = appContext,
+                    quranRepository = quranRepository,
+                    madinahLineLayoutRepository = madinahLineLayoutRepository,
+                    translationRepository = translationRepository,
+                    latinTransliterationRepository = latinTransliterationRepository,
+                    hadithRepository = hadithRepository,
+                    hadithBooksRepository = hadithBooksRepository,
+                    tafsirRepository = tafsirRepository,
+                    memorizationRepository = memorizationRepository,
+                    mutashabihatRepository = mutashabihatRepository,
+                    preferencesRepository = preferencesRepository,
+                    preferencesViewModel = preferencesViewModel,
+                    audioPlayer = audioPlayer,
+                    audioDownloadManager = audioDownloadManager,
+                    tajweedCoachEngine = tajweedCoachEngine,
+                    appUpdateController = appUpdateController,
+                    recognitionEngineFactory = recognitionEngineFactory,
+                    playUpdateLauncher = playUpdateLauncher,
+                    preferences = preferencesState,
+                    availableTranslations = availableTranslationsState,
+                    isCheckingUpdates = isCheckingUpdatesState,
+                    lastUpdateResult = lastUpdateResultState,
+                    appUpdateState = appUpdateStateState,
+                    backupState = backupStateState,
+                    audioDownloadState = audioDownloadStateHolder,
+                    audioPlayerState = audioPlayerStateHolder,
+                    allSurahs = allSurahsState,
+                    surahByNumber = surahByNumberState,
+                    dueReviewQueue = dueReviewQueueState,
+                    effectiveStreakDays = effectiveStreakDaysState,
+                    offlineHadithCount = offlineHadithCountState,
+                    homeJuzStrengths = homeJuzStrengthsState,
+                    quranQueueSelectMode = queueSelectState,
+                    memorizationTab = memorizationTabState,
+                    practiceTab = practiceTabState,
+                    hadithTab = hadithTabState,
+                    settingsTab = settingsTabState,
+                    showAppearanceSheet = showAppearanceSheetState,
+                    showAboutDialog = showAboutDialogState,
+                    navigateBack = navigateBack,
+                    navigateBackToHome = navigateBackToHome
+                )
             }
 
-            val onSelectContextualDock: (DockDestination) -> Unit = { dest ->
-                when (activeHub) {
-                    ActiveHub.QURAN -> when (dest.id) {
-                        ContextualDockCatalog.QURAN_SURAHS -> {
-                            quranQueueSelectMode = false
-                        }
-                        ContextualDockCatalog.QURAN_READER -> {
-                            quranQueueSelectMode = false
-                            val bm = preferences.bookmark
-                            navController.navigate(
-                                IkhfaRoutes.readerRoute(
-                                    surahNumber = bm?.surahNumber ?: 1,
-                                    initialAyah = bm?.ayahNumber ?: 1
-                                )
-                            )
-                        }
-                        ContextualDockCatalog.QURAN_QUEUE -> {
-                            quranQueueSelectMode = !quranQueueSelectMode
-                        }
-                        ContextualDockCatalog.QURAN_STYLE -> {
-                            showAppearanceSheet = true
-                        }
-                    }
-                    ActiveHub.MEMORIZATION -> {
-                        memorizationTab = MemorizationHubTab.valueOf(dest.id)
-                    }
-                    ActiveHub.PRACTICE -> {
-                        practiceTab = PracticeHubTab.valueOf(dest.id)
-                    }
-                    ActiveHub.HADITH -> {
-                        hadithTab = HadithHubTab.valueOf(dest.id)
-                    }
-                    ActiveHub.SETTINGS -> {
-                        settingsTab = SettingsHubTab.valueOf(dest.id)
-                    }
-                    null -> Unit
-                }
-            }
+            val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val useNavRail = maxWidth >= 600.dp
-                val dockDestinations = activeHub?.let { ContextualDockCatalog.destinationsFor(it) }.orEmpty()
-
-                Row(modifier = Modifier.fillMaxSize()) {
-                    if (activeHub != null && useNavRail) {
-                        ContextualNavigationRail(
-                            destinations = dockDestinations,
-                            selectedId = selectedDockId,
-                            onSelect = onSelectContextualDock
-                        )
-                    }
-
-                    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    val showFloatingDock = activeHub != null && !useNavRail
-                    val bottomDockClearance = if (showFloatingDock || isOnHome) {
-                        navBarsBottom + 92.dp
-                    } else {
-                        navBarsBottom + 16.dp
-                    }
-                    val dockHazeState = rememberHazeState()
-                    val contentGlassBackdrop = rememberOpticalGlassBackdrop()
-
-                    Scaffold(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-                    ) { innerPadding ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0)
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    CompositionLocalProvider(
+                        LocalBottomDockClearance provides navBarsBottom + 16.dp,
+                        LocalGlassTunerState provides glassTunerState
+                    ) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = IkhfaRoutes.ROUTE_HOME,
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            CompositionLocalProvider(
-                                LocalBottomDockClearance provides bottomDockClearance,
-                                LocalGlassTunerState provides glassTunerState
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .opticalGlassBackdropSource(contentGlassBackdrop)
-                                        // API 33+ samples contentGlassBackdrop instead.
-                                        .then(
-                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                                Modifier.hazeSource(state = dockHazeState)
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
-                                ) {
-                                    NavHost(
-                                        navController = navController,
-                                        startDestination = IkhfaRoutes.ROUTE_HOME
-                                    ) {
-                                        // 1. Bento Home (Start Destination — NO bottom nav tabs)
-                                        composable(route = IkhfaRoutes.ROUTE_HOME) {
-                                            val bm = preferences.bookmark
-                                            val bmSurahName = bm?.let { surahByNumber[it.surahNumber]?.transliteration }
-                                            BentoHomeScreen(
-                                                uiState = BentoHomeUiState(
-                                                    lastReadSurahNumber = bm?.surahNumber,
-                                                    lastReadSurahName = bmSurahName,
-                                                    lastReadAyah = bm?.ayahNumber,
-                                                    dueReviewCount = dueReviewQueue.size,
-                                                    firstDueReview = dueReviewQueue.firstOrNull(),
-                                                    firstDueSurahName = dueReviewQueue.firstOrNull()
-                                                        ?.let { surahByNumber[it.surah]?.transliteration },
-                                                    streakDays = effectiveStreakDays,
-                                                    offlineHadithCount = offlineHadithCount,
-                                                    juzStrengths = homeJuzStrengths
-                                                ),
-                                                onOpenQuranHub = {
-                                                    quranQueueSelectMode = false
-                                                    navController.navigate(IkhfaRoutes.ROUTE_SURAH_LIST) {
-                                                        launchSingleTop = true
-                                                    }
-                                                },
-                                                onResumeReading = {
-                                                    navController.navigate(
-                                                        IkhfaRoutes.readerRoute(
-                                                            surahNumber = bm?.surahNumber ?: 1,
-                                                            initialAyah = bm?.ayahNumber ?: 1
-                                                        )
-                                                    )
-                                                },
-                                                onStartReview = { surah, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(
-                                                        IkhfaRoutes.reciteRoute(surah, start, end)
-                                                    )
-                                                },
-                                                onOpenMemorizationHub = {
-                                                    memorizationTab = MemorizationHubTab.TODAY
-                                                    navController.navigate(IkhfaRoutes.ROUTE_REVIEW) {
-                                                        launchSingleTop = true
-                                                    }
-                                                },
-                                                onOpenPracticeHub = {
-                                                    practiceTab = PracticeHubTab.RECITE_STUDIO
-                                                    navController.navigate(IkhfaRoutes.ROUTE_PRACTICE) {
-                                                        launchSingleTop = true
-                                                    }
-                                                },
-                                                onOpenHadithHub = {
-                                                    hadithTab = HadithHubTab.LIBRARY
-                                                    navController.navigate(IkhfaRoutes.hadithRoute()) {
-                                                        launchSingleTop = true
-                                                    }
-                                                },
-                                                onOpenSettingsHub = {
-                                                    settingsTab = SettingsHubTab.STYLE_PROFILES
-                                                    navController.navigate(IkhfaRoutes.ROUTE_SETTINGS) {
-                                                        launchSingleTop = true
-                                                    }
-                                                }
-                                            )
-                                        }
-
-                                        // 2. Quran Hub (Surah List + Contextual Dock: Surahs · Resume · Queue · Style)
-                                        composable(route = IkhfaRoutes.ROUTE_SURAH_LIST) {
-                                            val listViewModel: SurahListViewModel = viewModel(
-                                                factory = remember(quranRepository) {
-                                                    SurahListViewModel.Factory(quranRepository)
-                                                }
-                                            )
-                                            SurahListScreen(
-                                                viewModel = listViewModel,
-                                                audioState = audioPlayerState,
-                                                savedBookmarks = preferences.savedBookmarks,
-                                                lastReadBookmark = preferences.bookmark,
-                                                isQueueSelectMode = quranQueueSelectMode,
-                                                onQueueSelectModeChange = { quranQueueSelectMode = it },
-                                                onNavigateBack = navigateBackToHome,
-                                                onOpenSurah = { surahNumber, initialAyah ->
-                                                    navController.navigate(
-                                                        IkhfaRoutes.readerRoute(surahNumber, initialAyah)
-                                                    )
-                                                },
-                                                onRemoveSavedBookmark = preferencesViewModel::removeSavedBookmark,
-                                                onPlaySurahQueue = { queue, loopMode ->
-                                                    audioPlayer.playSurahQueue(
-                                                        queue = queue,
-                                                        loopMode = loopMode
-                                                    )
-                                                },
-                                                onToggleAudioPlayPause = { audioPlayer.togglePlayPause() },
-                                                onPreviousSurah = { audioPlayer.previousSurah() },
-                                                onNextSurah = { audioPlayer.nextSurah() },
-                                                onCycleLoopMode = { audioPlayer.cycleLoopMode() },
-                                                onStopAudio = { audioPlayer.stop() }
-                                            )
-                                        }
-
-                                        // 3. Super-Advanced Universal Search & Multi-Facet Filter
-                                        composable(route = IkhfaRoutes.ROUTE_SEARCH) {
-                                            val searchViewModel: UnifiedSearchViewModel = viewModel(
-                                                key = "search_${preferences.selectedTranslationKey}_${preferences.language.code}",
-                                                factory = remember(
-                                                    quranRepository,
-                                                    translationRepository,
-                                                    hadithRepository,
-                                                    memorizationRepository,
-                                                    preferences.selectedTranslationKey,
-                                                    preferences.language
-                                                ) {
-                                                    UnifiedSearchViewModel.Factory(
-                                                        quranRepository = quranRepository,
-                                                        translationRepository = translationRepository,
-                                                        hadithRepository = hadithRepository,
-                                                        hadithBooks = hadithBooksRepository,
-                                                        memorizationRepository = memorizationRepository,
-                                                        activeTranslationKey = preferences.selectedTranslationKey,
-                                                        language = preferences.language
-                                                    )
-                                                }
-                                            )
-                                            UnifiedSearchScreen(
-                                                viewModel = searchViewModel,
-                                                preferences = preferences,
-                                                onOpenReader = { s, a ->
-                                                    navController.navigate(IkhfaRoutes.readerRoute(s, a))
-                                                },
-                                                onOpenRecite = { s, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(IkhfaRoutes.reciteRoute(s, start, end))
-                                                },
-                                                onOpenHadith = { hadithId ->
-                                                    hadithTab = HadithHubTab.LIBRARY
-                                                    navController.navigate(IkhfaRoutes.hadithRoute(hadithId))
-                                                },
-                                                onOpenBookHadith = { ref ->
-                                                    hadithTab = HadithHubTab.BOOKS
-                                                    navController.navigate(IkhfaRoutes.bookHadithRoute(ref))
-                                                },
-                                                onSeeAllBookHits = { request ->
-                                                    hadithTab = HadithHubTab.BOOKS
-                                                    navController.navigate(
-                                                        IkhfaRoutes.bookSearchRoute(
-                                                            query = request.query,
-                                                            collection = request.bookKeys?.singleOrNull(),
-                                                            grade = request.gradeWord
-                                                        )
-                                                    )
-                                                },
-                                                onNavigateBack = navigateBack
-                                            )
-                                        }
-
-                                        // 4. Hadith Hub (Contextual Dock: Library · Saved · Topics) + direct detail open
-                                        composable(
-                                            route = IkhfaRoutes.ROUTE_HADITH,
-                                            arguments = listOf(
-                                                navArgument(IkhfaRoutes.ARG_HADITH_ID) {
-                                                    type = NavType.StringType
-                                                    nullable = true
-                                                    defaultValue = null
-                                                },
-                                                navArgument(IkhfaRoutes.ARG_BOOK_HADITH) {
-                                                    type = NavType.StringType
-                                                    nullable = true
-                                                    defaultValue = null
-                                                },
-                                                navArgument(IkhfaRoutes.ARG_BOOK_QUERY) {
-                                                    type = NavType.StringType
-                                                    nullable = true
-                                                    defaultValue = null
-                                                },
-                                                navArgument(IkhfaRoutes.ARG_BOOK_COLLECTION) {
-                                                    type = NavType.StringType
-                                                    nullable = true
-                                                    defaultValue = null
-                                                },
-                                                navArgument(IkhfaRoutes.ARG_BOOK_GRADE) {
-                                                    type = NavType.StringType
-                                                    nullable = true
-                                                    defaultValue = null
-                                                }
-                                            )
-                                        ) { entry ->
-                                            val booksViewModel: HadithBooksViewModel = viewModel(
-                                                factory = remember(hadithBooksRepository) {
-                                                    viewModelFactory {
-                                                        initializer {
-                                                            HadithBooksViewModel(hadithBooksRepository, createSavedStateHandle())
-                                                        }
-                                                    }
-                                                }
-                                            )
-                                            val bookRef = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_HADITH)
-                                            val bookQuery = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_QUERY)
-                                            var openedFromOutside by rememberSaveable(entry.id) { mutableStateOf(false) }
-                                            LaunchedEffect(booksViewModel, bookRef, bookQuery) {
-                                                if (!openedFromOutside && (bookRef != null || bookQuery != null)) {
-                                                    openedFromOutside = true
-                                                    booksViewModel.openFromOutside(
-                                                        ref = bookRef,
-                                                        query = bookQuery,
-                                                        bookKey = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_COLLECTION),
-                                                        gradeWord = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_GRADE)
-                                                    )
-                                                }
-                                            }
-                                            val requestedHadithId = entry.arguments?.getString(IkhfaRoutes.ARG_HADITH_ID)
-                                            var consumedHadithId by rememberSaveable(entry.id) { mutableStateOf<String?>(null) }
-                                            val pendingHadithId = requestedHadithId?.takeIf { it != consumedHadithId }
-
-                                            val hadithViewModel: HadithViewModel = viewModel(
-                                                factory = remember(hadithRepository, preferences.language) {
-                                                    HadithViewModel.Factory(hadithRepository, preferences.language)
-                                                }
-                                            )
-                                            if (hadithTab == HadithHubTab.BOOKS) HadithBooksScreen(
-                                                viewModel = booksViewModel,
-                                                preferences = preferences,
-                                                onNavigateBack = navigateBack
-                                            ) else HadithScreen(
-                                                viewModel = hadithViewModel,
-                                                preferences = preferences,
-                                                recognitionEngineFactory = {
-                                                    recognitionEngineFactory(preferences.recognitionEngineMode)
-                                                },
-                                                activeTab = hadithTab,
-                                                onSelectTab = { hadithTab = it },
-                                                initialHadithId = pendingHadithId,
-                                                onInitialHadithConsumed = { consumedHadithId = requestedHadithId },
-                                                onNavigateBack = navigateBack
-                                            )
-                                        }
-
-                                        // 5. Memorization & Map Hub (Contextual Dock: Today · Plans · Weak · Map)
-                                        composable(route = IkhfaRoutes.ROUTE_REVIEW) {
-                                            val memViewModel: MemorizationViewModel = viewModel(
-                                                factory = remember(quranRepository, memorizationRepository) {
-                                                    MemorizationViewModel.Factory(quranRepository, memorizationRepository)
-                                                }
-                                            )
-                                            MemorizationScreen(
-                                                viewModel = memViewModel,
-                                                preferences = preferences,
-                                                activeTab = memorizationTab,
-                                                onUpdateDailyGoal = preferencesViewModel::setDailyGoal,
-                                                onActivateStreakShield = preferencesViewModel::activateStreakShield,
-                                                onStartReviewRecite = { surah, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(
-                                                        IkhfaRoutes.reciteRoute(surah, start, end)
-                                                    )
-                                                },
-                                                onOpenReader = { surah, ayah ->
-                                                    navController.navigate(
-                                                        IkhfaRoutes.readerRoute(surah, ayah)
-                                                    )
-                                                },
-                                                onNavigateBack = navigateBackToHome
-                                            )
-                                        }
-
-                                        // 6. Practice & Recite Hub (Contextual Dock: Recite · Commute · Salah)
-                                        composable(route = IkhfaRoutes.ROUTE_PRACTICE) {
-                                            val memViewModel: MemorizationViewModel = viewModel(
-                                                factory = remember(quranRepository, memorizationRepository) {
-                                                    MemorizationViewModel.Factory(quranRepository, memorizationRepository)
-                                                }
-                                            )
-                                            PracticeHubScreen(
-                                                activeTab = practiceTab,
-                                                surahs = allSurahs,
-                                                preferences = preferences,
-                                                memorizationViewModel = memViewModel,
-                                                onStartRecite = { surah, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(
-                                                        IkhfaRoutes.reciteRoute(surah, start, end)
-                                                    )
-                                                },
-                                                onStartCommute = { surah, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(
-                                                        IkhfaRoutes.commuteRoute(surah, start, end)
-                                                    )
-                                                },
-                                                onNavigateBack = navigateBackToHome
-                                            )
-                                        }
-
-                                        // 8. Settings & Style Hub (Contextual Dock: Style · Recite · Audio · System)
-                                        val renderSettings: @Composable (SettingsHubTab, (() -> Unit)?) -> Unit = { tab, onBack ->
-                                            SettingsScreen(
-                                                preferences = preferences,
-                                                availableTranslations = availableTranslations,
-                                                isCheckingUpdates = isCheckingUpdates,
-                                                lastUpdateResult = lastUpdateResult,
-                                                appUpdateState = appUpdateState,
-                                                backupState = backupState,
-                                                audioDownloadState = audioDownloadState,
-                                                surahs = allSurahs,
-                                                onThemeModeChange = preferencesViewModel::setThemeMode,
-                                                onColorPaletteChange = preferencesViewModel::setColorPalette,
-                                                onConcealmentStyleChange = preferencesViewModel::setConcealmentStyle,
-                                                onAlignerStrictnessChange = preferencesViewModel::setAlignerStrictness,
-                                                onHesitationThresholdChange = preferencesViewModel::setHesitationThresholdSeconds,
-                                                onMistakeFeedbackStyleChange = preferencesViewModel::setMistakeFeedbackStyle,
-                                                onReciteAutoScrollChange = preferencesViewModel::setReciteAutoScrollEnabled,
-                                                onHandsFreeWhisperChange = preferencesViewModel::setHandsFreeWhisperEnabled,
-                                                onRecognitionEngineModeChange = preferencesViewModel::setRecognitionEngineMode,
-                                                onPlaybackSpeedChange = preferencesViewModel::setPlaybackSpeed,
-                                                onPauseToRepeatFactorChange = preferencesViewModel::setPauseToRepeatFactor,
-                                                onLanguageChange = preferencesViewModel::setLanguage,
-                                                onTranslationChange = preferencesViewModel::setSelectedTranslationKey,
-                                                onCheckTranslationUpdates = preferencesViewModel::checkForTranslationUpdates,
-                                                onAutoUpdateEnabledChange = preferencesViewModel::setAutoUpdateEnabled,
-                                                onAutoUpdateWifiOnlyChange = preferencesViewModel::setAutoUpdateWifiOnly,
-                                                onCheckAppUpdates = {
-                                                    appUpdateController.checkForUpdate(
-                                                        silent = false,
-                                                        wifiOnly = false,
-                                                        onChecked = { ts -> preferencesViewModel.recordAppUpdateCheckMillis(ts) }
-                                                    )
-                                                    preferencesViewModel.checkForTranslationUpdates()
-                                                },
-                                                onStartAppUpdate = {
-                                                    appUpdateController.startFlexibleUpdate(playUpdateLauncher)
-                                                },
-                                                onCompleteAppUpdate = {
-                                                    appUpdateController.completeDownloadedUpdate()
-                                                },
-                                                onOpenPlayStore = {
-                                                    appUpdateController.openPlayStoreListing(appContext)
-                                                },
-                                                onReciterChange = preferencesViewModel::setSelectedReciter,
-                                                onAudioDownloadWifiOnlyChange = { wifiOnly ->
-                                                    preferencesViewModel.setAudioDownloadWifiOnly(wifiOnly)
-                                                    audioDownloadManager.setWifiOnly(wifiOnly)
-                                                },
-                                                onDownloadWholeQuran = { reciter ->
-                                                    audioDownloadManager.enqueueWholeQuran(reciter, preferences.audioDownloadWifiOnly)
-                                                },
-                                                onDownloadJuz = { reciter, juz ->
-                                                    audioDownloadManager.enqueueJuz(reciter, juz, preferences.audioDownloadWifiOnly)
-                                                },
-                                                onDownloadSurah = { reciter, surahNum, ayahCount ->
-                                                    audioDownloadManager.enqueueSurah(reciter, surahNum, ayahCount, preferences.audioDownloadWifiOnly)
-                                                },
-                                                onPauseAudioDownload = audioDownloadManager::pause,
-                                                onResumeAudioDownload = audioDownloadManager::resume,
-                                                onCancelAudioDownload = audioDownloadManager::cancel,
-                                                onClearReciterCache = audioDownloadManager::clearReciterCache,
-                                                onClearSurahCache = audioDownloadManager::clearSurahCache,
-                                                onQuerySurahStorage = audioDownloadManager::getSurahStorageBytes,
-                                                onRefreshAudioStorage = audioDownloadManager::refreshStorageStats,
-                                                onDefaultHideModeChange = preferencesViewModel::setDefaultHideMode,
-                                                onDailyReminderChange = preferencesViewModel::setDailyReminder,
-                                                onExportBackup = preferencesViewModel::exportBackupToWriter,
-                                                onImportBackup = preferencesViewModel::importBackupFromReader,
-                                                onOpenAboutApp = { showAboutDialog = true },
-                                                activeTab = tab,
-                                                onOpenDisplaySettings = { showAppearanceSheet = true },
-                                                onNavigateBack = onBack
-                                            )
-                                        }
-
-                                        composable(route = IkhfaRoutes.ROUTE_SETTINGS) {
-                                            renderSettings(settingsTab, navigateBackToHome)
-                                        }
-
-                                        composable(route = IkhfaRoutes.ROUTE_READER_SETTINGS) {
-                                            renderSettings(settingsTab, navigateBack)
-                                        }
-
-                                        // Full-screen Mushaf / Quran Reader (unobstructed — no bottom dock)
-                                        composable(
-                                            route = IkhfaRoutes.ROUTE_READER,
-                                            arguments = listOf(
-                                                navArgument(IkhfaRoutes.ARG_SURAH_NUMBER) { type = NavType.IntType },
-                                                navArgument(IkhfaRoutes.ARG_INITIAL_AYAH) {
-                                                    type = NavType.IntType
-                                                    defaultValue = 1
-                                                },
-                                                navArgument(IkhfaRoutes.ARG_LAYOUT_SWITCH) {
-                                                    type = NavType.BoolType
-                                                    defaultValue = false
-                                                }
-                                            )
-                                        ) { entry ->
-                                            val surahNumber = entry.arguments?.getInt(IkhfaRoutes.ARG_SURAH_NUMBER) ?: 1
-                                            val initialAyah = entry.arguments?.getInt(IkhfaRoutes.ARG_INITIAL_AYAH) ?: 1
-
-                                            val readerViewModel: ReaderViewModel = viewModel(
-                                                key = "reader_${surahNumber}_$initialAyah",
-                                                factory = remember(
-                                                    surahNumber,
-                                                    initialAyah,
-                                                    quranRepository,
-                                                    madinahLineLayoutRepository,
-                                                    translationRepository,
-                                                    latinTransliterationRepository,
-                                                    memorizationRepository,
-                                                    mutashabihatRepository,
-                                                    preferencesRepository
-                                                ) {
-                                                    ReaderViewModel.Factory(
-                                                        surahNumber = surahNumber,
-                                                        initialAyah = initialAyah,
-                                                        quranRepository = quranRepository,
-                                                        madinahLineLayoutRepository = madinahLineLayoutRepository,
-                                                        translationRepository = translationRepository,
-                                                        latinTransliterationRepository = latinTransliterationRepository,
-                                                        memorizationRepository = memorizationRepository,
-                                                        mutashabihatRepository = mutashabihatRepository,
-                                                        preferencesRepository = preferencesRepository
-                                                    )
-                                                }
-                                            )
-
-                                            ReaderScreen(
-                                                viewModel = readerViewModel,
-                                                audioPlayer = audioPlayer,
-                                                tafsirRepository = tafsirRepository,
-                                                tajweedCoachEngine = tajweedCoachEngine,
-                                                preferences = preferences,
-                                                onToggleLayoutMode = preferencesViewModel::setReaderLayoutMode,
-                                                onToggleMushafDisplayStyle = preferencesViewModel::setMushafDisplayStyle,
-                                                onPlaybackSpeedChange = preferencesViewModel::setPlaybackSpeed,
-                                                onPauseGapChange = preferencesViewModel::setPauseToRepeatFactor,
-                                                onNavigateBack = navigateBack,
-                                                onNavigateToSurah = { nextSurah ->
-                                                    navController.navigate(IkhfaRoutes.readerRoute(nextSurah, 1)) {
-                                                        popUpTo(IkhfaRoutes.ROUTE_READER) { inclusive = true }
-                                                    }
-                                                },
-                                                onJumpToSurahAyah = { targetSurah, targetAyah ->
-                                                    navController.navigate(IkhfaRoutes.readerRoute(targetSurah, targetAyah)) {
-                                                        popUpTo(IkhfaRoutes.ROUTE_READER) { inclusive = true }
-                                                    }
-                                                },
-                                                onOpenRecite = { surah, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(IkhfaRoutes.reciteRoute(surah, start, end))
-                                                },
-                                                onOpenCommuteMode = { surah, start, end ->
-                                                    audioPlayer.stop()
-                                                    navController.navigate(IkhfaRoutes.commuteRoute(surah, start, end))
-                                                },
-                                                openedByLayoutSwitch =
-                                                    entry.arguments?.getBoolean(IkhfaRoutes.ARG_LAYOUT_SWITCH) ?: false,
-                                                onSwitchToListAt = { targetSurah, targetAyah ->
-                                                    navController.navigate(
-                                                        IkhfaRoutes.readerRoute(targetSurah, targetAyah, layoutSwitch = true)
-                                                    ) {
-                                                        popUpTo(IkhfaRoutes.ROUTE_READER) { inclusive = true }
-                                                    }
-                                                },
-                                                onOpenAppearance = { showAppearanceSheet = true },
-                                                onOpenSettings = {
-                                                    settingsTab = SettingsHubTab.STYLE_PROFILES
-                                                    navController.navigate(IkhfaRoutes.ROUTE_READER_SETTINGS)
-                                                }
-                                            )
-                                        }
-
-                                        // Full-screen Recite Studio
-                                        composable(
-                                            route = IkhfaRoutes.ROUTE_RECITE,
-                                            arguments = listOf(
-                                                navArgument(IkhfaRoutes.ARG_SURAH_NUMBER) { type = NavType.IntType },
-                                                navArgument(IkhfaRoutes.ARG_START_AYAH) {
-                                                    type = NavType.IntType
-                                                    defaultValue = 1
-                                                },
-                                                navArgument(IkhfaRoutes.ARG_END_AYAH) {
-                                                    type = NavType.IntType
-                                                    defaultValue = -1
-                                                }
-                                            )
-                                        ) { entry ->
-                                            val surahNumber = entry.arguments?.getInt(IkhfaRoutes.ARG_SURAH_NUMBER) ?: 1
-                                            val startAyah = entry.arguments?.getInt(IkhfaRoutes.ARG_START_AYAH) ?: 1
-                                            val endAyah = entry.arguments?.getInt(IkhfaRoutes.ARG_END_AYAH) ?: -1
-
-                                            val reciteViewModel: ReciteViewModel = viewModel(
-                                                key = "recite_${surahNumber}_${startAyah}_${endAyah}_${preferences.recognitionEngineMode.key}",
-                                                factory = remember(
-                                                    surahNumber,
-                                                    startAyah,
-                                                    endAyah,
-                                                    preferences.defaultHideMode,
-                                                    preferences.alignerStrictness,
-                                                    preferences.hesitationThresholdSeconds,
-                                                    preferences.handsFreeWhisperEnabled,
-                                                    preferences.selectedTranslationKey,
-                                                    preferences.recognitionEngineMode
-                                                ) {
-                                                    ReciteViewModel.Factory(
-                                                        surahNumber = surahNumber,
-                                                        initialStartAyah = startAyah,
-                                                        initialEndAyah = endAyah,
-                                                        initialHideMode = preferences.defaultHideMode,
-                                                        alignerStrictness = preferences.alignerStrictness,
-                                                        hesitationThresholdSeconds = preferences.hesitationThresholdSeconds,
-                                                        initialHandsFreeWhisper = preferences.handsFreeWhisperEnabled,
-                                                        activeTranslationKey = preferences.selectedTranslationKey,
-                                                        quranRepository = quranRepository,
-                                                        translationRepository = translationRepository,
-                                                        memorizationRepository = memorizationRepository,
-                                                        audioPlayer = audioPlayer,
-                                                        recognitionEngine = recognitionEngineFactory(preferences.recognitionEngineMode)
-                                                    )
-                                                }
-                                            )
-
-                                            LaunchedEffect(
-                                                reciteViewModel,
-                                                preferences.defaultHideMode,
-                                                preferences.alignerStrictness,
-                                                preferences.hesitationThresholdSeconds,
-                                                preferences.handsFreeWhisperEnabled,
-                                                preferences.selectedTranslationKey
-                                            ) {
-                                                reciteViewModel.syncLivePreferences(
-                                                    defaultHideMode = preferences.defaultHideMode,
-                                                    strictness = preferences.alignerStrictness,
-                                                    hesitationSeconds = preferences.hesitationThresholdSeconds,
-                                                    handsFreeWhisper = preferences.handsFreeWhisperEnabled,
-                                                    translationKey = preferences.selectedTranslationKey
-                                                )
-                                            }
-
-                                            ReciteScreen(
-                                                viewModel = reciteViewModel,
-                                                preferences = preferences,
-                                                onNavigateBack = navigateBack,
-                                                onJumpToAyah = { surah, ayah ->
-                                                    navController.navigate(IkhfaRoutes.readerRoute(surah, ayah))
-                                                }
-                                            )
-                                        }
-
-                                        // Full-screen Eyes-Closed Commute Mode
-                                        composable(
-                                            route = IkhfaRoutes.ROUTE_COMMUTE,
-                                            arguments = listOf(
-                                                navArgument(IkhfaRoutes.ARG_SURAH_NUMBER) { type = NavType.IntType },
-                                                navArgument(IkhfaRoutes.ARG_START_AYAH) {
-                                                    type = NavType.IntType
-                                                    defaultValue = 1
-                                                },
-                                                navArgument(IkhfaRoutes.ARG_END_AYAH) {
-                                                    type = NavType.IntType
-                                                    defaultValue = -1
-                                                }
-                                            )
-                                        ) { entry ->
-                                            val surahNumber = entry.arguments?.getInt(IkhfaRoutes.ARG_SURAH_NUMBER) ?: 67
-                                            val startAyah = entry.arguments?.getInt(IkhfaRoutes.ARG_START_AYAH) ?: 1
-                                            val endAyah = entry.arguments?.getInt(IkhfaRoutes.ARG_END_AYAH) ?: -1
-
-                                            val commuteViewModel: ReciteViewModel = viewModel(
-                                                key = "commute_${surahNumber}_${startAyah}_${endAyah}_${preferences.recognitionEngineMode.key}",
-                                                factory = remember(
-                                                    surahNumber,
-                                                    startAyah,
-                                                    endAyah,
-                                                    preferences.alignerStrictness,
-                                                    preferences.hesitationThresholdSeconds,
-                                                    preferences.selectedTranslationKey,
-                                                    preferences.recognitionEngineMode
-                                                ) {
-                                                    ReciteViewModel.Factory(
-                                                        surahNumber = surahNumber,
-                                                        initialStartAyah = startAyah,
-                                                        initialEndAyah = endAyah,
-                                                        initialHideMode = HideMode.HIDE_UPCOMING,
-                                                        alignerStrictness = preferences.alignerStrictness,
-                                                        hesitationThresholdSeconds = preferences.hesitationThresholdSeconds,
-                                                        initialHandsFreeWhisper = true,
-                                                        activeTranslationKey = preferences.selectedTranslationKey,
-                                                        quranRepository = quranRepository,
-                                                        translationRepository = translationRepository,
-                                                        memorizationRepository = memorizationRepository,
-                                                        audioPlayer = audioPlayer,
-                                                        recognitionEngine = recognitionEngineFactory(preferences.recognitionEngineMode)
-                                                    )
-                                                }
-                                            )
-
-                                            LaunchedEffect(
-                                                commuteViewModel,
-                                                preferences.alignerStrictness,
-                                                preferences.hesitationThresholdSeconds,
-                                                preferences.selectedTranslationKey
-                                            ) {
-                                                commuteViewModel.syncLivePreferences(
-                                                    defaultHideMode = HideMode.HIDE_UPCOMING,
-                                                    strictness = preferences.alignerStrictness,
-                                                    hesitationSeconds = preferences.hesitationThresholdSeconds,
-                                                    handsFreeWhisper = true,
-                                                    translationKey = preferences.selectedTranslationKey
-                                                )
-                                            }
-
-                                            CommuteMurajaahScreen(
-                                                viewModel = commuteViewModel,
-                                                audioPlayer = audioPlayer,
-                                                preferences = preferences,
-                                                onNavigateBack = navigateBack
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Home: bottom-docked floating liquid-glass Search pill (NO bottom nav tabs)
-                            if (isOnHome && !glassTunerState.showPanel) {
-                                CompositionLocalProvider(
-                                    LocalGlassTunerState provides glassTunerState
-                                ) {
-                                    FloatingLiquidGlassSearchPill(
-                                        hazeState = dockHazeState,
-                                        backdrop = contentGlassBackdrop,
-                                        onClick = {
-                                            navController.navigate(IkhfaRoutes.ROUTE_SEARCH) {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        modifier = Modifier.align(Alignment.BottomCenter)
-                                    )
-                                }
-                            }
-
-                            // Inner Hubs (< 600.dp): Dynamic Contextual Liquid-Glass Bottom Dock
-                            if (showFloatingDock && !glassTunerState.showPanel) {
-                                CompositionLocalProvider(
-                                    LocalGlassTunerState provides glassTunerState
-                                ) {
-                                    FloatingLiquidGlassBottomDock(
-                                        destinations = dockDestinations,
-                                        selectedId = selectedDockId,
-                                        hazeState = dockHazeState,
-                                        backdrop = contentGlassBackdrop,
-                                        onSelect = onSelectContextualDock,
-                                        modifier = Modifier.align(Alignment.BottomCenter)
-                                    )
-                                }
-                            }
-
-                            if (glassTunerState.showPanel) {
-                                Column(
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    if (isOnHome) {
-                                        CompositionLocalProvider(
-                                            LocalGlassTunerState provides glassTunerState
-                                        ) {
-                                            FloatingLiquidGlassSearchPill(
-                                                hazeState = dockHazeState,
-                                                backdrop = contentGlassBackdrop,
-                                                applyBottomPadding = false,
-                                                onClick = {
-                                                    navController.navigate(IkhfaRoutes.ROUTE_SEARCH) {
-                                                        launchSingleTop = true
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                    GlassTunerPanel(
-                                        tuner = glassTunerState,
-                                        themeMode = preferences.themeMode,
-                                        colorPalette = preferences.colorPalette,
-                                        onThemeModeChange = preferencesViewModel::setThemeMode,
-                                        onColorPaletteChange = preferencesViewModel::setColorPalette,
-                                        onDismiss = { glassTunerState.showPanel = false }
-                                    )
-                                }
-                            }
-
-                            AppUpdateBanner(
-                                state = appUpdateState,
-                                dismissed = appUpdateBannerDismissed,
-                                onStartUpdate = {
-                                    appUpdateController.startFlexibleUpdate(playUpdateLauncher)
-                                },
-                                onCompleteUpdate = {
-                                    appUpdateController.completeDownloadedUpdate()
-                                },
-                                onDismiss = { appUpdateController.dismissBanner() },
-                                modifier = Modifier.align(Alignment.TopCenter)
-                            )
+                            homeRoute(shell)
+                            quranRoutes(shell)
+                            readerRoutes(shell)
+                            practiceRoutes(shell)
+                            hadithRoutes(shell)
+                            settingsRoutes(shell)
                         }
                     }
+
+                    AppUpdateBanner(
+                        state = appUpdateState,
+                        dismissed = appUpdateBannerDismissed,
+                        onStartUpdate = {
+                            appUpdateController.startFlexibleUpdate(playUpdateLauncher)
+                        },
+                        onCompleteUpdate = {
+                            appUpdateController.completeDownloadedUpdate()
+                        },
+                        onDismiss = { appUpdateController.dismissBanner() },
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
                 }
             }
 
-            if (showAppearanceSheet) {
-                DisplaySettingsSheet(
-                    preferences = preferences,
-                    availableTranslations = availableTranslations,
-                    onFontSizeChange = preferencesViewModel::setArabicFontSize,
-                    onArabicFontOptionChange = preferencesViewModel::setArabicFontOption,
-                    onScriptStyleChange = preferencesViewModel::setScriptStyle,
-                    onReadingSurfaceChange = preferencesViewModel::setReadingSurface,
-                    onMushafDisplayStyleChange = preferencesViewModel::setMushafDisplayStyle,
-                    onLineHeightChange = preferencesViewModel::setArabicLineHeightMultiplier,
-                    onTranslationFontSizeChange = preferencesViewModel::setTranslationFontSize,
-                    onWordSpacingChange = preferencesViewModel::setWordSpacingDp,
-                    onAyahNumberStyleChange = preferencesViewModel::setAyahNumberStyle,
-                    onTajweedColorsChange = preferencesViewModel::setTajweedColorsEnabled,
-                    onTajweedRuleToggle = preferencesViewModel::setTajweedRuleEnabled,
-                    onMutashabihatAlertsChange = preferencesViewModel::setMutashabihatAlertsEnabled,
-                    onShowLatinTransliterationChange = preferencesViewModel::setShowLatinTransliteration,
-                    onOpenTranslationSettings = {
-                        showAppearanceSheet = false
-                        settingsTab = SettingsHubTab.SYSTEM
-                        when {
-                            currentRoute == IkhfaRoutes.ROUTE_SETTINGS ||
-                                currentRoute == IkhfaRoutes.ROUTE_READER_SETTINGS -> Unit
-                            currentRoute == IkhfaRoutes.ROUTE_READER -> {
-                                navController.navigate(IkhfaRoutes.ROUTE_READER_SETTINGS) {
-                                    launchSingleTop = true
-                                }
-                            }
-                            else -> {
-                                navController.navigate(IkhfaRoutes.ROUTE_SETTINGS) {
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
-                    },
-                    onKeepScreenOnChange = preferencesViewModel::setKeepScreenOn,
-                    onDismiss = { showAppearanceSheet = false }
-                )
-            }
-
-            if (showAboutDialog) {
-                AboutDialog(
-                    translations = availableTranslations,
-                    onDismiss = { showAboutDialog = false }
-                )
-            }
+            AppSheets(shell)
         }
     }
 }

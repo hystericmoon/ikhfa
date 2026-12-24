@@ -792,6 +792,7 @@
     <string name="home_search_pill_placeholder">Cari &amp; filter Qur\'an, Hadits, Catatan…</string>
     <string name="home_search_pill_filter">Filter</string>
     <string name="home_search_pill_cd">Buka pencarian dan filter menyeluruh</string>
+    <string name="home_search_button">Cari Al-Qur\'an, hadis, dan catatan</string>
     <string name="hub_back_to_home_cd">Kembali ke Beranda</string>
 
     <!-- Label Dock Kontekstual (1-2 kata, aman di 360dp & skala font 1.3x) -->

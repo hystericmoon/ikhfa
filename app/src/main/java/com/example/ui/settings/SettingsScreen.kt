@@ -149,7 +149,8 @@ fun SettingsScreen(
     onOpenAboutApp: () -> Unit,
     activeTab: SettingsHubTab = SettingsHubTab.STYLE_PROFILES,
     onOpenDisplaySettings: (() -> Unit)? = null,
-    onNavigateBack: (() -> Unit)? = null
+    onNavigateBack: (() -> Unit)? = null,
+    onSelectTab: (SettingsHubTab) -> Unit = {}
 ) {
     val context = LocalContext.current
     var aboutTranslationMeta by remember { mutableStateOf<TranslationMeta?>(null) }

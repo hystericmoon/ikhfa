@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.HadithHubTab
 import com.example.R
 import com.example.data.AppLanguage
 import com.example.data.ReaderPreferences
@@ -116,7 +117,9 @@ import com.example.ui.localization.lString
 fun HadithBooksScreen(
     viewModel: HadithBooksViewModel,
     preferences: ReaderPreferences,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    activeTab: HadithHubTab = HadithHubTab.BOOKS,
+    onSelectTab: (HadithHubTab) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val saveable = rememberSaveableStateHolder()

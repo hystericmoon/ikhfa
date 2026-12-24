@@ -98,6 +98,7 @@ fun MemorizationScreen(
     viewModel: MemorizationViewModel,
     preferences: ReaderPreferences,
     activeTab: MemorizationHubTab = MemorizationHubTab.TODAY,
+    onSelectTab: (MemorizationHubTab) -> Unit = {},
     onUpdateDailyGoal: (DailyGoalType, Int) -> Unit,
     onActivateStreakShield: () -> Unit,
     onStartReviewRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,

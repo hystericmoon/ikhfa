@@ -117,7 +117,11 @@ fun SurahListScreen(
     onPreviousSurah: () -> Unit = {},
     onNextSurah: () -> Unit = {},
     onCycleLoopMode: () -> Unit = {},
-    onStopAudio: () -> Unit = {}
+    onStopAudio: () -> Unit = {},
+    // For the room's own actions: resume, the listen queue and reading display.
+    onResumeReading: () -> Unit = {},
+    onToggleQueue: () -> Unit = {},
+    onOpenDisplay: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val language = LocalAppLanguage.current

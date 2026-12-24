@@ -427,6 +427,7 @@ private fun TodayCard(
         Spacer(modifier = Modifier.height(if (short) 10.dp else 18.dp))
         Button(
             onClick = onClick,
+            shape = RoundedCornerShape(20.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = buttonColor,
                 contentColor = buttonContent

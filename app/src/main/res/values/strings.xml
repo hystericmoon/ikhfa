@@ -792,6 +792,7 @@
     <string name="home_search_pill_placeholder">Search &amp; filter Quran, Hadith, Notes…</string>
     <string name="home_search_pill_filter">Filter</string>
     <string name="home_search_pill_cd">Open universal search and filters</string>
+    <string name="home_search_button">Search Quran, hadith and notes</string>
     <string name="hub_back_to_home_cd">Back to Home</string>
 
     <!-- Dynamic Contextual Bottom Dock Labels (1-2 words, 360dp & 1.3x font-scale safe) -->

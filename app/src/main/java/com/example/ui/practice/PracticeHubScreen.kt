@@ -92,7 +92,8 @@ fun PracticeHubScreen(
     memorizationViewModel: MemorizationViewModel,
     onStartRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onStartCommute: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onSelectTab: (PracticeHubTab) -> Unit = {}
 ) {
     val memState by memorizationViewModel.uiState.collectAsStateWithLifecycle()
     val surahMap = remember(surahs) { surahs.associateBy { it.number } }

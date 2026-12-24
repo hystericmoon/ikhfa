@@ -1,0 +1,167 @@
+package com.example.ui.shell
+
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import com.example.ui.components.HadithHubTab
+import com.example.ui.hadith.HadithScreen
+import com.example.ui.hadith.HadithViewModel
+import com.example.ui.hadithbooks.HadithBooksScreen
+import com.example.ui.hadithbooks.HadithBooksViewModel
+import com.example.ui.navigation.IkhfaRoutes
+import com.example.ui.search.UnifiedSearchScreen
+import com.example.ui.search.UnifiedSearchViewModel
+
+/** Hadith, Six Books and Search (track D). */
+internal fun NavGraphBuilder.hadithRoutes(shell: AppShell) {
+    with(shell) {
+        // Hadith, both screens, and the direct detail open.
+        composable(
+            route = IkhfaRoutes.ROUTE_HADITH,
+            arguments = listOf(
+                navArgument(IkhfaRoutes.ARG_HADITH_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument(IkhfaRoutes.ARG_BOOK_HADITH) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument(IkhfaRoutes.ARG_BOOK_QUERY) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument(IkhfaRoutes.ARG_BOOK_COLLECTION) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument(IkhfaRoutes.ARG_BOOK_GRADE) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { entry ->
+            val booksViewModel: HadithBooksViewModel = viewModel(
+                factory = remember(hadithBooksRepository) {
+                    viewModelFactory {
+                        initializer {
+                            HadithBooksViewModel(hadithBooksRepository, createSavedStateHandle())
+                        }
+                    }
+                }
+            )
+            val bookRef = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_HADITH)
+            val bookQuery = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_QUERY)
+            var openedFromOutside by rememberSaveable(entry.id) { mutableStateOf(false) }
+            LaunchedEffect(booksViewModel, bookRef, bookQuery) {
+                if (!openedFromOutside && (bookRef != null || bookQuery != null)) {
+                    openedFromOutside = true
+                    booksViewModel.openFromOutside(
+                        ref = bookRef,
+                        query = bookQuery,
+                        bookKey = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_COLLECTION),
+                        gradeWord = entry.arguments?.getString(IkhfaRoutes.ARG_BOOK_GRADE)
+                    )
+                }
+            }
+            val requestedHadithId = entry.arguments?.getString(IkhfaRoutes.ARG_HADITH_ID)
+            var consumedHadithId by rememberSaveable(entry.id) { mutableStateOf<String?>(null) }
+            val pendingHadithId = requestedHadithId?.takeIf { it != consumedHadithId }
+
+            val hadithViewModel: HadithViewModel = viewModel(
+                factory = remember(hadithRepository, preferences.language) {
+                    HadithViewModel.Factory(hadithRepository, preferences.language)
+                }
+            )
+            if (hadithTab == HadithHubTab.BOOKS) HadithBooksScreen(
+                viewModel = booksViewModel,
+                preferences = preferences,
+                activeTab = hadithTab,
+                onSelectTab = { hadithTab = it },
+                onNavigateBack = navigateBack
+            ) else HadithScreen(
+                viewModel = hadithViewModel,
+                preferences = preferences,
+                recognitionEngineFactory = {
+                    recognitionEngineFactory(preferences.recognitionEngineMode)
+                },
+                activeTab = hadithTab,
+                onSelectTab = { hadithTab = it },
+                initialHadithId = pendingHadithId,
+                onInitialHadithConsumed = { consumedHadithId = requestedHadithId },
+                onNavigateBack = navigateBack
+            )
+        }
+
+        // Search across Quran, hadith and notes.
+        composable(route = IkhfaRoutes.ROUTE_SEARCH) {
+            val searchViewModel: UnifiedSearchViewModel = viewModel(
+                key = "search_${preferences.selectedTranslationKey}_${preferences.language.code}",
+                factory = remember(
+                    quranRepository,
+                    translationRepository,
+                    hadithRepository,
+                    memorizationRepository,
+                    preferences.selectedTranslationKey,
+                    preferences.language
+                ) {
+                    UnifiedSearchViewModel.Factory(
+                        quranRepository = quranRepository,
+                        translationRepository = translationRepository,
+                        hadithRepository = hadithRepository,
+                        hadithBooks = hadithBooksRepository,
+                        memorizationRepository = memorizationRepository,
+                        activeTranslationKey = preferences.selectedTranslationKey,
+                        language = preferences.language
+                    )
+                }
+            )
+            UnifiedSearchScreen(
+                viewModel = searchViewModel,
+                preferences = preferences,
+                onOpenReader = { s, a ->
+                    navController.navigate(IkhfaRoutes.readerRoute(s, a))
+                },
+                onOpenRecite = { s, start, end ->
+                    audioPlayer.stop()
+                    navController.navigate(IkhfaRoutes.reciteRoute(s, start, end))
+                },
+                onOpenHadith = { hadithId ->
+                    hadithTab = HadithHubTab.LIBRARY
+                    navController.navigate(IkhfaRoutes.hadithRoute(hadithId))
+                },
+                onOpenBookHadith = { ref ->
+                    hadithTab = HadithHubTab.BOOKS
+                    navController.navigate(IkhfaRoutes.bookHadithRoute(ref))
+                },
+                onSeeAllBookHits = { request ->
+                    hadithTab = HadithHubTab.BOOKS
+                    navController.navigate(
+                        IkhfaRoutes.bookSearchRoute(
+                            query = request.query,
+                            collection = request.bookKeys?.singleOrNull(),
+                            grade = request.gradeWord
+                        )
+                    )
+                },
+                onNavigateBack = navigateBack
+            )
+        }
+    }
+}
