@@ -100,6 +100,7 @@ import com.example.align.ArabicNormalizer
 import com.example.align.SmartFadePlanner
 import com.example.align.WordStatus
 import com.example.align.WordVisibilityState
+import com.example.data.ArabicFontOption
 import com.example.data.ConcealmentStyle
 import com.example.data.FootnoteEntry
 import com.example.data.HideMode
@@ -124,6 +125,7 @@ import com.example.ui.components.OpticalGlassPreset
 import com.example.ui.components.OpticalGlassSurface
 import com.example.ui.components.SquircleShape
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.quranDrawText
 import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
@@ -612,6 +614,7 @@ fun ReciteScreen(
                                                         scriptStyle = preferences.scriptStyle,
                                                         arabicFontSizeSp = preferences.arabicFontSizeSp,
                                                         arabicFontFamily = arabicFontFamily,
+                                                        arabicFontOption = preferences.arabicFontOption,
                                                         concealmentStyle = preferences.concealmentStyle,
                                                         visibility = visibility,
                                                         isCursor = isCursor,
@@ -621,7 +624,7 @@ fun ReciteScreen(
                                                 }
 
                                                 Text(
-                                                    text = formatArabicAyahMarker(ayahNum, preferences.ayahNumberStyle),
+                                                    text = formatArabicAyahMarker(ayahNum, preferences.ayahNumberStyle, preferences.arabicFontOption),
                                                     fontFamily = arabicFontFamily,
                                                     fontSize = (preferences.arabicFontSizeSp * 0.85f).sp,
                                                     fontWeight = FontWeight.Normal,
@@ -750,6 +753,7 @@ private fun ReciteWordToken(
     scriptStyle: ScriptStyle,
     arabicFontSizeSp: Float,
     arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
+    arabicFontOption: ArabicFontOption,
     concealmentStyle: ConcealmentStyle,
     visibility: WordVisibilityState,
     isCursor: Boolean,
@@ -759,8 +763,12 @@ private fun ReciteWordToken(
     val tokens = rememberGlassChromeTokens()
     val statusColors = recitationStatusColors
     val hiddenCd = lString(R.string.recite_word_hidden_cd)
-    val formattedWord = remember(word.expected.displayWord, scriptStyle) {
-        QuranScriptFormatter.formatWord(word.expected.displayWord, scriptStyle)
+    val formattedWord = remember(word.expected.displayWord, scriptStyle, arabicFontOption) {
+        quranDrawText(
+            QuranScriptFormatter.formatWord(word.expected.displayWord, scriptStyle),
+            arabicFontOption,
+            scriptStyle
+        )
     }
 
     if (visibility != WordVisibilityState.VISIBLE) {

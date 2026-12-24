@@ -279,8 +279,8 @@ fun DisplaySettingsSheet(
                             .filter { it.isNotBlank() }
                             .map { w -> QuranScriptFormatter.formatWord(w, preferences.scriptStyle) }
                     }
-                    val ayahMarkerText = remember(preferences.ayahNumberStyle) {
-                        formatArabicAyahMarker(1, preferences.ayahNumberStyle)
+                    val ayahMarkerText = remember(preferences.ayahNumberStyle, preferences.arabicFontOption) {
+                        formatArabicAyahMarker(1, preferences.ayahNumberStyle, preferences.arabicFontOption)
                     }
 
                     Surface(
@@ -312,13 +312,17 @@ fun DisplaySettingsSheet(
                                             wordText,
                                             preferences.tajweedColorsEnabled,
                                             enabledRules,
-                                            tajweedColors
+                                            tajweedColors,
+                                            preferences.arabicFontOption,
+                                            preferences.scriptStyle
                                         ) {
                                             buildTajweedAnnotatedString(
                                                 text = wordText,
                                                 enabled = preferences.tajweedColorsEnabled,
                                                 colors = tajweedColors,
-                                                enabledRules = enabledRules
+                                                enabledRules = enabledRules,
+                                                font = preferences.arabicFontOption,
+                                                scriptStyle = preferences.scriptStyle
                                             )
                                         }
                                         if (idx == previewWords.lastIndex) {
@@ -762,7 +766,7 @@ private fun FontAndScriptTabContent(
                         )
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                             Text(
-                                text = shortArabicSample,
+                                text = rememberQuranDrawText(shortArabicSample, option, preferences.scriptStyle),
                                 fontFamily = resolveArabicFontFamily(option),
                                 fontSize = 22.sp,
                                 lineHeight = 32.sp,
@@ -904,7 +908,7 @@ private fun MushafEditionPreviewCard(
                                     it.split(" ").joinToString(" ") { w ->
                                         QuranScriptFormatter.formatWord(w, card.style)
                                     }
-                                },
+                                }.let { quranDrawText(it, card.previewFont, card.style) },
                                 fontFamily = previewFontFamily,
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
@@ -920,7 +924,7 @@ private fun MushafEditionPreviewCard(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = card.previewSampleLine1,
+                                text = quranSampleDrawText(card.previewSampleLine1, card.previewFont, card.style),
                                 fontFamily = previewFontFamily,
                                 fontSize = 14.5.sp,
                                 lineHeight = 23.sp,
@@ -936,7 +940,7 @@ private fun MushafEditionPreviewCard(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = card.previewSampleLine2,
+                                text = quranSampleDrawText(card.previewSampleLine2, card.previewFont, card.style),
                                 fontFamily = previewFontFamily,
                                 fontSize = 13.5.sp,
                                 lineHeight = 21.sp,
@@ -1523,7 +1527,7 @@ fun TajweedRuleSelectorAndLegend(
                                 )
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                     Text(
-                                        text = item.exampleArabic,
+                                        text = rememberQuranDrawText(item.exampleArabic, preferences.arabicFontOption, ScriptStyle.UTHMANI),
                                         fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Normal,

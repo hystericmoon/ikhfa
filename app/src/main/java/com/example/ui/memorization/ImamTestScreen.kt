@@ -1,5 +1,6 @@
 package com.example.ui.memorization
 
+import com.example.ui.components.rememberQuranDrawText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -255,8 +256,12 @@ fun ImamTestScreen(
 
                                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                         Text(
-                                            text = QuranScriptFormatter.format(
-                                                if (revealAnswer) prompt.displayText else openingText,
+                                            text = rememberQuranDrawText(
+                                                QuranScriptFormatter.format(
+                                                    if (revealAnswer) prompt.displayText else openingText,
+                                                    preferences.scriptStyle
+                                                ),
+                                                preferences.arabicFontOption,
                                                 preferences.scriptStyle
                                             ),
                                             fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),

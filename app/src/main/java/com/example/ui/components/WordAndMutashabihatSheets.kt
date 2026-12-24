@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.data.ScriptStyle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,8 +89,8 @@ fun WordInspectorSheet(
     val displayWord = request.ayah.displayWords.getOrElse(request.wordIndex) { "" }
     val matchWord = request.ayah.matchWords.getOrElse(request.wordIndex) { "" }
     val tajweedRules = remember(displayWord) { TajweedAnalyzer.detectRulesInWord(displayWord) }
-    val styledWord = remember(displayWord, tColors) {
-        buildTajweedAnnotatedString(displayWord, enabled = true, colors = tColors)
+    val styledWord = remember(displayWord, tColors, arabicFontOption) {
+        buildTajweedAnnotatedString(displayWord, enabled = true, colors = tColors, font = arabicFontOption)
     }
 
     ModalBottomSheet(
@@ -347,7 +348,8 @@ fun WordInspectorSheet(
                                     HighlightedDiffVerse(
                                         words = snippetWords,
                                         diffIndices = setOf(highlightOffset),
-                                        fontFamily = arabicFont
+                                        fontFamily = arabicFont,
+                                        arabicFontOption = arabicFontOption
                                     )
                                 }
                             }
@@ -477,7 +479,8 @@ fun MutashabihatComparisonSheet(
                         HighlightedDiffVerse(
                             words = sourceAyah.displayWords,
                             diffIndices = match.differingIndicesInSource,
-                            fontFamily = fontFamily
+                            fontFamily = fontFamily,
+                            arabicFontOption = arabicFontOption
                         )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -491,7 +494,8 @@ fun MutashabihatComparisonSheet(
                         HighlightedDiffVerse(
                             words = match.targetDisplayWords,
                             diffIndices = match.differingIndicesInTarget,
-                            fontFamily = fontFamily
+                            fontFamily = fontFamily,
+                            arabicFontOption = arabicFontOption
                         )
                     }
                 }
@@ -505,7 +509,8 @@ fun MutashabihatComparisonSheet(
 private fun HighlightedDiffVerse(
     words: List<String>,
     diffIndices: Set<Int>,
-    fontFamily: androidx.compose.ui.text.font.FontFamily
+    fontFamily: androidx.compose.ui.text.font.FontFamily,
+    arabicFontOption: ArabicFontOption
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         FlowRow(
@@ -524,7 +529,7 @@ private fun HighlightedDiffVerse(
                     }
                 ) {
                     Text(
-                        text = word,
+                        text = rememberQuranDrawText(word, arabicFontOption, ScriptStyle.UTHMANI),
                         fontFamily = fontFamily,
                         fontSize = 22.sp,
                         lineHeight = 38.sp,

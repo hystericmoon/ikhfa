@@ -1,6 +1,7 @@
 package com.example.ui.recite
 
 import android.content.Intent
+import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,10 +73,59 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPillButton
 import com.example.ui.components.SquircleShape
 import com.example.ui.components.rememberGlassChromeTokens
+import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.localization.LocalLocalizedResources
 import com.example.ui.localization.lString
 import com.example.ui.theme.recitationStatusColors
 import java.util.Locale
+
+/** Plain-text session report for the share sheet, in the language of [res]. */
+internal fun buildTasmiShareReport(
+    res: Resources,
+    surah: SurahInfo,
+    startAyah: Int,
+    endAyah: Int,
+    snapshot: AlignmentSnapshot,
+    formattedDuration: String,
+    hesitationCount: Int
+): String {
+    val mistakes = if (snapshot.mistakes.isEmpty()) {
+        res.getString(R.string.share_session_report_mistakes_none)
+    } else {
+        buildString {
+            append(res.getString(R.string.share_session_report_mistakes_heading))
+            snapshot.mistakes.groupBy { it.ayah }.toSortedMap().forEach { (ayahNum, list) ->
+                val words = list.joinToString(" ، ") { mistake ->
+                    val status = res.getString(
+                        if (mistake.status == WordStatus.SKIPPED) {
+                            R.string.recite_word_status_skipped
+                        } else {
+                            R.string.recite_word_status_wrong
+                        }
+                    )
+                    "${mistake.displayWord} (${status.lowercase(res.configuration.locales[0])})"
+                }
+                append("\n• ${surah.number}:$ayahNum — $words")
+            }
+        }
+    }
+    return res.getString(
+        R.string.share_session_report_body,
+        surah.transliteration,
+        surah.arabicName,
+        startAyah,
+        endAyah,
+        snapshot.accuracyPercent,
+        formattedDuration,
+        snapshot.correctCount,
+        snapshot.skippedCount,
+        snapshot.wrongCount,
+        snapshot.hintsUsed,
+        hesitationCount,
+        mistakes
+    )
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -116,25 +166,18 @@ fun SessionSummaryView(
     val mistakesByAyah = snapshot.mistakes.groupBy { it.ayah }.toSortedMap()
 
     val shareTitle = lString(R.string.tasmi_share_chooser)
+    // The in-app language's resources, so the shared report follows it rather than the device's.
+    val localizedResources = LocalLocalizedResources.current
     val buildTasmiReport = {
-        buildString {
-            appendLine("Ikhfa (إخفاء) — Tasmi' Recitation Report")
-            appendLine("Surah: ${surah.transliteration} (${surah.arabicName})")
-            appendLine("Passage: Ayat $startAyah–$endAyah")
-            appendLine("Accuracy: ${snapshot.accuracyPercent}%  |  Duration: $formattedDuration")
-            appendLine(
-                "Correct: ${snapshot.correctCount} · Skipped: ${snapshot.skippedCount} · Wrong: ${snapshot.wrongCount} · Hints: ${snapshot.hintsUsed} · Hesitations: $hesitationCount"
-            )
-            if (mistakesByAyah.isEmpty()) {
-                appendLine("\nMistakes: None — clean recitation!")
-            } else {
-                appendLine("\nMistakes to review:")
-                mistakesByAyah.forEach { (ayahNum, list) ->
-                    val words = list.joinToString(" ، ") { "${it.displayWord} (${it.status.name.lowercase()})" }
-                    appendLine("• ${surah.number}:$ayahNum — $words")
-                }
-            }
-        }
+        buildTasmiShareReport(
+            res = localizedResources,
+            surah = surah,
+            startAyah = startAyah,
+            endAyah = endAyah,
+            snapshot = snapshot,
+            formattedDuration = formattedDuration,
+            hesitationCount = hesitationCount
+        )
     }
 
     LazyColumn(
@@ -181,7 +224,7 @@ fun SessionSummaryView(
                     onClick = {
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Ikhfa Tasmi' Report — ${surah.transliteration}")
+                            putExtra(Intent.EXTRA_SUBJECT, localizedResources.getString(R.string.share_session_report_subject))
                             putExtra(Intent.EXTRA_TEXT, buildTasmiReport())
                         }
                         runCatching {
@@ -539,7 +582,11 @@ private fun MistakeAyahCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = QuranScriptFormatter.format(mistake.displayWord, scriptStyle),
+                                    text = rememberQuranDrawText(
+                                        QuranScriptFormatter.format(mistake.displayWord, scriptStyle),
+                                        arabicFontOption,
+                                        scriptStyle
+                                    ),
                                     fontFamily = arabicFontFamily,
                                     fontSize = 22.sp,
                                     style = MaterialTheme.typography.bodyLarge.copy(
