@@ -1,5 +1,9 @@
 package com.example.ui.reader
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.composed
+import androidx.compose.foundation.shape.CircleShape
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -217,9 +221,9 @@ private fun ReaderListenBar(
     surahMap: Map<Int, SurahInfo>,
     readerSurah: SurahInfo,
     surfaceColors: ReadingSurfaceColors,
-    useAppThemePaper: Boolean,
     onPlaybackSpeedChange: (Float) -> Unit,
-    onPauseGapChange: (Float) -> Unit
+    onPauseGapChange: (Float) -> Unit,
+    glass: ReaderGlassSource
 ) {
     val audioState by audioPlayer.state.collectAsStateWithLifecycle()
     val playingSurahInfo = audioState.surah?.let { surahMap[it] } ?: readerSurah
@@ -227,10 +231,9 @@ private fun ReaderListenBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(surfaceColors.canvasBackground)
             .windowInsetsPadding(sides)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         Box(modifier = Modifier.widthIn(max = ReaderMaxContentWidth).fillMaxWidth()) {
@@ -255,7 +258,9 @@ private fun ReaderListenBar(
                 onApplyRange = { start, end ->
                     audioPlayer.playRange(playingSurahInfo.number, start, end)
                 },
-                surfaceColors = surfaceColors.takeUnless { useAppThemePaper }
+                surfaceColors = surfaceColors,
+                backdrop = glass.backdrop,
+                hazeState = glass.hazeState
             )
         }
     }
@@ -495,14 +500,12 @@ fun ReaderScreen(
 
     val quranTone = rememberRoomTone(Room.QURAN)
     val scheme = MaterialTheme.colorScheme
-    val onHeaderColors = remember(quranTone, scheme) { toneColors(quranTone, scheme) }
     val paperColors = roomPaper()
     val surfaceColors = resolveReadingSurfaceColors(preferences.readingSurface)
     val useAppThemePaper = preferences.readingSurface == ReadingSurfacePreset.APP_THEME
 
-    ReaderStatusBarIcons(
-        dark = (if (isHeaderExpanded) quranTone.card else surfaceColors.canvasBackground).luminance() > 0.35f
-    )
+    ReaderStatusBarIcons(dark = surfaceColors.canvasBackground.luminance() > 0.35f)
+    val glass = rememberReaderGlassSource()
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var bottomBarPx by remember { mutableIntStateOf(0) }
@@ -619,9 +622,9 @@ fun ReaderScreen(
                             surahMap = successState.surahMap,
                             readerSurah = successState.surah,
                             surfaceColors = surfaceColors,
-                            useAppThemePaper = useAppThemePaper,
                             onPlaybackSpeedChange = onPlaybackSpeedChange,
-                            onPauseGapChange = onPauseGapChange
+                            onPauseGapChange = onPauseGapChange,
+                            glass = glass
                         )
                     } else if (successState != null) {
                         val page = successState.activeMushafPage
@@ -634,6 +637,7 @@ fun ReaderScreen(
                             ReaderActionBar(
                                 mushafPage = mushafPageShown?.pageNumber,
                                 surfaceColors = surfaceColors,
+                                glass = glass,
                                 onGoToPage = turnMushafPage,
                                 onListen = {
                                     audioPlayer.playRange(
@@ -660,6 +664,14 @@ fun ReaderScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
             ) {
+                // What the floating bars blur. The header is a sibling, never inside.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(glass.modifier)
+                        .background(surfaceColors.canvasBackground),
+                    contentAlignment = Alignment.TopCenter
+                ) {
                 when (val state = uiState) {
                     is ReaderUiState.Loading -> {
                         RoomLoading(
@@ -895,6 +907,8 @@ fun ReaderScreen(
                     }
                 }
 
+                }
+
                 // Slim QURAN room header (collapses on scroll down, returns on scroll up)
                 val activePage = successState?.activeMushafPage
                 val surahMap = successState?.surahMap
@@ -924,35 +938,32 @@ fun ReaderScreen(
                     }
                 }
 
-                CompositionLocalProvider(
-                    LocalRoomColors provides onHeaderColors,
-                    LocalContentColor provides onHeaderColors.ink
-                ) {
-                    ReaderRoomHeader(
-                        expanded = isHeaderExpanded,
-                        title = headerTitle,
-                        status = headerStatus,
-                        isMushafMode = isMushafMode,
-                        hasSavedBookmarks = preferences.savedBookmarks.isNotEmpty(),
-                        onStatusClick = if (isMushafMode) {
-                            { jumpSheetRequestId += 1 }
-                        } else null,
-                        onExpand = { isHeaderExpanded = true },
-                        onNavigateBack = onNavigateBack,
-                        onToggleMushaf = {
-                            onToggleLayoutMode(
-                                if (isMushafMode) ReaderLayoutMode.AYAH_BY_AYAH else ReaderLayoutMode.MUSHAF_PAGE
-                            )
-                        },
-                        onOpenBookmarks = { showBookmarksSheet = true },
-                        onOpenAppearance = onOpenAppearance,
-                        onOpenSettings = onOpenSettings,
-                        onBarHeight = { headerPx = it },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                    )
-                }
+                ReaderRoomHeader(
+                    surfaceColors = surfaceColors,
+                    glass = glass,
+                    expanded = isHeaderExpanded,
+                    title = headerTitle,
+                    status = headerStatus,
+                    isMushafMode = isMushafMode,
+                    hasSavedBookmarks = preferences.savedBookmarks.isNotEmpty(),
+                    onStatusClick = if (isMushafMode) {
+                        { jumpSheetRequestId += 1 }
+                    } else null,
+                    onExpand = { isHeaderExpanded = true },
+                    onNavigateBack = onNavigateBack,
+                    onToggleMushaf = {
+                        onToggleLayoutMode(
+                            if (isMushafMode) ReaderLayoutMode.AYAH_BY_AYAH else ReaderLayoutMode.MUSHAF_PAGE
+                        )
+                    },
+                    onOpenBookmarks = { showBookmarksSheet = true },
+                    onOpenAppearance = onOpenAppearance,
+                    onOpenSettings = onOpenSettings,
+                    onBarHeight = { headerPx = it },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                )
             }
         }
     }
@@ -1202,13 +1213,15 @@ private fun ReaderRoomHeader(
     onOpenAppearance: () -> Unit,
     onOpenSettings: () -> Unit,
     onBarHeight: (Int) -> Unit,
+    surfaceColors: ReadingSurfaceColors,
+    glass: ReaderGlassSource,
     modifier: Modifier = Modifier
 ) {
-    val colors = roomColors()
+    val colors = readerBarRoomColors(surfaceColors)
     val reduced = rememberReducedMotion()
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-    val headerShape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
 
+    CompositionLocalProvider(LocalRoomColors provides colors, LocalContentColor provides colors.ink) {
     Box(
         modifier = modifier,
         contentAlignment = Alignment.TopCenter
@@ -1222,22 +1235,33 @@ private fun ReaderRoomHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onSizeChanged { onBarHeight(it.height) }
-                    .clip(headerShape)
-                    .background(colors.ground)
+                    // Keeps the clock and battery readable over scrolled text.
+                    .statusBarScrim(surfaceColors.canvasBackground)
                     .windowInsetsPadding(sides)
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(bottom = 10.dp)
-                    .testTag("reader_expanded_header_pill"),
+                    // With the bar's own 4dp these add up to the height the page was laid out for.
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Box(modifier = Modifier.widthIn(max = ReaderMaxContentWidth).fillMaxWidth()) {
+                ReaderGlassBar(
+                    surfaceColors = surfaceColors,
+                    radius = ReaderBarRadius,
+                    backdrop = glass.backdrop,
+                    hazeState = glass.hazeState,
+                    modifier = Modifier
+                        .widthIn(max = ReaderMaxContentWidth)
+                        .fillMaxWidth()
+                        .testTag("reader_expanded_header_pill")
+                ) {
                     ReaderHeaderBarRow(
                         back = {
                             RoomIconButton(
                                 icon = RoomIcons.Back,
                                 contentDescription = lString(R.string.cd_back),
                                 onClick = onNavigateBack,
-                                modifier = Modifier.testTag("reader_back_button")
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .testTag("reader_back_button")
                             )
                         },
                         title = {
@@ -1270,19 +1294,23 @@ private fun ReaderRoomHeader(
                             }
                         },
                         actions = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 RoomIconButton(
                                     icon = RoomIcons.Tafsir,
                                     contentDescription = lString(R.string.cd_toggle_mushaf_view),
                                     onClick = onToggleMushaf,
                                     selected = isMushafMode,
-                                    modifier = Modifier.testTag("reader_toggle_mushaf_btn")
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .testTag("reader_toggle_mushaf_btn")
                                 )
                                 RoomIconButton(
                                     icon = RoomIcons.TextSize,
                                     contentDescription = lString(R.string.cd_appearance),
                                     onClick = onOpenAppearance,
-                                    modifier = Modifier.testTag("appearance_button")
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .testTag("appearance_button")
                                 )
                                 RoomMenu(
                                     items = listOf(
@@ -1299,7 +1327,9 @@ private fun ReaderRoomHeader(
                                             onClick = onOpenSettings
                                         )
                                     ),
-                                    modifier = Modifier.testTag("reader_more_menu_btn")
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .testTag("reader_more_menu_btn")
                                 )
                             }
                         }
@@ -1319,24 +1349,38 @@ private fun ReaderRoomHeader(
                 )
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(colors.ground)
-                    .border(1.dp, colors.hairline, RoundedCornerShape(17.dp))
-                    .clickable(role = Role.Button, onClick = onExpand)
-                    .testTag("reader_collapsed_header_pill"),
-                contentAlignment = Alignment.Center
+            ReaderGlassBar(
+                surfaceColors = surfaceColors,
+                radius = 24.dp,
+                backdrop = glass.backdrop,
+                hazeState = glass.hazeState,
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    imageVector = RoomIcons.ChevronDown,
-                    contentDescription = lString(R.string.cd_expand_reader_header),
-                    tint = colors.ink,
-                    modifier = Modifier.size(24.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(role = Role.Button, onClick = onExpand)
+                        .testTag("reader_collapsed_header_pill"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = RoomIcons.ChevronDown,
+                        contentDescription = lString(R.string.cd_expand_reader_header),
+                        tint = colors.ink,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
+    }
+    }
+}
+
+private fun Modifier.statusBarScrim(color: Color): Modifier = composed {
+    val statusBar = WindowInsets.statusBars
+    val density = LocalDensity.current
+    drawBehind {
+        drawRect(color.copy(alpha = 0.92f), size = Size(size.width, statusBar.getTop(density).toFloat()))
     }
 }
 
@@ -1355,7 +1399,7 @@ private fun ReaderHeaderBarRow(
         contents = listOf(back, title, actions),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 4.dp, vertical = 4.dp)
     ) { (backM, titleM, actionsM), constraints ->
         val gap = 6.dp.roundToPx()
         val minInlineWidth = 96.dp.roundToPx()
@@ -1366,14 +1410,16 @@ private fun ReaderHeaderBarRow(
         val between = (width - from - (end?.width?.let { if (it > 0) it + gap else 0 } ?: 0)).coerceAtLeast(0)
         val words = titleM.firstOrNull()
         val below = words != null && (largeFont || between < minInlineWidth)
-        val room = if (below) width else between
+        // On its own line the title keeps clear of the bar's rounded edge.
+        val inset = if (below) 12.dp.roundToPx() else 0
+        val room = if (below) width - inset * 2 else between
         val text = words?.measure(Constraints(minWidth = room, maxWidth = room))
         val top = maxOf(48.dp.roundToPx(), start?.height ?: 0, end?.height ?: 0, if (below) 0 else text?.height ?: 0)
         val height = if (below) top + (text?.height ?: 0) + gap else top
         layout(width, height) {
             start?.placeRelative(0, (top - start.height) / 2)
             end?.placeRelative(width - end.width, (top - end.height) / 2)
-            text?.placeRelative(if (below) 0 else from, if (below) top + gap else (top - text.height) / 2)
+            text?.placeRelative(if (below) inset else from, if (below) top + gap else (top - text.height) / 2)
         }
     }
 }
@@ -2171,11 +2217,16 @@ private fun SurahFooterNavigation(
     }
 }
 
-/** Play (64), Recite, Commute across the bottom bar; in Mushaf mode, RTL page arrows at both ends. */
+/**
+ * Play, Recite, Commute in a floating pill; in Mushaf mode, RTL page arrows at both ends. At large
+ * text the buttons stack in a wider panel. The margins around it keep the height the Quran page was
+ * laid out for.
+ */
 @Composable
 private fun ReaderActionBar(
     mushafPage: Int?,
     surfaceColors: ReadingSurfaceColors,
+    glass: ReaderGlassSource,
     onGoToPage: (Int) -> Unit,
     onListen: () -> Unit,
     onRecite: () -> Unit,
@@ -2184,182 +2235,160 @@ private fun ReaderActionBar(
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     val largeFont = LocalDensity.current.fontScale >= 1.3f
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 600
+    val side = when {
+        !largeFont -> 16.dp
+        mushafPage != null && !isWideScreen -> 4.dp
+        else -> 8.dp
+    }
+    val colors = readerBarRoomColors(surfaceColors, wash = largeFont)
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(surfaceColors.canvasBackground)
-            .testTag("reader_floating_toolbar")
+            .windowInsetsPadding(sides)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(
+                start = side,
+                end = side,
+                top = if (largeFont) 1.dp else 5.dp,
+                // The text buttons this pill replaced were 2dp taller outside Mushaf mode.
+                bottom = if (largeFont) 4.dp else if (mushafPage == null) 10.dp else 8.dp
+            ),
+        contentAlignment = Alignment.TopCenter
     ) {
-        HorizontalDivider(thickness = 1.dp, color = surfaceColors.hairlineBorder)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(sides)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = if (mushafPage != null && !isWideScreen) 12.dp else 16.dp, vertical = 10.dp),
-            contentAlignment = Alignment.TopCenter
+        ReaderGlassBar(
+            surfaceColors = surfaceColors,
+            backdrop = glass.backdrop,
+            hazeState = glass.hazeState,
+            modifier = (if (largeFont) Modifier.widthIn(max = ReaderMaxContentWidth).fillMaxWidth() else Modifier)
+                .testTag("reader_floating_toolbar")
         ) {
-            Box(modifier = Modifier.widthIn(max = ReaderMaxContentWidth).fillMaxWidth()) {
-                if (mushafPage == null) {
-                    RoomButtonRow(
-                        leading = {
+            CompositionLocalProvider(LocalRoomColors provides colors, LocalContentColor provides colors.ink) {
+                if (!largeFont) {
+                    // Authentic Quran RTL navigation: Next Page (<) on LEFT, Previous Page (>) on RIGHT
+                    val direction = if (mushafPage != null) LayoutDirection.Ltr else LocalLayoutDirection.current
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        Row(
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                .heightIn(min = 64.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (mushafPage != null) {
+                                MushafPageTurnButton(
+                                    isNext = true,
+                                    enabled = mushafPage < 604,
+                                    onClick = { onGoToPage(mushafPage + 1) },
+                                    modifier = Modifier.clip(CircleShape).testTag("mushaf_next_page_btn")
+                                )
+                            }
                             RoomPlayButton(
                                 playing = false,
                                 onClick = onListen,
                                 contentDescription = lString(R.string.reader_listen_btn),
-                                modifier = Modifier.testTag("toolbar_listen_btn")
+                                modifier = Modifier.clip(CircleShape).testTag("toolbar_listen_btn")
                             )
+                            MushafCompactActionButton(
+                                icon = RoomIcons.Mic,
+                                label = lString(R.string.reader_recite_btn),
+                                onClick = onRecite,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .widthIn(min = 64.dp)
+                                    .testTag("toolbar_recite_btn")
+                            )
+                            MushafCompactActionButton(
+                                icon = RoomIcons.Listen,
+                                label = lString(R.string.reader_dock_commute),
+                                onClick = onCommute,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .widthIn(min = 64.dp)
+                                    .testTag("toolbar_commute_btn")
+                            )
+                            if (mushafPage != null) {
+                                MushafPageTurnButton(
+                                    isNext = false,
+                                    enabled = mushafPage > 1,
+                                    onClick = { onGoToPage(mushafPage - 1) },
+                                    modifier = Modifier.clip(CircleShape).testTag("mushaf_prev_page_btn")
+                                )
+                            }
                         }
-                    ) {
-                        RoomButton(
-                            text = lString(R.string.reader_recite_btn),
-                            onClick = onRecite,
-                            style = RoomButtonStyle.SECONDARY,
-                            icon = RoomIcons.Mic,
-                            modifier = Modifier.testTag("toolbar_recite_btn")
-                        )
-                        RoomButton(
-                            text = lString(R.string.reader_dock_commute),
-                            onClick = onCommute,
-                            style = RoomButtonStyle.SECONDARY,
-                            icon = RoomIcons.Listen,
-                            modifier = Modifier.testTag("toolbar_commute_btn")
-                        )
                     }
                 } else {
-                    // Authentic Quran RTL navigation: Next Page (<) on LEFT, Previous Page (>) on RIGHT
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        if (largeFont) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    MushafPageTurnButton(
-                                        isNext = true,
-                                        enabled = mushafPage < 604,
-                                        onClick = { onGoToPage(mushafPage + 1) },
-                                        modifier = Modifier.testTag("mushaf_next_page_btn")
-                                    )
-                                    RoomPlayButton(
-                                        playing = false,
-                                        onClick = onListen,
-                                        contentDescription = lString(R.string.reader_listen_btn),
-                                        modifier = Modifier.testTag("toolbar_listen_btn")
-                                    )
-                                    MushafPageTurnButton(
-                                        isNext = false,
-                                        enabled = mushafPage > 1,
-                                        onClick = { onGoToPage(mushafPage - 1) },
-                                        modifier = Modifier.testTag("mushaf_prev_page_btn")
-                                    )
-                                }
-                                RoomButtonRow {
-                                    RoomButton(
-                                        text = lString(R.string.reader_recite_btn),
-                                        onClick = onRecite,
-                                        style = RoomButtonStyle.SECONDARY,
-                                        icon = RoomIcons.Mic,
-                                        modifier = Modifier.testTag("toolbar_recite_btn")
-                                    )
-                                    RoomButton(
-                                        text = lString(R.string.reader_dock_commute),
-                                        onClick = onCommute,
-                                        style = RoomButtonStyle.SECONDARY,
-                                        icon = RoomIcons.Listen,
-                                        modifier = Modifier.testTag("toolbar_commute_btn")
-                                    )
-                                }
-                            }
-                        } else if (isWideScreen) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                MushafPageTurnButton(
-                                    isNext = true,
-                                    enabled = mushafPage < 604,
-                                    onClick = { onGoToPage(mushafPage + 1) },
-                                    modifier = Modifier.testTag("mushaf_next_page_btn")
-                                )
-                                Box(modifier = Modifier.weight(1f)) {
-                                    RoomButtonRow(
-                                        leading = {
-                                            RoomPlayButton(
-                                                playing = false,
-                                                onClick = onListen,
-                                                contentDescription = lString(R.string.reader_listen_btn),
-                                                modifier = Modifier.testTag("toolbar_listen_btn")
-                                            )
-                                        }
-                                    ) {
-                                        RoomButton(
-                                            text = lString(R.string.reader_recite_btn),
-                                            onClick = onRecite,
-                                            style = RoomButtonStyle.SECONDARY,
-                                            icon = RoomIcons.Mic,
-                                            modifier = Modifier.testTag("toolbar_recite_btn")
-                                        )
-                                        RoomButton(
-                                            text = lString(R.string.reader_dock_commute),
-                                            onClick = onCommute,
-                                            style = RoomButtonStyle.SECONDARY,
-                                            icon = RoomIcons.Listen,
-                                            modifier = Modifier.testTag("toolbar_commute_btn")
-                                        )
-                                    }
-                                }
-                                MushafPageTurnButton(
-                                    isNext = false,
-                                    enabled = mushafPage > 1,
-                                    onClick = { onGoToPage(mushafPage - 1) },
-                                    modifier = Modifier.testTag("mushaf_prev_page_btn")
-                                )
-                            }
+                    Box(modifier = Modifier.padding(8.dp)) {
+                        if (mushafPage == null) {
+                RoomButtonRow(
+                    leading = {
+                        RoomPlayButton(
+                            playing = false,
+                            onClick = onListen,
+                            contentDescription = lString(R.string.reader_listen_btn),
+                            modifier = Modifier.clip(CircleShape).testTag("toolbar_listen_btn")
+                        )
+                    }
+                ) {
+                    RoomButton(
+                        text = lString(R.string.reader_recite_btn),
+                        onClick = onRecite,
+                        style = RoomButtonStyle.SECONDARY,
+                        icon = RoomIcons.Mic,
+                        modifier = Modifier.testTag("toolbar_recite_btn")
+                    )
+                    RoomButton(
+                        text = lString(R.string.reader_dock_commute),
+                        onClick = onCommute,
+                        style = RoomButtonStyle.SECONDARY,
+                        icon = RoomIcons.Listen,
+                        modifier = Modifier.testTag("toolbar_commute_btn")
+                    )
+                }
                         } else {
-                            // Phone Mushaf bar: keep everything on one compact 64dp row so all 15 lines breathe.
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                MushafPageTurnButton(
-                                    isNext = true,
-                                    enabled = mushafPage < 604,
-                                    onClick = { onGoToPage(mushafPage + 1) },
-                                    modifier = Modifier.testTag("mushaf_next_page_btn")
-                                )
-                                RoomPlayButton(
-                                    playing = false,
-                                    onClick = onListen,
-                                    contentDescription = lString(R.string.reader_listen_btn),
-                                    modifier = Modifier.testTag("toolbar_listen_btn")
-                                )
-                                MushafCompactActionButton(
-                                    icon = RoomIcons.Mic,
-                                    label = lString(R.string.reader_recite_btn),
-                                    onClick = onRecite,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("toolbar_recite_btn")
-                                )
-                                MushafCompactActionButton(
-                                    icon = RoomIcons.Listen,
-                                    label = lString(R.string.reader_dock_commute),
-                                    onClick = onCommute,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("toolbar_commute_btn")
-                                )
-                                MushafPageTurnButton(
-                                    isNext = false,
-                                    enabled = mushafPage > 1,
-                                    onClick = { onGoToPage(mushafPage - 1) },
-                                    modifier = Modifier.testTag("mushaf_prev_page_btn")
-                                )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MushafPageTurnButton(
+                                isNext = true,
+                                enabled = mushafPage < 604,
+                                onClick = { onGoToPage(mushafPage + 1) },
+                                modifier = Modifier.clip(CircleShape).testTag("mushaf_next_page_btn")
+                            )
+                            RoomPlayButton(
+                                playing = false,
+                                onClick = onListen,
+                                contentDescription = lString(R.string.reader_listen_btn),
+                                modifier = Modifier.clip(CircleShape).testTag("toolbar_listen_btn")
+                            )
+                            MushafPageTurnButton(
+                                isNext = false,
+                                enabled = mushafPage > 1,
+                                onClick = { onGoToPage(mushafPage - 1) },
+                                modifier = Modifier.clip(CircleShape).testTag("mushaf_prev_page_btn")
+                            )
+                        }
+                        RoomButtonRow {
+                            RoomButton(
+                                text = lString(R.string.reader_recite_btn),
+                                onClick = onRecite,
+                                style = RoomButtonStyle.SECONDARY,
+                                icon = RoomIcons.Mic,
+                                modifier = Modifier.testTag("toolbar_recite_btn")
+                            )
+                            RoomButton(
+                                text = lString(R.string.reader_dock_commute),
+                                onClick = onCommute,
+                                style = RoomButtonStyle.SECONDARY,
+                                icon = RoomIcons.Listen,
+                                modifier = Modifier.testTag("toolbar_commute_btn")
+                            )
+                        }
+                    }
                             }
                         }
                     }
@@ -2383,7 +2412,7 @@ private fun MushafCompactActionButton(
             .clip(RoundedCornerShape(18.dp))
             .background(colors.button)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {

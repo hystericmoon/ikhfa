@@ -491,11 +491,15 @@ fun OpticalGlassSurface(
             fallbackGlassTint(effectiveTint, spec.isDarkGlass, isDarkBg, blurred = true)
         }
         val hazeBackground = if (spec.fallbackKeepsTintAlpha) effectiveTint else colorScheme.surfaceContainerLow
-        remember(fallbackTint, hazeBackground, spec.frost) {
+        remember(fallbackTint, hazeBackground, spec.frost, spec.blurDp) {
             HazeStyle(
                 backgroundColor = hazeBackground,
                 tint = HazeTint(color = fallbackTint),
-                blurRadius = if (spec.frost < 0.25f) 18.dp else 24.dp,
+                blurRadius = when {
+                    spec.blurDp > 0.dp -> spec.blurDp
+                    spec.frost < 0.25f -> 18.dp
+                    else -> 24.dp
+                },
                 noiseFactor = 0.04f
             )
         }

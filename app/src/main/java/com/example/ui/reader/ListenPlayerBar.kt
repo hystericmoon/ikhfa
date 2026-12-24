@@ -1,5 +1,10 @@
 package com.example.ui.reader
 
+import com.example.ui.theme.resolveReadingSurfaceColors
+import com.example.ui.room.LocalRoomColors
+import com.example.data.ReadingSurfacePreset
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -51,7 +56,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AudioPlaybackState
-import com.example.ui.components.LocalPaperGlassBackdrop
 import com.example.ui.components.OpticalGlassBackdrop
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
@@ -61,7 +65,6 @@ import com.example.ui.room.RoomProgress
 import com.example.ui.room.RoomSheet
 import com.example.ui.room.RoomTextField
 import com.example.ui.room.RoomType
-import com.example.ui.room.roomColors
 import com.example.ui.theme.ReadingSurfaceColors
 import dev.chrisbanes.haze.HazeState
 import java.util.Locale
@@ -94,24 +97,21 @@ fun ListenPlayerBar(
     onCyclePauseGap: (Float) -> Unit,
     onApplyRange: (startAyah: Int, endAyah: Int) -> Unit,
     surfaceColors: ReadingSurfaceColors? = null,
-    @Suppress("UNUSED_PARAMETER") backdrop: OpticalGlassBackdrop? = LocalPaperGlassBackdrop.current,
-    @Suppress("UNUSED_PARAMETER") hazeState: HazeState? = null
+    backdrop: OpticalGlassBackdrop? = null,
+    hazeState: HazeState? = null
 ) {
     var showRangeSheet by rememberSaveable { mutableStateOf(false) }
     var isSettingsExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val room = roomColors()
-    val customSurface = surfaceColors != null
-    val barGround = surfaceColors?.chromeBackground ?: room.ground
-    val buttonFill = surfaceColors?.chromeBackground ?: room.button
-    val primaryInk = surfaceColors?.primaryInk ?: room.ink
-    val mutedInk = remember(surfaceColors, room) {
-        if (surfaceColors != null) readerBarSecondaryInk(surfaceColors) else room.muted
-    }
-    val accentFill = surfaceColors?.ornamentAccent ?: room.accent
-    val onAccentInk = surfaceColors?.chromeBackground ?: room.onAccent
-    val hairline = surfaceColors?.hairlineBorder ?: room.hairline
-    val errorInk = surfaceColors?.let { playerErrorColor(it.isDark) } ?: room.error
+    val surface = surfaceColors ?: resolveReadingSurfaceColors(ReadingSurfacePreset.APP_THEME)
+    val barColors = readerBarRoomColors(surface)
+    val buttonFill = surface.chromeBackground
+    val primaryInk = surface.primaryInk
+    val mutedInk = remember(surface) { readerBarSecondaryInk(surface) }
+    val accentFill = surface.ornamentAccent
+    val onAccentInk = surface.chromeBackground
+    val hairline = surface.hairlineBorder
+    val errorInk = playerErrorColor(surface.isDark)
 
     val nextRepeat = {
         val idx = REPEAT_OPTIONS.indexOf(audioState.repeatPerAyah)
@@ -150,14 +150,18 @@ fun ListenPlayerBar(
         if (isSettingsExpanded) R.string.cd_collapse_player_settings else R.string.cd_expand_player_settings
     )
     val showPause = audioState.isPlaying || audioState.isInShadowPause
-    val shape = RoundedCornerShape(28.dp)
 
+    CompositionLocalProvider(LocalRoomColors provides barColors) {
+    ReaderGlassBar(
+        surfaceColors = surface,
+        menu = isSettingsExpanded,
+        backdrop = backdrop,
+        hazeState = hazeState,
+        modifier = Modifier.fillMaxWidth()
+    ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(barGround)
-            .border(1.dp, hairline, shape)
             .pointerInput(Unit) {
                 var dragDeltaY = 0f
                 detectVerticalDragGestures(
@@ -174,7 +178,7 @@ fun ListenPlayerBar(
                     }
                 )
             }
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 12.dp)
             .testTag("listen_player_bar"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -205,9 +209,8 @@ fun ListenPlayerBar(
             }
             PlayerSquareButton(
                 description = settingsCd,
-                fill = buttonFill,
+                fill = Color.Transparent,
                 ink = primaryInk,
-                border = if (customSurface) hairline else null,
                 onClick = { isSettingsExpanded = !isSettingsExpanded },
                 testTag = "listen_sheet_handle"
             ) {
@@ -222,9 +225,8 @@ fun ListenPlayerBar(
             }
             PlayerSquareButton(
                 description = lString(R.string.cd_stop_audio),
-                fill = buttonFill,
+                fill = Color.Transparent,
                 ink = primaryInk,
-                border = if (customSurface) hairline else null,
                 onClick = onStop,
                 testTag = "audio_stop_btn"
             ) {
@@ -245,9 +247,8 @@ fun ListenPlayerBar(
             val repeatOn = audioState.repeatPerAyah != 1
             PlayerSquareButton(
                 description = "${lString(R.string.audio_repeat_label)}: $spokenRepeat",
-                fill = if (repeatOn) accentFill else buttonFill,
+                fill = if (repeatOn) accentFill else Color.Transparent,
                 ink = if (repeatOn) onAccentInk else primaryInk,
-                border = if (!repeatOn && customSurface) hairline else null,
                 onClick = { onCycleRepeat(nextRepeat()) },
                 testTag = "audio_repeat_chip"
             ) {
@@ -267,9 +268,8 @@ fun ListenPlayerBar(
 
             PlayerSquareButton(
                 description = lString(R.string.cd_prev_ayah),
-                fill = buttonFill,
+                fill = Color.Transparent,
                 ink = primaryInk,
-                border = if (customSurface) hairline else null,
                 onClick = onPrevAyah,
                 testTag = "audio_prev_btn"
             ) {
@@ -284,41 +284,20 @@ fun ListenPlayerBar(
             val playPauseCd = lString(
                 if (showPause) R.string.cd_pause_audio else R.string.cd_play_audio
             )
-            if (customSurface) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(accentFill)
-                        .clickable(enabled = !audioState.isLoading, role = Role.Button, onClick = onTogglePlayPause)
-                        .semantics {
-                            contentDescription = playPauseCd
-                        }
-                        .testTag("audio_play_pause_btn"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (showPause) RoomIcons.Pause else RoomIcons.Play,
-                        contentDescription = null,
-                        tint = onAccentInk,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            } else {
-                RoomPlayButton(
-                    playing = showPause,
-                    onClick = onTogglePlayPause,
-                    contentDescription = playPauseCd,
-                    loading = audioState.isLoading,
-                    modifier = Modifier.testTag("audio_play_pause_btn")
-                )
-            }
+            RoomPlayButton(
+                playing = showPause,
+                onClick = onTogglePlayPause,
+                contentDescription = playPauseCd,
+                loading = audioState.isLoading,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .testTag("audio_play_pause_btn")
+            )
 
             PlayerSquareButton(
                 description = lString(R.string.cd_next_ayah),
-                fill = buttonFill,
+                fill = Color.Transparent,
                 ink = primaryInk,
-                border = if (customSurface) hairline else null,
                 onClick = onNextAyah,
                 testTag = "audio_next_btn"
             ) {
@@ -333,9 +312,8 @@ fun ListenPlayerBar(
             val speedOn = kotlin.math.abs(audioState.playbackSpeed - 1.0f) > 0.04f
             PlayerSquareButton(
                 description = "${lString(R.string.audio_speed_label)}: $speedLabel",
-                fill = if (speedOn) accentFill else buttonFill,
+                fill = if (speedOn) accentFill else Color.Transparent,
                 ink = if (speedOn) onAccentInk else primaryInk,
-                border = if (!speedOn && customSurface) hairline else null,
                 onClick = { onCycleSpeed(nextSpeed()) },
                 testTag = "audio_speed_chip"
             ) {
@@ -389,7 +367,7 @@ fun ListenPlayerBar(
                     onAccentInk = onAccentInk,
                     buttonFill = buttonFill,
                     ink = primaryInk,
-                    border = if (customSurface) hairline else null,
+                    border = hairline,
                     onClick = { onToggleLoopRange(!audioState.loopRange) },
                     testTag = "audio_loop_range_chip"
                 )
@@ -401,7 +379,7 @@ fun ListenPlayerBar(
                     onAccentInk = onAccentInk,
                     buttonFill = buttonFill,
                     ink = primaryInk,
-                    border = if (customSurface) hairline else null,
+                    border = hairline,
                     onClick = { onCyclePauseGap(nextPauseGap()) },
                     testTag = "audio_pause_gap_chip"
                 )
@@ -413,12 +391,15 @@ fun ListenPlayerBar(
                     onAccentInk = onAccentInk,
                     buttonFill = buttonFill,
                     ink = primaryInk,
-                    border = if (customSurface) hairline else null,
+                    border = hairline,
                     onClick = { showRangeSheet = true },
                     testTag = "audio_range_picker_chip"
                 )
             }
         }
+    }
+
+    }
     }
 
     if (showRangeSheet) {
@@ -471,18 +452,15 @@ private fun PlayerSquareButton(
     description: String,
     fill: Color,
     @Suppress("UNUSED_PARAMETER") ink: Color,
-    border: Color?,
     onClick: () -> Unit,
     testTag: String,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(17.dp)
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(shape)
+            .clip(CircleShape)
             .background(fill)
-            .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .testTag(testTag),
