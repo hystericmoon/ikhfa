@@ -1,0 +1,252 @@
+package com.example
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppColorPalette
+import com.example.data.AppLanguage
+import com.example.data.AppThemeMode
+import com.example.data.MushafDisplayStyle
+import com.example.data.ReaderLayoutMode
+import com.example.data.ReaderPreferences
+import com.example.data.ReadingBookmark
+import com.example.memorization.AyahMemorizationEntity
+import com.example.memorization.AyahNoteEntity
+import com.example.memorization.MemorizationDatabase
+import com.example.memorization.MemorizationStatus
+import com.example.ui.localization.ProvideLocalizedStrings
+import com.example.ui.reader.ReaderScreen
+import com.example.ui.reader.ReaderViewModel
+import com.example.ui.theme.IkhfaTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+abstract class ReaderShotBase(
+    private val prefix: String,
+    private val mode: AppThemeMode,
+    private val palette: AppColorPalette,
+    private val lang: AppLanguage = AppLanguage.ENGLISH,
+    private val scale: Float = 1f,
+    private val includeExtras: Boolean = false,
+    private val includeMushaf: Boolean = false
+) {
+    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    private var preferences by mutableStateOf(ReaderPreferences())
+    private val screen = mutableStateOf<@Composable () -> Unit>({})
+
+    private fun settle(steps: Int = 22) {
+        repeat(steps) {
+            rule.mainClock.advanceTimeBy(100)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(15)
+        }
+    }
+
+    private fun capture(name: String) {
+        settle()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        val window = dialog?.window ?: rule.activity.window
+        val v = window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.view.PixelCopy.request(
+            window,
+            bmp,
+            {},
+            android.os.Handler(android.os.Looper.getMainLooper())
+        )
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        File(out, "$prefix-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun seedReaderData(ctx: Context) = runBlocking {
+        val dao = MemorizationDatabase.getInstance(ctx).memorizationDao()
+        val now = java.time.LocalDate.now().toEpochDay() + 30
+        dao.upsertAll(
+            listOf(
+                AyahMemorizationEntity(67, 1, 29, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = now),
+                AyahMemorizationEntity(67, 2, 29, MemorizationStatus.MEMORIZING.name, nextReviewEpochDay = now)
+            )
+        )
+        dao.upsertNote(
+            AyahNoteEntity(67, 2, "Pair with Al-Mulk 1: dominion, then life and death", "MNEMONIC")
+        )
+    }
+
+    @Test
+    fun render() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        seedReaderData(ctx)
+        val graph = IkhfaAppGraph.get(ctx)
+        val vm = ReaderViewModel(
+            surahNumber = 67,
+            initialAyah = 2,
+            quranRepository = graph.quranRepository,
+            translationRepository = graph.translationRepository,
+            latinTransliterationRepository = graph.latinTransliterationRepository,
+            memorizationRepository = graph.memorizationRepository,
+            mutashabihatRepository = graph.mutashabihatRepository,
+            preferencesRepository = graph.preferencesRepository,
+            madinahLineLayoutRepository = graph.madinahLineLayoutRepository
+        )
+
+        val defaultTranslation = if (lang == AppLanguage.INDONESIAN) "indonesian_sabiq" else "english_rwwad"
+        preferences = ReaderPreferences(
+            readerLayoutMode = ReaderLayoutMode.AYAH_BY_AYAH,
+            selectedTranslationKey = defaultTranslation,
+            savedBookmarks = listOf(ReadingBookmark(67, 1), ReadingBookmark(67, 2))
+        )
+
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            IkhfaTheme(mode, palette) {
+                ProvideLocalizedStrings(lang) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        key(screen.value) { screen.value() }
+                    }
+                }
+            }
+        }
+
+        rule.runOnUiThread {
+            screen.value = {
+                ReaderScreen(
+                    viewModel = vm,
+                    audioPlayer = graph.audioPlayer,
+                    tafsirRepository = graph.tafsirRepository,
+                    tajweedCoachEngine = graph.tajweedCoachEngine,
+                    preferences = preferences,
+                    onToggleLayoutMode = { preferences = preferences.copy(readerLayoutMode = it) },
+                    onToggleMushafDisplayStyle = { preferences = preferences.copy(mushafDisplayStyle = it) },
+                    onPlaybackSpeedChange = {},
+                    onPauseGapChange = {},
+                    onNavigateBack = {},
+                    onNavigateToSurah = {},
+                    onJumpToSurahAyah = { _, _ -> },
+                    onOpenRecite = { _, _, _ -> },
+                    onOpenCommuteMode = { _, _, _ -> },
+                    onOpenAppearance = {},
+                    onOpenSettings = {}
+                )
+            }
+        }
+        settle(30)
+        if (includeExtras) {
+            // Capture the Surah opening header (meaning + Mark surah + Download audio + Bismillah)
+            rule.onNodeWithTag("reader_ayah_list").performScrollToIndex(0)
+            capture("opening")
+        }
+        // Frame Ayah 1 (known, flat) + Ayah 2 (learning, lifted with all 5 labelled actions & translation)
+        rule.onNodeWithTag("reader_ayah_list").performScrollToIndex(1)
+        capture("list")
+
+        if (includeMushaf) {
+            rule.onNodeWithTag("reader_toggle_mushaf_btn").performClick()
+            settle(28)
+            capture("mushaf")
+
+            if (includeExtras) {
+                // Mushaf Flow mode with Anchors/Recall in the quiet control row
+                rule.onNodeWithTag("mushaf_style_flow").performClick()
+                settle(16)
+                capture("mushaf-flow")
+
+                // Mushaf jump page sheet
+                rule.onNodeWithTag("mushaf_jump_page_btn").performClick()
+                settle(14)
+                capture("mushaf-jump")
+                rule.onNodeWithTag("mushaf_jump_confirm_btn").performClick()
+                settle(14)
+
+                // Back to 15-line then back to list
+                rule.onNodeWithTag("mushaf_style_15line").performClick()
+                settle(12)
+            }
+            rule.onNodeWithTag("reader_toggle_mushaf_btn").performClick()
+            settle(20)
+        }
+
+        if (!includeExtras) return
+
+        // Scroll slightly so Ayah 2 is clearly in view, open Mark sheet
+        rule.onNodeWithTag("reader_ayah_list").performScrollToIndex(1)
+        settle(10)
+        rule.onNodeWithTag("memorization_ayah_2").performClick()
+        settle(14)
+        capture("mark-sheet")
+        rule.onNodeWithTag("mark_ayah_memorizing_item").performClick()
+        settle(12)
+
+        // Open More sheet on Ayah 2
+        rule.onNodeWithTag("more_ayah_2").performClick()
+        settle(14)
+        capture("more-sheet")
+        // Dismiss via back/close by tapping a neutral action or re-rendering
+        rule.runOnUiThread {
+            // Re-trigger scroll down to show collapsed header pill
+            preferences = preferences.copy()
+        }
+        // Close More sheet via copy action
+        rule.onNodeWithTag("copy_ayah_2").performClick()
+        settle(12)
+
+        // Collapse slim header by scrolling down
+        rule.onNodeWithTag("reader_ayah_list").performScrollToIndex(8)
+        rule.onNodeWithTag("reader_ayah_list").performTouchInput { swipeUp(startY = centerY, endY = centerY - 120f) }
+        settle(14)
+        capture("collapsed")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ReaderShotLight : ReaderShotBase("light", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeExtras = true, includeMushaf = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ReaderShotDark : ReaderShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO, includeMushaf = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ReaderShotGold : ReaderShotBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class ReaderShotId160 : ReaderShotBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
+class ReaderShotTablet : ReaderShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,25 +36,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GridOn
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.UnfoldMore
-import androidx.compose.material.icons.outlined.ViewStream
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -98,14 +92,19 @@ import com.example.data.MushafPageContent
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.SurahInfo
-import com.example.ui.components.ExpressiveConnectedToggleGroup
-import com.example.ui.components.ExpressiveToggleOption
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.home.contrastOf
 import com.example.ui.localization.lString
+import com.example.ui.room.RoomButton
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomLoading
+import com.example.ui.room.RoomSheet
+import com.example.ui.room.RoomTextField
+import com.example.ui.room.RoomType
 import com.example.ui.theme.ReadingSurfaceColors
 import com.example.ui.theme.resolveReadingSurfaceColors
 import com.example.ui.theme.tajweedColors
@@ -155,6 +154,7 @@ fun MushafPageView(
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean = true,
     onToggleHeader: () -> Unit = {},
+    jumpSheetRequestId: Int = 0,
     loadPage: suspend (Int) -> MushafPageContent,
     peekPage: (Int) -> MushafPageContent? = { null },
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap? = { null },
@@ -196,6 +196,7 @@ fun MushafPageView(
                 bottomPaddingDp = bottomPaddingDp,
                 isHeaderExpanded = isHeaderExpanded,
                 onToggleHeader = onToggleHeader,
+                jumpSheetRequestId = jumpSheetRequestId,
                 loadPage = loadPage,
                 peekPage = peekPage,
                 loadPageLineMap = loadPageLineMap,
@@ -224,6 +225,7 @@ fun MushafPageView(
                 bottomPaddingDp = bottomPaddingDp,
                 isHeaderExpanded = isHeaderExpanded,
                 onToggleHeader = onToggleHeader,
+                jumpSheetRequestId = jumpSheetRequestId,
                 loadPage = loadPage,
                 peekPage = peekPage,
                 loadPageLineMap = loadPageLineMap,
@@ -256,6 +258,7 @@ private fun MushafSinglePagePager(
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean,
     onToggleHeader: () -> Unit,
+    jumpSheetRequestId: Int,
     loadPage: suspend (Int) -> MushafPageContent,
     peekPage: (Int) -> MushafPageContent?,
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap?,
@@ -303,73 +306,168 @@ private fun MushafSinglePagePager(
             }
     }
 
-    // Authentic RTL book direction: swipe right for next page, left for previous
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            modifier = Modifier
-                .fillMaxSize()
-                .background(surfaceColors.canvasBackground)
-                .testTag("mushaf_horizontal_pager")
-        ) { pagerIdx ->
-            val targetPageNum = pagerIdx + 1
-            var pageContent by remember(targetPageNum) {
-                mutableStateOf(if (targetPageNum == page.pageNumber) page else peekPage(targetPageNum))
-            }
-            var lineMapLoad by remember(targetPageNum) {
-                mutableStateOf(peekPageLineMap(targetPageNum)?.let { LineMapLoad(it) })
-            }
+    val isFixed15Line = preferences.mushafDisplayStyle == MushafDisplayStyle.FIXED_15_LINE
+    var showJumpDialog by rememberSaveable { mutableStateOf(false) }
+    var recall15LineEnabled by rememberSaveable { mutableStateOf(false) }
+    var anchorMode by rememberSaveable { mutableStateOf(PageAnchorViewMode.READ) }
 
-            LaunchedEffect(targetPageNum) {
-                if (pageContent == null || pageContent?.pageNumber != targetPageNum) {
-                    pageContent = runCatching { loadPage(targetPageNum) }.getOrNull()
+    LaunchedEffect(jumpSheetRequestId) {
+        if (jumpSheetRequestId > 0) showJumpDialog = true
+    }
+
+    val activePageNum = (pagerState.currentPage + 1).coerceIn(1, 604)
+    val hasSajdah = remember(page.ayat) {
+        page.ayat.any { QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah) }
+    }
+    val animatedTopClearance by animateDpAsState(
+        targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
+        label = "mushafSingleTopClearance"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surfaceColors.canvasBackground)
+            .statusBarsPadding()
+            .padding(
+                start = 8.dp,
+                end = 8.dp,
+                top = animatedTopClearance,
+                bottom = bottomPaddingDp
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        AnimatedVisibility(
+            visible = isHeaderExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            MushafTopEditorialRibbon(
+                pageBadgeLabel = lString(R.string.mushaf_page_title, activePageNum),
+                hasSajdah = hasSajdah,
+                isFixed15Line = isFixed15Line,
+                recall15LineEnabled = recall15LineEnabled,
+                anchorMode = anchorMode,
+                surfaceColors = surfaceColors,
+                editionPalette = editionPalette,
+                onOpenJumpDialog = { showJumpDialog = true },
+                onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
+                onSelectAnchorMode = { anchorMode = it },
+                onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
+                modifier = Modifier.widthIn(max = 720.dp)
+            )
+        }
+
+        if (isFixed15Line && recall15LineEnabled) {
+            Text(
+                text = lString(R.string.mushaf_recall_active_hint),
+                style = RoomType.Small,
+                color = surfaceColors.secondaryInk,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+            )
+        } else if (!isFixed15Line && isHeaderExpanded) {
+            Text(
+                text = when (anchorMode) {
+                    PageAnchorViewMode.READ -> lString(R.string.mushaf_anchor_hint_read)
+                    PageAnchorViewMode.HIGHLIGHT -> lString(R.string.mushaf_anchor_hint_highlight)
+                    PageAnchorViewMode.RECALL -> lString(R.string.mushaf_anchor_hint_recall)
+                },
+                style = RoomType.Small,
+                color = surfaceColors.secondaryInk,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(horizontal = 12.dp)
+                    .testTag("mushaf_anchor_helper_hint")
+            )
+        }
+
+        // Authentic RTL book direction: swipe right for next page, left for previous
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .weight(1f)
+                    .background(surfaceColors.canvasBackground)
+                    .testTag("mushaf_horizontal_pager")
+            ) { pagerIdx ->
+                val targetPageNum = pagerIdx + 1
+                var pageContent by remember(targetPageNum) {
+                    mutableStateOf(if (targetPageNum == page.pageNumber) page else peekPage(targetPageNum))
                 }
-            }
-            LaunchedEffect(targetPageNum, preferences.scriptStyle) {
-                lineMapLoad = LineMapLoad(runCatching { loadPageLineMap(targetPageNum) }.getOrNull())
-            }
+                var lineMapLoad by remember(targetPageNum) {
+                    mutableStateOf(peekPageLineMap(targetPageNum)?.let { LineMapLoad(it) })
+                }
 
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                val loaded = pageContent
-                val lineMap = lineMapLoad
-                // Waiting for the map avoids laying the page out twice.
-                if (loaded == null || lineMap == null) {
-                    MushafLoadingPlaceholder(surfaceColors = surfaceColors, accent = editionPalette.borderPrimary)
-                } else {
-                    MushafSinglePageScreen(
-                        page = loaded,
-                        pageLineMap = lineMap.map,
-                        surahMap = surahMap,
-                        preferences = preferences,
-                        surfaceColors = surfaceColors,
-                        editionPalette = editionPalette,
-                        playingSurah = playingSurah,
-                        playingAyah = playingAyah,
-                        topHeaderClearanceDp = topHeaderClearanceDp,
-                        bottomPaddingDp = bottomPaddingDp,
-                        isHeaderExpanded = isHeaderExpanded,
-                        onToggleHeader = onToggleHeader,
-                        bookmarkedAyahKeys = bookmarkedAyahKeys,
-                        notedAyahKeys = notedAyahKeys,
-                        onNavigatePage = { destPage ->
-                            val safeDest = destPage.coerceIn(1, 604)
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(safeDest - 1)
-                            }
-                            onNavigatePage(safeDest)
-                        },
-                        onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
-                        onTapWord = onTapWord,
-                        onBookmarkAyah = onBookmarkAyah,
-                        onOpenAyahNote = onOpenAyahNote,
-                        onShareAyah = onShareAyah,
-                        onOpenAyahTranslation = onOpenAyahTranslation,
-                        onPlayFromAyah = onPlayFromAyah
-                    )
+                LaunchedEffect(targetPageNum) {
+                    if (pageContent == null || pageContent?.pageNumber != targetPageNum) {
+                        pageContent = runCatching { loadPage(targetPageNum) }.getOrNull()
+                    }
+                }
+                LaunchedEffect(targetPageNum, preferences.scriptStyle) {
+                    lineMapLoad = LineMapLoad(runCatching { loadPageLineMap(targetPageNum) }.getOrNull())
+                }
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    val loaded = pageContent
+                    val lineMap = lineMapLoad
+                    // Waiting for the map avoids laying the page out twice.
+                    if (loaded == null || lineMap == null) {
+                        MushafLoadingPlaceholder(surfaceColors = surfaceColors, accent = editionPalette.borderPrimary)
+                    } else {
+                        MushafPrintedPagePanel(
+                            page = loaded,
+                            pageLineMap = lineMap.map,
+                            surahMap = surahMap,
+                            preferences = preferences,
+                            surfaceColors = surfaceColors,
+                            editionPalette = editionPalette,
+                            isOddPage = loaded.pageNumber % 2 == 1,
+                            isTwoPageSpread = false,
+                            isFixed15Line = isFixed15Line,
+                            recall15LineEnabled = recall15LineEnabled,
+                            anchorMode = anchorMode,
+                            playingSurah = playingSurah,
+                            playingAyah = playingAyah,
+                            bookmarkedAyahKeys = bookmarkedAyahKeys,
+                            notedAyahKeys = notedAyahKeys,
+                            onToggleHeader = onToggleHeader,
+                            onTapWord = onTapWord,
+                            onBookmarkAyah = onBookmarkAyah,
+                            onOpenAyahNote = onOpenAyahNote,
+                            onShareAyah = onShareAyah,
+                            onOpenAyahTranslation = onOpenAyahTranslation,
+                            onPlayFromAyah = onPlayFromAyah
+                        )
+                    }
                 }
             }
         }
+    }
+
+    if (showJumpDialog) {
+        MushafJumpPageDialog(
+            currentPage = activePageNum,
+            onJump = { target ->
+                showJumpDialog = false
+                val safeDest = target.coerceIn(1, 604)
+                coroutineScope.launch {
+                    pagerState.animateScrollToPage(safeDest - 1)
+                }
+                onNavigatePage(safeDest)
+            },
+            onDismiss = { showJumpDialog = false }
+        )
     }
 }
 
@@ -386,6 +484,7 @@ private fun MushafTwoPageSpreadPager(
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean,
     onToggleHeader: () -> Unit,
+    jumpSheetRequestId: Int,
     loadPage: suspend (Int) -> MushafPageContent,
     peekPage: (Int) -> MushafPageContent?,
     loadPageLineMap: suspend (Int) -> MadinahPageLineMap?,
@@ -436,93 +535,101 @@ private fun MushafTwoPageSpreadPager(
     }
 
     var recall15LineEnabled by rememberSaveable { mutableStateOf(false) }
+    var anchorMode by rememberSaveable { mutableStateOf(PageAnchorViewMode.READ) }
     var showJumpDialog by rememberSaveable { mutableStateOf(false) }
     val isFixed15Line = preferences.mushafDisplayStyle == MushafDisplayStyle.FIXED_15_LINE
 
-    // RTL pager for 302 two-page spreads (Spread 0 = Pages 1 & 2, ..., Spread 301 = Pages 603 & 604)
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            modifier = Modifier
-                .fillMaxSize()
-                .background(surfaceColors.canvasBackground)
-                .testTag("mushaf_horizontal_pager")
-        ) { spreadIdx ->
-            val oddPageNum = spreadIdx * 2 + 1
-            val evenPageNum = (oddPageNum + 1).coerceAtMost(604)
+    LaunchedEffect(jumpSheetRequestId) {
+        if (jumpSheetRequestId > 0) showJumpDialog = true
+    }
 
-            var oddPage by remember(oddPageNum) {
-                mutableStateOf(if (page.pageNumber == oddPageNum) page else peekPage(oddPageNum))
-            }
-            var evenPage by remember(evenPageNum) {
-                mutableStateOf(if (page.pageNumber == evenPageNum) page else peekPage(evenPageNum))
-            }
-            var oddLineMap by remember(oddPageNum) {
-                mutableStateOf(peekPageLineMap(oddPageNum)?.let { LineMapLoad(it) })
-            }
-            var evenLineMap by remember(evenPageNum) {
-                mutableStateOf(peekPageLineMap(evenPageNum)?.let { LineMapLoad(it) })
-            }
+    val activeOddPage = pagerState.currentPage * 2 + 1
+    val activeEvenPage = (activeOddPage + 1).coerceAtMost(604)
+    val spreadHasSajdah = remember(page.ayat) {
+        page.ayat.any { QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah) }
+    }
+    val animatedTopClearance by animateDpAsState(
+        targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
+        label = "mushafSpreadTopClearance"
+    )
 
-            LaunchedEffect(oddPageNum) {
-                if (oddPage == null || oddPage?.pageNumber != oddPageNum) {
-                    oddPage = runCatching { loadPage(oddPageNum) }.getOrNull()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surfaceColors.canvasBackground)
+            .statusBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, top = animatedTopClearance, bottom = bottomPaddingDp)
+            .testTag("mushaf_two_page_spread"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        AnimatedVisibility(
+            visible = isHeaderExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            MushafTopEditorialRibbon(
+                pageBadgeLabel = lString(R.string.mushaf_two_page_spread_label, activeOddPage, activeEvenPage),
+                hasSajdah = spreadHasSajdah,
+                isFixed15Line = isFixed15Line,
+                recall15LineEnabled = recall15LineEnabled,
+                anchorMode = anchorMode,
+                surfaceColors = surfaceColors,
+                editionPalette = editionPalette,
+                onOpenJumpDialog = { showJumpDialog = true },
+                onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
+                onSelectAnchorMode = { anchorMode = it },
+                onToggleMushafDisplayStyle = onToggleMushafDisplayStyle
+            )
+        }
+
+        // RTL pager for 302 two-page spreads (Spread 0 = Pages 1 & 2, ..., Spread 301 = Pages 603 & 604)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(surfaceColors.canvasBackground)
+                    .testTag("mushaf_horizontal_pager")
+            ) { spreadIdx ->
+                val oddPageNum = spreadIdx * 2 + 1
+                val evenPageNum = (oddPageNum + 1).coerceAtMost(604)
+
+                var oddPage by remember(oddPageNum) {
+                    mutableStateOf(if (page.pageNumber == oddPageNum) page else peekPage(oddPageNum))
                 }
-            }
-            LaunchedEffect(evenPageNum) {
-                if (evenPage == null || evenPage?.pageNumber != evenPageNum) {
-                    evenPage = runCatching { loadPage(evenPageNum) }.getOrNull()
+                var evenPage by remember(evenPageNum) {
+                    mutableStateOf(if (page.pageNumber == evenPageNum) page else peekPage(evenPageNum))
                 }
-            }
-            LaunchedEffect(oddPageNum, preferences.scriptStyle) {
-                oddLineMap = LineMapLoad(runCatching { loadPageLineMap(oddPageNum) }.getOrNull())
-            }
-            LaunchedEffect(evenPageNum, preferences.scriptStyle) {
-                evenLineMap = LineMapLoad(runCatching { loadPageLineMap(evenPageNum) }.getOrNull())
-            }
+                var oddLineMap by remember(oddPageNum) {
+                    mutableStateOf(peekPageLineMap(oddPageNum)?.let { LineMapLoad(it) })
+                }
+                var evenLineMap by remember(evenPageNum) {
+                    mutableStateOf(peekPageLineMap(evenPageNum)?.let { LineMapLoad(it) })
+                }
 
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                val hasSajdah = remember(oddPage, evenPage) {
-                    (oddPage?.ayat.orEmpty() + evenPage?.ayat.orEmpty()).any {
-                        QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah)
+                LaunchedEffect(oddPageNum) {
+                    if (oddPage == null || oddPage?.pageNumber != oddPageNum) {
+                        oddPage = runCatching { loadPage(oddPageNum) }.getOrNull()
                     }
                 }
-                val animatedTopClearance by animateDpAsState(
-                    targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
-                    label = "mushafSpreadTopClearance"
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .padding(start = 12.dp, end = 12.dp, top = animatedTopClearance, bottom = bottomPaddingDp)
-                        .testTag("mushaf_two_page_spread"),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    AnimatedVisibility(
-                        visible = isHeaderExpanded,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        MushafTopEditorialRibbon(
-                            pageBadgeLabel = lString(R.string.mushaf_two_page_spread_label, oddPageNum, evenPageNum),
-                            hasSajdah = hasSajdah,
-                            isFixed15Line = isFixed15Line,
-                            recall15LineEnabled = recall15LineEnabled,
-                            surfaceColors = surfaceColors,
-                            editionPalette = editionPalette,
-                            onOpenJumpDialog = { showJumpDialog = true },
-                            onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
-                            onToggleMushafDisplayStyle = onToggleMushafDisplayStyle
-                        )
+                LaunchedEffect(evenPageNum) {
+                    if (evenPage == null || evenPage?.pageNumber != evenPageNum) {
+                        evenPage = runCatching { loadPage(evenPageNum) }.getOrNull()
                     }
+                }
+                LaunchedEffect(oddPageNum, preferences.scriptStyle) {
+                    oddLineMap = LineMapLoad(runCatching { loadPageLineMap(oddPageNum) }.getOrNull())
+                }
+                LaunchedEffect(evenPageNum, preferences.scriptStyle) {
+                    evenLineMap = LineMapLoad(runCatching { loadPageLineMap(evenPageNum) }.getOrNull())
+                }
 
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     // Open-book two-page spread: Even page on LEFT, Odd page on RIGHT
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                        modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -546,6 +653,7 @@ private fun MushafTwoPageSpreadPager(
                                     isTwoPageSpread = true,
                                     isFixed15Line = isFixed15Line,
                                     recall15LineEnabled = recall15LineEnabled,
+                                    anchorMode = anchorMode,
                                     playingSurah = playingSurah,
                                     playingAyah = playingAyah,
                                     bookmarkedAyahKeys = bookmarkedAyahKeys,
@@ -598,6 +706,7 @@ private fun MushafTwoPageSpreadPager(
                                     isTwoPageSpread = true,
                                     isFixed15Line = isFixed15Line,
                                     recall15LineEnabled = recall15LineEnabled,
+                                    anchorMode = anchorMode,
                                     playingSurah = playingSurah,
                                     playingAyah = playingAyah,
                                     bookmarkedAyahKeys = bookmarkedAyahKeys,
@@ -634,135 +743,6 @@ private fun MushafTwoPageSpreadPager(
     }
 }
 
-@Composable
-private fun MushafSinglePageScreen(
-    page: MushafPageContent,
-    pageLineMap: MadinahPageLineMap?,
-    surahMap: Map<Int, SurahInfo>,
-    preferences: ReaderPreferences,
-    surfaceColors: ReadingSurfaceColors,
-    editionPalette: MushafEditionPalette,
-    playingSurah: Int?,
-    playingAyah: Int?,
-    topHeaderClearanceDp: Dp,
-    bottomPaddingDp: Dp,
-    isHeaderExpanded: Boolean,
-    onToggleHeader: () -> Unit,
-    bookmarkedAyahKeys: Set<Pair<Int, Int>>,
-    notedAyahKeys: Set<Pair<Int, Int>>,
-    onNavigatePage: (Int) -> Unit,
-    onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
-    onTapWord: (Ayah, Int) -> Unit,
-    onBookmarkAyah: (Ayah) -> Unit,
-    onOpenAyahNote: (Ayah) -> Unit,
-    onShareAyah: (Ayah) -> Unit,
-    onOpenAyahTranslation: (Ayah, Int) -> Unit,
-    onPlayFromAyah: (Ayah) -> Unit
-) {
-    val isFixed15Line = preferences.mushafDisplayStyle == MushafDisplayStyle.FIXED_15_LINE
-    val isOddPage = page.pageNumber % 2 == 1
-    var showJumpDialog by rememberSaveable(page.pageNumber) { mutableStateOf(false) }
-    var recall15LineEnabled by rememberSaveable(page.pageNumber) { mutableStateOf(false) }
-
-    val hasSajdah = remember(page.ayat) {
-        page.ayat.any { QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah) }
-    }
-    val animatedTopClearance by animateDpAsState(
-        targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
-        label = "mushafSingleTopClearance"
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(surfaceColors.canvasBackground)
-            .statusBarsPadding()
-            .padding(
-                start = 8.dp,
-                end = 8.dp,
-                top = animatedTopClearance,
-                bottom = bottomPaddingDp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        AnimatedVisibility(
-            visible = isHeaderExpanded,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            MushafTopEditorialRibbon(
-                pageBadgeLabel = "${page.pageNumber} / 604",
-                hasSajdah = hasSajdah,
-                isFixed15Line = isFixed15Line,
-                recall15LineEnabled = recall15LineEnabled,
-                surfaceColors = surfaceColors,
-                editionPalette = editionPalette,
-                onOpenJumpDialog = { showJumpDialog = true },
-                onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
-                onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
-                modifier = Modifier.widthIn(max = 720.dp)
-            )
-        }
-
-        if (isFixed15Line && recall15LineEnabled) {
-            Text(
-                text = lString(R.string.mushaf_recall_active_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = surfaceColors.secondaryInk,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 720.dp)
-                .weight(1f)
-        ) {
-            MushafPrintedPagePanel(
-                page = page,
-                pageLineMap = pageLineMap,
-                surahMap = surahMap,
-                preferences = preferences,
-                surfaceColors = surfaceColors,
-                editionPalette = editionPalette,
-                isOddPage = isOddPage,
-                isTwoPageSpread = false,
-                isFixed15Line = isFixed15Line,
-                recall15LineEnabled = recall15LineEnabled,
-                playingSurah = playingSurah,
-                playingAyah = playingAyah,
-                bookmarkedAyahKeys = bookmarkedAyahKeys,
-                notedAyahKeys = notedAyahKeys,
-                onToggleHeader = onToggleHeader,
-                onTapWord = onTapWord,
-                onBookmarkAyah = onBookmarkAyah,
-                onOpenAyahNote = onOpenAyahNote,
-                onShareAyah = onShareAyah,
-                onOpenAyahTranslation = onOpenAyahTranslation,
-                onPlayFromAyah = onPlayFromAyah
-            )
-        }
-    }
-
-    if (showJumpDialog) {
-        MushafJumpPageDialog(
-            currentPage = page.pageNumber,
-            onJump = { target ->
-                showJumpDialog = false
-                onNavigatePage(target)
-            },
-            onDismiss = { showJumpDialog = false }
-        )
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun MushafPrintedPagePanel(
@@ -776,6 +756,7 @@ private fun MushafPrintedPagePanel(
     isTwoPageSpread: Boolean,
     isFixed15Line: Boolean,
     recall15LineEnabled: Boolean,
+    anchorMode: PageAnchorViewMode,
     playingSurah: Int?,
     playingAyah: Int?,
     bookmarkedAyahKeys: Set<Pair<Int, Int>>,
@@ -857,8 +838,7 @@ private fun MushafPrintedPagePanel(
         mutableStateOf(emptySet<Pair<Int, Int>>())
     }
 
-    // Flow-mode anchor state
-    var anchorMode by rememberSaveable(page.pageNumber) { mutableStateOf(PageAnchorViewMode.READ) }
+    // Flow-mode anchor peek state
     var peekedFlowIndices by remember(page.pageNumber, anchorMode) { mutableStateOf(emptySet<Int>()) }
 
     // Individual Ayah selection + popover anchoring state
@@ -1114,45 +1094,6 @@ private fun MushafPrintedPagePanel(
                         contentPadding = PaddingValues(vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        item(key = "flow_anchor_bar_${page.pageNumber}") {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ExpressiveConnectedToggleGroup(
-                                    options = listOf(
-                                        ExpressiveToggleOption(
-                                            value = PageAnchorViewMode.READ,
-                                            label = lString(R.string.mushaf_anchor_read),
-                                            testTag = "mushaf_anchor_read"
-                                        ),
-                                        ExpressiveToggleOption(
-                                            value = PageAnchorViewMode.HIGHLIGHT,
-                                            label = lString(R.string.mushaf_anchor_highlight),
-                                            testTag = "mushaf_anchor_highlight"
-                                        ),
-                                        ExpressiveToggleOption(
-                                            value = PageAnchorViewMode.RECALL,
-                                            label = lString(R.string.mushaf_anchor_recall),
-                                            testTag = "mushaf_anchor_recall"
-                                        )
-                                    ),
-                                    selected = anchorMode,
-                                    onSelect = { anchorMode = it }
-                                )
-                                Text(
-                                    text = when (anchorMode) {
-                                        PageAnchorViewMode.READ -> lString(R.string.mushaf_anchor_hint_read)
-                                        PageAnchorViewMode.HIGHLIGHT -> lString(R.string.mushaf_anchor_hint_highlight)
-                                        PageAnchorViewMode.RECALL -> lString(R.string.mushaf_anchor_hint_recall)
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = surfaceColors.secondaryInk,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("mushaf_anchor_helper_hint")
-                                )
-                            }
-                        }
-
                         item(key = "flow_body_${page.pageNumber}") {
                             var runningPageWordIdx = 0
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1396,155 +1337,266 @@ private fun MushafTopEditorialRibbon(
     hasSajdah: Boolean,
     isFixed15Line: Boolean,
     recall15LineEnabled: Boolean,
+    anchorMode: PageAnchorViewMode,
     surfaceColors: ReadingSurfaceColors,
     editionPalette: MushafEditionPalette,
     onOpenJumpDialog: () -> Unit,
     onToggleRecall: () -> Unit,
+    onSelectAnchorMode: (PageAnchorViewMode) -> Unit,
     onToggleMushafDisplayStyle: (MushafDisplayStyle) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pillVisualHeight = 34.dp
+    val activeFill = surfaceColors.ornamentAccent
+    val activeInk = remember(activeFill) {
+        if (contrastOf(Color.White, activeFill) >= contrastOf(Color.Black, activeFill)) {
+            Color.White
+        } else {
+            Color.Black
+        }
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        // Tap "Page 562" to jump to any page (1 to 604)
+        MushafQuietControlButton(
+            label = pageBadgeLabel,
+            selected = false,
+            surfaceColors = surfaceColors,
+            activeFill = activeFill,
+            activeInk = activeInk,
+            contentDescription = lString(R.string.mushaf_jump_page),
+            onClick = onOpenJumpDialog,
+            modifier = Modifier.testTag("mushaf_jump_page_btn")
+        )
+
+        if (hasSajdah) {
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onOpenJumpDialog
-                    )
-                    .testTag("mushaf_jump_page_btn"),
+                    .heightIn(min = 34.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(surfaceColors.chromeBackground)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("mushaf_sajdah_badge"),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = surfaceColors.chromeBackground,
-                    border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder),
-                    modifier = Modifier.height(pillVisualHeight)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.MenuBook,
-                            contentDescription = null,
-                            tint = editionPalette.borderPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = pageBadgeLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = surfaceColors.primaryInk,
-                            maxLines = 1
-                        )
-                        Icon(
-                            imageVector = Icons.Outlined.UnfoldMore,
-                            contentDescription = lString(R.string.mushaf_jump_page),
-                            tint = surfaceColors.secondaryInk,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = "۩ ${lString(R.string.mushaf_sajdah_badge)}",
+                    style = RoomType.Action,
+                    color = surfaceColors.primaryInk,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
+        }
 
-            if (hasSajdah) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .height(pillVisualHeight)
-                        .testTag("mushaf_sajdah_badge")
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "۩",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            maxLines = 1
-                        )
-                    }
-                }
+        if (isFixed15Line) {
+            MushafQuietToggleButton(
+                label = lString(R.string.mushaf_recall_toggle),
+                icon = RoomIcons.Eye,
+                selected = recall15LineEnabled,
+                surfaceColors = surfaceColors,
+                activeFill = activeFill,
+                activeInk = activeInk,
+                onClick = onToggleRecall,
+                modifier = Modifier.testTag("mushaf_recall_toggle_btn")
+            )
+        } else {
+            Row(
+                modifier = Modifier.selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MushafQuietTabButton(
+                    label = lString(R.string.mushaf_anchor_read),
+                    selected = anchorMode == PageAnchorViewMode.READ,
+                    surfaceColors = surfaceColors,
+                    activeFill = activeFill,
+                    activeInk = activeInk,
+                    onClick = { onSelectAnchorMode(PageAnchorViewMode.READ) },
+                    modifier = Modifier.testTag("mushaf_anchor_read")
+                )
+                MushafQuietTabButton(
+                    label = lString(R.string.mushaf_anchor_highlight),
+                    selected = anchorMode == PageAnchorViewMode.HIGHLIGHT,
+                    surfaceColors = surfaceColors,
+                    activeFill = activeFill,
+                    activeInk = activeInk,
+                    onClick = { onSelectAnchorMode(PageAnchorViewMode.HIGHLIGHT) },
+                    modifier = Modifier.testTag("mushaf_anchor_highlight")
+                )
+                MushafQuietTabButton(
+                    label = lString(R.string.mushaf_anchor_recall),
+                    selected = anchorMode == PageAnchorViewMode.RECALL,
+                    surfaceColors = surfaceColors,
+                    activeFill = activeFill,
+                    activeInk = activeInk,
+                    onClick = { onSelectAnchorMode(PageAnchorViewMode.RECALL) },
+                    modifier = Modifier.testTag("mushaf_anchor_recall")
+                )
             }
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isFixed15Line) {
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onToggleRecall
-                        )
-                        .testTag("mushaf_recall_toggle_btn"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (recall15LineEnabled) {
-                            editionPalette.borderPrimary.copy(alpha = 0.18f)
-                        } else {
-                            surfaceColors.chromeBackground
-                        },
-                        border = BorderStroke(
-                            width = if (recall15LineEnabled) 1.dp else 0.75.dp,
-                            color = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.hairlineBorder
-                        ),
-                        modifier = Modifier.height(pillVisualHeight)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (recall15LineEnabled) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = null,
-                                tint = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.secondaryInk,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = lString(R.string.mushaf_recall_toggle),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (recall15LineEnabled) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (recall15LineEnabled) editionPalette.borderPrimary else surfaceColors.secondaryInk,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-
-            MushafLayoutSegmentedPill(
-                isFixed15Line = isFixed15Line,
+            MushafQuietTabButton(
+                label = lString(R.string.mushaf_style_15line_short),
+                selected = isFixed15Line,
                 surfaceColors = surfaceColors,
-                accentColor = editionPalette.borderPrimary,
-                pillVisualHeight = pillVisualHeight,
-                onSelect = onToggleMushafDisplayStyle
+                activeFill = activeFill,
+                activeInk = activeInk,
+                onClick = { onToggleMushafDisplayStyle(MushafDisplayStyle.FIXED_15_LINE) },
+                modifier = Modifier.testTag("mushaf_style_15line")
             )
+            MushafQuietTabButton(
+                label = lString(R.string.mushaf_style_flow_short),
+                selected = !isFixed15Line,
+                surfaceColors = surfaceColors,
+                activeFill = activeFill,
+                activeInk = activeInk,
+                onClick = { onToggleMushafDisplayStyle(MushafDisplayStyle.FLOW) },
+                modifier = Modifier.testTag("mushaf_style_flow")
+            )
+        }
+    }
+}
+
+@Composable
+private fun MushafQuietControlButton(
+    label: String,
+    selected: Boolean,
+    surfaceColors: ReadingSurfaceColors,
+    activeFill: Color,
+    activeInk: Color,
+    contentDescription: String? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = "$label, $contentDescription" }
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (selected) activeFill else surfaceColors.chromeBackground,
+            border = BorderStroke(1.dp, if (selected) activeFill else surfaceColors.hairlineBorder)
+        ) {
+            Text(
+                text = label,
+                style = RoomType.Action,
+                color = if (selected) activeInk else surfaceColors.primaryInk,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MushafQuietToggleButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    surfaceColors: ReadingSurfaceColors,
+    activeFill: Color,
+    activeInk: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .toggleable(value = selected, role = Role.Switch, onValueChange = { onClick() }),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (selected) activeFill else surfaceColors.chromeBackground,
+            border = BorderStroke(1.dp, if (selected) activeFill else surfaceColors.hairlineBorder)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) activeInk else surfaceColors.primaryInk,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = label,
+                    style = RoomType.Action,
+                    color = if (selected) activeInk else surfaceColors.primaryInk,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MushafQuietTabButton(
+    label: String,
+    selected: Boolean,
+    surfaceColors: ReadingSurfaceColors,
+    activeFill: Color,
+    activeInk: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (selected) activeFill else surfaceColors.chromeBackground,
+            border = BorderStroke(1.dp, if (selected) activeFill else surfaceColors.hairlineBorder)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = RoomIcons.Check,
+                        contentDescription = null,
+                        tint = activeInk,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = RoomType.Action,
+                    color = if (selected) activeInk else surfaceColors.primaryInk,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
@@ -1552,7 +1604,7 @@ private fun MushafTopEditorialRibbon(
 @Composable
 private fun MushafLoadingPlaceholder(
     surfaceColors: ReadingSurfaceColors,
-    accent: Color
+    @Suppress("UNUSED_PARAMETER") accent: Color
 ) {
     Box(
         modifier = Modifier
@@ -1560,13 +1612,11 @@ private fun MushafLoadingPlaceholder(
             .background(surfaceColors.canvasBackground),
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(
-            color = accent,
-            strokeWidth = 2.5.dp
-        )
+        RoomLoading(label = lString(R.string.loading_quran))
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MushafJumpPageDialog(
     currentPage: Int,
@@ -1574,125 +1624,31 @@ private fun MushafJumpPageDialog(
     onDismiss: () -> Unit
 ) {
     var pageInput by rememberSaveable { mutableStateOf(currentPage.toString()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(lString(R.string.mushaf_jump_page_title)) },
-        text = {
-            OutlinedTextField(
-                value = pageInput,
-                onValueChange = { pageInput = it.filter(Char::isDigit).take(3) },
-                label = { Text("1–604") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(
+    RoomSheet(
+        onDismiss = onDismiss,
+        title = lString(R.string.mushaf_jump_page_title),
+        action = {
+            RoomButton(
+                text = lString(R.string.action_done),
                 onClick = {
                     val target = (pageInput.toIntOrNull() ?: currentPage).coerceIn(1, 604)
                     onJump(target)
                 },
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Text(lString(R.string.action_done))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Text(lString(R.string.action_close))
-            }
-        }
-    )
-}
-
-@Composable
-private fun MushafLayoutSegmentedPill(
-    isFixed15Line: Boolean,
-    surfaceColors: ReadingSurfaceColors,
-    accentColor: Color,
-    pillVisualHeight: Dp,
-    onSelect: (MushafDisplayStyle) -> Unit
-) {
-    Box(
-        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = surfaceColors.chromeBackground,
-            border = BorderStroke(0.75.dp, surfaceColors.hairlineBorder),
-            modifier = Modifier.height(pillVisualHeight)
-        ) {
-            Row(
-                modifier = Modifier.padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MushafLayoutSegmentItem(
-                    icon = Icons.Outlined.GridOn,
-                    label = lString(R.string.mushaf_style_15line_short),
-                    selected = isFixed15Line,
-                    surfaceColors = surfaceColors,
-                    accentColor = accentColor,
-                    onClick = { onSelect(MushafDisplayStyle.FIXED_15_LINE) },
-                    testTag = "mushaf_style_15line"
-                )
-                MushafLayoutSegmentItem(
-                    icon = Icons.Outlined.ViewStream,
-                    label = lString(R.string.mushaf_style_flow_short),
-                    selected = !isFixed15Line,
-                    surfaceColors = surfaceColors,
-                    accentColor = accentColor,
-                    onClick = { onSelect(MushafDisplayStyle.FLOW) },
-                    testTag = "mushaf_style_flow"
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MushafLayoutSegmentItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    selected: Boolean,
-    surfaceColors: ReadingSurfaceColors,
-    accentColor: Color,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) accentColor.copy(alpha = 0.18f) else Color.Transparent,
-        modifier = Modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(role = Role.Tab, onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) accentColor else surfaceColors.secondaryInk,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) accentColor else surfaceColors.secondaryInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mushaf_jump_confirm_btn")
             )
         }
+    ) {
+        RoomTextField(
+            value = pageInput,
+            onValueChange = { pageInput = it.filter(Char::isDigit).take(3) },
+            label = lString(R.string.reader_mushaf_page_range),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("mushaf_jump_page_input")
+        )
     }
 }

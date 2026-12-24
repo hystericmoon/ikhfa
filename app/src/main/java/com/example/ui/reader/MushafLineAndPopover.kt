@@ -17,20 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Label
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.NewLabel
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -73,6 +63,12 @@ import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.formatArabicAyahMarker
 import com.example.ui.components.quranDrawText
 import com.example.ui.localization.lString
+import com.example.ui.room.LocalRoomColors
+import com.example.ui.room.Room
+import com.example.ui.room.RoomIconButton
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.rememberRoomTone
+import com.example.ui.room.toneColors
 import com.example.ui.theme.ReadingSurfaceColors
 import com.example.ui.theme.TajweedColors
 import kotlin.math.roundToInt
@@ -479,13 +475,14 @@ internal fun MushafAyahActionPopover(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val popoverBg = Color(0xFF28593E)
-    val popoverBorder = Color(0xFF477E60)
-    val iconTint = Color.White
-    val activeAccent = Color(0xFFF3C86A)
+    val tone = rememberRoomTone(Room.QURAN)
+    val scheme = MaterialTheme.colorScheme
+    val popoverColors = remember(tone, scheme) { toneColors(tone, scheme) }
+    val popoverBg = popoverColors.ground
+    val popoverBorder = popoverColors.hairline
 
-    val barWidthDp = 256.dp
-    val barHeightDp = 50.dp
+    val barWidthDp = 276.dp
+    val barHeightDp = 56.dp
     val caretHeightDp = 9.dp
     val barWidthPx = with(density) { barWidthDp.toPx() }
     val barHeightPx = with(density) { barHeightDp.toPx() }
@@ -534,93 +531,62 @@ internal fun MushafAyahActionPopover(
         }
 
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(20.dp),
             color = popoverBg,
             border = BorderStroke(1.dp, popoverBorder),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeightDp)
                 .shadow(
-                    elevation = 10.dp,
-                    shape = RoundedCornerShape(10.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.25f),
-                    spotColor = Color.Black.copy(alpha = 0.32f)
+                    elevation = 8.dp,
+                    shape = RoundedCornerShape(20.dp),
+                    ambientColor = scheme.scrim.copy(alpha = 0.22f),
+                    spotColor = scheme.scrim.copy(alpha = 0.28f)
                 )
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBookmark,
+            CompositionLocalProvider(LocalRoomColors provides popoverColors) {
+                Row(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mushaf_popover_bookmark")
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                    RoomIconButton(
+                        icon = if (isBookmarked) RoomIcons.SaveFilled else RoomIcons.Save,
                         contentDescription = lString(R.string.mushaf_action_bookmark),
-                        tint = if (isBookmarked) activeAccent else iconTint,
-                        modifier = Modifier.size(22.dp)
+                        onClick = onBookmark,
+                        selected = isBookmarked,
+                        modifier = Modifier.testTag("mushaf_popover_bookmark")
                     )
-                }
 
-                IconButton(
-                    onClick = onNote,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mushaf_popover_note")
-                ) {
-                    Icon(
-                        imageVector = if (hasNote) Icons.Filled.Label else Icons.Outlined.NewLabel,
+                    RoomIconButton(
+                        icon = RoomIcons.Note,
                         contentDescription = lString(R.string.mushaf_action_note),
-                        tint = if (hasNote) activeAccent else iconTint,
-                        modifier = Modifier.size(22.dp)
+                        onClick = onNote,
+                        selected = hasNote,
+                        modifier = Modifier.testTag("mushaf_popover_note")
                     )
-                }
 
-                IconButton(
-                    onClick = onShare,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mushaf_popover_share")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Share,
+                    RoomIconButton(
+                        icon = RoomIcons.Share,
                         contentDescription = lString(R.string.mushaf_action_share),
-                        tint = iconTint,
-                        modifier = Modifier.size(21.dp)
+                        onClick = onShare,
+                        modifier = Modifier.testTag("mushaf_popover_share")
                     )
-                }
 
-                IconButton(
-                    onClick = onTranslate,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mushaf_popover_translate")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Language,
+                    RoomIconButton(
+                        icon = RoomIcons.Tafsir,
                         contentDescription = lString(R.string.mushaf_action_translate),
-                        tint = iconTint,
-                        modifier = Modifier.size(22.dp)
+                        onClick = onTranslate,
+                        modifier = Modifier.testTag("mushaf_popover_translate")
                     )
-                }
 
-                IconButton(
-                    onClick = onPlay,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mushaf_popover_play")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
+                    RoomIconButton(
+                        icon = RoomIcons.Play,
                         contentDescription = lString(R.string.mushaf_action_play),
-                        tint = iconTint,
-                        modifier = Modifier.size(25.dp)
+                        onClick = onPlay,
+                        modifier = Modifier.testTag("mushaf_popover_play")
                     )
                 }
             }

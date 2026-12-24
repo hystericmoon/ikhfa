@@ -60,7 +60,8 @@ sealed interface ReaderUiState {
         val similarCountsByAyah: Map<Int, Int>,
         val ayahNotes: Map<Int, AyahNoteEntity>,
         val allAyahNotes: Map<Pair<Int, Int>, AyahNoteEntity> = emptyMap(),
-        val activeMushafPage: MushafPageContent?
+        val activeMushafPage: MushafPageContent?,
+        val ayahPageNumbers: Map<Int, Int> = emptyMap()
     ) : ReaderUiState
 }
 
@@ -89,6 +90,9 @@ class ReaderViewModel(
 
     private val _wordOccurrences = MutableStateFlow<WordOccurrenceResult?>(null)
     val wordOccurrences: StateFlow<WordOccurrenceResult?> = _wordOccurrences
+
+    private val _selectedAyah = MutableStateFlow<Int?>(savedState[KEY_SELECTED_AYAH])
+    val selectedAyah: StateFlow<Int?> = _selectedAyah
 
     private var cachedCorpus: List<AyahTextEntry>? = null
 
@@ -157,7 +161,8 @@ class ReaderViewModel(
                 similarCountsByAyah = aux.similarCountsByAyah,
                 ayahNotes = aux.ayahNotes,
                 allAyahNotes = aux.allAyahNotes,
-                activeMushafPage = aux.activeMushafPage
+                activeMushafPage = aux.activeMushafPage,
+                ayahPageNumbers = load.ayahPageNumbers
             )
         }
     }.stateIn(
@@ -223,11 +228,20 @@ class ReaderViewModel(
                     ?: throw IllegalArgumentException("Surah $surahNumber not found")
                 val ayat = quranRepository.getAyatForSurah(surahNumber)
                 val safeInitialAyah = initialAyah.coerceIn(1, surah.ayahCount)
+                val pageNumbers = withContext(Dispatchers.Default) {
+                    ayat.associate { ayah ->
+                        ayah.ayah to quranRepository.getPageNumberForAyah(surahNumber, ayah.ayah)
+                    }
+                }
+                if (savedState.get<Boolean>(KEY_SELECTED_AYAH_SET) != true) {
+                    setSelectedAyah(safeInitialAyah)
+                }
                 baseLoad.value = BaseLoadState.Loaded(
                     surah = surah,
                     surahMap = allSurahs.associateBy { it.number },
                     ayat = ayat,
-                    initialAyah = safeInitialAyah
+                    initialAyah = safeInitialAyah,
+                    ayahPageNumbers = pageNumbers
                 )
 
                 // Load authentic Madani Mushaf page for initial ayah
@@ -430,6 +444,28 @@ class ReaderViewModel(
         return !isCurrentlyBookmarked
     }
 
+    fun toggleSelectedAyah(ayahNumber: Int) {
+        val next = if (_selectedAyah.value == ayahNumber) null else ayahNumber
+        setSelectedAyah(next)
+    }
+
+    fun setSelectedAyah(ayahNumber: Int?) {
+        savedState[KEY_SELECTED_AYAH_SET] = true
+        savedState[KEY_SELECTED_AYAH] = ayahNumber
+        _selectedAyah.value = ayahNumber
+    }
+
+    fun setAyahMemorization(ayah: Ayah, status: MemorizationStatus) {
+        viewModelScope.launch {
+            memorizationRepository.setAyahStatus(
+                surah = ayah.surah,
+                ayah = ayah.ayah,
+                juz = ayah.juz,
+                status = status
+            )
+        }
+    }
+
     fun cycleAyahMemorization(ayah: Ayah, currentStatus: MemorizationStatus) {
         val next = when (currentStatus) {
             MemorizationStatus.NOT_STARTED -> MemorizationStatus.MEMORIZING
@@ -456,6 +492,8 @@ class ReaderViewModel(
     private companion object {
         const val SIMILAR_COUNTS_DELAY_MS = 600L
         const val KEY_MUSHAF_PAGE = "mushafPage"
+        const val KEY_SELECTED_AYAH = "selectedAyah"
+        const val KEY_SELECTED_AYAH_SET = "selectedAyahSet"
     }
 
     private data class ReaderAuxData(
@@ -477,7 +515,8 @@ class ReaderViewModel(
             val surah: SurahInfo,
             val surahMap: Map<Int, SurahInfo>,
             val ayat: List<Ayah>,
-            val initialAyah: Int
+            val initialAyah: Int,
+            val ayahPageNumbers: Map<Int, Int> = emptyMap()
         ) : BaseLoadState
     }
 

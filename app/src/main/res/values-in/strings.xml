@@ -1006,5 +1006,25 @@
     <string name="tafsir_src_ibn_kathir">Ibnu Katsir</string>
     <string name="tafsir_src_kemenag">Kemenag</string>
     <string name="tafsir_src_saadi">السعدي</string>
+
+    <!-- Rooms: Reader and Mushaf -->
+    <string name="reader_header_status">Juz %1$d, hal. %2$d</string>
+    <string name="reader_menu_saved_ayat">Ayat tersimpan</string>
+    <string name="reader_action_play">Putar</string>
+    <string name="reader_action_mark">Tandai</string>
+    <string name="reader_action_save">Simpan</string>
+    <string name="reader_action_saved">Tersimpan</string>
+    <string name="reader_action_compare_voice">Bandingkan suara</string>
+    <string name="reader_action_word_details">Detail kata</string>
+    <string name="reader_action_copy">Salin</string>
+    <string name="reader_action_share">Bagikan</string>
+    <string name="reader_ayah_copied">Disalin %1$s %2$d:%3$d</string>
+    <string name="reader_mark_ayah_title">Tandai ayat %1$d</string>
+    <string name="reader_mark_surah_title">Tandai %1$s</string>
+    <string name="reader_ayah_more_title">%1$s %2$d:%3$d</string>
+    <string name="reader_ayah_selected_state">Dipilih</string>
+    <string name="reader_ayah_playing_state">Diputar</string>
+    <string name="reader_surah_meta">%1$d · %2$s · %3$s</string>
+    <string name="reader_mushaf_page_range">1 sampai 604</string>
 </resources>
 
