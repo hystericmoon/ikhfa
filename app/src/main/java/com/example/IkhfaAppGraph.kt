@@ -14,6 +14,7 @@ import com.example.data.MutashabihatRepository
 import com.example.data.QuranEncTranslationRepository
 import com.example.data.TafsirRepository
 import com.example.data.hadithbooks.HadithBooksRepository
+import com.example.data.hadithbooks.hadithTransfer
 import com.example.memorization.MemorizationDatabase
 import com.example.memorization.MemorizationRepository
 import com.example.recognition.GeminiTajweedCoachEngine
@@ -24,9 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -57,14 +56,7 @@ class IkhfaAppGraph private constructor(private val appContext: Context) {
         HadithBooksRepository(
             directory = File(appContext.noBackupFilesDir, "hadith_books"),
             downloadDirectory = File(appContext.noBackupFilesDir, "hadith_books/downloads"),
-            fetch = { url ->
-                val response = httpClient.newCall(Request.Builder().url(url).build()).execute()
-                if (!response.isSuccessful) {
-                    response.close()
-                    throw IOException("HTTP ${response.code}")
-                }
-                response.body?.byteStream() ?: throw IOException("Empty response")
-            },
+            fetch = { url -> httpClient.hadithTransfer(url) },
             scope = scope
         )
     }

@@ -18,6 +18,7 @@ import com.example.data.ReaderPreferences
 import com.example.data.hadithbooks.HadithBooksFixtures
 import com.example.data.hadithbooks.HadithBooksFixtures.Row
 import com.example.data.hadithbooks.HadithBooksRepository
+import com.example.data.hadithbooks.HadithTransfer
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.navigation.ContextualDockCatalog
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +65,8 @@ class HadithBooksScreenTest {
             listOf(Row("1", "نص", "sample text one", ""), Row("2", "نص", "sample text two", "contoh dua"))
         )
         val repository = HadithBooksRepository(
-            root, File(root, "downloads"), HadithBooksFixtures.fetch(listOf(fixture)), scope, listOf(fixture.book)
+            root, File(root, "downloads"),
+            { url -> HadithTransfer { HadithBooksFixtures.fetch(listOf(fixture))(url) } }, scope, listOf(fixture.book)
         )
         runBlocking { repository.states.first { it != null } }
         val viewModel = HadithBooksViewModel(repository, SavedStateHandle())

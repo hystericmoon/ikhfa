@@ -38,18 +38,15 @@ class HadithBooksStore(private val directory: File) {
     fun installedCount(bookKey: String): Int? = lock.write {
         if (!file(bookKey).isFile) return@write null
         runCatching {
-            val db = database(bookKey) ?: return@write null
-            val meta = HashMap<String, String>()
-            db.rawQuery("SELECT key, value FROM meta", null).use { c ->
-                while (c.moveToNext()) meta[c.getString(0)] = c.getString(1)
-            }
-            meta["count"]?.toIntOrNull()?.takeIf {
-                db.version == SCHEMA_VERSION && meta["version"] == HadithBooksCatalog.VERSION
-            }
+            database(bookKey)?.let { meta(it, "count")?.toIntOrNull() }
         }.getOrNull()
     }
 
-    fun <T> writing(block: () -> T): T = lock.write { block() }
+    /** Runs [block], which may replace the book's file, with no reader on it and no handle to it. */
+    fun <T> writing(bookKey: String, block: () -> T): T = lock.write {
+        open.remove(bookKey)?.close()
+        block()
+    }
 
     fun remove(bookKey: String) = lock.write {
         open.remove(bookKey)?.close()
@@ -57,11 +54,24 @@ class HadithBooksStore(private val directory: File) {
         Unit
     }
 
+    /** Null when the book is missing or was built for another source or schema version. */
     private fun database(bookKey: String): SQLiteDatabase? = synchronized(open) {
         open[bookKey] ?: file(bookKey).takeIf { it.isFile }?.let {
-            SQLiteDatabase.openDatabase(it.path, null, SQLiteDatabase.OPEN_READONLY)
-        }?.also { open[bookKey] = it }
+            val db = SQLiteDatabase.openDatabase(it.path, null, SQLiteDatabase.OPEN_READONLY)
+            var current = false
+            try {
+                current = db.version == SCHEMA_VERSION && meta(db, "version") == HadithBooksCatalog.VERSION
+            } finally {
+                if (!current) db.close()
+            }
+            db.takeIf { current }?.also { open[bookKey] = db }
+        }
     }
+
+    private fun meta(db: SQLiteDatabase, key: String): String? =
+        db.rawQuery("SELECT value FROM meta WHERE key = ?", arrayOf(key)).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
 
     private fun <T> query(bookKey: String, sql: String, vararg args: String, map: (Cursor) -> T): List<T> =
         lock.read {

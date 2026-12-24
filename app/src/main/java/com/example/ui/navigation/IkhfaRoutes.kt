@@ -29,7 +29,10 @@ object IkhfaRoutes {
         "&$ARG_BOOK_HADITH={$ARG_BOOK_HADITH}&$ARG_BOOK_QUERY={$ARG_BOOK_QUERY}" +
         "&$ARG_BOOK_COLLECTION={$ARG_BOOK_COLLECTION}&$ARG_BOOK_GRADE={$ARG_BOOK_GRADE}"
 
-    const val ROUTE_READER = "reader/{$ARG_SURAH_NUMBER}?$ARG_INITIAL_AYAH={$ARG_INITIAL_AYAH}"
+    /** Set when a layout switch replaced the reader, so that it does not count as reading. */
+    const val ARG_LAYOUT_SWITCH = "layoutSwitch"
+    const val ROUTE_READER = "reader/{$ARG_SURAH_NUMBER}?$ARG_INITIAL_AYAH={$ARG_INITIAL_AYAH}" +
+        "&$ARG_LAYOUT_SWITCH={$ARG_LAYOUT_SWITCH}"
     const val ROUTE_RECITE = "recite/{$ARG_SURAH_NUMBER}?$ARG_START_AYAH={$ARG_START_AYAH}&$ARG_END_AYAH={$ARG_END_AYAH}"
     const val ROUTE_COMMUTE = "commute/{$ARG_SURAH_NUMBER}?$ARG_START_AYAH={$ARG_START_AYAH}&$ARG_END_AYAH={$ARG_END_AYAH}"
 
@@ -44,8 +47,9 @@ object IkhfaRoutes {
             collection?.let { "&$ARG_BOOK_COLLECTION=${Uri.encode(it)}" }.orEmpty() +
             grade?.let { "&$ARG_BOOK_GRADE=${Uri.encode(it)}" }.orEmpty()
 
-    fun readerRoute(surahNumber: Int, initialAyah: Int = 1): String =
-        "reader/$surahNumber?$ARG_INITIAL_AYAH=$initialAyah"
+    fun readerRoute(surahNumber: Int, initialAyah: Int = 1, layoutSwitch: Boolean = false): String =
+        "reader/$surahNumber?$ARG_INITIAL_AYAH=$initialAyah" +
+            if (layoutSwitch) "&$ARG_LAYOUT_SWITCH=true" else ""
 
     fun reciteRoute(surahNumber: Int, startAyah: Int = 1, endAyah: Int = -1): String =
         "recite/$surahNumber?$ARG_START_AYAH=$startAyah&$ARG_END_AYAH=$endAyah"

@@ -23,6 +23,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import kotlin.concurrent.thread
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
+import java.net.Socket
+import java.net.ServerSocket
+import java.net.Proxy
+import java.net.InetAddress
+import okhttp3.OkHttpClient
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.job
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -63,14 +74,17 @@ class HadithBooksRepositoryTest {
         )
     )
 
-    private fun repository(fixtures: List<HadithBooksFixtures.Fixture>, fetch: ((String) -> java.io.InputStream)? = null) =
-        HadithBooksRepository(
-            directory = root,
-            downloadDirectory = downloads,
-            fetch = fetch ?: HadithBooksFixtures.fetch(fixtures),
-            scope = scope,
-            catalog = fixtures.map { it.book }
-        )
+    private fun repository(
+        fixtures: List<HadithBooksFixtures.Fixture>,
+        transfer: ((String) -> HadithTransfer)? = null,
+        fetch: ((String) -> java.io.InputStream)? = null
+    ) = HadithBooksRepository(
+        directory = root,
+        downloadDirectory = downloads,
+        fetch = transfer ?: (fetch ?: HadithBooksFixtures.fetch(fixtures)).let { get -> { url -> HadithTransfer { get(url) } } },
+        scope = scope,
+        catalog = fixtures.map { it.book }
+    )
 
     private suspend fun HadithBooksRepository.install(vararg keys: String) {
         download(keys.toList())
@@ -235,10 +249,12 @@ class HadithBooksRepositoryTest {
         repo.download(listOf("tirmidhi"))
         assertTrue(reachedLast.await(10, java.util.concurrent.TimeUnit.SECONDS))
 
+        val running = scope.coroutineContext.job.children.toList()
         repo.cancel("tirmidhi")
         release.countDown()
-        withTimeout(10_000) { repo.states.first { it!!["tirmidhi"] == HadithBookState.NotDownloaded } }
+        withTimeout(10_000) { running.joinAll() }
 
+        assertEquals(HadithBookState.NotDownloaded, repo.states.value!!["tirmidhi"])
         assertTrue(downloads.listFiles().orEmpty().isEmpty())
         assertTrue(root.listFiles().orEmpty().none { it.name.startsWith("tirmidhi.db") })
     }
@@ -298,6 +314,121 @@ class HadithBooksRepositoryTest {
         val reopened = repository(listOf(other))
         withTimeout(10_000) { reopened.states.first { it != null } }
         assertEquals(HadithBookState.Ready(3), reopened.states.value!!["tirmidhi"])
+    }
+
+    @Test
+    fun `an outdated book can be downloaded again without a restart`() = runBlocking {
+        repository(listOf(other)).install("tirmidhi")
+        SQLiteDatabase.openDatabase(File(root, "tirmidhi.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("UPDATE meta SET value = 'old' WHERE key = 'version'")
+        }
+        val repo = repository(listOf(other))
+        withTimeout(10_000) { repo.states.first { it != null } }
+        assertEquals(HadithBookState.NotDownloaded, repo.states.value!!["tirmidhi"])
+        assertNull("the old text is not served", repo.entry("tirmidhi", 1))
+
+        repo.install("tirmidhi")
+
+        assertEquals(HadithBookState.Ready(3), repo.states.value!!["tirmidhi"])
+        assertEquals("53", repo.entry("tirmidhi", 3)!!.citation)
+    }
+
+    /**
+     * Sends [head] to the first request and then nothing, until the client hangs up. Serves the
+     * fixtures to every later one.
+     */
+    private class StallingServer(
+        private val head: String,
+        private val fixtures: List<HadithBooksFixtures.Fixture>
+    ) : java.io.Closeable {
+        private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        private val stall = AtomicBoolean(true)
+        val stalled = CountDownLatch(1)
+        val hungUp = CountDownLatch(1)
+
+        private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).readTimeout(0, TimeUnit.SECONDS).build()
+
+        val transfer: (String) -> HadithTransfer = { url ->
+            client.hadithTransfer("http://127.0.0.1:${server.localPort}/${url.substringAfterLast('/')}")
+        }
+
+        init {
+            thread(isDaemon = true) {
+                while (true) {
+                    val socket = runCatching { server.accept() }.getOrNull() ?: break
+                    thread(isDaemon = true) { socket.use(::answer) }
+                }
+            }
+        }
+
+        private fun answer(socket: Socket) {
+            val request = socket.getInputStream().bufferedReader()
+            val path = request.readLine().split(' ')[1]
+            while (!request.readLine().isNullOrEmpty()) {}
+            val out = socket.getOutputStream()
+            if (stall.getAndSet(false)) {
+                out.write(head.toByteArray())
+                out.flush()
+                stalled.countDown()
+                runCatching { request.read() }
+                hungUp.countDown()
+            } else {
+                val body = HadithBooksFixtures.fetch(fixtures)(path).readBytes()
+                out.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                out.write(body)
+                out.flush()
+            }
+        }
+
+        override fun close() = server.close()
+    }
+
+    /** Cancel while stalled, tap Download again at once, with a second book waiting in the queue. */
+    private fun cancelAStalledTransfer(head: String) = runBlocking {
+        StallingServer(head, listOf(muslim, other)).use { server ->
+            val repo = repository(listOf(muslim, other), transfer = server.transfer)
+            withTimeout(10_000) { repo.states.first { it != null } }
+            repo.download(listOf("muslim"))
+            assertTrue(server.stalled.await(10, TimeUnit.SECONDS))
+            repo.download(listOf("tirmidhi"))
+
+            repo.cancel("muslim")
+            assertEquals("at once", HadithBookState.NotDownloaded, repo.states.value!!["muslim"])
+            assertTrue("the call is cancelled", server.hungUp.await(10, TimeUnit.SECONDS))
+            repo.install("muslim", "tirmidhi")
+
+            assertEquals(HadithBookState.Ready(5), repo.states.value!!["muslim"])
+            assertEquals(HadithBookState.Ready(3), repo.states.value!!["tirmidhi"])
+            assertTrue(downloads.listFiles().orEmpty().isEmpty())
+        }
+    }
+
+    @Test
+    fun `cancel aborts a transfer stalled before the response`() = cancelAStalledTransfer("")
+
+    @Test
+    fun `cancel aborts a transfer stalled mid file`() =
+        cancelAStalledTransfer("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\nsome")
+
+    @Test
+    fun `a cancelled download removes its partial and finished files`() = runBlocking {
+        val good = HadithBooksFixtures.fetch(listOf(other))
+        StallingServer("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\nsome", listOf(other)).use { server ->
+            val repo = repository(listOf(other), transfer = { url ->
+                if ("ind-" in url) server.transfer(url) else HadithTransfer { good(url) }
+            })
+            withTimeout(10_000) { repo.states.first { it != null } }
+            repo.download(listOf("tirmidhi"))
+            assertTrue(server.stalled.await(10, TimeUnit.SECONDS))
+            val running = scope.coroutineContext.job.children.toList()
+
+            repo.cancel("tirmidhi")
+            withTimeout(10_000) { running.joinAll() }
+
+            assertEquals(HadithBookState.NotDownloaded, repo.states.value!!["tirmidhi"])
+            assertTrue(downloads.listFiles().orEmpty().isEmpty())
+            assertTrue(root.listFiles().orEmpty().none { it.name.startsWith("tirmidhi.db") })
+        }
     }
 
     @Test

@@ -270,7 +270,11 @@ fun ReaderScreen(
     onOpenRecite: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenCommuteMode: (surahNumber: Int, startAyah: Int, endAyah: Int) -> Unit,
     onOpenAppearance: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    /** This entry replaced another one because of a layout switch, so opening it is not reading. */
+    openedByLayoutSwitch: Boolean = false,
+    /** The mushaf page starts in another surah than this entry's: the list there needs a new entry. */
+    onSwitchToListAt: (surahNumber: Int, ayahNumber: Int) -> Unit = onJumpToSurahAyah
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val mutashabihatState by viewModel.mutashabihatSheetState.collectAsStateWithLifecycle()
@@ -323,13 +327,48 @@ fun ReaderScreen(
         if (successState == null) return@LaunchedEffect
         val target = "${successState.surah.number}:${successState.initialAyah}"
         if (scrolledToStartOf == target) return@LaunchedEffect
-        if (successState.initialAyah > 1) {
+        // Not while the list is absent: the request would wait and then undo a later switch to it.
+        if (successState.initialAyah > 1 && !isMushafMode) {
             listState.scrollToItem(index = successState.initialAyah)
         }
         scrolledToStartOf = target
     }
 
     val lastRead by rememberUpdatedState(preferences.bookmark)
+
+    // Switching layout keeps the place, and is not reading: nothing here moves last read by itself.
+    // Declared before the two effects below so that they see the switch.
+    var shownInMushaf by rememberSaveable { mutableStateOf(isMushafMode) }
+    var hasSwitchedLayout by rememberSaveable { mutableStateOf(openedByLayoutSwitch) }
+    var cameFromList by rememberSaveable { mutableStateOf(false) }
+    var hasTurnedMushafPage by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isMushafMode, successState != null) {
+        val state = successState ?: return@LaunchedEffect
+        if (shownInMushaf == isMushafMode) return@LaunchedEffect
+        shownInMushaf = isMushafMode
+        hasSwitchedLayout = true
+        if (isMushafMode) {
+            cameFromList = true
+            hasTurnedMushafPage = false
+            state.ayat.getOrNull((listState.firstVisibleItemIndex - 1).coerceIn(0, state.ayat.lastIndex.coerceAtLeast(0)))
+                ?.let { viewModel.showMushafPageForAyah(it.surah, it.ayah) }
+        } else {
+            // There and back without turning a page: the list is still where it was.
+            if (cameFromList && !hasTurnedMushafPage) return@LaunchedEffect
+            val first = state.activeMushafPage?.ayat?.firstOrNull() ?: return@LaunchedEffect
+            // A page turned just before the switch may not have been stored yet.
+            if (hasTurnedMushafPage &&
+                (lastRead?.surahNumber != first.surah || lastRead?.ayahNumber != first.ayah)
+            ) {
+                viewModel.saveReadingPosition(first.surah, first.ayah)
+            }
+            if (first.surah == state.surah.number) {
+                listState.scrollToItem(index = if (first.ayah > 1) first.ayah else 0)
+            } else {
+                onSwitchToListAt(first.surah, first.ayah)
+            }
+        }
+    }
 
     // Last read, ayah layout: the first visible ayah once scrolling has settled.
     LaunchedEffect(successState?.surah?.number, isMushafMode) {
@@ -344,7 +383,7 @@ fun ReaderScreen(
             .distinctUntilChanged()
             .collect { ayahIndex ->
                 // Merely opening the same surah must not move the stored position.
-                if (userScrolled || lastRead?.surahNumber != state.surah.number) {
+                if (userScrolled || (!hasSwitchedLayout && lastRead?.surahNumber != state.surah.number)) {
                     viewModel.saveReadingPosition(state.surah.number, state.ayat[ayahIndex].ayah)
                 }
             }
@@ -352,17 +391,13 @@ fun ReaderScreen(
 
     // Last read, mushaf layout: the first ayah of the settled page (which may be another surah).
     val mushafPage = successState?.activeMushafPage
-    var openedMushafPage by rememberSaveable { mutableStateOf(0) }
-    var hasTurnedMushafPage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(mushafPage?.pageNumber, isMushafMode) {
         val state = successState ?: return@LaunchedEffect
         if (!isMushafMode || mushafPage == null) return@LaunchedEffect
-        if (openedMushafPage == 0) openedMushafPage = mushafPage.pageNumber
-        if (mushafPage.pageNumber != openedMushafPage) hasTurnedMushafPage = true
         delay(READING_POSITION_SETTLE_MS)
         if (hasTurnedMushafPage) {
             mushafPage.ayat.firstOrNull()?.let { viewModel.saveReadingPosition(it.surah, it.ayah) }
-        } else if (lastRead?.surahNumber != state.surah.number) {
+        } else if (!hasSwitchedLayout && lastRead?.surahNumber != state.surah.number) {
             viewModel.saveReadingPosition(state.surah.number, state.initialAyah)
         }
     }
@@ -395,6 +430,12 @@ fun ReaderScreen(
         if (needsScroll) {
             listState.animateScrollToItem(index = targetIndex)
         }
+    }
+
+    // Every page turn the reader makes comes through here; pages loaded for a switch do not.
+    val turnMushafPage: (Int) -> Unit = { pageNumber ->
+        hasTurnedMushafPage = true
+        viewModel.navigateMushafPage(pageNumber)
     }
 
     val currentVisibleJuz by remember(successState) {
@@ -497,7 +538,7 @@ fun ReaderScreen(
                             surfaceColors = surfaceColors,
                             backdrop = readerBackdrop,
                             hazeState = hazeState,
-                            onGoToPage = viewModel::navigateMushafPage,
+                            onGoToPage = turnMushafPage,
                             onListen = {
                                 audioPlayer.playRange(
                                     surah = targetSurah,
@@ -608,7 +649,7 @@ fun ReaderScreen(
                                 peekPageLineMap = { viewModel.peekMushafPageLineMap(it, preferences.scriptStyle) },
                                 bookmarkedAyahKeys = bookmarkedKeys,
                                 notedAyahKeys = state.allAyahNotes.keys,
-                                onNavigatePage = viewModel::navigateMushafPage,
+                                onNavigatePage = turnMushafPage,
                                 onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
                                 onTapWord = { ayah, wIdx ->
                                     activeWordInspection = WordInspectionRequest(ayah, wIdx)

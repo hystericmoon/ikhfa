@@ -285,6 +285,18 @@ class ReaderViewModel(
         }
     }
 
+    /** Moves the mushaf to the page holding this ayah, for a switch from the ayah list. */
+    fun showMushafPageForAyah(surah: Int, ayah: Int) {
+        mushafPageJob?.cancel()
+        mushafPageJob = viewModelScope.launch {
+            runCatching {
+                val pageNumber = quranRepository.getPageNumberForAyah(surah, ayah)
+                savedState[KEY_MUSHAF_PAGE] = pageNumber
+                mushafPageState.value = loadMushafPage(pageNumber)
+            }
+        }
+    }
+
     fun openMutashabihatForAyah(ayah: Ayah) {
         viewModelScope.launch {
             val matches = runCatching {

@@ -821,6 +821,10 @@ fun IkhfaApp(
                                                 navArgument(IkhfaRoutes.ARG_INITIAL_AYAH) {
                                                     type = NavType.IntType
                                                     defaultValue = 1
+                                                },
+                                                navArgument(IkhfaRoutes.ARG_LAYOUT_SWITCH) {
+                                                    type = NavType.BoolType
+                                                    defaultValue = false
                                                 }
                                             )
                                         ) { entry ->
@@ -882,6 +886,15 @@ fun IkhfaApp(
                                                 onOpenCommuteMode = { surah, start, end ->
                                                     audioPlayer.stop()
                                                     navController.navigate(IkhfaRoutes.commuteRoute(surah, start, end))
+                                                },
+                                                openedByLayoutSwitch =
+                                                    entry.arguments?.getBoolean(IkhfaRoutes.ARG_LAYOUT_SWITCH) ?: false,
+                                                onSwitchToListAt = { targetSurah, targetAyah ->
+                                                    navController.navigate(
+                                                        IkhfaRoutes.readerRoute(targetSurah, targetAyah, layoutSwitch = true)
+                                                    ) {
+                                                        popUpTo(IkhfaRoutes.ROUTE_READER) { inclusive = true }
+                                                    }
                                                 },
                                                 onOpenAppearance = { showAppearanceSheet = true },
                                                 onOpenSettings = {
