@@ -21,12 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -63,7 +65,7 @@ internal fun HadithList(
     val language = LocalAppLanguage.current
     val colors = roomColors()
     // Filtered here for this tab: a swipe shows Essentials and Saved side by side.
-    val items = state.copy(showBookmarkedOnly = saved).filteredHadiths
+    val items = remember(state, saved) { state.copy(showBookmarkedOnly = saved).filteredHadiths }
     val starter = state.selectedCategoryId == HadithRepository.CATEGORY_STARTER
     val category = state.allCategories.firstOrNull { it.id == state.selectedCategoryId }
         ?: state.categories.firstOrNull { it.id == state.selectedCategoryId }
@@ -76,11 +78,10 @@ internal fun HadithList(
     ) {
         if (!saved) {
             item(key = "topic") {
-                val heading = state.selectedSubcategory?.localizedTitle(language)
-                    ?: category?.takeIf { !starter }?.localizedTitle(language)
-                    ?: lString(R.string.hadith_category_starter)
+                // The chip below names the picked topic.
+                val picked = state.selectedSubcategory != null || (category != null && !starter)
                 RoomHeading(
-                    heading,
+                    lString(if (picked) R.string.hadith_topic_picker_label else R.string.hadith_category_starter),
                     actionLabel = lString(R.string.hadithroom_change_topic),
                     onAction = { onSelectTab(HadithHubTab.TOPICS) }
                 )
@@ -93,7 +94,7 @@ internal fun HadithList(
                 RoomLoading(Modifier.fillParentMaxHeight(0.6f), label = lString(R.string.hadith_loading))
             }
             !saved && state.listError != null && items.isEmpty() -> item(key = "error") {
-                EmptyBlock(lString(R.string.hadith_offline_error)) {
+                EmptyBlock(lString(R.string.hadithroom_error_title), lString(R.string.hadith_offline_error)) {
                     RoomButton(
                         lString(R.string.action_retry),
                         { viewModel.selectSubcategory(state.selectedSubcategoryId) },
@@ -102,12 +103,15 @@ internal fun HadithList(
                 }
             }
             items.isEmpty() -> item(key = "empty") {
-                val message = when {
-                    state.sheetFilterCount > 0 -> lString(R.string.hadith_no_filter_matches)
-                    saved && !filtered -> lString(R.string.hadithroom_saved_empty)
-                    else -> lString(R.string.hadith_empty_state)
+                val (title, message) = when {
+                    state.sheetFilterCount > 0 ->
+                        R.string.hadith_no_filter_matches to R.string.hadithroom_empty_filters_hint
+                    state.searchQuery.isNotBlank() ->
+                        R.string.hadith_empty_state to R.string.hadithroom_empty_search_hint
+                    saved -> R.string.hadithroom_saved_empty to R.string.hadithroom_saved_empty_hint
+                    else -> R.string.hadithroom_empty_topic_title to R.string.hadithroom_empty_topic_hint
                 }
-                EmptyBlock(message) {
+                EmptyBlock(lString(title), lString(message)) {
                     if (state.sheetFilterCount > 0) {
                         RoomButton(
                             lString(R.string.hadith_filter_reset),
@@ -220,13 +224,20 @@ private fun ActiveChips(state: HadithUiState, viewModel: HadithViewModel, saved:
 
 /** Like RoomEmpty, but it sits in a list and its buttons keep their tags. */
 @Composable
-private fun EmptyBlock(message: String, actions: @Composable ColumnScope.() -> Unit) {
+private fun EmptyBlock(title: String, message: String, actions: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(top = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         RoomMark(size = 112.dp)
+        Text(
+            title,
+            style = RoomType.Heading,
+            color = roomColors().ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() }
+        )
         Text(message, style = RoomType.Body, color = roomColors().muted, textAlign = TextAlign.Center)
         actions()
     }

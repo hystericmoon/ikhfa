@@ -146,9 +146,9 @@ private class GlassNode(var spec: GlassElement) :
             overlaps(scene, size.width, size.height)
         ) {
             overPicture = true
-            alpha = scene.alpha.floatValue
+            alpha = scene.alpha.floatValue * scene.fade()
             if (alpha > 0f) {
-                behind = scene.home.translate(-position.x, -position.y - scene.shift.floatValue)
+                behind = scene.home.translate(scene.slide() - position.x, -position.y - scene.shift.floatValue)
             }
         }
         surface.page = if (behind == null) null else drawPage

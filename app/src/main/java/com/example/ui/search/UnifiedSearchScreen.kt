@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.ReaderPreferences
 import com.example.data.hadithbooks.HadithSearchRequest
+import com.example.ui.components.FilterAction
 import com.example.ui.hadithbooks.HadithEntryCard
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
@@ -148,10 +149,14 @@ fun UnifiedSearchScreen(
         },
         actions = {
             if (usesFilters) {
-                SearchFilterButton(state.activeFilters.activeCount) {
-                    focusManager.clearFocus()
-                    showFilterSheet = true
-                }
+                FilterAction(
+                    state.activeFilters.activeCount,
+                    {
+                        focusManager.clearFocus()
+                        showFilterSheet = true
+                    },
+                    Modifier.testTag("search_filter_button")
+                )
             }
         },
         signature = {

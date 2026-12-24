@@ -100,12 +100,12 @@ class UnifiedSearchScreenTest {
         viewModel.setJuzFilter(30)
         viewModel.setHadithGradeFilter(HadithGradeFilter.SAHIH)
         waitForTag("search_active_grade")
-        rule.onNodeWithTag("search_filter_button").assertContentDescriptionEquals("Filters, 2 active")
+        rule.onNodeWithTag("search_filter_button").assertContentDescriptionEquals("Filters, 2 on")
         rule.onNodeWithTag("search_active_juz").assertContentDescriptionEquals("Remove filter: Juz 30")
 
         rule.onNodeWithTag("search_scope_hadith").performClick()
         rule.onNodeWithTag("search_scope_hadith").assertIsSelected()
-        rule.onNodeWithTag("search_filter_button").assertContentDescriptionEquals("Filters, 1 active")
+        rule.onNodeWithTag("search_filter_button").assertContentDescriptionEquals("Filters, 1 on")
         assertEquals(false, exists("search_active_juz"))
         assertEquals("kept for later", 30, viewModel.uiState.value.filters.selectedJuz)
 

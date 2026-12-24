@@ -108,7 +108,11 @@ private val GlowDepth = 600.dp
  * where the drawing rests; [shift] is how far it has moved up, [alpha] how much it shows.
  */
 @Stable
-class GlassScene {
+class GlassScene(
+    /** How far the drawing is drawn to the side of [home], and how much of it has faded in. */
+    val slide: () -> Float = { 0f },
+    val fade: () -> Float = { 1f }
+) {
     var picture by mutableStateOf<RoomPicture?>(null)
     var page by mutableStateOf<PageGlow?>(null)
     var home by mutableStateOf(Rect.Zero)

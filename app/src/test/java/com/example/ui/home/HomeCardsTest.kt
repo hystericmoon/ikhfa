@@ -1,6 +1,22 @@
 package com.example.ui.home
 
 import androidx.compose.runtime.Composable
+import android.content.Context
+import android.graphics.Bitmap
+import android.provider.Settings
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.example.ui.art.DrawingState
+import com.example.ui.art.RoomDrawing
+import com.example.ui.art.RoomPicture
+import org.junit.Assert.assertTrue
+import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
@@ -57,7 +73,7 @@ class HomeCardsTest {
     }
 
     @Composable
-    private fun Home() {
+    private fun Home(state: BentoHomeUiState = this.state) {
         ProvideLocalizedStrings(AppLanguage.ENGLISH) {
             IkhfaTheme {
                 BentoHomeScreen(
@@ -168,6 +184,93 @@ class HomeCardsTest {
         rule.waitForIdle()
 
         assertCentred("bento_card_quran")
+    }
+
+    private val asked = mutableListOf<RoomDrawing>()
+    private var books = emptySet<Int>()
+
+    /** Plain squares in place of the drawings, so the art layer can be measured. */
+    private val fakePictures = object : HomePictures {
+        @Composable
+        override fun picture(drawing: RoomDrawing, state: DrawingState, onHero: Boolean): State<RoomPicture?> =
+            remember(drawing) {
+                asked += drawing
+                if (drawing == RoomDrawing.BOOKS) books = state.books
+                mutableStateOf(RoomPicture(square(8), square(4)))
+            }
+    }
+
+    private fun square(side: Int) = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).asImageBitmap()
+
+    private fun homeWithArt(state: BentoHomeUiState = this.state) {
+        rule.setContent {
+            CompositionLocalProvider(LocalHomePictures provides fakePictures) { Home(state) }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun motion(scale: Float) = Settings.Global.putFloat(
+        ApplicationProvider.getApplicationContext<Context>().contentResolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        scale
+    )
+
+    /** How far a card's drawing has slid from where it rests, in pixels. */
+    private fun artShift(art: String, card: String): Float {
+        val drawing = rule.onNodeWithTag(art, useUnmergedTree = true).fetchSemanticsNode()
+        return drawing.positionInRoot.x - rule.onNodeWithTag(card).fetchSemanticsNode().positionInRoot.x
+    }
+
+    @Test
+    fun aPeekingCardsDrawingSitsASmallStepAside() {
+        motion(1f)
+        homeWithArt()
+        val aside = artShift("home_art_mushaf", "bento_card_quran")
+        assertTrue("$aside", aside > px(14) && aside <= px(28) + 1)
+
+        rule.onNodeWithTag("bento_card_quran").performClick()
+        rule.waitForIdle()
+        assertEquals(0f, artShift("home_art_mushaf", "bento_card_quran"), 2f)
+    }
+
+    @Test
+    fun withReducedMotionTheDrawingNeverMoves() {
+        motion(0f)
+        homeWithArt()
+        assertEquals(0f, artShift("home_art_mushaf", "bento_card_quran"), 0.5f)
+    }
+
+    @Test
+    fun theDrawingsAreAskedForNearestFirstWithTheBooksOnThisDevice() {
+        homeWithArt(state.copy(downloadedBooks = setOf(0, 3)))
+        assertEquals(
+            listOf(RoomDrawing.NUN, RoomDrawing.MUSHAF, RoomDrawing.ROSETTE, RoomDrawing.VOICE, RoomDrawing.BOOKS),
+            asked.take(5)
+        )
+        assertEquals(setOf(0, 3), books)
+    }
+
+    @Test
+    fun atDoubleTextSizeTheSheetStaysInItsCardAndScrolls() {
+        RuntimeEnvironment.setFontScale(2f)
+        home()
+        val card = bounds("home_today_card")
+        val sheet = rule.onNodeWithTag("home_sheet_today", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(sheet.top >= card.top && sheet.bottom <= card.bottom)
+
+        rule.onNodeWithTag("home_today_resume").performScrollTo().assertIsDisplayed().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("resume"), opened)
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    fun inAShortWindowTheSheetStandsBesideTheDrawing() {
+        homeWithArt()
+        val card = bounds("home_today_card")
+        val sheet = rule.onNodeWithTag("home_sheet_today", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(sheet.left > card.left + card.width * 0.3f)
+        rule.onNodeWithTag("home_today_button").performScrollTo().assertIsDisplayed()
     }
 
     @Test

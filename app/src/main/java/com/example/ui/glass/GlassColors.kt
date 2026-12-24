@@ -167,6 +167,11 @@ private fun build(s: ColorScheme, dark: Boolean, tier: GlassTier): GlassColors =
         glass(under, color, alpha, color.compositeOver(hero.solid), heroInk, heroMuted, 0.6f, 8f, 8f, shadow)
     val heroTrack = tinted(onHeroCard, lerp(heroColor, Color.Black, 0.5f), 0.4f, 0f)
     val heroButton = tinted(onHeroCard, lerp(heroColor, Color.White, 0.3f), 0.5f, 3f)
+    // A sheet of the main colour lying on a main-colour card, over that card's own drawing.
+    val heroSheet = glass(
+        drawingExtremes(s, dark, onHero = true) + hero.solid, lerp(heroColor, Color.Black, if (dark) 0.2f else 0.05f),
+        if (dark) 0.66f else 0.70f, heroColor, heroInk, heroMuted, if (dark) 0.9f else 0.6f, 21f, 26f, 4f
+    )
     val heroThumb = tinted(heroTrack.tint.over(onHeroCard), lerp(heroColor, Color.White, 0.3f), 0.8f, 2f)
 
     GlassColors(
@@ -176,7 +181,10 @@ private fun build(s: ColorScheme, dark: Boolean, tier: GlassTier): GlassColors =
             GlassRole.THUMB to thumb, GlassRole.MAIN to main, GlassRole.FLOAT to floating,
             GlassRole.FLOAT_HERO to floatHero, GlassRole.CLEAR to clear
         ),
-        onHero = mapOf(GlassRole.TRACK to heroTrack, GlassRole.BUTTON to heroButton, GlassRole.THUMB to heroThumb)
+        onHero = mapOf(
+            GlassRole.HERO to heroSheet, GlassRole.TRACK to heroTrack,
+            GlassRole.BUTTON to heroButton, GlassRole.THUMB to heroThumb
+        )
     )
 }
 

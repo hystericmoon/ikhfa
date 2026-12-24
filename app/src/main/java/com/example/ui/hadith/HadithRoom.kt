@@ -1,14 +1,8 @@
 package com.example.ui.hadith
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,20 +11,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.HadithDetail
 import com.example.data.ReaderPreferences
 import com.example.data.hadithbooks.HadithBookState
 import com.example.recognition.RecognitionEngine
+import com.example.ui.components.FilterAction
 import com.example.ui.components.HadithHubTab
 import com.example.ui.hadithbooks.HadithBooksViewModel
 import com.example.ui.hadithbooks.SixBooksDetail
@@ -51,9 +43,7 @@ import com.example.ui.room.RoomLoading
 import com.example.ui.room.RoomScaffold
 import com.example.ui.room.RoomTab
 import com.example.ui.room.RoomTextField
-import com.example.ui.room.RoomType
 import com.example.ui.room.rememberRoomHeaderState
-import com.example.ui.room.roomColors
 
 /** The room's tabs, in the order they appear. */
 private val HadithTabs = listOf(HadithHubTab.BOOKS, HadithHubTab.LIBRARY, HadithHubTab.SAVED, HadithHubTab.TOPICS)
@@ -169,13 +159,17 @@ fun HadithRoom(
         book != null -> bookName(book)
         else -> lString(R.string.hadithroom_title)
     }
-    val status = books.states?.let { states ->
-        val ready = states.values.filterIsInstance<HadithBookState.Ready>()
-        if (ready.isEmpty()) {
-            lString(R.string.hadithroom_status_none, booksViewModel.catalog.sumOf { it.hadithCount })
-        } else {
-            lString(R.string.hadithroom_status_some, ready.size, booksViewModel.catalog.size, ready.sumOf { it.count })
+    val status = when (activeTab) {
+        HadithHubTab.BOOKS -> books.states?.let { states ->
+            val ready = states.values.filterIsInstance<HadithBookState.Ready>()
+            if (ready.isEmpty()) {
+                lString(R.string.hadithroom_status_none, booksViewModel.catalog.sumOf { it.hadithCount })
+            } else {
+                lString(R.string.hadithroom_status_some, ready.size, booksViewModel.catalog.size, ready.sumOf { it.count })
+            }
         }
+        HadithHubTab.SAVED -> essentials?.let { lString(R.string.hadithroom_status_saved, it.bookmarkedIds.size) }
+        else -> lString(R.string.hadithroom_status_source)
     }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -230,9 +224,11 @@ fun HadithRoom(
                 }
                 val essentialsTab = activeTab == HadithHubTab.LIBRARY || activeTab == HadithHubTab.SAVED
                 if ((essentialsTab && essentials != null) || showingResults) {
-                    FilterAction(filterCount, if (onBooks) "hadithbooks_filter_btn" else "hadith_filter_btn") {
-                        showFilters = true
-                    }
+                    FilterAction(
+                        filterCount,
+                        { showFilters = true },
+                        Modifier.testTag(if (onBooks) "hadithbooks_filter_btn" else "hadith_filter_btn")
+                    )
                 }
             }
         },
@@ -301,27 +297,3 @@ internal val HadithUiState.sheetFilterCount: Int
     get() = (if (showOfflineOnly) 1 else 0) +
         (if (collectionFilter != HadithCollectionFilter.ALL) 1 else 0) +
         (if (gradeFilter != HadithGradeFilter.ALL) 1 else 0)
-
-/** The Filters button, with how many are on. */
-@Composable
-private fun FilterAction(count: Int, tag: String, onClick: () -> Unit) {
-    val colors = roomColors()
-    Box {
-        RoomIconButton(
-            RoomIcons.Filter,
-            if (count == 0) lString(R.string.hadithroom_filters) else lString(R.string.hadithroom_filters_active, count),
-            onClick,
-            Modifier.testTag(tag)
-        )
-        if (count > 0) {
-            Box(
-                Modifier.align(Alignment.TopEnd).heightIn(min = 18.dp).widthIn(min = 18.dp)
-                    .background(colors.accent, CircleShape)
-                    .clearAndSetSemantics {},
-                contentAlignment = Alignment.Center
-            ) {
-                Text(count.toString(), style = RoomType.Action, color = colors.onAccent)
-            }
-        }
-    }
-}

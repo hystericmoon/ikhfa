@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,35 +50,6 @@ import com.example.ui.room.RoomSheet
 import com.example.ui.room.RoomSwitchRow
 import com.example.ui.room.RoomType
 import com.example.ui.room.roomColors
-
-/** The header's Filters button. The number of active filters is shown and spoken. */
-@Composable
-internal fun SearchFilterButton(count: Int, onClick: () -> Unit) {
-    val colors = roomColors()
-    val on = count > 0
-    val spoken = if (on) {
-        lString(R.string.search_filter_button_count_cd, count)
-    } else {
-        lString(R.string.search_filters_toggle)
-    }
-    val content = if (on) colors.onAccent else colors.ink
-    Row(
-        Modifier
-            .testTag("search_filter_button")
-            .heightIn(min = 48.dp)
-            .widthIn(min = 48.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(if (on) colors.accent else colors.button)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = spoken }
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(RoomIcons.Filter, null, Modifier.size(24.dp), tint = content)
-        if (on) Text(count.toString(), style = RoomType.Button, color = content, modifier = Modifier.clearAndSetSemantics {})
-    }
-}
 
 /** Everything that is narrowing the results, each removable. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -173,7 +142,7 @@ internal fun SearchFilterSheet(
     val hadith = state.scope.usesHadithFilters
     RoomSheet(
         onDismiss = onDismiss,
-        title = lString(R.string.search_filters_toggle),
+        title = lString(R.string.hadithroom_filters),
         modifier = Modifier.testTag("search_filter_sheet"),
         action = {
             RoomButtonRow {
