@@ -37,6 +37,14 @@ class QuranDrawTextTest {
     }
 
     @Test
+    fun `tanween becomes a single vowel mark only before the small iqlab meem`() {
+        val iqlab = "\u062F\u064B\u06E2 \u0645\u064C\u06E2 \u0631\u064D\u06ED"
+        assertEquals("\u062F\u064E\u06E2 \u0645\u064F\u06E2 \u0631\u0650\u06ED", quranDrawText(iqlab, hafs).text)
+        val plain = "\u062F\u064B\u0645\u064C\u0631\u064D"
+        assertEquals(plain, quranDrawText(plain, hafs).text)
+    }
+
+    @Test
     fun `other fonts are untouched`() {
         ArabicFontOption.entries.filter { it != hafs }.forEach { font ->
             val drawn = quranDrawText("$problem \u0635\u06E3", font)

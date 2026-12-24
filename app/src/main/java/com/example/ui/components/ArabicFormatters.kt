@@ -54,7 +54,8 @@ private const val SMALL_LOW_SEEN = '\u06E3'
  *
  * KFGQPC Uthmanic Hafs follows King Fahd Complex encoding while the app's text follows Tanzil:
  * the font draws U+06E1 as the sukun and U+0652 as the silent-letter circle, and has only a
- * placeholder disc for U+06DF, U+06EB and U+06E3. A word holding U+06E3 is left unmapped, because
+ * placeholder disc for U+06DF, U+06EB and U+06E3. It writes iqlab as a single vowel mark plus
+ * the small meem, where Tanzil keeps the tanween. A word holding U+06E3 is left unmapped, because
  * [quranDrawText] draws it in a Tanzil-encoded font.
  *
  * NOT idempotent (a second pass would turn silent circles into sukun marks).
@@ -69,6 +70,10 @@ internal fun quranDrawChars(text: String, font: ArabicFontOption): String {
             '\u0652' -> chars[i] = '\u06E1'
             '\u06DF' -> chars[i] = '\u0652'
             '\u06EB' -> chars[i] = '\u06EC'
+            // Iqlab: before the small meem the Madinah print has one vowel mark, not a tanween,
+            // and this font only positions the meem for that form.
+            '\u064B', '\u064C', '\u064D' ->
+                if (text.getOrNull(i + 1) == '\u06E2' || text.getOrNull(i + 1) == '\u06ED') chars[i] += 3
         }
     }
     return String(chars)
