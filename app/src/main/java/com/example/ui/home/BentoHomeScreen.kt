@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -394,6 +395,12 @@ private fun TodayCard(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    // A dark theme's primary is its light accent: right for the button, glaring as a whole card.
+    val isDark = colorScheme.background.luminance() < 0.5f
+    val cardColor = if (isDark) colorScheme.primaryContainer else colorScheme.primary
+    val cardContent = if (isDark) colorScheme.onPrimaryContainer else colorScheme.onPrimary
+    val buttonColor = if (isDark) colorScheme.primary else colorScheme.onPrimary
+    val buttonContent = if (isDark) colorScheme.onPrimary else colorScheme.primary
     val title: String
     val line: String
     val action: String
@@ -425,8 +432,8 @@ private fun TodayCard(
 
     Surface(
         shape = RoundedCornerShape(HomeCardCorner),
-        color = colorScheme.primary,
-        contentColor = colorScheme.onPrimary,
+        color = cardColor,
+        contentColor = cardContent,
         modifier = modifier.testTag("home_today_card")
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -440,7 +447,7 @@ private fun TodayCard(
                 Icon(
                     painter = painterResource(R.drawable.ic_notification_ikhfa),
                     contentDescription = null,
-                    tint = colorScheme.onPrimary.copy(alpha = 0.55f),
+                    tint = cardContent.copy(alpha = 0.55f),
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -455,8 +462,8 @@ private fun TodayCard(
             Button(
                 onClick = onClick,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.onPrimary,
-                    contentColor = colorScheme.primary
+                    containerColor = buttonColor,
+                    contentColor = buttonContent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -475,7 +482,7 @@ private fun TodayCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 TextButton(
                     onClick = onResumeReading,
-                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.onPrimary),
+                    colors = ButtonDefaults.textButtonColors(contentColor = cardContent),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
