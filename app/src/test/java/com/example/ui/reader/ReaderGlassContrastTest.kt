@@ -9,6 +9,7 @@ import com.example.ui.components.GlassLookPreset
 import com.example.ui.components.GlassTunerState
 import com.example.ui.components.READER_FROSTED_TINT_ALPHA
 import com.example.ui.components.READER_GLASS_TINT_ALPHA
+import com.example.ui.components.READER_MENU_TINT_ALPHA
 import com.example.ui.theme.ReadingSurfaceColors
 import com.example.ui.theme.readingSurfaceColors
 import com.example.ui.theme.resolveColorScheme
@@ -90,6 +91,13 @@ class ReaderGlassContrastTest {
     @Test
     fun glassAlphaKeepsEveryReadingSurfaceLegible() = assertLegible(READER_GLASS_TINT_ALPHA)
 
+    /** Open player settings are the menu glass. */
+    @Test
+    fun menuAlphaKeepsEveryReadingSurfaceLegible() {
+        assertLegible(READER_MENU_TINT_ALPHA)
+        assertTrue(READER_MENU_TINT_ALPHA >= READER_GLASS_TINT_ALPHA)
+    }
+
     @Test
     fun glassAlphaIsTheLowestStepThatPasses() {
         // Aged Parchment's secondary ink would force an opaque bar, so only it gets a deeper ink.
@@ -114,15 +122,20 @@ class ReaderGlassContrastTest {
         assertLegible(READER_FROSTED_TINT_ALPHA)
         assertTrue(READER_FROSTED_TINT_ALPHA > READER_GLASS_TINT_ALPHA)
         val state = GlassTunerState()
-        fun alpha(opaque: Boolean = false) =
-            state.toReaderChromeSpec(false, Color.White, opaque).tintAlpha
+        fun alpha(opaque: Boolean = false, menu: Boolean = false) =
+            state.toReaderChromeSpec(false, Color.White, opaque, menu).tintAlpha
         assertEquals(READER_GLASS_TINT_ALPHA, alpha(), 0f)
+        assertEquals(READER_MENU_TINT_ALPHA, alpha(menu = true), 0f)
+        assertEquals(1f, alpha(opaque = true, menu = true), 0f)
         assertEquals(1f, alpha(opaque = true), 0f)
         state.applyLookPreset(GlassLookPreset.FROSTED_GLASS)
         assertEquals(READER_FROSTED_TINT_ALPHA, alpha(), 0f)
         val spec = state.toReaderChromeSpec(false, Color.White)
-        assertEquals(0f, spec.refractionDp.value, 0f)
-        assertEquals(0f, spec.bevelDp.value, 0f)
+        // A very slight lens, only in the outer 10dp.
+        assertEquals(4f, spec.refractionDp.value, 0f)
+        assertEquals(10f, spec.bevelDp.value, 0f)
+        // At 0.35 or more the shader does not magnify.
+        assertTrue(spec.frost >= 0.35f)
         assertEquals(0f, spec.dispersion, 0f)
         assertEquals(0f, spec.sheen, 0f)
     }
