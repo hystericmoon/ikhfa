@@ -130,9 +130,10 @@ class HadithBooksRepository(
     override fun download(bookKeys: Collection<String>) {
         catalog.filter { it.key in bookKeys }.forEach { book ->
             synchronized(jobs) {
-                if (jobs[book.key]?.isActive == true || _states.value?.get(book.key) is HadithBookState.Ready) {
-                    return@forEach
-                }
+                val state = _states.value?.get(book.key)
+                // A failed job is still active for a moment after it reports; a retry then must not be lost.
+                val busy = jobs[book.key]?.isActive == true && state !is HadithBookState.Failed
+                if (busy || state is HadithBookState.Ready) return@forEach
                 // Lazy, so that the job is registered before it can run or be cancelled.
                 val job = scope.launch(io, start = CoroutineStart.LAZY) { install(book) }
                 // Also covers a job cancelled before it ran. A newer download keeps the files.

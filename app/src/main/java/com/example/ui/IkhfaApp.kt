@@ -89,6 +89,8 @@ import com.example.ui.hadith.HadithScreen
 import com.example.ui.hadith.HadithViewModel
 import com.example.ui.home.BentoHomeScreen
 import com.example.ui.home.BentoHomeUiState
+import com.example.ui.home.JuzStrength
+import com.example.ui.home.juzStrengths
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.memorization.MemorizationScreen
 import com.example.ui.memorization.MemorizationViewModel
@@ -111,8 +113,10 @@ import com.example.ui.theme.IkhfaTheme
 import com.example.update.AppUpdateController
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /**
@@ -170,12 +174,15 @@ fun IkhfaApp(
     val backupState by preferencesViewModel.backupState.collectAsStateWithLifecycle()
     val audioDownloadState by audioDownloadManager.state.collectAsStateWithLifecycle()
     val allMemorization by memorizationRepository.allMemorization.collectAsStateWithLifecycle(initialValue = emptyMap())
+    // The Memorize card's rosette: counted off the main thread, once per change.
+    val homeJuzStrengths by remember(memorizationRepository) {
+        memorizationRepository.allEntities.map(::juzStrengths).flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(initialValue = List(30) { JuzStrength.UNTOUCHED })
     val todayEpochDay = localEpochDay()
     val dueReviewQueue by remember(memorizationRepository) {
         memorizationRepository.observeDueReviewQueue()
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val allSessions by memorizationRepository.allSessions.collectAsStateWithLifecycle(initialValue = emptyList())
-    val bookmarkedHadithIds by hadithRepository.bookmarkedIds.collectAsStateWithLifecycle(initialValue = emptySet())
     val appUpdateState by appUpdateController.uiState.collectAsStateWithLifecycle()
     val appUpdateBannerDismissed by appUpdateController.bannerDismissed.collectAsStateWithLifecycle()
 
@@ -452,8 +459,8 @@ fun IkhfaApp(
                                                     firstDueSurahName = dueReviewQueue.firstOrNull()
                                                         ?.let { surahByNumber[it.surah]?.transliteration },
                                                     streakDays = effectiveStreakDays,
-                                                    savedHadithCount = bookmarkedHadithIds.size,
-                                                    offlineHadithCount = offlineHadithCount
+                                                    offlineHadithCount = offlineHadithCount,
+                                                    juzStrengths = homeJuzStrengths
                                                 ),
                                                 onOpenQuranHub = {
                                                     quranQueueSelectMode = false

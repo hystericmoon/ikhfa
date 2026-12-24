@@ -34,6 +34,7 @@ import java.net.InetAddress
 import okhttp3.OkHttpClient
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -277,6 +278,27 @@ class HadithBooksRepositoryTest {
         repo.download(listOf("tirmidhi"))
         withTimeout(10_000) { repo.states.first { it!!["tirmidhi"] is HadithBookState.Ready } }
         assertEquals(listOf("ind-tirmidhi.min.json"), asked)
+    }
+
+    @Test
+    fun `a retry at the moment of failure is not lost`() = runBlocking {
+        val good = HadithBooksFixtures.fetch(listOf(other))
+        var fail = true
+        val repo = repository(listOf(other)) { url -> if (fail) throw IOException("offline") else good(url) }
+
+        // Unconfined runs the retry inside the failing job's own report, before that job ends.
+        val retry = launch(Dispatchers.Unconfined) {
+            repo.states.first { it?.get("tirmidhi") is HadithBookState.Failed }
+            fail = false
+            repo.download(listOf("tirmidhi"))
+        }
+        repo.download(listOf("tirmidhi"))
+
+        withTimeout(10_000) {
+            retry.join()
+            repo.states.first { it!!["tirmidhi"] is HadithBookState.Ready }
+        }
+        Unit
     }
 
     @Test
