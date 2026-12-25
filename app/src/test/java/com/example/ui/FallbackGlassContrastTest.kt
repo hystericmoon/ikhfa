@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The search pill and field below Android 13, over the worst backdrop for each theme. */
+/** The search glass spec below Android 13, over the worst backdrop for each theme. */
 class FallbackGlassContrastTest {
 
     private fun contrast(fg: Color, bg: Color): Float {
@@ -21,7 +21,6 @@ class FallbackGlassContrastTest {
 
     private fun assertSearchInkReadable(isDark: Boolean) {
         val spec = GlassTunerState().toSearchSpec(isDark)
-        // Same inks as FloatingLiquidGlassSearchPill and the GlassSearchBar tokens.
         val primary = if (isDark) Color.White else Color(0xFF141619)
         val muted = primary.copy(alpha = if (isDark) 0.78f else 0.68f)
         val worstBackdrop = if (isDark) Color.White else Color.Black

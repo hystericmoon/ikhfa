@@ -21,17 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -43,34 +38,20 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.InGlass
+import com.example.ui.glass.glass
+import com.example.ui.glass.joinsBottom
+import com.example.ui.glass.joinsTop
 import com.example.ui.localization.lString
 
 private const val GemTurn = 33f
 private const val GemCorner = 0.16f
-
-/** Width of a turned square per unit of side. */
-private const val GemSpan = 1.3833f
-
-/** The gem as a Compose shape, sized to stay inside its bounds. */
-object GemShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val side = size.minDimension / GemSpan
-        val half = side / 2f
-        val path = Path().apply {
-            addRoundRect(RoundRect(Rect(-half, -half, half, half), CornerRadius(side * GemCorner)))
-            transform(Matrix().apply { rotateZ(GemTurn) })
-            translate(size.center())
-        }
-        return Outline.Generic(path)
-    }
-
-    private fun Size.center() = Offset(width / 2f, height / 2f)
-}
 
 /** Draws a gem with sides of [side] pixels around [center]. */
 fun DrawScope.drawGem(color: Color, center: Offset, side: Float, stroke: Float? = null) {
@@ -228,29 +209,20 @@ fun GemSwitch(
     Canvas(modifier.then(toggle).size(58.dp, 34.dp)) {
         val strength = if (enabled) 1f else 0.5f
         val rtl = layoutDirection == LayoutDirection.Rtl
-        val radius = 13.dp.toPx()
-        val edge = 2.dp.toPx()
-        drawRoundRect(colors.accent, cornerRadius = CornerRadius(radius), alpha = on * strength)
-        drawRoundRect(
-            color = lerp(colors.outline, colors.accent, on),
-            topLeft = Offset(edge / 2, edge / 2),
-            size = Size(size.width - edge, size.height - edge),
-            cornerRadius = CornerRadius(radius - edge / 2),
-            style = Stroke(edge),
-            alpha = strength
-        )
+        drawRoundRect(lerp(colors.outline, colors.accent, on), cornerRadius = CornerRadius(size.height / 2), alpha = strength)
         val from = 17.dp.toPx()
-        val x = from + (40.dp.toPx() - from) * on
-        val side = (14f + 6f * on).dp.toPx()
-        drawGem(
-            lerp(colors.outline, colors.onAccent, on).copy(alpha = strength),
-            Offset(if (rtl) size.width - x else x, size.height / 2),
-            side
-        )
+        val x = from + (size.width - 2 * from) * on
+        val centre = Offset(if (rtl) size.width - x else x, size.height / 2)
+        drawCircle(lerp(colors.ground, colors.onAccent, on), 13.dp.toPx(), centre, alpha = strength)
+        // The gem appears with "on", so state is not told by colour alone.
+        if (on > 0f) drawGem(colors.gold.copy(alpha = on * strength), centre, 12.dp.toPx())
     }
 }
 
-/** A whole row that toggles: title, optional line under it, switch at the end, hairline below. */
+/**
+ * A whole row that toggles: title, optional line under it, switch at the end. With [place] it is a
+ * slice of one glass card, like [RoomRow].
+ */
 @Composable
 fun RoomSwitchRow(
     title: String,
@@ -258,23 +230,30 @@ fun RoomSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     supporting: String? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    place: GroupPlace? = null
 ) {
-    val colors = roomColors()
-    Row(
-        modifier
-            .fillMaxWidth()
-            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .hairlineBelow(colors.hairline)
-            .heightIn(min = 68.dp)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = RoomType.Button.copy(fontWeight = FontWeight.SemiBold), color = if (enabled) colors.ink else colors.muted)
-            if (supporting != null) Text(supporting, style = RoomType.Small, color = colors.muted)
+    val sheet = place?.let { Modifier.glass(GlassRole.CARD, 28.dp, it.joinsTop, it.joinsBottom) } ?: Modifier
+    val row: @Composable () -> Unit = {
+        val colors = roomColors()
+        Row(
+            modifier
+                .fillMaxWidth()
+                .then(sheet)
+                .then(if (place == null) Modifier else Modifier.clip(sliceShape(place)).padding(sliceEnds(place)))
+                .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                .padding(start = if (place == null) 0.dp else 20.dp, end = if (place == null) 0.dp else 16.dp)
+                .heightIn(min = 68.dp)
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = RoomType.Button.copy(fontWeight = FontWeight.SemiBold), color = if (enabled) colors.ink else colors.muted)
+                if (supporting != null) Text(supporting, style = RoomType.Small, color = colors.muted)
+            }
+            GemSwitch(checked, onCheckedChange = null, enabled = enabled)
         }
-        GemSwitch(checked, onCheckedChange = null, enabled = enabled)
     }
+    if (place == null) row() else InGlass(content = row)
 }

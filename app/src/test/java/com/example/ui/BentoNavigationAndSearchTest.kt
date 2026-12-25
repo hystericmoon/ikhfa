@@ -8,8 +8,6 @@ import com.example.data.SurahInfo
 import com.example.memorization.MemorizationStatus
 import com.example.ui.hadith.HadithCollectionFilter
 import com.example.ui.hadith.HadithGradeFilter
-import com.example.ui.navigation.ActiveHub
-import com.example.ui.navigation.ContextualDockCatalog
 import com.example.ui.navigation.IkhfaRoutes
 import com.example.ui.search.SearchMemorizationFilter
 import com.example.ui.search.UnifiedSearchFilters
@@ -17,10 +15,8 @@ import com.example.ui.search.UnifiedSearchViewModel
 import com.example.ui.theme.resolveColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -51,69 +47,6 @@ class BentoNavigationAndSearchTest {
         assertEquals("reader/2?initialAyah=255", IkhfaRoutes.readerRoute(2, 255))
         assertEquals("recite/67?startAyah=1&endAyah=10", IkhfaRoutes.reciteRoute(67, 1, 10))
         assertEquals("commute/112?startAyah=1&endAyah=4", IkhfaRoutes.commuteRoute(112, 1, 4))
-    }
-
-    @Test
-    fun contextualDock_hidesOnHomeAndFullScreenExperiencesAndAdaptsPerHub() {
-        // Hidden on Bento Home (uses floating search pill instead of nav tabs)
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HOME))
-        // Hidden on full-screen focused screens
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_READER))
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_RECITE))
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_COMMUTE))
-        assertNull(ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SEARCH))
-        assertNull(ContextualDockCatalog.resolveActiveHub(null))
-
-        // Active hubs & tab counts match DESIGN.md
-        assertEquals(
-            ActiveHub.QURAN,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SURAH_LIST)
-        )
-        assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.QURAN).size)
-
-        assertEquals(
-            ActiveHub.MEMORIZATION,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_REVIEW)
-        )
-        assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.MEMORIZATION).size)
-
-        assertEquals(
-            ActiveHub.PRACTICE,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_PRACTICE)
-        )
-        assertEquals(3, ContextualDockCatalog.destinationsFor(ActiveHub.PRACTICE).size)
-
-        // Hadith hub matches both base route and query-parameterized deep link
-        assertEquals(
-            ActiveHub.HADITH,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HADITH_BASE)
-        )
-        assertEquals(
-            ActiveHub.HADITH,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_HADITH)
-        )
-        assertEquals(
-            ActiveHub.HADITH,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.hadithRoute("7521"))
-        )
-        assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.HADITH).size)
-
-        assertEquals(
-            ActiveHub.SETTINGS,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_SETTINGS)
-        )
-        assertEquals(
-            ActiveHub.SETTINGS,
-            ContextualDockCatalog.resolveActiveHub(IkhfaRoutes.ROUTE_READER_SETTINGS)
-        )
-        assertEquals(4, ContextualDockCatalog.destinationsFor(ActiveHub.SETTINGS).size)
-
-        // Every hub destination has unique ids and testTags
-        ActiveHub.entries.forEach { hub ->
-            val items = ContextualDockCatalog.destinationsFor(hub)
-            assertEquals(items.size, items.map { it.id }.toSet().size)
-            assertEquals(items.size, items.map { it.testTag }.toSet().size)
-        }
     }
 
     @Test
@@ -301,35 +234,6 @@ class BentoNavigationAndSearchTest {
                 assertTrue(
                     "$tag surfaceContainerLowest/onSurface < 4.5",
                     contrastRatio(scheme.onSurface, scheme.surfaceContainerLowest) >= 4.5
-                )
-            }
-        }
-    }
-
-    @Test
-    fun contextualDockLabels_areConciseInBothEnglishAndIndonesian() {
-        val resourceFiles = listOf(
-            "EN" to listOf(
-                File("src/main/res/values/strings.xml"),
-                File("app/src/main/res/values/strings.xml")
-            ).firstOrNull { it.exists() },
-            "ID" to listOf(
-                File("src/main/res/values-in/strings.xml"),
-                File("app/src/main/res/values-in/strings.xml")
-            ).firstOrNull { it.exists() }
-        )
-
-        val dockEntryRegex = Regex("""<string\s+name="(dock_[^"]+)">([^<]+)</string>""")
-        resourceFiles.forEach { (locale, file) ->
-            if (file == null) return@forEach
-            val matches = dockEntryRegex.findAll(file.readText()).toList()
-            assertTrue("Expected contextual dock labels in $locale", matches.size >= 15)
-            matches.forEach { m ->
-                val key = m.groupValues[1]
-                val value = m.groupValues[2].trim()
-                assertTrue(
-                    "$locale dock label $key='$value' exceeds 12 chars and risks clipping on 360dp",
-                    value.length <= 12
                 )
             }
         }

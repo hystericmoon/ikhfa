@@ -1,86 +1,72 @@
 package com.example.ui.search
 
-import com.example.ui.components.rememberQuranDrawText
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import com.example.ui.hadithbooks.HadithEntryCard
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.StickyNote2
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
-import com.example.data.ArabicFontOption
-import com.example.data.ScriptStyle
 import com.example.data.hadithbooks.HadithSearchRequest
-import com.example.ui.components.ExpressiveLoadingBox
-import com.example.ui.components.GlassCard
-import com.example.ui.components.GlassChromeTokens
-import com.example.ui.components.GlassInnerOrbButton
-import com.example.ui.components.GlassPillBadge
-import com.example.ui.components.GlassPillButton
-import com.example.ui.components.GlassScreenCanvas
-import com.example.ui.components.GlassSearchBar
-import com.example.ui.components.GlassTopBar
-import com.example.ui.components.SquircleShape
-import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.components.FilterAction
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.groupPlace
+import com.example.ui.hadithbooks.HadithEntryCard
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
+import com.example.ui.room.LocalRoomColors
+import com.example.ui.room.Room
+import com.example.ui.room.RoomButton
+import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomContentTop
+import com.example.ui.room.RoomEmpty
+import com.example.ui.room.RoomIconButton
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomLoading
+import com.example.ui.room.RoomScaffold
+import com.example.ui.room.RoomTab
+import com.example.ui.room.RoomTextField
+import com.example.ui.room.RoomType
+import com.example.ui.room.atLeast
+import com.example.ui.room.roomPaper
+import com.example.ui.room.rememberRoomHeaderState
+import com.example.ui.room.roomColors
 
-/**
- * Super-Advanced Universal Search & Multi-Facet Filter across Quran (6,236 ayat),
- * Hadith library (direct detail open), Personal Hifz Notes, and Curated Topics.
- */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** Search across Quran, hadith, notes and curated topics. */
 @Composable
 fun UnifiedSearchScreen(
     viewModel: UnifiedSearchViewModel,
@@ -90,430 +76,154 @@ fun UnifiedSearchScreen(
     onOpenHadith: (hadithId: String) -> Unit,
     onNavigateBack: () -> Unit,
     onOpenBookHadith: (ref: String) -> Unit = {},
-    onSeeAllBookHits: (HadithSearchRequest) -> Unit = {}
+    onSeeAllBookHits: (HadithSearchRequest) -> Unit = {},
+    /** True once it is known that none of the six books is on the device. */
+    noBooksDownloaded: Boolean = false,
+    onOpenSixBooks: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val language = LocalAppLanguage.current
-    val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    val header = rememberRoomHeaderState()
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val usesFilters = state.scope.usesQuranFilters || state.scope.usesHadithFilters
 
-    GlassScreenCanvas { backdrop, tokens ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            GlassTopBar(
-                title = lString(R.string.unified_search_title),
-                onNavigateBack = onNavigateBack,
-                backIcon = Icons.AutoMirrored.Rounded.ArrowBack,
-                backContentDescription = lString(R.string.cd_back),
-                backTestTag = "unified_search_back_btn",
-                backdrop = backdrop,
-                tokens = tokens
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 840.dp)
-                ) {
-                    // Optical Glass Search Input
-                    GlassSearchBar(
-                        query = state.query,
-                        onQueryChange = viewModel::onQueryChange,
-                        placeholder = lString(R.string.unified_search_hint),
-                        clearContentDescription = lString(R.string.cd_clear_search),
-                        inputTestTag = "unified_search_input",
-                        backdrop = backdrop,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-
-                    SearchScopeTabs(selected = state.scope, onSelect = viewModel::onScopeSelected)
-
-                    if (state.scope.usesQuranFilters || state.scope.usesHadithFilters) {
-                        SearchFilterRow(
-                            filters = state.activeFilters,
-                            viewModel = viewModel,
-                            onOpenSheet = { showFilterSheet = true }
-                        )
-                    }
-
-                    if (state.isIndexing) {
-                        ExpressiveLoadingBox(
-                            caption = lString(R.string.loading_quran),
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                        val showTopicsMode = state.showsTopics
-
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("unified_search_results"),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 10.dp,
-                                bottom = navBarBottom + 24.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (showTopicsMode) {
-                                item(key = "topics_header") {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.CollectionsBookmark,
-                                            contentDescription = null,
-                                            tint = tokens.accentInk,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            text = lString(R.string.topics_heading),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = tokens.primaryInk
-                                        )
-                                    }
-                                }
-
-                                items(items = state.topics, key = { "topic_${it.id}" }) { topic ->
-                                    val isExpanded = state.selectedTopicId == topic.id
-                                    GlassCard(
-                                        cornerRadius = 26.dp,
-                                        borderTint = if (isExpanded) MaterialTheme.colorScheme.primary else null,
-                                        onClick = { viewModel.selectTopic(topic.id) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("topic_card_${topic.id}")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = topic.localizedTitle(language),
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = tokens.cardPrimaryInk
-                                                    )
-                                                    Text(
-                                                        text = topic.localizedSubtitle(language),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = tokens.cardMutedInk
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                GlassPillBadge(
-                                                    text = lString(R.string.surah_ayah_count, topic.verses.size),
-                                                    highlighted = isExpanded
-                                                )
-                                            }
-
-                                            if (isExpanded && state.topicPreviewHits.isNotEmpty()) {
-                                                HorizontalDivider(
-                                                    thickness = 0.75.dp,
-                                                    color = tokens.cardHairlineInk
-                                                )
-                                                state.topicPreviewHits.forEach { hit ->
-                                                    QuranHitInnerBlock(
-                                                        hit = hit,
-                                                        arabicFont = arabicFont,
-                                                        arabicFontOption = preferences.arabicFontOption,
-                                                        scriptStyle = preferences.scriptStyle,
-                                                        tokens = tokens,
-                                                        onRead = { onOpenReader(hit.surah, hit.ayah) },
-                                                        onRecite = { onOpenRecite(hit.surah, hit.ayah, hit.ayah) }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                if (state.query.isBlank() && state.activeFilters.hasAnyFilter) {
-                                    item(key = "facet_browse_banner") {
-                                        Text(
-                                            text = lString(R.string.search_facet_browse_hint),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = tokens.mutedInk
-                                        )
-                                    }
-                                }
-
-                                if (!state.isSearching && state.totalHits == 0) {
-                                    item(key = "no_hits") {
-                                        val noNotesYet = state.scope == SearchScope.NOTES &&
-                                            state.query.isBlank()
-                                        GlassCard(
-                                            cornerRadius = 28.dp,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(24.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                                            ) {
-                                                Text(
-                                                    text = lString(
-                                                        if (noNotesYet) R.string.search_notes_empty_title
-                                                        else R.string.search_no_results_title
-                                                    ),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = tokens.cardPrimaryInk
-                                                )
-                                                Text(
-                                                    text = lString(
-                                                        if (noNotesYet) R.string.search_notes_empty_hint
-                                                        else R.string.unified_search_empty_hint
-                                                    ),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = tokens.cardMutedInk,
-                                                    textAlign = TextAlign.Center
-                                                )
-                                                if (state.activeFilters.hasAnyFilter) {
-                                                    GlassPillButton(
-                                                        text = lString(R.string.search_filters_clear_all),
-                                                        onClick = viewModel::clearAllFilters
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (state.quranHits.isNotEmpty()) {
-                                    item(key = "hdr_quran") {
-                                        Text(
-                                            text = "${lString(R.string.search_scope_quran)} (${state.quranHits.size})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = tokens.primaryInk
-                                        )
-                                    }
-                                    items(
-                                        items = state.quranHits,
-                                        key = { "qh_${it.surah}_${it.ayah}" }
-                                    ) { hit ->
-                                        GlassCard(
-                                            cornerRadius = 26.dp,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            QuranHitInnerBlock(
-                                                hit = hit,
-                                                arabicFont = arabicFont,
-                                                arabicFontOption = preferences.arabicFontOption,
-                                                scriptStyle = preferences.scriptStyle,
-                                                tokens = tokens,
-                                                onRead = { onOpenReader(hit.surah, hit.ayah) },
-                                                onRecite = { onOpenRecite(hit.surah, hit.ayah, hit.ayah) },
-                                                modifier = Modifier.padding(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (state.hadithHits.isNotEmpty()) {
-                                    item(key = "hdr_hadith") {
-                                        Text(
-                                            text = "${lString(R.string.search_scope_hadith)} (${state.hadithHits.size})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = tokens.primaryInk
-                                        )
-                                    }
-                                    items(
-                                        items = state.hadithHits,
-                                        key = { "hh_${it.id}" }
-                                    ) { h ->
-                                        GlassCard(
-                                            cornerRadius = 26.dp,
-                                            onClick = { onOpenHadith(h.id) },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("search_hadith_hit_${h.id}")
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(16.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        modifier = Modifier.weight(1f)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.AutoStories,
-                                                            contentDescription = null,
-                                                            tint = tokens.accentInk,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                        Text(
-                                                            text = h.title,
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = tokens.cardPrimaryInk,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
-                                                    GlassInnerOrbButton(
-                                                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                                                        contentDescription = lString(R.string.search_hadith_open_detail_hint),
-                                                        onClick = { onOpenHadith(h.id) },
-                                                        orbSize = 36.dp,
-                                                        iconSize = 17.dp
-                                                    )
-                                                }
-                                                if (h.grade.isNotBlank() || h.attribution.isNotBlank()) {
-                                                    GlassPillBadge(
-                                                        text = listOf(h.attribution, h.grade)
-                                                            .filter { it.isNotBlank() }
-                                                            .joinToString(" · ")
-                                                    )
-                                                }
-                                                if (h.translationSnippet.isNotBlank()) {
-                                                    Text(
-                                                        text = h.translationSnippet,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = tokens.cardMutedInk,
-                                                        maxLines = 3,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                state.bookHits?.let { books ->
-                                    item(key = "hdr_books") {
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                text = "${lString(R.string.hadithbooks_group_title)} (${books.total})",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = tokens.primaryInk,
-                                                modifier = Modifier
-                                                    .align(Alignment.CenterVertically)
-                                                    .semantics { heading() }
-                                            )
-                                            GlassPillButton(
-                                                text = lString(R.string.hadithbooks_see_all),
-                                                onClick = { state.bookRequest?.let(onSeeAllBookHits) },
-                                                testTag = "search_books_see_all"
-                                            )
-                                        }
-                                    }
-                                    items(items = books.entries, key = { "bk_${it.ref}" }) { entry ->
-                                        HadithEntryCard(
-                                            entry = entry,
-                                            words = books.words,
-                                            onClick = { onOpenBookHadith(entry.ref) }
-                                        )
-                                    }
-                                }
-
-                                if (state.noteHits.isNotEmpty()) {
-                                    item(key = "hdr_notes") {
-                                        Text(
-                                            text = "${lString(R.string.search_scope_notes)} (${state.noteHits.size})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = tokens.primaryInk
-                                        )
-                                    }
-                                    items(
-                                        items = state.noteHits,
-                                        key = { "nh_${it.surah}_${it.ayah}" }
-                                    ) { n ->
-                                        GlassCard(
-                                            cornerRadius = 24.dp,
-                                            borderTint = MaterialTheme.colorScheme.tertiary,
-                                            onClick = { onOpenReader(n.surah, n.ayah) },
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(16.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.StickyNote2,
-                                                        contentDescription = null,
-                                                        tint = tokens.accentInk,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                    Text(
-                                                        text = "${n.surahName} ${n.surah}:${n.ayah}",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = tokens.accentInk
-                                                    )
-                                                }
-                                                Text(
-                                                    text = n.noteText,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = tokens.cardPrimaryInk
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+    // Once per visit: not on the way back from a result, and not after rotation.
+    var autofocused by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!autofocused) {
+            autofocused = true
+            if (viewModel.uiState.value.query.isBlank()) {
+                withFrameNanos { }
+                focus.requestFocus()
+                keyboard?.show()
             }
         }
-
-        if (showFilterSheet) {
-            SearchFilterSheet(
-                state = state,
-                viewModel = viewModel,
-                onDismiss = { showFilterSheet = false }
-            )
+    }
+    // Typing while the field has slid away brings it back.
+    var seenQuery by rememberSaveable { mutableStateOf(state.query) }
+    LaunchedEffect(state.query) {
+        if (state.query != seenQuery) {
+            seenQuery = state.query
+            header.expand()
         }
     }
+
+    val actions = SearchActions(
+        onOpenReader = onOpenReader,
+        onOpenRecite = onOpenRecite,
+        onOpenHadith = onOpenHadith,
+        onOpenBookHadith = onOpenBookHadith,
+        onSeeAllBookHits = onSeeAllBookHits,
+        onOpenSixBooks = onOpenSixBooks
+    )
+
+    RoomScaffold(
+        room = Room.NEUTRAL,
+        title = lString(R.string.search_room_title),
+        onBack = null,
+        largeTitle = false,
+        // Back and title together: the back button keeps its tag, the title brings the field back.
+        titleContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoomIconButton(
+                    RoomIcons.Back,
+                    lString(R.string.cd_back),
+                    onNavigateBack,
+                    Modifier.testTag("unified_search_back_btn")
+                )
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { header.expand() }
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        lString(R.string.search_room_title),
+                        style = RoomType.BarTitle,
+                        color = roomColors().ink,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                }
+            }
+        },
+        actions = {
+            if (usesFilters) {
+                FilterAction(
+                    state.activeFilters.activeCount,
+                    {
+                        focusManager.clearFocus()
+                        showFilterSheet = true
+                    },
+                    Modifier.testTag("search_filter_button")
+                )
+            }
+        },
+        signature = {
+            // On a room colour "muted" is the ink itself, so a placeholder would pass for typed words.
+            val colors = roomColors()
+            val quiet = atLeast(roomPaper().muted, colors.ground, colors.ink, 4.5f)
+            CompositionLocalProvider(LocalRoomColors provides colors.copy(muted = quiet)) {
+                RoomTextField(
+                    value = state.query,
+                    onValueChange = viewModel::onQueryChange,
+                    modifier = Modifier.padding(top = 4.dp).testTag("unified_search_input"),
+                    placeholder = lString(R.string.search_field_placeholder),
+                    large = true,
+                    leadingIcon = RoomIcons.Search,
+                    onClear = { viewModel.onQueryChange("") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        keyboard?.hide()
+                        focusManager.clearFocus()
+                    }),
+                    focusRequester = focus
+                )
+            }
+        },
+        tabs = SearchScope.entries.map { RoomTab(lString(scopeLabel(it)), "search_scope_${it.name.lowercase()}") },
+        selectedTab = state.scope.ordinal,
+        onTabSelected = { viewModel.onScopeSelected(SearchScope.entries[it]) },
+        swipeable = false,
+        headerState = header,
+        drawing = null
+    ) { tab ->
+        // The state holds one scope at a time, so only the chosen page has anything to show.
+        Box(Modifier.fillMaxSize()) {
+            if (tab == state.scope.ordinal) {
+                SearchResults(state, viewModel, preferences, actions, noBooksDownloaded)
+            }
+        }
+    }
+
+    if (showFilterSheet) {
+        SearchFilterSheet(
+            state = state,
+            viewModel = viewModel,
+            onDismiss = { showFilterSheet = false }
+        )
+    }
 }
+
+private fun scopeLabel(scope: SearchScope): Int = when (scope) {
+    SearchScope.ALL -> R.string.search_scope_all
+    SearchScope.QURAN -> R.string.search_scope_quran
+    SearchScope.HADITH -> R.string.search_scope_hadith
+    SearchScope.NOTES -> R.string.search_scope_notes
+    SearchScope.TOPICS -> R.string.search_scope_topics
+}
+
+internal class SearchActions(
+    val onOpenReader: (Int, Int) -> Unit,
+    val onOpenRecite: (Int, Int, Int) -> Unit,
+    val onOpenHadith: (String) -> Unit,
+    val onOpenBookHadith: (String) -> Unit,
+    val onSeeAllBookHits: (HadithSearchRequest) -> Unit,
+    val onOpenSixBooks: () -> Unit
+)
 
 private val UnifiedSearchUiState.totalHits: Int
     get() = quranHits.size + hadithHits.size + noteHits.size + (bookHits?.total ?: 0)
@@ -522,79 +232,178 @@ private val UnifiedSearchUiState.totalHits: Int
 internal val UnifiedSearchUiState.resultCount: Int?
     get() = if (isIndexing || isSearching || showsTopics) null else totalHits
 
+private val Gutter = 16.dp
+
 @Composable
-private fun QuranHitInnerBlock(
-    hit: QuranSearchHit,
-    arabicFont: androidx.compose.ui.text.font.FontFamily,
-    arabicFontOption: ArabicFontOption,
-    scriptStyle: ScriptStyle,
-    tokens: GlassChromeTokens,
-    onRead: () -> Unit,
-    onRecite: () -> Unit,
-    modifier: Modifier = Modifier
+private fun SearchResults(
+    state: UnifiedSearchUiState,
+    viewModel: UnifiedSearchViewModel,
+    preferences: ReaderPreferences,
+    actions: SearchActions,
+    noBooksDownloaded: Boolean
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GlassPillBadge(
-                text = "${hit.surahName} · ${hit.surah}:${hit.ayah}",
-                highlighted = true
-            )
-            GlassPillBadge(
-                text = lString(R.string.search_filter_juz_value, hit.juz)
-            )
+    val language = LocalAppLanguage.current
+    val filters = state.activeFilters
+    val topics = state.showsTopics
+    val hasChips = filters.hasAnyFilter
+    val needsBooks = noBooksDownloaded && state.scope == SearchScope.HADITH
+    // Under "All", only beside an actual search.
+    val needsBooksInAll = noBooksDownloaded && state.scope == SearchScope.ALL && !topics && state.query.isNotBlank()
+
+    val listState = rememberLazyListState()
+    // New results start at the top; coming back to the same ones keeps the place.
+    val shown = "${state.query}|$filters"
+    var resultsFor by rememberSaveable { mutableStateOf(shown) }
+    LaunchedEffect(state.quranHits, state.hadithHits, state.noteHits, state.bookHits, state.topics) {
+        if (shown != resultsFor) {
+            resultsFor = shown
+            listState.scrollToItem(0)
         }
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Text(
-                text = rememberQuranDrawText(
-                    QuranScriptFormatter.format(hit.arabicText, scriptStyle),
-                    arabicFontOption
-                ),
-                fontFamily = arabicFont,
-                fontSize = 22.sp,
-                lineHeight = 40.sp,
-                textAlign = TextAlign.Right,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.Normal,
-                    letterSpacing = 0.sp,
-                    localeList = LocaleList("ar")
-                ),
-                color = tokens.cardPrimaryInk,
-                modifier = Modifier.fillMaxWidth()
-            )
+    }
+
+    val empty = when {
+        state.isIndexing -> false
+        topics -> state.topics.isEmpty()
+        else -> state.totalHits == 0
+    }
+
+    Box(Modifier.fillMaxSize().testTag("unified_search_results")) {
+        if (state.isIndexing || empty) {
+            Column(Modifier.fillMaxSize()) {
+                if (hasChips) SearchActiveFilters(filters, viewModel, Modifier.padding(start = Gutter, end = Gutter, top = RoomContentTop))
+                if (needsBooks) NoBooksLine(actions.onOpenSixBooks, Modifier.padding(start = Gutter, end = Gutter, top = RoomContentTop))
+                Box(Modifier.weight(1f)) {
+                    when {
+                        state.isIndexing -> RoomLoading(label = lString(R.string.loading_quran))
+                        state.isSearching -> RoomLoading(label = lString(R.string.search_searching))
+                        state.scope == SearchScope.NOTES && state.query.isBlank() && !hasChips -> RoomEmpty(
+                            title = lString(R.string.search_notes_empty_title),
+                            message = lString(R.string.search_notes_empty_hint)
+                        )
+                        else -> RoomEmpty(
+                            title = lString(R.string.search_no_results_title),
+                            message = lString(R.string.unified_search_empty_hint),
+                            actionLabel = if (hasChips) lString(R.string.search_filters_clear_all) else null,
+                            onAction = viewModel::clearAllFilters
+                        )
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = SearchGutter, end = SearchGutter, top = RoomContentTop, bottom = 24.dp)
+            ) {
+                if (hasChips) {
+                    item(key = "chips") { SearchActiveFilters(filters, viewModel, Modifier.padding(horizontal = SearchInset)) }
+                }
+                if (needsBooks) {
+                    item(key = "no_books") {
+                        NoBooksLine(
+                            actions.onOpenSixBooks,
+                            Modifier.padding(start = SearchInset, end = SearchInset, top = if (hasChips) 12.dp else 0.dp)
+                        )
+                    }
+                }
+                if (topics) {
+                    item(key = "topics_header") { SearchHeading(lString(R.string.topics_heading)) }
+                    itemsIndexed(items = state.topics, key = { _, it -> "topic_${it.id}" }) { index, topic ->
+                        TopicRow(
+                            place = groupPlace(index, state.topics.size),
+                            topic = topic,
+                            language = language,
+                            expanded = state.selectedTopicId == topic.id,
+                            previews = state.topicPreviewHits,
+                            preferences = preferences,
+                            onToggle = { viewModel.selectTopic(topic.id) },
+                            actions = actions
+                        )
+                    }
+                    return@LazyColumn
+                }
+
+                if (state.query.isBlank() && hasChips) {
+                    item(key = "facet_browse_banner") {
+                        GlassCard(Modifier.fillMaxWidth().padding(start = SearchInset, end = SearchInset, top = 12.dp)) {
+                            QuietLine(lString(R.string.search_facet_browse_hint))
+                        }
+                    }
+                }
+
+                if (state.quranHits.isNotEmpty()) {
+                    item(key = "hdr_quran") {
+                        SearchHeading(lString(R.string.search_heading_count, lString(R.string.search_scope_quran), state.quranHits.size))
+                    }
+                    itemsIndexed(items = state.quranHits, key = { _, it -> "qh_${it.surah}_${it.ayah}" }) { index, hit ->
+                        QuranResult(hit, state.query, preferences, actions, groupPlace(index, state.quranHits.size))
+                    }
+                }
+
+                if (state.hadithHits.isNotEmpty()) {
+                    item(key = "hdr_hadith") {
+                        SearchHeading(lString(R.string.search_heading_count, lString(R.string.search_scope_hadith), state.hadithHits.size))
+                    }
+                    itemsIndexed(items = state.hadithHits, key = { _, it -> "hh_${it.id}" }) { index, hit ->
+                        HadithResult(hit, state.query, groupPlace(index, state.hadithHits.size)) {
+                            actions.onOpenHadith(hit.id)
+                        }
+                    }
+                }
+
+                state.bookHits?.let { books ->
+                    item(key = "hdr_books") {
+                        SearchHeading(
+                            lString(R.string.search_heading_count, lString(R.string.hadithbooks_group_title), books.total),
+                            actionLabel = lString(R.string.hadithbooks_see_all),
+                            actionTag = "search_books_see_all",
+                            onAction = { state.bookRequest?.let(actions.onSeeAllBookHits) }
+                        )
+                    }
+                    itemsIndexed(items = books.entries, key = { _, it -> "bk_${it.ref}" }) { index, entry ->
+                        HadithEntryCard(
+                            place = groupPlace(index, books.entries.size),
+                            entry = entry,
+                            words = books.words,
+                            side = SearchCardSide,
+                            onClick = { actions.onOpenBookHadith(entry.ref) }
+                        )
+                    }
+                }
+
+                if (state.noteHits.isNotEmpty()) {
+                    item(key = "hdr_notes") {
+                        SearchHeading(lString(R.string.search_heading_count, lString(R.string.search_scope_notes), state.noteHits.size))
+                    }
+                    itemsIndexed(items = state.noteHits, key = { _, it -> "nh_${it.surah}_${it.ayah}" }) { index, note ->
+                        NoteResult(note, state.query, groupPlace(index, state.noteHits.size)) {
+                            actions.onOpenReader(note.surah, note.ayah)
+                        }
+                    }
+                }
+
+                if (needsBooksInAll) {
+                    if (state.hadithHits.isEmpty()) {
+                        item(key = "hdr_no_books") { SearchHeading(lString(R.string.search_scope_hadith)) }
+                    }
+                    item(key = "no_books_all") {
+                        NoBooksLine(actions.onOpenSixBooks, Modifier.padding(horizontal = SearchInset))
+                    }
+                }
+            }
         }
-        if (!hit.translationText.isNullOrBlank()) {
-            Text(
-                text = hit.translationText,
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.cardMutedInk,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            GlassPillButton(
-                text = lString(R.string.nav_read),
-                leadingIcon = Icons.Filled.MenuBook,
-                onClick = onRead,
-                modifier = Modifier.weight(1f)
-            )
-            GlassPillButton(
-                text = lString(R.string.reader_recite_btn),
-                leadingIcon = Icons.Filled.Mic,
-                selected = true,
-                onClick = onRecite,
-                modifier = Modifier.weight(1f)
-            )
-        }
+    }
+}
+
+@Composable
+private fun NoBooksLine(onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    GlassCard(modifier.fillMaxWidth().testTag("search_no_books")) {
+        QuietLine(lString(R.string.search_books_none))
+        RoomButton(
+            lString(R.string.search_books_none_btn),
+            onOpen,
+            Modifier.fillMaxWidth().padding(top = 12.dp).testTag("search_open_six_books"),
+            RoomButtonStyle.SECONDARY
+        )
     }
 }

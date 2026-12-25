@@ -11,11 +11,15 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,7 +38,6 @@ import com.example.data.ReaderPreferences
 import com.example.recognition.OnDeviceRecognitionEngine
 import com.example.ui.BackupOperationState
 import com.example.ui.IkhfaApp
-import com.example.ui.LocalBottomDockClearance
 import com.example.ui.PreferencesViewModel
 import com.example.ui.components.HadithHubTab
 import com.example.ui.components.LocalGlassTunerState
@@ -54,7 +57,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import androidx.compose.ui.unit.dp
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
@@ -172,7 +174,6 @@ class AppShellTest {
         IkhfaTheme {
             ProvideLocalizedStrings(AppLanguage.ENGLISH) {
                 CompositionLocalProvider(
-                    LocalBottomDockClearance provides 16.dp,
                     LocalGlassTunerState provides rememberGlassTunerState()
                 ) {
                     NavHost(
@@ -236,7 +237,9 @@ class AppShellTest {
 
         rule.runOnUiThread { harness.hadithTab.value = HadithHubTab.LIBRARY }
         waitForText(str(R.string.hadith_category_starter))
-        rule.onNodeWithText(str(R.string.hadith_category_starter)).assertIsDisplayed()
+        // The Essentials tab carries the same word, so look for the heading in the list.
+        val essentialsHeading = hasText(str(R.string.hadith_category_starter)) and hasAnyAncestor(hasTestTag("hadith_list"))
+        rule.onNode(essentialsHeading).assertIsDisplayed()
         assertNoDockOrRail()
 
         rule.runOnUiThread { harness.hadithTab.value = HadithHubTab.BOOKS }
@@ -251,9 +254,9 @@ class AppShellTest {
 
         rule.runOnUiThread { harness.hadithTab.value = HadithHubTab.SAVED }
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithText(str(R.string.hadith_category_starter)).fetchSemanticsNodes().isEmpty()
+            rule.onAllNodes(essentialsHeading).fetchSemanticsNodes().isEmpty()
         }
-        rule.onNodeWithTag("hadith_back_btn").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Back").assertIsDisplayed()
         assertNoDockOrRail()
     }
 

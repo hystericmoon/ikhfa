@@ -2,6 +2,7 @@ package com.example.ui.localization
 
 import android.content.res.Configuration
 import android.content.res.Resources
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,4 +59,11 @@ fun lString(@StringRes id: Int): String {
 @ReadOnlyComposable
 fun lString(@StringRes id: Int, vararg formatArgs: Any): String {
     return LocalLocalizedResources.current.getString(id, *formatArgs)
+}
+
+/** A count and its noun, "1 day" or "2 days". The count is the first format argument. */
+@Composable
+@ReadOnlyComposable
+fun lPlural(@PluralsRes id: Int, count: Int): String {
+    return LocalLocalizedResources.current.getQuantityString(id, count, count)
 }

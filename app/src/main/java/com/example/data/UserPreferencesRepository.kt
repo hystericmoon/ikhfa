@@ -11,9 +11,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.util.Locale
 
 private val Context.ikhfaDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "ikhfa_reader_prefs"
@@ -24,6 +24,7 @@ interface UserPreferencesRepository {
     suspend fun setArabicFontSize(sizeSp: Float)
     suspend fun setThemeMode(mode: AppThemeMode)
     suspend fun setColorPalette(palette: AppColorPalette)
+    suspend fun setGlassEnabled(enabled: Boolean)
     suspend fun setArabicFontOption(option: ArabicFontOption)
     suspend fun setScriptStyle(style: ScriptStyle)
     suspend fun setReadingSurface(preset: ReadingSurfacePreset)
@@ -172,7 +173,8 @@ class DataStoreUserPreferencesRepository(
                 lastTranslationCheckMillis = prefs[KEY_LAST_TRANSLATION_CHECK] ?: 0L,
                 autoUpdateEnabled = prefs[KEY_AUTO_UPDATE_ENABLED] ?: true,
                 autoUpdateWifiOnly = prefs[KEY_AUTO_UPDATE_WIFI_ONLY] ?: true,
-                lastAppUpdateCheckMillis = prefs[KEY_LAST_APP_UPDATE_CHECK] ?: 0L
+                lastAppUpdateCheckMillis = prefs[KEY_LAST_APP_UPDATE_CHECK] ?: 0L,
+                glassEnabled = prefs[KEY_GLASS_ENABLED] ?: true
             )
         }
 
@@ -198,6 +200,10 @@ class DataStoreUserPreferencesRepository(
             it[KEY_READING_SURFACE] = ReadingSurfacePreset.APP_THEME.key
             it.remove(KEY_ACTIVE_STUDY_PROFILE)
         }
+    }
+
+    override suspend fun setGlassEnabled(enabled: Boolean) {
+        context.ikhfaDataStore.edit { it[KEY_GLASS_ENABLED] = enabled }
     }
 
     override suspend fun setArabicFontOption(option: ArabicFontOption) {
@@ -520,6 +526,7 @@ class DataStoreUserPreferencesRepository(
         val KEY_ARABIC_FONT_SP = floatPreferencesKey("arabic_font_sp")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_COLOR_PALETTE = stringPreferencesKey("color_palette")
+        private val KEY_GLASS_ENABLED = booleanPreferencesKey("glass_enabled")
         val KEY_ARABIC_FONT_OPTION = stringPreferencesKey("arabic_font_option")
         val KEY_SCRIPT_STYLE = stringPreferencesKey("script_style")
         val KEY_READING_SURFACE = stringPreferencesKey("reading_surface")

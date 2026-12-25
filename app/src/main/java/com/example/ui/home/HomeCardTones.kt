@@ -14,9 +14,9 @@ internal data class HomeCardTone(
     val card: Color,
     /** Text. */
     val ink: Color,
-    /** The art's main shape. */
+    /** The main shape on the card. */
     val main: Color,
-    /** The soft disc behind the art. */
+    /** The soft disc. */
     val disc: Color,
     val shade: Color,
     /** Highlights and pages. */

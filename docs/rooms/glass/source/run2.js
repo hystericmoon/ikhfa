@@ -1,0 +1,15 @@
+const {chromium}=require('playwright'),fs=require('fs'),{O,LT,DK,KL,KD,SL,SD}=require('./gen2.js');
+const FONT='<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Scheherazade+New&display=swap">';
+const only=process.argv[2]&&process.argv[2].split(',');
+const jobs=[];for(const k of Object.keys(O))for(const t of [LT,DK])if(!only||only.includes(k+t.s))jobs.push([k,t]);
+const page0=(h)=>`<!doctype html><meta charset="utf-8">${FONT}<style>body{margin:0}</style>${h}`;
+(async()=>{fs.mkdirSync('b',{recursive:true});const b=await chromium.launch({args:['--allow-file-access-from-files']});
+await Promise.all([0,1,2].map(async()=>{const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});p.on('pageerror',e=>console.log('ERR',e.message));let j;
+while(j=jobs.shift()){const [k,t]=j,n=k+t.s,f=__dirname+'/b/'+n;const h=O[k](t);fs.writeFileSync(`tmp-${n}.html`,page0(h));await p.goto('file://'+__dirname+`/tmp-${n}.html`);await p.evaluate(()=>document.fonts.ready);await p.addScriptTag({path:'glass.js'});
+ const a=[/Solid/.test(k)?(t.s?SD:SL):t.s?KD:KL,!!t.s,t.bg,t.s?'#5462C8':'#6F7EE0'];
+ const r=await p.evaluate(a=>bake(...a),a);fs.writeFileSync(f+'.png',Buffer.from(r.png.split(',')[1],'base64'));let res=r.res;
+ const fin=(fl)=>p.evaluate(([src,fl])=>{const R=document.querySelector('[data-root]');R.querySelectorAll('[data-art]').forEach(e=>e.remove());let i=R.querySelector('[data-bg]');if(!i){i=document.createElement('img');i.dataset.bg='';i.alt='';i.style.cssText='position:absolute;left:0;top:0;width:390px;height:844px';R.prepend(i)}i.src=src;const F=[...R.querySelectorAll('[data-float]')];F.forEach((e,n)=>{e.style.visibility=fl?'visible':'hidden';if(fl){const m=document.createElement('img');m.alt='';m.src=fl[n];m.style.cssText=`position:absolute;left:-14px;top:-14px;width:${e.offsetWidth+28}px;height:${e.offsetHeight+28}px;max-width:none`;e.prepend(m)}});return i.decode()},[src=r.png,fl]);
+ var src;await fin(null);
+ if(await p.$('[data-float]')){await p.waitForTimeout(80);const s=await p.screenshot();const q=await p.evaluate(a=>bake(...a),[...a,'data:image/png;base64,'+s.toString('base64')]);q.floats.forEach((u,i)=>fs.writeFileSync(`${f}-float${i}.png`,Buffer.from(u.split(',')[1],'base64')));res=res.concat(q.res).sort((x,y)=>x[0]-y[0]);await fin(q.floats)}
+ await p.waitForTimeout(80);await p.screenshot({path:f+'-shot.png'});
+ const dom=await p.evaluate(n=>{const R=document.querySelector('[data-root]').cloneNode(true);R.querySelector('[data-bg]').setAttribute('src','@'+n+'@');[...R.querySelectorAll('[data-float]')].forEach((e,i)=>{e.style.visibility='';e.querySelector(':scope>img').setAttribute('src','@'+n+'-float'+i+'@')});[R,...R.querySelectorAll('*')].forEach(e=>[...e.attributes].forEach(a=>a.name.startsWith('data-')&&e.removeAttribute(a.name)));return R.outerHTML},n);fs.writeFileSync(f+'.html',dom);fs.unlinkSync(`tmp-${n}.html`);console.log(n,JSON.stringify(res.filter(q=>q[0]<4.5||q===res[0])))}}));await b.close()})()

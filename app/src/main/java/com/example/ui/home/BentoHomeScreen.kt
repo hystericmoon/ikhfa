@@ -1,6 +1,5 @@
 package com.example.ui.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -31,8 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.memorization.ReviewQueueItem
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
+import com.example.ui.glass.glassPaint
+import com.example.ui.glass.rememberPageGlow
 import com.example.ui.localization.lString
-import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.theme.BrandGold
 
@@ -45,7 +50,9 @@ data class BentoHomeUiState(
     val firstDueSurahName: String?,
     val streakDays: Int,
     val offlineHadithCount: Int,
-    val juzStrengths: List<JuzStrength> = List(30) { JuzStrength.UNTOUCHED }
+    val juzStrengths: List<JuzStrength> = List(30) { JuzStrength.UNTOUCHED },
+    /** Six Books on this device, 0 to 5 in shelf order. */
+    val downloadedBooks: Set<Int> = emptySet()
 )
 
 @Composable
@@ -61,10 +68,11 @@ fun BentoHomeScreen(
     modifier: Modifier = Modifier,
     onOpenSearch: () -> Unit = {}
 ) {
+    val page = rememberPageGlow()
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .drawBehind { page.draw(this, size) }
             .testTag("bento_home_screen"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -93,7 +101,7 @@ fun BentoHomeScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(top = 12.dp)
+                .padding(top = 8.dp)
         )
         SearchButton(onClick = onOpenSearch)
     }
@@ -105,56 +113,72 @@ private fun TopRow(onOpenSettings: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 8.dp)
             .testTag("home_sticky_top_bar"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        NunMark(lineColor = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
+        NunMark(lineColor = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
         Text(
             text = lString(R.string.home_brand_title),
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f)
         )
-        RoomIconButton(
-            icon = RoomIcons.Settings,
-            contentDescription = lString(R.string.home_settings_cd),
-            onClick = onOpenSettings,
-            modifier = Modifier.testTag("home_settings_button")
-        )
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("home_settings_button")
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onOpenSettings),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier.size(40.dp).glass(GlassRole.BUTTON, 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = RoomIcons.Settings,
+                    contentDescription = lString(R.string.home_settings_cd),
+                    tint = glassPaint(GlassRole.BUTTON).ink,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        }
     }
 }
 
-/** Opens search. Flat, and as tall as its words need at large text. */
+/** Opens search. Floating glass, as tall as its words need at large text. */
 @Composable
 private fun SearchButton(onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+    val colors = glassPaint(GlassRole.FLOAT)
+    val short = LocalConfiguration.current.screenHeightDp < 500
     Row(
         modifier = Modifier
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = if (short) 6.dp else 16.dp, bottom = if (short) 8.dp else 24.dp)
             .widthIn(max = 560.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(scheme.surfaceContainer)
             .testTag("home_floating_search_pill")
+            .glass(GlassRole.FLOAT, 27.dp)
+            .clip(RoundedCornerShape(27.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(
             imageVector = RoomIcons.Search,
             contentDescription = null,
-            tint = scheme.onBackground,
-            modifier = Modifier.size(22.dp)
+            tint = colors.ink,
+            modifier = Modifier.size(20.dp)
         )
         Text(
             text = lString(R.string.home_search_button),
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-            color = scheme.onBackground,
+            color = colors.muted,
             modifier = Modifier.weight(1f)
         )
     }

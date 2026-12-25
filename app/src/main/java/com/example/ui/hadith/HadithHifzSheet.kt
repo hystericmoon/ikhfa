@@ -1,10 +1,13 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.example.ui.hadith
 
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,32 +15,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -50,17 +37,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.R
+import com.example.align.AlignedWord
 import com.example.align.ArabicNormalizer
 import com.example.align.ExpectedWord
 import com.example.align.RecitationAligner
@@ -71,12 +68,19 @@ import com.example.recognition.RecognitionEngine
 import com.example.recognition.RecognitionErrorType
 import com.example.recognition.RecognitionStatus
 import com.example.recognition.StatusAwareRecognitionEngine
-import com.example.ui.components.ExpressiveConnectedToggleGroup
-import com.example.ui.components.ExpressiveToggleOption
-import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
-import com.example.ui.theme.recitationStatusColors
+import com.example.ui.room.RoomButton
+import com.example.ui.room.RoomButtonRow
+import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomChoice
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomProgress
+import com.example.ui.room.RoomSheet
+import com.example.ui.room.RoomType
+import com.example.ui.room.drawGem
+import com.example.ui.room.roomColors
+import com.example.ui.room.roomPaper
 
 private enum class HadithHideStyle {
     SHOW, UPCOMING, FIRST_LETTER, ALL_HIDDEN
@@ -86,7 +90,7 @@ private enum class HadithHideStyle {
  * Interactive Hide-and-Recite sheet for memorizing any Hadith's Arabic text
  * using Ikhfa's pure-Kotlin [RecitationAligner] + [RecognitionEngine].
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HadithHifzSheet(
     hadith: HadithDetail,
@@ -95,8 +99,6 @@ fun HadithHifzSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val statusColors = recitationStatusColors
     val arabicFontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
 
     val expectedWords = remember(hadith.id) {
@@ -178,77 +180,87 @@ fun HadithHifzSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = {
+    fun toggleRecite() {
+        if (isReciting) {
+            engine.stop()
+            isReciting = false
+            snapshot = aligner.finish()
+        } else {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                micPermissionDenied = false
+                recognitionError = null
+                isReciting = true
+                engine.start()
+            } else {
+                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    val colors = roomPaper()
+    RoomSheet(
+        onDismiss = {
             engine.stop()
             onDismiss()
         },
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = lString(R.string.hadith_hifz_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+        title = lString(R.string.hadith_hifz_title),
+        action = {
+            RoomButtonRow {
+                RoomButton(
+                    lString(if (isReciting) R.string.recite_stop else R.string.recite_start),
+                    ::toggleRecite,
+                    Modifier.testTag("hadith_hifz_mic_btn"),
+                    icon = if (isReciting) RoomIcons.Stop else RoomIcons.Mic
                 )
-                TextButton(
-                    onClick = {
+                RoomButton(
+                    lString(R.string.recite_reset),
+                    {
                         engine.stop()
-                        onDismiss()
+                        isReciting = false
+                        snapshot = aligner.reset()
                     },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(lString(R.string.action_close))
+                    Modifier.testTag("hadith_hifz_reset_btn"),
+                    style = RoomButtonStyle.SECONDARY,
+                    icon = RoomIcons.Repeat
+                )
+            }
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Two by two: four in a row would break the words.
+            val labels = listOf(
+                lString(R.string.hide_mode_show_all),
+                lString(R.string.hide_mode_upcoming),
+                lString(R.string.hide_mode_first_letter),
+                lString(R.string.hide_mode_whole_ayah)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HadithHideStyle.entries.chunked(2).forEachIndexed { row, styles ->
+                    RoomChoice(
+                        labels.subList(row * 2, row * 2 + 2),
+                        styles.indexOf(hideStyle),
+                        { hideStyle = styles[it] }
+                    )
                 }
             }
 
-            // Expressive Connected Toggle Group for Hadith Hide Mode
-            ExpressiveConnectedToggleGroup(
-                options = listOf(
-                    ExpressiveToggleOption(HadithHideStyle.SHOW, lString(R.string.hide_mode_show_all)),
-                    ExpressiveToggleOption(HadithHideStyle.UPCOMING, lString(R.string.hide_mode_upcoming)),
-                    ExpressiveToggleOption(HadithHideStyle.FIRST_LETTER, lString(R.string.hide_mode_first_letter)),
-                    ExpressiveToggleOption(HadithHideStyle.ALL_HIDDEN, lString(R.string.hide_mode_whole_ayah))
-                ),
-                selected = hideStyle,
-                onSelect = { hideStyle = it }
+            val progress = if (expectedWords.isEmpty()) 0f else snapshot.cursor.toFloat() / expectedWords.size
+            val summary = lString(
+                R.string.hadith_hifz_progress,
+                snapshot.correctCount,
+                expectedWords.size,
+                snapshot.hintsUsed
             )
-
-            // Expressive Wavy Progress bar
-            val progress = if (expectedWords.isEmpty()) 0f else {
-                snapshot.cursor.toFloat() / expectedWords.size.toFloat()
-            }
-            ExpressiveWavyLinearProgress(
-                progress = progress,
-                modifier = Modifier.fillMaxWidth()
-            )
-
+            RoomProgress(progress)
             Text(
-                text = lString(
-                    R.string.hadith_hifz_progress,
-                    snapshot.correctCount,
-                    expectedWords.size,
-                    snapshot.hintsUsed
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                summary,
+                style = RoomType.Small,
+                color = colors.muted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
 
             if (micPermissionDenied || recognitionError != null) {
@@ -263,180 +275,140 @@ fun HadithHifzSheet(
                         lString(R.string.error_recog_timeout)
                     else -> lString(R.string.error_recog_failed)
                 }
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                Row(
+                    Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(RoomIcons.Info, null, Modifier.size(22.dp), tint = colors.error)
+                    Text(
+                        recognitionError?.detail?.takeIf { it.isNotBlank() } ?: errMsg,
+                        style = RoomType.Body,
+                        color = colors.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = recognitionError?.detail?.takeIf { it.isNotBlank() } ?: errMsg,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
+                    snapshot.words.forEach { aligned ->
+                        val idx = aligned.expected.globalIndex
+                        val evaluatedOrPeeked = aligned.status != WordStatus.PENDING || aligned.peeked
+                        val covered = !evaluatedOrPeeked && when (hideStyle) {
+                            HadithHideStyle.SHOW, HadithHideStyle.FIRST_LETTER -> false
+                            HadithHideStyle.UPCOMING -> idx >= snapshot.cursor
+                            HadithHideStyle.ALL_HIDDEN -> true
+                        }
+                        val firstLetter = !evaluatedOrPeeked && hideStyle == HadithHideStyle.FIRST_LETTER
+                        HifzWord(
+                            aligned = aligned,
+                            covered = covered,
+                            firstLetter = firstLetter,
+                            next = idx == snapshot.cursor,
+                            fontFamily = arabicFontFamily,
+                            fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(20f, 34f),
+                            onPeek = { snapshot = aligner.peekWord(idx) }
                         )
                     }
                 }
             }
+        }
+    }
+}
 
-            // Interactive RTL Arabic Hadith words canvas
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    ) {
-                        snapshot.words.forEach { aligned ->
-                            val idx = aligned.expected.globalIndex
-                            val evaluatedOrPeeked = aligned.status != WordStatus.PENDING || aligned.peeked
-                            val isHidden = !evaluatedOrPeeked && when (hideStyle) {
-                                HadithHideStyle.SHOW -> false
-                                HadithHideStyle.UPCOMING -> idx >= snapshot.cursor
-                                HadithHideStyle.FIRST_LETTER -> false
-                                HadithHideStyle.ALL_HIDDEN -> true
-                            }
-                            val firstLetterOnly = !evaluatedOrPeeked && hideStyle == HadithHideStyle.FIRST_LETTER
-
-                            val bg = when (aligned.status) {
-                                WordStatus.CORRECT -> statusColors.correctContainer
-                                WordStatus.SKIPPED -> statusColors.skippedContainer
-                                WordStatus.WRONG -> statusColors.wrongContainer
-                                WordStatus.PENDING -> if (isHidden || firstLetterOnly) {
-                                    statusColors.hiddenPillContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                }
-                            }
-                            val fg = when (aligned.status) {
-                                WordStatus.CORRECT -> statusColors.correctText
-                                WordStatus.SKIPPED -> statusColors.skippedText
-                                WordStatus.WRONG -> statusColors.wrongText
-                                WordStatus.PENDING -> MaterialTheme.colorScheme.onSurface
-                            }
-
-                            val display = when {
-                                isHidden -> "••••"
-                                firstLetterOnly -> "${ArabicNormalizer.normalize(aligned.expected.displayWord).take(1).ifEmpty { aligned.expected.displayWord.take(1) }}…"
-                                else -> aligned.expected.displayWord
-                            }
-
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = bg,
-                                border = if (isHidden || firstLetterOnly) {
-                                    BorderStroke(1.dp, statusColors.hiddenPillBorder)
-                                } else null,
-                                modifier = Modifier
-                                    .clip(MaterialTheme.shapes.small)
-                                    .clickable(enabled = isHidden || firstLetterOnly, role = Role.Button) {
-                                        snapshot = aligner.peekWord(idx)
-                                    }
-                            ) {
-                                Text(
-                                    text = display,
-                                    fontFamily = arabicFontFamily,
-                                    fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(20f, 34f).sp,
-                                    lineHeight = (preferences.arabicFontSizeSp * 1.5f).coerceIn(32f, 54f).sp,
-                                    color = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else fg,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = FontWeight.Normal,
-                                        letterSpacing = 0.sp,
-                                        localeList = LocaleList("ar")
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = {
-                        if (isReciting) {
-                            engine.stop()
-                            isReciting = false
-                            snapshot = aligner.finish()
-                        } else {
-                            val granted = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (granted) {
-                                micPermissionDenied = false
-                                recognitionError = null
-                                isReciting = true
-                                engine.start()
-                            } else {
-                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        }
-                    },
-                    colors = if (isReciting) {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    } else {
-                        ButtonDefaults.buttonColors()
-                    },
+/**
+ * One word, as the Recite screen shows it: covered by a rounded ink bar until said (its text never
+ * reaches the screen or TalkBack), then plain, with a gem below a slip.
+ */
+@Composable
+private fun HifzWord(
+    aligned: AlignedWord,
+    covered: Boolean,
+    firstLetter: Boolean,
+    next: Boolean,
+    fontFamily: FontFamily,
+    fontSize: Float,
+    onPeek: () -> Unit
+) {
+    val colors = roomColors()
+    val style = RoomType.Body.copy(
+        fontFamily = fontFamily,
+        fontSize = fontSize.sp,
+        lineHeight = (fontSize * 1.75f).sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 0.sp,
+        localeList = LocaleList("ar")
+    )
+    val word = aligned.expected.displayWord
+    if (covered || firstLetter) {
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val width = remember(word, fontSize, fontFamily) {
+            with(density) { measurer.measure(word, style, softWrap = false, maxLines = 1).size.width.toDp() }
+                .coerceIn(52.dp, 180.dp)
+        }
+        val hidden = lString(R.string.recite_word_hidden_cd)
+        Box(
+            Modifier
+                .defaultMinSize(minWidth = width, minHeight = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onPeek)
+                .testTag("hadith_hidden_word_${aligned.expected.globalIndex}")
+                .clearAndSetSemantics {
+                    contentDescription = hidden
+                    role = Role.Button
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (firstLetter) {
+                Text(
+                    ArabicNormalizer.firstBaseLetter(word) + "…",
+                    style = style,
+                    color = if (next) colors.onAccent else colors.ink,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("hadith_hifz_mic_btn")
-                ) {
-                    Icon(
-                        imageVector = if (isReciting) Icons.Filled.Stop else Icons.Filled.Mic,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isReciting) lString(R.string.recite_stop) else lString(R.string.recite_start),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        engine.stop()
-                        isReciting = false
-                        snapshot = aligner.reset()
-                    },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = lString(R.string.recite_reset),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                        .defaultMinSize(minWidth = width)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (next) colors.accent else colors.lifted)
+                        .padding(horizontal = 12.dp)
+                )
+            } else {
+                Box(
+                    Modifier
+                        .width(width)
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (next) colors.accent else colors.lifted)
+                )
+            }
+        }
+        return
+    }
+    val status = lString(
+        when (aligned.status) {
+            WordStatus.CORRECT -> R.string.recite_word_status_correct
+            WordStatus.SKIPPED -> R.string.recite_word_status_skipped
+            WordStatus.WRONG -> R.string.recite_word_status_wrong
+            WordStatus.PENDING -> R.string.recite_word_status_pending
+        }
+    )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$word, $status" }
+    ) {
+        Text(word, style = style, color = colors.ink, modifier = Modifier.padding(horizontal = 2.dp))
+        Canvas(Modifier.size(10.dp)) {
+            when (aligned.status) {
+                WordStatus.WRONG -> drawGem(colors.error, center, 8.dp.toPx())
+                WordStatus.SKIPPED -> drawGem(colors.outline, center, 8.dp.toPx(), stroke = 1.6.dp.toPx())
+                else -> Unit
             }
         }
     }

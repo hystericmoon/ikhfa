@@ -35,9 +35,6 @@ import com.example.data.ScriptStyle
 import com.example.data.SurahInfo
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.ReadingSurfaceColors
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Edition-specific color palette for printed Mushaf borders, Surah header banners,
@@ -868,28 +865,5 @@ private fun DrawScope.drawDiamond(
         drawPath(path, color = color, style = Stroke(width = 0.8.dp.toPx()))
     } else {
         drawPath(path, color = color)
-    }
-}
-
-/**
- * Helper to draw an ornate multi-scallop circular Ayah medallion if needed in thumbnails or accents.
- */
-fun DrawScope.drawAyahRosetteOutline(
-    center: Offset,
-    radius: Float,
-    color: Color
-) {
-    drawCircle(
-        color = color,
-        radius = radius,
-        center = center,
-        style = Stroke(width = 0.85.dp.toPx())
-    )
-    val petals = 8
-    for (i in 0 until petals) {
-        val angle = (2.0 * PI * i) / petals
-        val px = center.x + (radius * 1.08f * cos(angle)).toFloat()
-        val py = center.y + (radius * 1.08f * sin(angle)).toFloat()
-        drawCircle(color = color, radius = 0.9.dp.toPx(), center = Offset(px, py))
     }
 }

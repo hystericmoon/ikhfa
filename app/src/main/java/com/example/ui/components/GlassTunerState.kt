@@ -116,29 +116,31 @@ class GlassTunerState {
     }
 
     /**
-     * Calm glass for chrome floating directly over Quran text (reader header, bottom bar, player).
+     * Calm glass for chrome floating over Quran text (reader header, bottom bar, player).
      *
-     * Blur plus the reading surface's own tone, and nothing that bends ink: no refraction,
-     * dispersion, bevel or sheen. The rim is drawn by the bar itself, on its content edge only.
-     * The tint alphas are the lowest that keep text legible over solid ink on every reading
-     * surface (see ReaderGlassContrastTest). [opaque] is for settings, which need a steady ground.
+     * The reading surface's own tone over a blur, with a very slight lens in the outer 10dp. No
+     * dispersion, magnification or sheen; the bar draws its own rim. The tint alphas keep text
+     * legible over solid ink on every reading surface (see ReaderGlassContrastTest). [menu] is an
+     * open panel; [opaque] is the solid bar.
      */
     fun toReaderChromeSpec(
         isDarkSurface: Boolean,
         chromeColor: Color,
-        opaque: Boolean = false
+        opaque: Boolean = false,
+        menu: Boolean = false
     ): OpticalGlassSpec = OpticalGlassSpec(
-        refractionDp = 0.dp,
+        refractionDp = 4.dp,
         // Below 0.35 the shader magnifies its centre; the real blur is [blurDp].
         frost = 0.36f,
         dispersion = 0f,
-        bevelDp = 0.dp,
+        bevelDp = 10.dp,
         tintAlpha = when {
             opaque -> 1f
             activeLookPreset == GlassLookPreset.FROSTED_GLASS -> READER_FROSTED_TINT_ALPHA
+            menu -> READER_MENU_TINT_ALPHA
             else -> READER_GLASS_TINT_ALPHA
         },
-        elevationDp = 2.dp,
+        elevationDp = 6.dp,
         borderWidthDp = 0.dp,
         borderAlpha = 0f,
         rimLight = 0f,
@@ -146,7 +148,7 @@ class GlassTunerState {
         isDarkGlass = isDarkSurface,
         tintColorOverride = chromeColor,
         fallbackKeepsTintAlpha = true,
-        blurDp = 20.dp
+        blurDp = if (menu) 14.dp else 13.dp
     )
 
     // Locked Search pill spec: BLACK@0% / f=0.64 / r=12dp / p=0.19 / b=6dp / rim=0.51 / bdr=0% / sh=0dp
@@ -167,6 +169,7 @@ class GlassTunerState {
 }
 
 internal const val READER_GLASS_TINT_ALPHA = 0.85f
+internal const val READER_MENU_TINT_ALPHA = 0.89f
 internal const val READER_FROSTED_TINT_ALPHA = 0.95f
 
 private const val GLASS_PREFS_NAME = "ikhfa_glass_style_prefs"

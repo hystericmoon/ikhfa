@@ -1,5 +1,12 @@
 package com.example.ui.room
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertTrue
+import org.robolectric.annotation.GraphicsMode
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -210,32 +217,95 @@ class RoomPartsTest {
         rule.onNodeWithTag("c").assertContentDescriptionEquals("3, Known")
     }
 
-    @Test
-    fun juzFlowerShowsItsCentreInsideTheRing() {
-        val strengths = List(30) {
-            when {
-                it < 7 -> JuzStrength.COMPLETE
-                it == 7 -> JuzStrength.STARTED
-                else -> JuzStrength.UNTOUCHED
+    private fun top(text: String) = with(rule.density) { rule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y.toDp().value }
+
+    private fun showGlassRoom(rows: Int = 60) = show {
+        header = rememberRoomHeaderState()
+        RoomScaffold(
+            room = Room.QURAN,
+            title = "Quran",
+            onBack = {},
+            status = "114 surahs",
+            tabs = listOf(RoomTab("Surah", "tab_a"), RoomTab("Juz", "tab_b")),
+            headerState = header
+        ) {
+            LazyColumn(Modifier.fillMaxSize().testTag("list")) {
+                items(rows) { Text("row $it", Modifier.height(48.dp)) }
             }
         }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w390dp-h844dp")
+    fun theTitlePanelRestsBelowTheDrawingAndCollapsesToTheTabs() {
+        showGlassRoom()
+        // The panel rests at 262dp; its title is 18dp inside it.
+        assertEquals(280f, top("Quran"), 4f)
+        val tabsAtRest = top("Surah")
+        rule.onNodeWithTag("list").performTouchInput { swipeUp(startY = bottom - 1f, endY = top + 1f) }
+        rule.waitForIdle()
+        assertEquals(1f, header.collapsedFraction)
+        // The title is in the icon row, once, and the tabs stay under it.
+        rule.onNodeWithText("Quran").assertIsDisplayed()
+        assert(top("Quran") < 60f)
+        assert(top("Surah") < 120f && top("Surah") < tabsAtRest)
+        rule.onNodeWithText("114 surahs").assertDoesNotExist()
+        rule.onNodeWithTag("tab_a").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w390dp-h470dp")
+    fun aShortWindowHasNoSpaceForTheDrawing() {
+        showGlassRoom(rows = 3)
+        assert(top("Quran") < 110f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w360dp-h640dp")
+    fun aShorterWindowHasLessSpaceForTheDrawing() {
+        showGlassRoom(rows = 3)
+        assert(top("Quran") in 120f..230f) { top("Quran") }
+    }
+
+    @Test
+    fun iconButtonsAndChoicesKeepFullTargets() {
         show {
-            RoomScaffold(
-                room = Room.MEMORIZE,
-                title = "Memorize",
-                onBack = {},
-                largeTitle = false,
-                signature = {
-                    JuzFlower(
-                        strengths = strengths,
-                        modifier = Modifier.height(272.dp).testTag("juz_flower")
-                    ) {
-                        Text("7 of 30 juz")
-                    }
-                }
-            ) {}
+            androidx.compose.foundation.layout.Column {
+                RoomIconButton(RoomIcons.Save, "Saved", {}, Modifier.testTag("icon"))
+                RoomRow("Al-Faatiha", Modifier.testTag("row"), onClick = {}, place = com.example.ui.glass.GroupPlace.ONLY)
+                RoomFloatBar("Continue", "Al-Baqara 2:255", {}, Modifier.testTag("bar"))
+            }
         }
-        rule.onNodeWithTag("juz_flower").assertIsDisplayed()
-        rule.onNodeWithText("7 of 30 juz").assertIsDisplayed()
+        rule.onNodeWithTag("icon").assert(role(Role.Button)).assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("row").assert(role(Role.Button)).assertHeightIsAtLeast(72.dp)
+        rule.onNodeWithText("Al-Baqara 2:255").assert(role(Role.Button)).assertHeightIsAtLeast(72.dp)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun choicesSplitNoWordAtDoubleText() {
+        val sets = listOf(
+            listOf("English", "Indonesia"),
+            listOf("Arab-Indic", "Western"),
+            listOf("5 ayat", "10 ayat"),
+            listOf("20 ayat", "Belum dulu")
+        )
+        show {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                // As narrow as the card of a 360dp phone.
+                Column(Modifier.width(288.dp)) { sets.forEach { RoomChoice(it, 0, {}) } }
+            }
+        }
+        sets.flatten().forEach { label ->
+            val results = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val text = results.single()
+            (0 until text.lineCount - 1).forEach { line ->
+                val before = label[text.getLineEnd(line) - 1]
+                assertTrue("$label is split after line $line", before.isWhitespace() || before == '-')
+            }
+        }
     }
 }

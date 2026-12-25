@@ -5,55 +5,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.example.BuildConfig
 import com.example.R
 import com.example.data.AlignerStrictness
 import com.example.data.AppColorPalette
@@ -67,39 +27,19 @@ import com.example.data.ReaderPreferences
 import com.example.data.ReciterOption
 import com.example.data.RecognitionEngineMode
 import com.example.data.SurahInfo
-import com.example.data.TranslationKeys
 import com.example.data.TranslationMeta
 import com.example.data.TranslationUpdateResult
 import com.example.ui.BackupOperationState
-import com.example.ui.LocalBottomDockClearance
 import com.example.ui.components.AboutTranslationSheet
-import com.example.ui.components.ColorPalettePickerSection
-import com.example.ui.components.ExpressiveWavyLinearProgress
-import com.example.ui.components.GlassPillButton
-import com.example.ui.components.GlassScreenCanvas
-import com.example.ui.components.GlassTopBar
 import com.example.ui.components.SettingsHubTab
-import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.lString
+import com.example.ui.room.Room
+import com.example.ui.room.RoomScaffold
+import com.example.ui.room.RoomTab
 import com.example.update.AppUpdateUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
 
-private val REMINDER_PRESETS = listOf(
-    5 to 30,
-    7 to 0,
-    13 to 0,
-    19 to 30,
-    21 to 0
-)
-
-private val SPEED_PRESETS = listOf(0.75f, 0.9f, 1.0f, 1.25f, 1.5f)
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     preferences: ReaderPreferences,
@@ -112,6 +52,7 @@ fun SettingsScreen(
     surahs: List<SurahInfo>,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onColorPaletteChange: (AppColorPalette) -> Unit,
+    onGlassEnabledChange: (Boolean) -> Unit,
     onConcealmentStyleChange: (ConcealmentStyle) -> Unit,
     onAlignerStrictnessChange: (AlignerStrictness) -> Unit,
     onHesitationThresholdChange: (Int) -> Unit,
@@ -154,7 +95,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var aboutTranslationMeta by remember { mutableStateOf<TranslationMeta?>(null) }
-    var reminderPermissionDenied by remember { mutableStateOf(false) }
+    var reminderPermissionDenied by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(activeTab) {
         if (activeTab == SettingsHubTab.OFFLINE_AUDIO) {
@@ -214,847 +155,111 @@ fun SettingsScreen(
         }
     }
 
-    val activeMeta = availableTranslations.firstOrNull { it.key == preferences.selectedTranslationKey }
-    val topBarTitle = when (activeTab) {
-        SettingsHubTab.STYLE_PROFILES -> lString(R.string.settings_cat_appearance)
-        SettingsHubTab.RECITATION -> lString(R.string.settings_cat_recitation)
-        SettingsHubTab.OFFLINE_AUDIO -> lString(R.string.settings_cat_audio)
-        SettingsHubTab.SYSTEM -> lString(R.string.settings_cat_system)
-    }
-
-    GlassScreenCanvas { backdrop, tokens ->
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                GlassTopBar(
-                    title = topBarTitle,
-                    onNavigateBack = onNavigateBack,
-                    backContentDescription = lString(R.string.hub_back_to_home_cd),
-                    backTestTag = "settings_back_button",
-                    backdrop = backdrop,
-                    tokens = tokens
-                )
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                val bottomDockClearance = LocalBottomDockClearance.current
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 760.dp)
-                        .testTag("settings_list"),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 12.dp,
-                        bottom = bottomDockClearance + 20.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    when (activeTab) {
-                        SettingsHubTab.STYLE_PROFILES -> {
-                            if (onOpenDisplaySettings != null) {
-                                item(key = "settings_mushaf_display_shortcut") {
-                                    SettingsCategoryCard(
-                                        icon = Icons.Outlined.Palette,
-                                        title = lString(R.string.settings_mushaf_display_card_title),
-                                        subtitle = lString(R.string.settings_mushaf_display_card_desc),
-                                        badgeText = lString(R.string.settings_open_display_sheet),
-                                        onClick = onOpenDisplaySettings,
-                                        testTag = "settings_open_display_sheet_card"
-                                    )
-                                }
-                            }
-
-                            item(key = "settings_theme_palette") {
-                                SettingsSectionCard(title = lString(R.string.setting_theme_and_palette)) {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        listOf(
-                                            AppThemeMode.SYSTEM to R.string.theme_system,
-                                            AppThemeMode.LIGHT to R.string.theme_light,
-                                            AppThemeMode.DARK to R.string.theme_dark
-                                        ).forEach { (mode, res) ->
-                                            val selected = preferences.themeMode == mode
-                                            GlassPillButton(
-                                                text = lString(res),
-                                                leadingIcon = if (selected) Icons.Filled.Check else null,
-                                                selected = selected,
-                                                onClick = { onThemeModeChange(mode) }
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    Text(
-                                        text = lString(R.string.setting_color_palette),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    ColorPalettePickerSection(
-                                        selectedPalette = preferences.colorPalette,
-                                        themeMode = preferences.themeMode,
-                                        onSelectPalette = onColorPaletteChange
-                                    )
-                                }
-                            }
-
-                            item(key = "settings_language") {
-                                SettingsSectionCard(title = lString(R.string.setting_language)) {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        listOf(
-                                            AppLanguage.ENGLISH to R.string.language_en,
-                                            AppLanguage.INDONESIAN to R.string.language_id
-                                        ).forEach { (lang, res) ->
-                                            val selected = preferences.language == lang
-                                            GlassPillButton(
-                                                text = lString(res),
-                                                leadingIcon = if (selected) Icons.Filled.Check else null,
-                                                selected = selected,
-                                                onClick = { onLanguageChange(lang) }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        SettingsHubTab.RECITATION -> {
-                            item(key = "settings_hide_and_conceal") {
-                                SettingsSectionCard(title = lString(R.string.setting_default_hide_mode)) {
-                                    Text(
-                                        text = lString(R.string.setting_default_hide_mode_desc),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        listOf(
-                                            Triple(HideMode.SHOW_ALL, R.string.hide_mode_show_all, R.string.hide_mode_show_all_desc),
-                                            Triple(HideMode.HIDE_UPCOMING, R.string.hide_mode_upcoming, R.string.hide_mode_upcoming_desc),
-                                            Triple(HideMode.HIDE_WHOLE_AYAH, R.string.hide_mode_whole_ayah, R.string.hide_mode_whole_ayah_desc),
-                                            Triple(HideMode.FIRST_LETTER_ONLY, R.string.hide_mode_first_letter, R.string.hide_mode_first_letter_desc),
-                                            Triple(HideMode.SMART_FADE, R.string.hide_mode_smart_fade, R.string.hide_mode_smart_fade_desc),
-                                            Triple(HideMode.TRANSITION_DRILL, R.string.hide_mode_transitions, R.string.hide_mode_transitions_desc)
-                                        ).forEach { (mode, titleRes, descRes) ->
-                                            HideModeVisualOptionCard(
-                                                mode = mode,
-                                                concealmentStyle = preferences.concealmentStyle,
-                                                arabicFontFamily = arabicFont,
-                                                arabicFontOption = preferences.arabicFontOption,
-                                                title = lString(titleRes),
-                                                description = lString(descRes),
-                                                selected = preferences.defaultHideMode == mode,
-                                                onClick = { onDefaultHideModeChange(mode) }
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    HorizontalDivider(color = tokens.cardHairlineInk)
-                                    Spacer(modifier = Modifier.height(14.dp))
-
-                                    Text(
-                                        text = lString(R.string.setting_concealment_style),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = tokens.cardPrimaryInk
-                                    )
-                                    Text(
-                                        text = lString(R.string.setting_concealment_style_desc),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        listOf(
-                                            Triple(ConcealmentStyle.PILL, R.string.conceal_pill, R.string.conceal_pill_desc),
-                                            Triple(ConcealmentStyle.UNDERLINE, R.string.conceal_underline, R.string.conceal_underline_desc),
-                                            Triple(ConcealmentStyle.GHOST, R.string.conceal_ghost, R.string.conceal_ghost_desc)
-                                        ).forEach { (style, titleRes, descRes) ->
-                                            ConcealmentStyleVisualCard(
-                                                style = style,
-                                                arabicFontFamily = arabicFont,
-                                                arabicFontOption = preferences.arabicFontOption,
-                                                title = lString(titleRes),
-                                                description = lString(descRes),
-                                                selected = preferences.concealmentStyle == style,
-                                                onClick = { onConcealmentStyleChange(style) },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            item(key = "settings_strictness_and_feedback") {
-                                SettingsSectionCard(title = lString(R.string.setting_recitation_studio)) {
-                                    Text(
-                                        text = lString(R.string.setting_aligner_strictness),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = tokens.cardPrimaryInk
-                                    )
-                                    Text(
-                                        text = lString(R.string.setting_aligner_strictness_desc),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf(
-                                            Triple(AlignerStrictness.LENIENT, R.string.strictness_lenient, R.string.strictness_lenient_desc),
-                                            Triple(AlignerStrictness.BALANCED, R.string.strictness_balanced, R.string.strictness_balanced_desc),
-                                            Triple(AlignerStrictness.STRICT, R.string.strictness_strict, R.string.strictness_strict_desc)
-                                        ).forEach { (strictness, titleRes, descRes) ->
-                                            TranslationRadioRow(
-                                                title = lString(titleRes),
-                                                subtitle = lString(descRes),
-                                                selected = preferences.alignerStrictness == strictness,
-                                                onSelect = { onAlignerStrictnessChange(strictness) },
-                                                testTag = "strictness_opt_${strictness.key}"
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    SettingsSliderItem(
-                                        label = lString(R.string.setting_hesitation_threshold),
-                                        caption = lString(R.string.setting_hesitation_threshold_desc),
-                                        valueLabel = "${preferences.hesitationThresholdSeconds}s",
-                                        value = preferences.hesitationThresholdSeconds.toFloat(),
-                                        range = 2f..6f,
-                                        onValueChange = { onHesitationThresholdChange(it.roundToInt()) }
-                                    )
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    HorizontalDivider(color = tokens.cardHairlineInk)
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    Text(
-                                        text = lString(R.string.setting_mistake_feedback),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = tokens.cardPrimaryInk
-                                    )
-                                    Text(
-                                        text = lString(R.string.setting_mistake_feedback_desc),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf(
-                                            Triple(
-                                                MistakeFeedbackStyle.VIBRATION_ONLY,
-                                                R.string.feedback_vibration_only,
-                                                R.string.feedback_vibration_only_desc
-                                            ),
-                                            Triple(
-                                                MistakeFeedbackStyle.SOFT_TONE,
-                                                R.string.feedback_soft_tone,
-                                                R.string.feedback_soft_tone_desc
-                                            ),
-                                            Triple(
-                                                MistakeFeedbackStyle.SILENT_HIGHLIGHT,
-                                                R.string.feedback_silent_highlight,
-                                                R.string.feedback_silent_highlight_desc
-                                            )
-                                        ).forEach { (style, titleRes, descRes) ->
-                                            TranslationRadioRow(
-                                                title = lString(titleRes),
-                                                subtitle = lString(descRes),
-                                                selected = preferences.mistakeFeedbackStyle == style,
-                                                onSelect = { onMistakeFeedbackStyleChange(style) },
-                                                testTag = "mistake_feedback_${style.key}"
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    SettingsSwitchRow(
-                                        title = lString(R.string.setting_recite_auto_scroll),
-                                        subtitle = lString(R.string.setting_recite_auto_scroll_desc),
-                                        checked = preferences.reciteAutoScrollEnabled,
-                                        onCheckedChange = onReciteAutoScrollChange,
-                                        testTag = "settings_recite_autoscroll_switch"
-                                    )
-
-                                    SettingsSwitchRow(
-                                        title = lString(R.string.setting_hands_free_whisper),
-                                        subtitle = lString(R.string.setting_hands_free_whisper_desc),
-                                        checked = preferences.handsFreeWhisperEnabled,
-                                        onCheckedChange = onHandsFreeWhisperChange,
-                                        testTag = "settings_whisper_switch"
-                                    )
-                                }
-                            }
-
-                            item(key = "settings_recognition_engine") {
-                                SettingsSectionCard(title = lString(R.string.setting_recognition_engine)) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        TranslationRadioRow(
-                                            title = lString(R.string.engine_gemini_title),
-                                            subtitle = lString(R.string.engine_gemini_desc),
-                                            selected = preferences.recognitionEngineMode == RecognitionEngineMode.GEMINI_CLOUD,
-                                            onSelect = { onRecognitionEngineModeChange(RecognitionEngineMode.GEMINI_CLOUD) },
-                                            testTag = "engine_opt_gemini"
-                                        )
-                                        TranslationRadioRow(
-                                            title = lString(R.string.engine_offline_title),
-                                            subtitle = lString(R.string.engine_offline_desc),
-                                            selected = preferences.recognitionEngineMode == RecognitionEngineMode.ON_DEVICE_OFFLINE,
-                                            onSelect = { onRecognitionEngineModeChange(RecognitionEngineMode.ON_DEVICE_OFFLINE) },
-                                            testTag = "engine_opt_offline"
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        SettingsHubTab.OFFLINE_AUDIO -> {
-                            item(key = "settings_reciter_audio") {
-                                SettingsSectionCard(title = lString(R.string.audio_mgr_title)) {
-                                    AudioStorageManagerSection(
-                                        selectedReciter = preferences.selectedReciter,
-                                        wifiOnly = preferences.audioDownloadWifiOnly,
-                                        downloadState = audioDownloadState,
-                                        surahs = surahs,
-                                        onSelectReciter = onReciterChange,
-                                        onWifiOnlyChange = onAudioDownloadWifiOnlyChange,
-                                        onDownloadWholeQuran = onDownloadWholeQuran,
-                                        onDownloadJuz = onDownloadJuz,
-                                        onDownloadSurah = onDownloadSurah,
-                                        onPauseDownload = onPauseAudioDownload,
-                                        onResumeDownload = onResumeAudioDownload,
-                                        onCancelDownload = onCancelAudioDownload,
-                                        onClearReciterCache = onClearReciterCache,
-                                        onClearSurahCache = onClearSurahCache,
-                                        onQuerySurahStorage = onQuerySurahStorage
-                                    )
-                                }
-                            }
-
-                            item(key = "settings_audio_playback") {
-                                SettingsSectionCard(title = lString(R.string.setting_playback_speed)) {
-                                    Text(
-                                        text = lString(R.string.setting_playback_speed_desc),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        SPEED_PRESETS.forEach { spd ->
-                                            val selected = kotlin.math.abs(preferences.playbackSpeed - spd) < 0.03f
-                                            CompactOptionTile(
-                                                title = "${spd}×",
-                                                selected = selected,
-                                                onClick = { onPlaybackSpeedChange(spd) },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    Text(
-                                        text = lString(R.string.setting_pause_to_repeat),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = tokens.cardPrimaryInk
-                                    )
-                                    Text(
-                                        text = lString(R.string.setting_pause_to_repeat_desc),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    val pauseOptions = listOf(
-                                        0f to (lString(R.string.listen_pause_off) to lString(R.string.pause_gap_off_desc)),
-                                        0.5f to ("0.5×" to lString(R.string.pause_gap_short_desc)),
-                                        1.0f to ("1.0×" to lString(R.string.pause_gap_full_desc)),
-                                        1.5f to ("1.5×" to lString(R.string.pause_gap_long_desc))
-                                    )
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        pauseOptions.chunked(2).forEach { rowItems ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                rowItems.forEach { (factor, titleAndDesc) ->
-                                                    val selected = kotlin.math.abs(preferences.pauseToRepeatFactor - factor) < 0.05f
-                                                    CompactOptionTile(
-                                                        title = titleAndDesc.first,
-                                                        subtitle = titleAndDesc.second,
-                                                        selected = selected,
-                                                        onClick = { onPauseToRepeatFactorChange(factor) },
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        SettingsHubTab.SYSTEM -> {
-                            item(key = "settings_translations") {
-                                SettingsSectionCard(title = lString(R.string.translation_section_title)) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        TranslationRadioRow(
-                                            title = lString(R.string.translation_off),
-                                            subtitle = null,
-                                            selected = preferences.selectedTranslationKey.isBlank(),
-                                            onSelect = { onTranslationChange(TranslationKeys.OFF) },
-                                            testTag = "translation_opt_off"
-                                        )
-
-                                        availableTranslations.forEach { meta ->
-                                            TranslationRadioRow(
-                                                title = meta.title,
-                                                subtitle = "${meta.publisher} · ${meta.source} · v${meta.version}",
-                                                selected = preferences.selectedTranslationKey == meta.key,
-                                                onSelect = { onTranslationChange(meta.key) },
-                                                testTag = "translation_opt_${meta.key}"
-                                            )
-                                        }
-                                    }
-
-                                    if (activeMeta != null) {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        HorizontalDivider(color = tokens.cardHairlineInk)
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            GlassPillButton(
-                                                text = lString(R.string.translation_about_btn),
-                                                leadingIcon = Icons.Outlined.Info,
-                                                onClick = { aboutTranslationMeta = activeMeta },
-                                                testTag = "settings_about_translation_btn"
-                                            )
-
-                                            GlassPillButton(
-                                                text = if (isCheckingUpdates) {
-                                                    lString(R.string.translation_checking_updates)
-                                                } else {
-                                                    lString(R.string.translation_check_updates)
-                                                },
-                                                leadingIcon = if (isCheckingUpdates) null else Icons.Outlined.Refresh,
-                                                enabled = !isCheckingUpdates,
-                                                onClick = onCheckTranslationUpdates,
-                                                testTag = "settings_check_updates_btn"
-                                            )
-                                        }
-
-                                        if (lastUpdateResult != null) {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            val msg = when (lastUpdateResult) {
-                                                is TranslationUpdateResult.UpToDate ->
-                                                    lString(R.string.translation_up_to_date, lastUpdateResult.version)
-                                                is TranslationUpdateResult.Updated ->
-                                                    lString(R.string.translation_updated, lastUpdateResult.oldVersion, lastUpdateResult.newVersion)
-                                                is TranslationUpdateResult.Failed ->
-                                                    lString(R.string.translation_update_failed, lastUpdateResult.reason)
-                                            }
-                                            Text(
-                                                text = msg,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (lastUpdateResult is TranslationUpdateResult.Failed) {
-                                                    MaterialTheme.colorScheme.error
-                                                } else {
-                                                    tokens.accentInk
-                                                }
-                                            )
-                                        }
-
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = lString(R.string.translation_weekly_wifi_note),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = tokens.cardMutedInk
-                                        )
-                                    }
-                                }
-                            }
-
-                            item(key = "settings_reminder") {
-                                SettingsSectionCard(title = lString(R.string.setting_daily_reminder)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = lString(
-                                                R.string.setting_daily_reminder_desc,
-                                                preferences.dailyReminderHour,
-                                                preferences.dailyReminderMinute
-                                            ),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = tokens.cardMutedInk,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Switch(
-                                            checked = preferences.dailyReminderEnabled,
-                                            onCheckedChange = { enable ->
-                                                if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                    val granted = ContextCompat.checkSelfPermission(
-                                                        context,
-                                                        Manifest.permission.POST_NOTIFICATIONS
-                                                    ) == PackageManager.PERMISSION_GRANTED
-                                                    if (!granted) {
-                                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                                        return@Switch
-                                                    }
-                                                }
-                                                reminderPermissionDenied = false
-                                                onDailyReminderChange(
-                                                    enable,
-                                                    preferences.dailyReminderHour,
-                                                    preferences.dailyReminderMinute
-                                                )
-                                            },
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .testTag("daily_reminder_switch")
-                                        )
-                                    }
-
-                                    if (reminderPermissionDenied) {
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = lString(R.string.settings_reminder_permission_denied),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-
-                                    if (preferences.dailyReminderEnabled) {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            REMINDER_PRESETS.forEach { (h, m) ->
-                                                val selected = preferences.dailyReminderHour == h && preferences.dailyReminderMinute == m
-                                                GlassPillButton(
-                                                    text = String.format(Locale.US, "%02d:%02d", h, m),
-                                                    leadingIcon = if (selected) Icons.Filled.Check else null,
-                                                    selected = selected,
-                                                    onClick = { onDailyReminderChange(true, h, m) }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            item(key = "settings_auto_update") {
-                                SettingsSectionCard(title = lString(R.string.setting_auto_update_title)) {
-                                    Text(
-                                        text = lString(
-                                            R.string.setting_app_version_info,
-                                            BuildConfig.VERSION_NAME,
-                                            BuildConfig.VERSION_CODE
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = tokens.accentInk
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = lString(R.string.setting_auto_update_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = tokens.cardMutedInk
-                                    )
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    SettingsSwitchRow(
-                                        title = lString(R.string.setting_auto_update_toggle),
-                                        subtitle = lString(R.string.setting_auto_update_toggle_desc),
-                                        checked = preferences.autoUpdateEnabled,
-                                        onCheckedChange = onAutoUpdateEnabledChange,
-                                        testTag = "settings_auto_update_switch"
-                                    )
-
-                                    if (preferences.autoUpdateEnabled) {
-                                        SettingsSwitchRow(
-                                            title = lString(R.string.setting_auto_update_wifi_only),
-                                            subtitle = lString(R.string.setting_auto_update_wifi_only_desc),
-                                            checked = preferences.autoUpdateWifiOnly,
-                                            onCheckedChange = onAutoUpdateWifiOnlyChange,
-                                            testTag = "settings_auto_update_wifi_switch"
-                                        )
-                                    }
-
-                                    if (preferences.lastAppUpdateCheckMillis > 0L) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        val formattedTime = remember(preferences.lastAppUpdateCheckMillis) {
-                                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                                .format(Date(preferences.lastAppUpdateCheckMillis))
-                                        }
-                                        Text(
-                                            text = lString(R.string.setting_update_last_checked, formattedTime),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = tokens.cardMutedInk
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    when (appUpdateState) {
-                                        AppUpdateUiState.Idle -> Unit
-                                        AppUpdateUiState.Checking -> {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    strokeWidth = 2.dp,
-                                                    color = tokens.accentInk,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = lString(R.string.update_status_checking),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = tokens.cardMutedInk
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        is AppUpdateUiState.UpToDate -> {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Verified,
-                                                    contentDescription = null,
-                                                    tint = tokens.accentInk,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = lString(R.string.update_status_up_to_date, appUpdateState.versionName),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = tokens.accentInk
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        is AppUpdateUiState.UpdateAvailable -> {
-                                            val baseMsg = lString(R.string.update_status_available, appUpdateState.availableVersionCode)
-                                            val displayMsg = appUpdateState.availableVersionName?.let { ver ->
-                                                "v$ver — $baseMsg"
-                                            } ?: baseMsg
-                                            Text(
-                                                text = displayMsg,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.accentInk
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        is AppUpdateUiState.Downloading -> {
-                                            val pct = (appUpdateState.progressFraction * 100f).roundToInt()
-                                            Text(
-                                                text = lString(R.string.update_banner_downloading_title, pct),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.accentInk
-                                            )
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            ExpressiveWavyLinearProgress(
-                                                progress = appUpdateState.progressFraction,
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        AppUpdateUiState.DownloadedReadyToInstall -> {
-                                            Text(
-                                                text = lString(R.string.update_banner_ready_desc),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.accentInk
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        AppUpdateUiState.Installing -> {
-                                            Text(
-                                                text = lString(R.string.update_banner_installing_desc),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.accentInk
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        is AppUpdateUiState.StoreUnavailable -> {
-                                            Text(
-                                                text = lString(R.string.update_status_store_unavailable),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.cardMutedInk
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        is AppUpdateUiState.Error -> {
-                                            Text(
-                                                text = lString(R.string.update_status_error, appUpdateState.message),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                    }
-
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        GlassPillButton(
-                                            text = lString(R.string.update_action_check_now),
-                                            leadingIcon = Icons.Outlined.SystemUpdate,
-                                            selected = true,
-                                            enabled = appUpdateState !is AppUpdateUiState.Checking &&
-                                                appUpdateState !is AppUpdateUiState.Downloading &&
-                                                appUpdateState !is AppUpdateUiState.Installing,
-                                            onClick = onCheckAppUpdates,
-                                            testTag = "settings_check_app_update_btn"
-                                        )
-
-                                        when (appUpdateState) {
-                                            is AppUpdateUiState.UpdateAvailable -> {
-                                                GlassPillButton(
-                                                    text = lString(R.string.update_action_download),
-                                                    emphasized = true,
-                                                    onClick = onStartAppUpdate,
-                                                    testTag = "settings_download_update_btn"
-                                                )
-                                            }
-                                            AppUpdateUiState.DownloadedReadyToInstall -> {
-                                                GlassPillButton(
-                                                    text = lString(R.string.update_action_restart_install),
-                                                    emphasized = true,
-                                                    onClick = onCompleteAppUpdate,
-                                                    testTag = "settings_install_update_btn"
-                                                )
-                                            }
-                                            is AppUpdateUiState.StoreUnavailable -> {
-                                                GlassPillButton(
-                                                    text = lString(R.string.update_action_open_store),
-                                                    leadingIcon = Icons.AutoMirrored.Outlined.OpenInNew,
-                                                    onClick = onOpenPlayStore,
-                                                    testTag = "settings_open_play_store_btn"
-                                                )
-                                            }
-                                            else -> Unit
-                                        }
-                                    }
-                                }
-                            }
-
-                            item(key = "settings_backup") {
-                                SettingsSectionCard(title = lString(R.string.setting_backup_title)) {
-                                    Text(
-                                        text = lString(R.string.setting_backup_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = tokens.cardMutedInk
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        GlassPillButton(
-                                            text = lString(R.string.backup_export_btn),
-                                            leadingIcon = Icons.Outlined.CloudUpload,
-                                            enabled = backupState !is BackupOperationState.Busy,
-                                            onClick = { exportBackupLauncher.launch("ikhfa_backup.json") },
-                                            testTag = "settings_export_backup_btn"
-                                        )
-                                        GlassPillButton(
-                                            text = lString(R.string.backup_import_btn),
-                                            leadingIcon = Icons.Outlined.CloudDownload,
-                                            enabled = backupState !is BackupOperationState.Busy,
-                                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) },
-                                            testTag = "settings_import_backup_btn"
-                                        )
-                                    }
-
-                                    when (backupState) {
-                                        BackupOperationState.Idle -> Unit
-                                        BackupOperationState.Busy -> {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            CircularProgressIndicator(
-                                                strokeWidth = 2.dp,
-                                                color = tokens.accentInk,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        is BackupOperationState.ExportSuccess -> {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Text(
-                                                text = lString(R.string.backup_export_success),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.accentInk
-                                            )
-                                        }
-                                        is BackupOperationState.ImportSuccess -> {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Text(
-                                                text = lString(
-                                                    R.string.backup_import_success,
-                                                    backupState.result.memorizationCount,
-                                                    backupState.result.sessionCount
-                                                ),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.accentInk
-                                            )
-                                        }
-                                        is BackupOperationState.Failed -> {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Text(
-                                                text = lString(R.string.backup_failed, backupState.message),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            item(key = "settings_about") {
-                                GlassPillButton(
-                                    text = lString(R.string.setting_about_app),
-                                    leadingIcon = Icons.Outlined.Info,
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                    onClick = onOpenAboutApp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    testTag = "settings_about_app_btn"
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+    val title = lString(R.string.settings_title)
+    val tabs = listOf(
+        RoomTab(lString(R.string.settings_tab_look), "settings_tab_look"),
+        RoomTab(lString(R.string.settings_tab_reciting), "settings_tab_reciting"),
+        RoomTab(lString(R.string.settings_tab_audio), "settings_tab_audio"),
+        RoomTab(lString(R.string.settings_tab_app), "settings_tab_app")
+    )
+    val category = lString(
+        when (activeTab) {
+            SettingsHubTab.STYLE_PROFILES -> R.string.settings_cat_appearance
+            SettingsHubTab.RECITATION -> R.string.settings_cat_recitation
+            SettingsHubTab.OFFLINE_AUDIO -> R.string.settings_cat_audio
+            SettingsHubTab.SYSTEM -> R.string.settings_cat_system
         }
+    )
 
-        aboutTranslationMeta?.let { meta ->
-            AboutTranslationSheet(
-                meta = meta,
-                onDismiss = { aboutTranslationMeta = null }
+    RoomScaffold(
+        room = Room.NEUTRAL,
+        title = title,
+        onBack = onNavigateBack,
+        status = category,
+        tabs = tabs,
+        selectedTab = activeTab.ordinal,
+        onTabSelected = { onSelectTab(SettingsHubTab.entries[it]) }
+    ) { page ->
+        val visible = page == activeTab.ordinal
+        when (SettingsHubTab.entries[page]) {
+            SettingsHubTab.STYLE_PROFILES -> LookTab(
+                visible = visible,
+                preferences = preferences,
+                onThemeModeChange = onThemeModeChange,
+                onColorPaletteChange = onColorPaletteChange,
+                onGlassEnabledChange = onGlassEnabledChange,
+                onLanguageChange = onLanguageChange,
+                onOpenDisplaySettings = onOpenDisplaySettings
+            )
+            SettingsHubTab.RECITATION -> RecitingTab(
+                visible = visible,
+                preferences = preferences,
+                onDefaultHideModeChange = onDefaultHideModeChange,
+                onConcealmentStyleChange = onConcealmentStyleChange,
+                onAlignerStrictnessChange = onAlignerStrictnessChange,
+                onHesitationThresholdChange = onHesitationThresholdChange,
+                onMistakeFeedbackStyleChange = onMistakeFeedbackStyleChange,
+                onReciteAutoScrollChange = onReciteAutoScrollChange,
+                onHandsFreeWhisperChange = onHandsFreeWhisperChange,
+                onRecognitionEngineModeChange = onRecognitionEngineModeChange
+            )
+            SettingsHubTab.OFFLINE_AUDIO -> AudioTab(
+                visible = visible,
+                preferences = preferences,
+                downloadState = audioDownloadState,
+                surahs = surahs,
+                onSelectReciter = onReciterChange,
+                onWifiOnlyChange = onAudioDownloadWifiOnlyChange,
+                onDownloadWholeQuran = onDownloadWholeQuran,
+                onDownloadJuz = onDownloadJuz,
+                onDownloadSurah = onDownloadSurah,
+                onPauseDownload = onPauseAudioDownload,
+                onResumeDownload = onResumeAudioDownload,
+                onCancelDownload = onCancelAudioDownload,
+                onClearReciterCache = onClearReciterCache,
+                onClearSurahCache = onClearSurahCache,
+                onQuerySurahStorage = onQuerySurahStorage,
+                onPlaybackSpeedChange = onPlaybackSpeedChange,
+                onPauseToRepeatFactorChange = onPauseToRepeatFactorChange
+            )
+            SettingsHubTab.SYSTEM -> AppTab(
+                visible = visible,
+                preferences = preferences,
+                availableTranslations = availableTranslations,
+                isCheckingUpdates = isCheckingUpdates,
+                lastUpdateResult = lastUpdateResult,
+                appUpdateState = appUpdateState,
+                backupState = backupState,
+                reminderPermissionDenied = reminderPermissionDenied,
+                onReminderToggle = { enable ->
+                    if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        reminderPermissionDenied = false
+                        onDailyReminderChange(enable, preferences.dailyReminderHour, preferences.dailyReminderMinute)
+                    }
+                },
+                onReminderTime = { hour, minute -> onDailyReminderChange(true, hour, minute) },
+                onTranslationChange = onTranslationChange,
+                onAboutTranslation = { aboutTranslationMeta = it },
+                onCheckTranslationUpdates = onCheckTranslationUpdates,
+                onAutoUpdateEnabledChange = onAutoUpdateEnabledChange,
+                onAutoUpdateWifiOnlyChange = onAutoUpdateWifiOnlyChange,
+                onCheckAppUpdates = onCheckAppUpdates,
+                onStartAppUpdate = onStartAppUpdate,
+                onCompleteAppUpdate = onCompleteAppUpdate,
+                onOpenPlayStore = onOpenPlayStore,
+                onExport = { exportBackupLauncher.launch("ikhfa_backup.json") },
+                onImport = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) },
+                onOpenAboutApp = onOpenAboutApp
             )
         }
+    }
+
+    aboutTranslationMeta?.let { meta ->
+        AboutTranslationSheet(meta = meta, onDismiss = { aboutTranslationMeta = null })
     }
 }

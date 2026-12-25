@@ -1,8 +1,6 @@
 package com.example.ui.memorization
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,13 +34,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,26 +60,37 @@ import com.example.memorization.ReviewQueueItem
 import com.example.memorization.SabaqSabqiManzilPlan
 import com.example.memorization.SpacedRepetition
 import com.example.memorization.WeakSpotAyah
+import com.example.ui.art.DrawingState
+import com.example.ui.art.RoomDrawing
 import com.example.ui.components.MemorizationHubTab
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.InGlass
+import com.example.ui.glass.glass
+import com.example.ui.glass.glassPaint
+import com.example.ui.glass.groupPlace
+import com.example.ui.localization.lPlural
 import com.example.ui.localization.lString
 import com.example.ui.room.GemDots
-import com.example.ui.room.JuzFlower
+import com.example.ui.room.LocalRoomBottomSpace
 import com.example.ui.room.Room
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
 import com.example.ui.room.RoomButtonStyle
 import com.example.ui.room.RoomChoice
+import com.example.ui.room.RoomContentTop
 import com.example.ui.room.RoomEmpty
 import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
-import com.example.ui.room.RoomPlayButton
+import com.example.ui.room.RoomProgress
 import com.example.ui.room.RoomRow
 import com.example.ui.room.RoomScaffold
 import com.example.ui.room.RoomSheet
 import com.example.ui.room.RoomTab
 import com.example.ui.room.RoomTextField
 import com.example.ui.room.RoomType
+import com.example.ui.room.atLeast
 import com.example.ui.room.drawGem
 import com.example.ui.room.roomColors
 import com.example.ui.theme.AmiriQuranFontFamily
@@ -128,6 +136,45 @@ internal fun weekDayStates(
     }
 }
 
+/** Space between two cards in a list. */
+internal val CardGap = 12.dp
+
+/** Every Memorize list: 16 at the sides, starting under the title panel. */
+@Composable
+internal fun listPadding() = PaddingValues(
+    start = 16.dp,
+    end = 16.dp,
+    top = RoomContentTop,
+    bottom = 16.dp + LocalRoomBottomSpace.current
+)
+
+/** The top slice of a sheet of rows: its heading, and an optional quiet action. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SheetHeading(text: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
+    Box(Modifier.fillMaxWidth().glass(GlassRole.CARD, 28.dp, joinBottom = true)) {
+        InGlass {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = text,
+                    style = RoomType.Heading,
+                    color = roomColors().ink,
+                    modifier = Modifier
+                        .padding(vertical = 8.dp)
+                        .semantics { heading() }
+                )
+                if (actionLabel != null) RoomButton(actionLabel, onAction, style = RoomButtonStyle.TEXT)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MemorizationScreen(
@@ -169,15 +216,13 @@ fun MemorizationScreen(
         RoomTab(lString(R.string.memorize_tab_map), "memorize_tab_map")
     )
 
-    val largeFont = LocalDensity.current.fontScale >= 1.3f
-    val flowerSize = if (largeFont) 248.dp else 272.dp
-    val flowerCd = lString(R.string.memorize_juz_flower_cd, state.completedJuzCount)
-
     RoomScaffold(
         room = Room.MEMORIZE,
         title = lString(R.string.room_memorize_title),
         onBack = onNavigateBack,
-        largeTitle = false,
+        status = lString(R.string.memorize_juz_status, state.completedJuzCount),
+        drawing = RoomDrawing.ROSETTE,
+        drawingState = DrawingState(juz = state.juzStrengths),
         actions = {
             if (activeTab == MemorizationHubTab.PLANS) {
                 RoomIconButton(
@@ -193,52 +238,6 @@ fun MemorizationScreen(
                     onClick = { onSelectTab(MemorizationHubTab.PLANS) },
                     modifier = Modifier.testTag("memorize_header_plans_btn")
                 )
-            }
-        },
-        signature = {
-            val colors = roomColors()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(32.dp))
-                        .clickable(role = Role.Button) { onSelectTab(MemorizationHubTab.MASTERY_MAP) }
-                        .semantics { contentDescription = flowerCd }
-                        .testTag("memorize_juz_flower"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    JuzFlower(
-                        strengths = state.juzStrengths,
-                        modifier = Modifier.size(flowerSize)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clearAndSetSemantics {}
-                        ) {
-                            Text(
-                                text = state.completedJuzCount.toString(),
-                                style = RoomType.Title.copy(
-                                    fontSize = if (largeFont) 32.sp else 48.sp,
-                                    lineHeight = if (largeFont) 36.sp else 52.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = colors.ink
-                            )
-                            Text(
-                                text = lString(R.string.memorize_of_30_juz),
-                                style = RoomType.Small.copy(
-                                    fontSize = if (largeFont) 10.sp else 14.sp,
-                                    lineHeight = if (largeFont) 13.sp else 20.sp
-                                ),
-                                color = colors.ink
-                            )
-                        }
-                    }
-                }
             }
         },
         tabs = tabs,
@@ -382,7 +381,7 @@ private fun MemorizeTodayTab(
         modifier = Modifier
             .fillMaxSize()
             .testTag("memorization_screen_list"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
+        contentPadding = listPadding()
     ) {
         // 1. Due today hero + further due passages
         if (state.dueQueue.isNotEmpty()) {
@@ -396,52 +395,47 @@ private fun MemorizeTodayTab(
                     1 -> lString(R.string.memorize_then_more_one)
                     else -> lString(R.string.memorize_then_more_many, rest.size)
                 }
-                Row(
+                GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                        .testTag("due_review_${first.surah}_${first.startAyah}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        .testTag("due_today_hero"),
+                    role = GlassRole.HERO
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = lString(R.string.memorize_due_today),
-                            style = RoomType.Small,
-                            color = colors.muted
-                        )
-                        Text(
-                            text = "$surahName ${first.startAyah}–${first.endAyah}",
-                            style = RoomType.Title.copy(fontSize = 26.sp, lineHeight = 32.sp),
-                            color = colors.ink
-                        )
-                        Text(
-                            text = moreText,
-                            style = RoomType.Small,
-                            color = colors.muted
-                        )
-                    }
-                    RoomPlayButton(
-                        playing = false,
+                    val hero = roomColors()
+                    Text(
+                        text = lString(R.string.memorize_due_today),
+                        style = RoomType.Small,
+                        color = hero.muted
+                    )
+                    Text(
+                        text = "$surahName ${first.startAyah}–${first.endAyah}",
+                        style = RoomType.Title.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                        color = hero.ink,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = moreText,
+                        style = RoomType.Small,
+                        color = hero.muted
+                    )
+                    RoomButton(
+                        text = lString(R.string.due_queue_review_btn),
                         onClick = { onStartReviewRecite(first.surah, first.startAyah, first.endAyah) },
-                        contentDescription = lString(R.string.due_queue_review_btn)
+                        icon = RoomIcons.Mic,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp)
+                            .testTag("due_review_${first.surah}_${first.startAyah}")
                     )
                 }
-                HorizontalDivider(
-                    modifier = Modifier.padding(top = 10.dp),
-                    thickness = 1.dp,
-                    color = colors.hairline
-                )
+                Spacer(modifier = Modifier.height(CardGap))
             }
 
             if (rest.isNotEmpty()) {
-                items(
+                itemsIndexed(
                     items = rest,
-                    key = { "due_${it.surah}_${it.startAyah}_${it.endAyah}" }
-                ) { item ->
+                    key = { _, it -> "due_${it.surah}_${it.startAyah}_${it.endAyah}" }
+                ) { index, item ->
                     val surahName = state.surahMap[item.surah]?.transliteration
                         ?: lString(R.string.surah_fallback_name, item.surah)
                     RoomRow(
@@ -455,63 +449,61 @@ private fun MemorizeTodayTab(
                             )
                         },
                         onClick = { onStartReviewRecite(item.surah, item.startAyah, item.endAyah) },
-                        modifier = Modifier.testTag("due_review_${item.surah}_${item.startAyah}")
+                        modifier = Modifier.testTag("due_review_${item.surah}_${item.startAyah}"),
+                        place = groupPlace(index, rest.size)
                     )
                 }
+                item(key = "due_rows_gap") { Spacer(modifier = Modifier.height(CardGap)) }
             }
         } else {
             item(key = "due_queue_empty") {
                 val nextSabaq = state.sabaqSabqiManzil.sabaqPassages.firstOrNull()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = lString(R.string.memorize_caught_up_title),
-                        style = RoomType.Heading,
-                        color = colors.ink
-                    )
-                    Text(
-                        text = lString(R.string.memorize_caught_up_body),
-                        style = RoomType.Body,
-                        color = colors.muted
-                    )
-                    RoomButtonRow {
-                        RoomButton(
-                            text = lString(R.string.memorize_learn_new),
-                            onClick = {
-                                if (nextSabaq != null) {
-                                    onStartReviewRecite(nextSabaq.surah, nextSabaq.startAyah, nextSabaq.endAyah)
-                                } else {
-                                    onStartReviewRecite(67, 1, 5)
-                                }
-                            },
-                            style = RoomButtonStyle.PRIMARY
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    val card = roomColors()
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = lString(R.string.memorize_caught_up_title),
+                            style = RoomType.Heading,
+                            color = card.ink,
+                            modifier = Modifier.semantics { heading() }
                         )
-                        RoomButton(
-                            text = lString(R.string.memorize_open_map),
-                            onClick = onOpenMap,
-                            style = RoomButtonStyle.SECONDARY
+                        Text(
+                            text = lString(R.string.memorize_caught_up_body),
+                            style = RoomType.Body,
+                            color = card.muted
                         )
+                        RoomButtonRow {
+                            RoomButton(
+                                text = lString(R.string.memorize_learn_new),
+                                onClick = {
+                                    if (nextSabaq != null) {
+                                        onStartReviewRecite(nextSabaq.surah, nextSabaq.startAyah, nextSabaq.endAyah)
+                                    } else {
+                                        onStartReviewRecite(67, 1, 5)
+                                    }
+                                },
+                                style = RoomButtonStyle.PRIMARY
+                            )
+                            RoomButton(
+                                text = lString(R.string.memorize_open_map),
+                                onClick = onOpenMap,
+                                style = RoomButtonStyle.SECONDARY
+                            )
+                        }
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(top = 6.dp),
-                        thickness = 1.dp,
-                        color = colors.hairline
-                    )
                 }
+                Spacer(modifier = Modifier.height(CardGap))
             }
         }
 
         // 2. Daily goal line as gems (max 10 gems, else bar) with Edit
         item(key = "daily_goal_section") {
-            Column(
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("daily_goal_shield_card")
             ) {
+                val colors = roomColors()
                 val goalHeadingText = lString(
                     R.string.memorize_goal_heading,
                     achieved,
@@ -526,7 +518,7 @@ private fun MemorizeTodayTab(
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 22.dp, bottom = 6.dp),
+                        .padding(bottom = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     itemVerticalAlignment = Alignment.CenterVertically
                 ) {
@@ -554,7 +546,7 @@ private fun MemorizeTodayTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 24.dp, bottom = 8.dp),
+                        .padding(top = 20.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -564,7 +556,7 @@ private fun MemorizeTodayTab(
                         color = colors.ink
                     )
                     Text(
-                        text = lString(R.string.streak_days_value, effectiveStreakDays),
+                        text = lPlural(R.plurals.streak_days_value, effectiveStreakDays),
                         style = RoomType.Button,
                         color = colors.accent
                     )
@@ -585,7 +577,7 @@ private fun MemorizeTodayTab(
                         val daysLeft = (7L - (state.todayEpochDay - preferences.streakShieldUsedEpochDay))
                             .coerceIn(1L, 7L)
                             .toInt()
-                        lString(R.string.streak_shield_cooldown_desc, daysLeft)
+                        lPlural(R.plurals.streak_shield_cooldown_desc, daysLeft.toInt())
                     }
                 }
                 RoomRow(
@@ -594,7 +586,8 @@ private fun MemorizeTodayTab(
                     leading = {
                         RestDayGemIcon(active = shieldActiveToday)
                     },
-                    trailing = {
+                    // Under the text, so the explanation keeps the card's full width.
+                    below = {
                         RoomButton(
                             text = if (shieldActiveToday) {
                                 lString(R.string.streak_shield_active_btn)
@@ -604,7 +597,10 @@ private fun MemorizeTodayTab(
                             onClick = onActivateShield,
                             style = if (shieldActiveToday) RoomButtonStyle.PRIMARY else RoomButtonStyle.SECONDARY,
                             enabled = shieldReady && !shieldActiveToday,
-                            modifier = Modifier.testTag("activate_streak_shield_btn")
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .padding(top = 8.dp)
+                                .testTag("activate_streak_shield_btn")
                         )
                     }
                 )
@@ -683,13 +679,12 @@ private fun HowItSettlesSection(
     surahMap: Map<Int, SurahInfo>,
     onReciteRange: (surah: Int, startAyah: Int, endAyah: Int) -> Unit
 ) {
-    val colors = roomColors()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("sabaq_sabqi_manzil_section")
     ) {
-        RoomHeading(lString(R.string.memorize_how_it_settles))
+        RoomHeading(lString(R.string.memorize_how_it_settles), Modifier.padding(horizontal = 4.dp))
 
         val nextSabaq = plan.sabaqPassages.firstOrNull()
         val sabaqSub = if (nextSabaq != null) {
@@ -707,7 +702,7 @@ private fun HowItSettlesSection(
                 Text(
                     text = plan.sabaqAyatCount.toString(),
                     style = RoomType.Heading,
-                    color = colors.ink
+                    color = roomColors().ink
                 )
             },
             onClick = {
@@ -717,7 +712,8 @@ private fun HowItSettlesSection(
                     onReciteRange(67, 1, 5)
                 }
             },
-            modifier = Modifier.testTag("ssm_sabaq_btn")
+            modifier = Modifier.testTag("ssm_sabaq_btn"),
+            place = groupPlace(0, 3)
         )
 
         val nextSabqi = plan.sabqiPassages.firstOrNull()
@@ -736,13 +732,14 @@ private fun HowItSettlesSection(
                 Text(
                     text = plan.sabqiAyatCount.toString(),
                     style = RoomType.Heading,
-                    color = colors.ink
+                    color = roomColors().ink
                 )
             },
             onClick = nextSabqi?.let {
                 { onReciteRange(it.surah, it.startAyah, it.endAyah) }
             },
-            modifier = Modifier.testTag("ssm_sabqi_btn")
+            modifier = Modifier.testTag("ssm_sabqi_btn"),
+            place = groupPlace(1, 3)
         )
 
         val nextManzil = plan.manzilPassages.firstOrNull()
@@ -761,13 +758,14 @@ private fun HowItSettlesSection(
                 Text(
                     text = plan.manzilAyatCount.toString(),
                     style = RoomType.Heading,
-                    color = colors.ink
+                    color = roomColors().ink
                 )
             },
             onClick = nextManzil?.let {
                 { onReciteRange(it.surah, it.startAyah, it.endAyah) }
             },
-            modifier = Modifier.testTag("ssm_manzil_btn")
+            modifier = Modifier.testTag("ssm_manzil_btn"),
+            place = groupPlace(2, 3)
         )
     }
 }
@@ -814,16 +812,16 @@ private fun MemorizePlansTab(
         modifier = Modifier
             .fillMaxSize()
             .testTag("memorization_screen_list"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+        contentPadding = listPadding()
     ) {
         item(key = "plans_heading") {
-            RoomHeading(
+            SheetHeading(
                 text = lString(R.string.memorize_plans_heading),
                 actionLabel = lString(R.string.pace_planner_add_btn),
                 onAction = onAddPlan
             )
         }
-        items(items = plans, key = { "plan_${it.plan.id}" }) { progress ->
+        itemsIndexed(items = plans, key = { _, it -> "plan_${it.plan.id}" }) { index, progress ->
             RoomRow(
                 title = progress.plan.title,
                 supporting = lString(
@@ -833,7 +831,6 @@ private fun MemorizePlansTab(
                     progress.completedAyat,
                     progress.plan.totalAyat
                 ),
-                progress = progress.progressFraction.coerceIn(0f, 1f),
                 trailing = {
                     RoomIconButton(
                         icon = RoomIcons.Delete,
@@ -842,14 +839,17 @@ private fun MemorizePlansTab(
                     )
                 },
                 below = {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    RoomProgress(progress.progressFraction.coerceIn(0f, 1f))
+                    Spacer(modifier = Modifier.height(8.dp))
                     RoomButton(
                         text = lString(R.string.pace_planner_recite_quota, progress.todayQuotaAyat),
                         onClick = { onPracticePlan(progress.plan.id) },
                         icon = RoomIcons.Mic,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
+                },
+                place = groupPlace(index + 1, plans.size + 1)
             )
         }
     }
@@ -862,7 +862,6 @@ private fun MemorizeWeakSpotsTab(
     surahMap: Map<Int, SurahInfo>,
     onDrill: (WeakSpotAyah) -> Unit
 ) {
-    val colors = roomColors()
     if (weakSpots.isEmpty()) {
         RoomEmpty(
             title = lString(R.string.weak_spots_heading),
@@ -876,12 +875,12 @@ private fun MemorizeWeakSpotsTab(
         modifier = Modifier
             .fillMaxSize()
             .testTag("memorization_screen_list"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+        contentPadding = listPadding()
     ) {
         item(key = "weak_spots_heading") {
-            RoomHeading(lString(R.string.weak_spots_heading))
+            SheetHeading(lString(R.string.weak_spots_heading))
         }
-        items(items = weakSpots, key = { "weak_${it.surah}_${it.ayah}" }) { spot ->
+        itemsIndexed(items = weakSpots, key = { _, it -> "weak_${it.surah}_${it.ayah}" }) { index, spot ->
             val surahName = surahMap[spot.surah]?.transliteration
                 ?: lString(R.string.surah_fallback_name, spot.surah)
             RoomRow(
@@ -893,7 +892,12 @@ private fun MemorizeWeakSpotsTab(
                         style = RoomButtonStyle.SECONDARY
                     )
                 },
+                place = groupPlace(index + 1, weakSpots.size + 1),
                 below = {
+                    val colors = roomColors()
+                    // The count stays readable on the chip's own glass in every palette.
+                    val chip = glassPaint(GlassRole.BUTTON).tint.compositeOver(colors.ground)
+                    val countInk = atLeast(colors.error, chip, colors.ink, 4.5f)
                     Spacer(modifier = Modifier.height(8.dp))
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                         FlowRow(
@@ -905,8 +909,7 @@ private fun MemorizeWeakSpotsTab(
                                 val slipCount = w.wrongCount + w.skipCount + w.peekCount + w.hesitationCount
                                 Row(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.lifted)
+                                        .glass(GlassRole.BUTTON, 12.dp)
                                         .padding(horizontal = 10.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -925,7 +928,7 @@ private fun MemorizeWeakSpotsTab(
                                     Text(
                                         text = "${slipCount}×",
                                         style = RoomType.Small.copy(fontWeight = FontWeight.Bold),
-                                        color = colors.error
+                                        color = countInk
                                     )
                                 }
                             }

@@ -146,6 +146,10 @@ class PreferencesViewModel(
         viewModelScope.launch { preferencesRepository.setColorPalette(palette) }
     }
 
+    fun setGlassEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setGlassEnabled(enabled) }
+    }
+
     fun setArabicFontOption(option: ArabicFontOption) {
         viewModelScope.launch { preferencesRepository.setArabicFontOption(option) }
     }

@@ -119,7 +119,9 @@ data class QuranSearchHit(
     val surahName: String,
     val arabicText: String,
     val translationText: String?,
-    val juz: Int = 1
+    val juz: Int = 1,
+    /** The searched spelling, word for word, so a match can be marked on the drawn text. */
+    val matchWords: List<String> = emptyList()
 )
 
 data class HadithSearchHit(
@@ -456,7 +458,8 @@ class UnifiedSearchViewModel(
                 surahName = surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}",
                 arabicText = ayah.displayText,
                 translationText = translationsByKey[ayah.surah to ayah.ayah]?.text,
-                juz = ayah.juz
+                juz = ayah.juz,
+                matchWords = ayah.matchWords
             )
         }
         _uiState.update { it.copy(selectedTopicId = topicId, topicPreviewHits = hits) }
@@ -515,7 +518,8 @@ class UnifiedSearchViewModel(
                                             surahName = surahMap[ayah.surah]?.transliteration ?: "Surah ${ayah.surah}",
                                             arabicText = ayah.displayText,
                                             translationText = translationsByKey[key]?.text,
-                                            juz = ayah.juz
+                                            juz = ayah.juz,
+                                            matchWords = ayah.matchWords
                                         )
                                     )
                                 }
@@ -568,7 +572,8 @@ class UnifiedSearchViewModel(
                                         surahName = surahInfo?.transliteration ?: "Surah ${ayah.surah}",
                                         arabicText = ayah.displayText,
                                         translationText = trans?.text,
-                                        juz = ayah.juz
+                                        juz = ayah.juz,
+                                        matchWords = ayah.matchWords
                                     )
                                 )
                             }

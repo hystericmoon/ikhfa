@@ -1,0 +1,279 @@
+package com.example
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppColorPalette
+import com.example.data.AppLanguage
+import com.example.data.AppThemeMode
+import com.example.data.ReaderPreferences
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.art.LocalDrawInline
+import com.example.ui.glass.GlassTier
+import com.example.ui.glass.LocalGlassTier
+import com.example.data.hadithbooks.HadithBook
+import com.example.data.hadithbooks.HadithBookState
+import com.example.data.hadithbooks.HadithBooksSource
+import com.example.data.hadithbooks.HadithEntry
+import com.example.data.hadithbooks.HadithSearchPage
+import com.example.data.hadithbooks.HadithSearchRequest
+import com.example.data.hadithbooks.HadithSection
+import com.example.memorization.AyahNoteEntity
+import com.example.memorization.MemorizationDatabase
+import com.example.ui.localization.ProvideLocalizedStrings
+import com.example.ui.search.SearchScope
+import com.example.ui.search.UnifiedSearchScreen
+import com.example.ui.search.UnifiedSearchViewModel
+import com.example.ui.theme.IkhfaTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Made-up entries, plainly sample text: no hadith is downloaded or quoted. */
+private class SampleBooks(private val indonesian: Boolean) : HadithBooksSource {
+    override val catalog: List<HadithBook> = emptyList()
+    override val states = MutableStateFlow<Map<String, HadithBookState>?>(mapOf("muslim" to HadithBookState.Ready(2)))
+    override fun download(bookKeys: Collection<String>) = Unit
+    override fun cancel(bookKey: String) = Unit
+    override fun remove(bookKey: String) = Unit
+    override suspend fun search(request: HadithSearchRequest, offset: Int, limit: Int): HadithSearchPage {
+        val entry = HadithEntry(
+            "muslim", 1, "1", "1", 1, "Sample",
+            null, "Sample text about patience, for testing only.", "Contoh teks tentang kesabaran, hanya untuk uji.", emptyList()
+        )
+        return HadithSearchPage(12, listOf(entry), request.query.split(" "))
+    }
+    override suspend fun sections(bookKey: String): List<HadithSection> = emptyList()
+    override suspend fun sectionPage(bookKey: String, section: Int, offset: Int, limit: Int): List<HadithEntry> = emptyList()
+    override suspend fun entry(bookKey: String, id: Int): HadithEntry? = null
+    override suspend fun findByNumber(bookKey: String, number: String): HadithEntry? = null
+}
+
+abstract class SearchShotBase(
+    private val prefix: String,
+    private val mode: AppThemeMode,
+    private val palette: AppColorPalette,
+    private val lang: AppLanguage = AppLanguage.ENGLISH,
+    private val scale: Float = 1f,
+    private val only: Set<String>? = null,
+    private val tier: GlassTier? = null
+) {
+    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val out = File(System.getenv("SHOT_DIR") ?: "/tmp/shots").apply { mkdirs() }
+    private val screen = mutableStateOf<@Composable () -> Unit>({})
+
+    private fun settle(steps: Int = 18) {
+        repeat(steps) {
+            rule.mainClock.advanceTimeBy(100)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(15)
+        }
+    }
+
+    private fun capture(name: String) {
+        settle()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        val window = dialog?.window ?: rule.activity.window
+        val v = window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.view.PixelCopy.request(
+            window,
+            bmp,
+            {},
+            android.os.Handler(android.os.Looper.getMainLooper())
+        )
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        File(out, "$prefix-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun want(name: String) = only == null || name in only
+
+    private fun snap(name: String) { if (want(name)) capture(name) }
+
+    private fun show(books: Boolean, noBooks: Boolean): UnifiedSearchViewModel {
+        val graph = IkhfaAppGraph.get(ApplicationProvider.getApplicationContext<Context>())
+        val vm = UnifiedSearchViewModel(
+            graph.quranRepository, graph.translationRepository, graph.hadithRepository,
+            graph.memorizationRepository, "", lang,
+            if (books) SampleBooks(lang == AppLanguage.INDONESIAN) else null
+        )
+        rule.runOnUiThread {
+            screen.value = {
+                UnifiedSearchScreen(
+                    viewModel = vm,
+                    preferences = ReaderPreferences(),
+                    onOpenReader = { _, _ -> },
+                    onOpenRecite = { _, _, _ -> },
+                    onOpenHadith = {},
+                    onNavigateBack = {},
+                    noBooksDownloaded = noBooks
+                )
+            }
+        }
+        repeat(600) {
+            if (!vm.uiState.value.isIndexing) return@repeat
+            settle(1)
+        }
+        settle(10)
+        return vm
+    }
+
+    private fun ask(vm: UnifiedSearchViewModel, query: String, scope: SearchScope) {
+        rule.runOnUiThread {
+            vm.onScopeSelected(scope)
+            vm.onQueryChange(query)
+        }
+        // The search runs on a real background thread: give it real time, then draw.
+        repeat(12) {
+            // Move the looper's clock too, or the typing delay never ends.
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+            settle(4)
+            Thread.sleep(250)
+        }
+        repeat(100) { if (vm.uiState.value.isSearching) settle(1) }
+    }
+
+    @Test
+    fun render() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val id = lang == AppLanguage.INDONESIAN
+        val word = if (id) "sabar" else "patience"
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            IkhfaTheme(mode, palette) {
+                ProvideLocalizedStrings(lang) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        val content = screen.value
+                        CompositionLocalProvider(LocalDrawInline provides true, LocalGlassTier provides tier) {
+                            key(content) { content() }
+                        }
+                    }
+                }
+            }
+        }
+
+        var vm = show(books = false, noBooks = true)
+        snap("start")
+        ask(vm, "", SearchScope.NOTES)
+        snap("notes-empty")
+
+        runBlocking {
+            val dao = MemorizationDatabase.getInstance(ctx).memorizationDao()
+            dao.upsertNote(
+                AyahNoteEntity(3, 200, if (id) "Baca lagi saat sabar mulai habis." else "Read this one again when patience runs out.", "TADABBUR")
+            )
+        }
+        ask(vm, word, SearchScope.ALL)
+        snap("all-nobooks")
+        if (want("scrolled")) {
+            repeat(3) {
+                rule.onNodeWithTag("unified_search_results").performTouchInput { swipeUp() }
+                settle(8)
+            }
+            capture("scrolled")
+        }
+        ask(vm, word, SearchScope.NOTES)
+        snap("notes")
+        ask(vm, "الصبر", SearchScope.QURAN)
+        snap("quran-arabic")
+        ask(vm, "qqzzxx", SearchScope.ALL)
+        snap("noresults")
+        ask(vm, "qqzzxx", SearchScope.HADITH)
+        snap("hadith-nobooks")
+        rule.runOnUiThread { vm.setJuzFilter(30) }
+        ask(vm, "", SearchScope.QURAN)
+        snap("browse")
+        rule.runOnUiThread { vm.setJuzFilter(null) }
+        ask(vm, "", SearchScope.TOPICS)
+        snap("topics")
+        rule.onNodeWithTag("topic_card_patience").performClick()
+        snap("topics-open")
+
+        vm = show(books = true, noBooks = false)
+        ask(vm, word, SearchScope.ALL)
+        snap("all")
+        ask(vm, if (id) "niat" else "intention", SearchScope.HADITH)
+        snap("hadith")
+        ask(vm, word, SearchScope.HADITH)
+        snap("hadith-books")
+        rule.runOnUiThread {
+            vm.setJuzFilter(2)
+            vm.setRevelationFilter(com.example.data.RevelationType.MEDINAN)
+        }
+        ask(vm, word, SearchScope.ALL)
+        snap("filters")
+        rule.onNodeWithTag("search_filter_button").performClick()
+        snap("sheet")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class SearchShotHarnessLight : SearchShotBase("light", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class SearchShotHarnessDark : SearchShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class SearchShotHarnessRose : SearchShotBase("rose", AppThemeMode.LIGHT, AppColorPalette.ROSE_QUARTZ, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class SearchShotHarnessGold : SearchShotBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class SearchShotHarnessId200 : SearchShotBase("id200", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 2f)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-xhdpi")
+class SearchShotHarnessLand : SearchShotBase("land", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class SearchShotHarnessNarrow : SearchShotBase("narrow", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class SearchShotHarnessSolid : SearchShotBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, tier = GlassTier.SOLID, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w840dp-h1180dp-mdpi")
+class SearchShotHarnessTablet : SearchShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))

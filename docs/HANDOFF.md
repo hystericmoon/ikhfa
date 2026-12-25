@@ -1,13 +1,36 @@
 # Handoff
 
-State on 24 December 2026.
+State on 25 December 2026.
+
+## Read this first
+Branch `claude/dazzling-planck-to0jd3` (pull request 2) holds everything after Tasks 1-4. Do not merge it to `main` until the owner asks: that starts the release build.
+
+The owner chose liquid glass with Ikhfa's own drawings, and tall swipe cards on Home. It is now on every screen, and the clean-up is done.
+
+Read next: `rooms/DESIGN.md` (the design), `rooms/glass/BUILD.md` (how the glass is built), `rooms/PARTS.md` (parts). `rooms/glass/GLASS.md` and the four pictures beside it keep the reasons and the mock-ups.
+
+### Order from here
+1. The owner looks at the screenshots and says what to change.
+2. Try it on a real phone (list below).
+3. Merge to `main` when the owner asks.
+
+### Look into
+- The Mushaf page now scrolls when it is too short for 15 readable lines (landscape, very large text). Before, words overlapped at 200% text and the last lines went missing in landscape. The owner approved this change on 25 December 2026. A page that fits is drawn exactly as before.
+- In a window shorter than 480dp (a phone held sideways) the Mushaf page opens alone, as the owner asked on 25 December 2026. The header, control row and page buttons wait for a tap on the page margin or on the round "Show reader controls" button between the pages. They lie over the page, so no word moves. Scrolling or swiping the page hides them; turning pages with the buttons does not. The audio player stays while something plays. A page that scrolls shows a mark on its outer frame line.
+- The unit tests share one 512 MB process. A test that opens the reader must call `closeReader` in `tearDown`, or each one keeps a copy of the Quran and the run ends in OutOfMemoryError.
+- At 200% text the fourth tab of Settings and of the reading display starts off screen; its edge shows, and the row scrolls.
+- Left in protected glass files, though no screen uses them: `toSearchSpec`, `showPanel` (`GlassTunerState.kt`), `LocalContentGlassBackdrop`, `LocalPaperGlassBackdrop` (`OpticalGlassSurface.kt`).
+- `settings_back_button`: `RoomScaffold` has no parameter for a tag on its back button.
+- The gap before the last word of 1:1 with tajweed on.
+- On landscape phones the Recite bar takes about 40% of the height, as it did before the glass.
+- Privacy copy: the Gemini engine sends audio to Google. "Saved on your device" sits beside `allowBackup="true"`.
 
 ## Branches
 | Branch | What it is |
 |---|---|
-| `main` | Active branch for AI Studio handoff (merged from `claude/rooms-wip`). Tasks 1–4 are complete, tested (**241/241 unit tests pass**), and visually verified via screenshots. Continue here with Task 5, then Task 6 and Task 7. |
+| `main` | Tasks 1-4, for AI Studio. |
 | `claude/rooms-wip` | Same state as `main` at the Tasks 1–4 handoff. |
-| `claude/dazzling-planck-to0jd3` | Earlier PR 1 branch (already included in `main`). |
+| `claude/dazzling-planck-to0jd3` | **Current work.** Everything in this file. |
 
 ## Done
 - New brand: the nūn circle logo, Indigo palette, Plus Jakarta Sans.
@@ -19,31 +42,16 @@ State on 24 December 2026.
 - **Rooms Task 2 (`5cbded7`):** Quran list (`JuzStrip`, header search, queue, mini player), `ListenPlayerBar`, saved bookmarks & all ayah sheets (`docs/rooms/checks/2-quran-list.md`).
 - **Rooms Task 3 (`c2ee87d`):** Reader & 604-page Mushaf (slim collapsing Quran header, single-select ayah, playing-without-stealing, TalkBack custom actions, quiet Mushaf bar; `docs/rooms/checks/3-reader.md`).
 - **Rooms Task 4 (`70e819e`):** Memorize (`JuzFlower`, goal & real-activity week gems, settling tiers, `RoomSheet` dialogs), Mastery Map (16-week chart, 604-page grid, juz progress), Practice (tested EN/ID sentence blanks + sheets, Salah presets, Commute tab), Recite (covered ink bars with zero Arabic semantics leak, non-overlapping slip gems below words, waveform), Session Summary, and Commute Murajaah (`docs/rooms/checks/4-memorize-practice.md`).
+- **Glass and Tasks 5-7:** five drawings made from data (30 petals are the 30 juz, spines are the Six Books on the phone); glass on Home, the reader bars and every room; a Glass switch in Settings, and solid surfaces on Battery Saver; Hadith and Search; Settings, reading display and onboarding; the new widget; old code and strings removed, `JuzFlower` and `RoomArt` among them: the room drawing shows the 30 petals now (`docs/rooms/checks/5-hadith-search.md`, `6-settings.md`).
+- **Simpler drawings (25 December 2026):** one shape each, seen whole, with fluted ribs that follow it. The owner chose them from mock-ups.
+- The Quran list's player is one row in landscape and from 1.3x text. Search cards have narrow sides so Quran text is as wide as before the glass.
 
-## In progress: Rooms
-The approved redesign of every screen inside the app. Each Home card opens into its room: the same colour, the same drawing, flat paper below, tabs at the top instead of a bottom dock.
-
-- Design: `rooms/DESIGN.md`. Mock-up: open `rooms/mockup/mockup.html` in a browser. Pictures: `rooms/shots/`.
-- Parts and how to call them: `rooms/PARTS.md`.
-- Everything the app does today, so nothing gets lost: `rooms/FEATURES.md`.
-
-| Order | Task | State |
-|---|---|---|
-| 1 | [App frame and Home top row](rooms/tasks/1-shell.md) | Done (`456a7ba`), verified |
-| 2 | [Quran list, saved ayat, player, ayah sheets](rooms/tasks/2-quran-list.md) | Done (`5cbded7`), verified |
-| 3 | [Reader and Mushaf page](rooms/tasks/3-reader.md) | Done (`c2ee87d`), verified |
-| 4 | [Memorize, Practice, Recite, Commute](rooms/tasks/4-memorize-practice.md) | Done (`70e819e`), verified |
-| 5 | [Hadith and Search](rooms/tasks/5-hadith-search.md) | **Next** |
-| 6 | [Settings, reading display, onboarding](rooms/tasks/6-settings.md) | Not started |
-| 7 | [Clean-up](rooms/tasks/7-clean-up.md) | Last (also run `assembleRelease` check) |
-
-Tasks 5 and 6 can run in order (or side by side), followed by Task 7 last.
+## Rooms
+Each Home card opens into its room: the same drawing, tabs at the top, no bottom dock. All seven tasks in `rooms/tasks/` are done. Everything the app does, so nothing gets lost: `rooms/FEATURES.md`. The older flat mock-up is in `rooms/mockup/` and `rooms/shots/`.
 
 Where the mock-up is wrong: Commute is not an audio player. It listens while you recite and whispers the next word. `DESIGN.md` has the right version (already implemented in Task 4).
 
-## Notes for Tasks 5–7
-- Keep unused glass/dock/grain files (including `ReaderGlassBar.kt`, `ReaderGlassContrastTest.kt`, and `ListenPlayerBar.kt` contrast constants) intact until Task 7 removes them cleanly.
-- Do not edit `ui/room` or `ui/home` unless a task explicitly requires it; build screens from the existing `ui/room` parts.
+## Notes for coding
 - `RoomTextField` places its `modifier` on the outer `Column`, so UI tests typing text should target `hasSetTextAction()` (or a descendant) rather than the outer tag directly.
 - Place `.testTag(...)` before `.clearAndSetSemantics { ... }` if a test queries that tag; `clearAndSetSemantics` drops semantics modifiers attached after it.
 - Screenshot harnesses live as `.kt.txt` files under `docs/rooms/screenshots/` (never commit a screenshot test inside `app/src/test`). Run `bash docs/rooms/screenshots/shoot.sh <Name> '<Pattern>'` with `ANDROID_HOME` set from `local.properties`.
@@ -51,10 +59,6 @@ Where the mock-up is wrong: Commute is not an audio player. It listens while you
 ## Never checked on a real phone
 Swipe feel and smoothness, TalkBack, the reader glass, launcher icon shapes and the themed icon, a real Six Books download, speed.
 
-## Open decisions for the owner
-- None blocking Tasks 5–7 (`claude/rooms-wip` has been merged into `main` so AI Studio can pull and push directly; release APK builds on push are expected during pre-launch development).
-
 ## Good to know
 - About 4,900 hadith have no Indonesian text in the source and show English with a label. The source does not name its translators, so their copyright status is unclear. That is why the books are downloaded, not bundled.
-- The Home screen widget still uses its old fixed colours.
 - Gold is 2.4:1 on white, so it is decoration only, never text or the only sign of a state.

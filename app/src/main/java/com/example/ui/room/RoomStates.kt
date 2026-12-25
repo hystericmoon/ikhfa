@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.glass.GlassCard
 import com.example.ui.localization.lString
 import kotlinx.coroutines.delay
 
@@ -52,9 +54,9 @@ fun RoomMark(modifier: Modifier = Modifier, size: Dp = 120.dp) {
     }
 }
 
-/** Centred, and scrollable so large text or a small screen never cuts it off. */
+/** Centred on a glass card, and scrollable so large text or a small screen never cuts it off. */
 @Composable
-private fun Centred(modifier: Modifier, content: @Composable () -> Unit) {
+private fun Centred(modifier: Modifier, fill: Boolean = true, content: @Composable () -> Unit) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val tall = if (constraints.hasBoundedHeight) maxHeight else 0.dp
         Column(
@@ -62,10 +64,20 @@ private fun Centred(modifier: Modifier, content: @Composable () -> Unit) {
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = tall)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
-        ) { content() }
+        ) {
+            GlassCard(
+                if (fill) Modifier.widthIn(max = 420.dp).fillMaxWidth() else Modifier,
+                padding = PaddingValues(24.dp)
+            ) {
+                Column(
+                    if (fill) Modifier.fillMaxWidth() else Modifier,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) { content() }
+            }
+        }
     }
 }
 
@@ -84,8 +96,8 @@ fun RoomEmpty(
     onSecond: () -> Unit = {},
     art: (@Composable () -> Unit)? = null
 ) {
-    val colors = roomColors()
     Centred(modifier) {
+        val colors = roomColors()
         if (art != null) art() else RoomMark(size = 150.dp)
         if (title != null) {
             Text(
@@ -125,7 +137,7 @@ fun RoomLoading(modifier: Modifier = Modifier, label: String = lString(R.string.
     Centred(modifier.semantics {
         contentDescription = label
         liveRegion = LiveRegionMode.Polite
-    }) {
+    }, fill = false) {
         RoomMark(Modifier.graphicsLayer { alpha = breath?.value ?: 1f }, size = 96.dp)
     }
 }

@@ -6,10 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +24,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
+import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomType
+import com.example.ui.room.sliceEnds
+import com.example.ui.room.sliceShape
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.InGlass
+import com.example.ui.glass.glass
+import com.example.ui.glass.joinsBottom
+import com.example.ui.glass.joinsTop
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import com.example.ui.room.roomColors
 import com.example.R
 import com.example.data.AppLanguage
 import com.example.data.hadithbooks.HadithEntry
@@ -34,9 +50,6 @@ import com.example.data.hadithbooks.HadithSnippet
 import com.example.data.hadithbooks.HadithSnippets
 import com.example.data.hadithbooks.HadithTextNormalizer.Column as TextColumn
 import com.example.data.hadithbooks.shownGrade
-import com.example.ui.components.GlassCard
-import com.example.ui.components.GlassChromeTokens
-import com.example.ui.components.rememberGlassChromeTokens
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.LocalLocalizedResources
 import com.example.ui.localization.lString
@@ -103,92 +116,103 @@ internal fun languageName(column: TextColumn): String = lString(
     }
 )
 
-/** Matches are bold as well as coloured, so colour is never the only cue. */
-internal fun highlighted(snippet: HadithSnippet, tokens: GlassChromeTokens): AnnotatedString =
+/** The one match mark: a gold wash and bold, so colour is never the only cue. */
+internal fun highlighted(snippet: HadithSnippet, gold: Color): AnnotatedString =
     buildAnnotatedString {
         append(snippet.text)
         snippet.highlights.forEach {
-            addStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = tokens.accentInk), it.first, it.last + 1)
+            addStyle(SpanStyle(background = gold.copy(alpha = .34f), fontWeight = FontWeight.Bold), it.first, it.last + 1)
         }
     }
 
-/** The grade as the source words it, with its grader; weak ones carry a warning icon too. */
+/** The grade as the source words it, with its grader; weak ones carry a mark too. */
 @Composable
 internal fun GradeLine(text: String, weak: Boolean, modifier: Modifier = Modifier) {
-    val tokens = rememberGlassChromeTokens()
+    val colors = roomColors()
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (weak) {
-            Icon(
-                imageVector = Icons.Filled.WarningAmber,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = tokens.cardPrimaryInk
-        )
+        if (weak) Icon(RoomIcons.Info, null, Modifier.size(18.dp), tint = colors.ink)
+        Text(text = text, style = RoomType.Small, color = colors.muted)
     }
 }
 
-/** A hadith in a list: one TalkBack node, the whole card opens it. */
+/**
+ * One row's slice of a sheet of glass, holding its own content. [modifier] goes on the slice
+ * itself, inside its corners, so a press stays within them.
+ */
 @Composable
-fun HadithEntryCard(entry: HadithEntry, words: List<String>, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val tokens = rememberGlassChromeTokens()
+internal fun GlassSlice(
+    place: GroupPlace,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 6.dp,
+    side: Dp = 20.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxWidth().glass(GlassRole.CARD, 28.dp, place.joinsTop, place.joinsBottom)) {
+        InGlass {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(sliceShape(place))
+                    .then(modifier)
+                    .padding(sliceEnds(place))
+                    .padding(horizontal = side, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                content = content
+            )
+        }
+    }
+}
+
+/** A hadith in a list: one TalkBack node, the whole row opens it. [place] joins it to its sheet. */
+@Composable
+fun HadithEntryCard(
+    entry: HadithEntry,
+    words: List<String>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    place: GroupPlace? = null,
+    side: Dp = 20.dp
+) {
     val indonesian = LocalAppLanguage.current == AppLanguage.INDONESIAN
     val snippet = HadithSnippets.of(entry, words, indonesian)
-    GlassCard(
-        cornerRadius = 24.dp,
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("hadithbook_hit_${entry.bookKey}_${entry.id}")
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = citationLabel(entry),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = tokens.cardPrimaryInk
-            )
-            if (snippet != null) {
-                if (snippet.otherLanguage) {
-                    Text(
-                        text = languageName(snippet.column),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.cardMutedInk
-                    )
-                }
-                val arabic = snippet.column == TextColumn.ARABIC
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-                ) {
-                    Text(
-                        text = highlighted(snippet, tokens),
-                        style = if (arabic) {
-                            MaterialTheme.typography.bodyLarge.copy(localeList = LocaleList("ar"))
-                        } else {
-                            MaterialTheme.typography.bodyMedium
-                        },
-                        textAlign = TextAlign.Start,
-                        color = tokens.cardPrimaryInk,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+    val row = modifier
+        .testTag("hadithbook_hit_${entry.bookKey}_${entry.id}")
+        .clickable(role = Role.Button, onClick = onClick)
+        .semantics(mergeDescendants = true) {}
+    GlassSlice(place ?: GroupPlace.ONLY, row, side = side) {
+        val colors = roomColors()
+        Text(
+            text = citationLabel(entry),
+            style = RoomType.Small.copy(fontWeight = FontWeight.Bold),
+            color = colors.ink
+        )
+        if (snippet != null) {
+            if (snippet.otherLanguage) {
+                Text(text = languageName(snippet.column), style = RoomType.Action, color = colors.muted)
             }
-            entry.grades.shownGrade()?.let { GradeLine("${it.grade} · ${it.grader}", it.isWeak) }
+            val arabic = snippet.column == TextColumn.ARABIC
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                Text(
+                    text = highlighted(snippet, colors.gold),
+                    style = if (arabic) {
+                        RoomType.RowTitle.copy(fontWeight = FontWeight.Normal, lineHeight = 30.sp, localeList = LocaleList("ar"))
+                    } else {
+                        RoomType.Body
+                    },
+                    textAlign = TextAlign.Start,
+                    color = colors.ink,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
+        entry.grades.shownGrade()?.let { GradeLine("${it.grade} · ${it.grader}", it.isWeak) }
     }
 }

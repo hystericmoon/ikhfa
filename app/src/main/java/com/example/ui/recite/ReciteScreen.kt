@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -105,6 +104,9 @@ import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.quranDrawText
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.groupPlace
 import com.example.ui.localization.lString
 import com.example.ui.room.GemNumber
 import com.example.ui.room.GemState
@@ -113,6 +115,7 @@ import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
 import com.example.ui.room.RoomButtonStyle
 import com.example.ui.room.RoomChoice
+import com.example.ui.room.RoomContentTop
 import com.example.ui.room.RoomError
 import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIconButton
@@ -234,6 +237,7 @@ fun ReciteScreen(
     RoomScaffold(
         room = Room.NEUTRAL,
         title = rangeTitle,
+        drawing = null,
         onBack = {
             viewModel.stopReciting()
             onNavigateBack()
@@ -457,83 +461,94 @@ fun ReciteScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("recite_word_list"),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = RoomContentTop, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     if (uiState.handsFreeWhisperMode) {
                         item(key = "hands_free_banner") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(colors.lifted)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                radius = 20.dp,
+                                padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                             ) {
-                                Icon(
-                                    imageVector = RoomIcons.Listen,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = lString(
-                                        R.string.hands_free_banner_desc,
-                                        preferences.hesitationThresholdSeconds
-                                    ),
-                                    style = RoomType.Small,
-                                    color = colors.ink
-                                )
+                                val card = roomColors()
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = RoomIcons.Listen,
+                                        contentDescription = null,
+                                        tint = card.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = lString(
+                                            R.string.hands_free_banner_desc,
+                                            preferences.hesitationThresholdSeconds
+                                        ),
+                                        style = RoomType.Small,
+                                        color = card.ink
+                                    )
+                                }
                             }
                         }
                     }
 
                     if (showPeekHint) {
                         item(key = "peek_hint_banner") {
-                            Text(
-                                text = if (uiState.hideMode == HideMode.TRANSITION_DRILL) {
-                                    lString(R.string.transition_drill_hint)
-                                } else {
-                                    lString(R.string.recite_tap_hidden_hint)
-                                },
-                                style = RoomType.Small,
-                                color = colors.muted,
-                                modifier = Modifier.testTag("recite_peek_hint")
-                            )
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                radius = 20.dp,
+                                padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = if (uiState.hideMode == HideMode.TRANSITION_DRILL) {
+                                        lString(R.string.transition_drill_hint)
+                                    } else {
+                                        lString(R.string.recite_tap_hidden_hint)
+                                    },
+                                    style = RoomType.Small,
+                                    color = roomColors().muted,
+                                    modifier = Modifier.testTag("recite_peek_hint")
+                                )
+                            }
                         }
                     }
 
                     if (showFallbackNotice) {
                         item(key = "gemini_fallback_notice_banner") {
-                            Row(
+                            GlassCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(colors.lifted)
-                                    .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 6.dp)
                                     .testTag("recite_gemini_fallback_banner"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                radius = 20.dp,
+                                padding = PaddingValues(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 6.dp)
                             ) {
-                                Icon(
-                                    imageVector = RoomIcons.Info,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = lString(R.string.recite_gemini_fallback_notice),
-                                    style = RoomType.Small,
-                                    color = colors.ink,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RoomIconButton(
-                                    icon = RoomIcons.Close,
-                                    contentDescription = lString(R.string.action_close),
-                                    onClick = { fallbackNoticeDismissed = true },
-                                    modifier = Modifier.testTag("recite_gemini_fallback_dismiss")
-                                )
+                                val card = roomColors()
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = RoomIcons.Info,
+                                        contentDescription = null,
+                                        tint = card.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = lString(R.string.recite_gemini_fallback_notice),
+                                        style = RoomType.Small,
+                                        color = card.ink,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    RoomIconButton(
+                                        icon = RoomIcons.Close,
+                                        contentDescription = lString(R.string.action_close),
+                                        onClick = { fallbackNoticeDismissed = true },
+                                        modifier = Modifier.testTag("recite_gemini_fallback_dismiss")
+                                    )
+                                }
                             }
                         }
                     }
@@ -906,7 +921,6 @@ private fun RecognitionErrorBanner(
     error: RecognitionStatus.Error?,
     onRequestMic: () -> Unit
 ) {
-    val colors = roomColors()
     val message = when {
         micPermissionDenied || error?.errorType == RecognitionErrorType.NO_MIC_PERMISSION ->
             lString(R.string.error_no_mic_permission)
@@ -919,34 +933,30 @@ private fun RecognitionErrorBanner(
         else -> lString(R.string.error_recog_failed)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.lifted)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(
-            text = message,
-            style = RoomType.Body,
-            color = colors.error
-        )
-        val detail = error?.detail?.takeIf { it.isNotBlank() && it != message }
-        if (detail != null) {
+    GlassCard(Modifier.fillMaxWidth(), radius = 20.dp, padding = PaddingValues(16.dp)) {
+        val colors = roomColors()
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = detail,
-                style = RoomType.Small,
-                color = colors.muted
+                text = message,
+                style = RoomType.Body,
+                color = colors.error
             )
-        }
-        if (micPermissionDenied || error?.errorType == RecognitionErrorType.NO_MIC_PERMISSION) {
-            RoomButton(
-                text = lString(R.string.action_grant_mic),
-                onClick = onRequestMic,
-                style = RoomButtonStyle.SECONDARY,
-                icon = RoomIcons.Mic
-            )
+            val detail = error?.detail?.takeIf { it.isNotBlank() && it != message }
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = RoomType.Small,
+                    color = colors.muted
+                )
+            }
+            if (micPermissionDenied || error?.errorType == RecognitionErrorType.NO_MIC_PERMISSION) {
+                RoomButton(
+                    text = lString(R.string.action_grant_mic),
+                    onClick = onRequestMic,
+                    style = RoomButtonStyle.SECONDARY,
+                    icon = RoomIcons.Mic
+                )
+            }
         }
     }
 }
@@ -964,7 +974,6 @@ private fun ReciteControlBar(
     onShowWord: () -> Unit,
     onFinish: () -> Unit
 ) {
-    val colors = roomColors()
     val reduced = rememberReducedMotion()
     val statusLine = when {
         evaluatedWords > 0 -> lString(R.string.recite_words_and_slips, evaluatedWords, slipsCount)
@@ -973,16 +982,16 @@ private fun ReciteControlBar(
         else -> lString(R.string.recite_status_idle)
     }
 
-    Column(
+    // A card of its own along the bottom edge: it takes its own room and never covers the ayat.
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.ground)
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+        padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)
     ) {
-        HorizontalDivider(thickness = 1.dp, color = colors.hairline)
+        val colors = roomColors()
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1058,7 +1067,7 @@ private fun ReciteControlBar(
                     }
                 ) {
                     RoomButton(
-                        text = lString(R.string.recite_start),
+                        text = lString(R.string.recite_bar_start),
                         onClick = onStart,
                         style = RoomButtonStyle.PRIMARY,
                         icon = RoomIcons.Mic,
@@ -1102,12 +1111,13 @@ private fun ReciteHideModeSheet(
         title = lString(R.string.practice_hide_sheet_title),
         modifier = Modifier.testTag("recite_hide_mode_sheet")
     ) {
-        options.forEach { (mode, labelRes) ->
+        options.forEachIndexed { index, (mode, labelRes) ->
             RoomRow(
                 title = lString(labelRes),
                 checked = selected == mode,
                 onClick = { onSelectMode(mode) },
-                modifier = Modifier.testTag("hide_mode_${mode.key}")
+                modifier = Modifier.testTag("hide_mode_${mode.key}"),
+                place = groupPlace(index, options.size)
             )
         }
 
@@ -1120,12 +1130,13 @@ private fun ReciteHideModeSheet(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         RoomSwitchRow(
             title = lString(R.string.practice_whisper_switch_title),
             supporting = lString(R.string.practice_whisper_switch_sub),
             checked = handsFreeWhisper,
-            onCheckedChange = { onToggleWhisper() }
+            onCheckedChange = { onToggleWhisper() },
+            place = GroupPlace.ONLY
         )
     }
 }

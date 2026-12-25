@@ -7,7 +7,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -53,11 +58,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -79,6 +87,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.glass.GlassOn
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.InGlass
+import com.example.ui.glass.LocalGlassOn
+import com.example.ui.glass.LocalGlassScene
+import com.example.ui.glass.glass
+import com.example.ui.glass.glassPaint
+import com.example.ui.glass.joinsBottom
+import com.example.ui.glass.joinsTop
+import com.example.ui.glass.rememberGlassColors
 import com.example.ui.localization.lString
 
 /** A 1dp divider along the bottom edge, starting [start] in from the start side. */
@@ -114,9 +133,12 @@ internal fun BusyGem(color: Color, modifier: Modifier = Modifier) {
 
 enum class RoomButtonStyle { PRIMARY, SECONDARY, TEXT }
 
+private val PillRadius = 26.dp
+
 /**
- * The rooms' button: 56 high, radius 20; the label wraps. PRIMARY is the one main action,
- * SECONDARY sits beside it, TEXT is the quiet third. [loading] keeps the label and blocks taps.
+ * The rooms' button: a pill at least 52 high; the label wraps. PRIMARY is the one main action
+ * (accent, or white glass on the main-colour card), SECONDARY is glass, TEXT is the quiet third.
+ * [loading] keeps the label and blocks taps.
  */
 @Composable
 fun RoomButton(
@@ -129,11 +151,12 @@ fun RoomButton(
     enabled: Boolean = true
 ) {
     val colors = roomColors()
-    val fill = when {
-        style == RoomButtonStyle.TEXT -> Color.Transparent
-        !enabled -> colors.button
-        style == RoomButtonStyle.PRIMARY -> colors.accent
-        else -> colors.button
+    val main = style == RoomButtonStyle.PRIMARY && enabled
+    val surface = when {
+        style == RoomButtonStyle.TEXT -> Modifier
+        main && LocalGlassOn.current.hero -> Modifier.glass(GlassRole.MAIN, PillRadius)
+        main -> Modifier.background(colors.accent, RoundedCornerShape(PillRadius))
+        else -> Modifier.glass(GlassRole.BUTTON, PillRadius)
     }
     val content = when {
         !enabled -> colors.muted
@@ -148,13 +171,13 @@ fun RoomButton(
     }
     Box(
         modifier
-            .heightIn(min = if (style == RoomButtonStyle.TEXT) 52.dp else 56.dp)
+            .heightIn(min = 52.dp)
             .widthIn(min = 64.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(fill)
+            .then(surface)
+            .clip(RoundedCornerShape(PillRadius))
             .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { if (loading) stateDescription = loadingLabel }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (style == RoomButtonStyle.TEXT) 8.dp else 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         BesideOrAbove(mark) { Text(text, style = RoomType.Button, color = content, textAlign = TextAlign.Center) }
@@ -233,7 +256,8 @@ private fun BesideOrAbove(mark: (@Composable () -> Unit)?, text: @Composable () 
 }
 
 /**
- * A 48dp square icon button, radius 17. [selected] non-null makes it a toggle, shown filled.
+ * A round glass button, 40 across in a 48dp target. [selected] non-null makes it a toggle, shown
+ * filled.
  */
 @Composable
 fun RoomIconButton(
@@ -246,29 +270,30 @@ fun RoomIconButton(
 ) {
     val colors = roomColors()
     val on = selected == true
+    val ripple = ripple(bounded = false, radius = 20.dp)
     val action = if (selected == null) {
-        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        Modifier.clickable(null, ripple, enabled = enabled, role = Role.Button, onClick = onClick)
     } else {
-        Modifier.toggleable(selected, enabled = enabled, role = Role.Switch, onValueChange = { onClick() })
+        Modifier.toggleable(selected, null, ripple, enabled = enabled, role = Role.Switch, onValueChange = { onClick() })
     }
-    Box(
-        modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(if (on) colors.accent else colors.button)
-            .then(action),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription,
-            Modifier.size(24.dp).graphicsLayer { alpha = if (enabled) 1f else 0.5f },
-            tint = if (on) colors.onAccent else colors.ink
-        )
+    Box(modifier.size(48.dp).then(action), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .then(if (on) Modifier.background(colors.accent, CircleShape) else Modifier.glass(GlassRole.BUTTON, 20.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription,
+                Modifier.size(22.dp).graphicsLayer { alpha = if (enabled) 1f else 0.5f },
+                tint = if (on) colors.onAccent else colors.ink
+            )
+        }
     }
 }
 
-/** The big play button: 64, radius 24. Shows pause while [playing]. */
+/** The big play button, 64 round. Shows pause while [playing]. */
 @Composable
 fun RoomPlayButton(
     playing: Boolean,
@@ -279,11 +304,16 @@ fun RoomPlayButton(
     enabled: Boolean = true
 ) {
     val colors = roomColors()
+    val surface = when {
+        !enabled -> Modifier.glass(GlassRole.BUTTON, 32.dp)
+        LocalGlassOn.current.hero -> Modifier.glass(GlassRole.MAIN, 32.dp)
+        else -> Modifier.background(colors.accent, CircleShape)
+    }
     Box(
         modifier
             .size(64.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (enabled) colors.accent else colors.button)
+            .then(surface)
+            .clip(CircleShape)
             .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
@@ -307,6 +337,8 @@ fun RoomChoice(
     testTags: List<String> = emptyList()
 ) {
     val colors = roomColors()
+    // With large text equal shares would cut words in two, so each choice takes its own width.
+    val equal = LocalDensity.current.fontScale < 1.3f
     FlowRow(
         modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -317,10 +349,13 @@ fun RoomChoice(
             val content = if (on) colors.onAccent else colors.ink
             Row(
                 Modifier
-                    .weight(1f)
+                    .then(if (equal) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 52.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (on) colors.accent else colors.button)
+                    .then(
+                        if (on) Modifier.background(colors.accent, RoundedCornerShape(PillRadius))
+                        else Modifier.glass(GlassRole.BUTTON, PillRadius)
+                    )
+                    .clip(RoundedCornerShape(PillRadius))
                     .then(testTags.getOrNull(index)?.let { Modifier.testTag(it) } ?: Modifier)
                     .selectable(on, role = Role.RadioButton) { onSelect(index) }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -354,6 +389,7 @@ fun RoomSlider(
     onValueChangeFinished: (() -> Unit)? = null
 ) {
     val colors = roomColors()
+    val groove = glassPaint(GlassRole.TRACK).tint
     Slider(
         value = value,
         onValueChange = onValueChange,
@@ -378,7 +414,8 @@ fun RoomSlider(
             Box(
                 Modifier.fillMaxWidth().height(8.dp).drawBehind {
                     val radius = CornerRadius(size.height / 2)
-                    drawRoundRect(colors.outline, cornerRadius = radius, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    drawRoundRect(groove, cornerRadius = radius)
+                    drawRoundRect(colors.outline, cornerRadius = radius, style = Stroke(1.5.dp.toPx()))
                     val width = size.width * part
                     val x = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
                     drawRoundRect(if (enabled) colors.accent else colors.outline, Offset(x, 0f), Size(width, size.height), radius)
@@ -389,8 +426,9 @@ fun RoomSlider(
 }
 
 /**
- * Text entry on a 3dp underline. [large] is the headline style used by Search. [label] sits above
- * and names the field; without it the [placeholder] does. [onClear] adds a clear button.
+ * Text entry in a glass pill, outlined; focus and errors thicken or recolour the outline. [large]
+ * is the headline style used by Search. [label] sits above and names the field; without it the
+ * [placeholder] does. [onClear] adds a clear button.
  */
 @Composable
 fun RoomTextField(
@@ -413,7 +451,16 @@ fun RoomTextField(
     val colors = roomColors()
     val style = (if (large) RoomType.Title.copy(fontSize = 26.sp, lineHeight = 34.sp) else RoomType.RowTitle.copy(fontWeight = FontWeight.SemiBold))
         .copy(color = colors.ink)
-    val line = if (error != null) colors.error else colors.ink
+    val on = LocalGlassOn.current
+    val role = if (on.hero) GlassRole.BUTTON else GlassRole.FLOAT
+    val seen = glassPaint(role).tint.compositeOver(colors.ground)
+    var focused by remember { mutableStateOf(false) }
+    val line = when {
+        error != null -> atLeast(colors.error, seen, colors.ink)
+        focused -> atLeast(colors.accent, seen, colors.ink)
+        else -> atLeast(colors.outline, seen, colors.ink)
+    }
+    val thick = if (focused) 2.dp else 1.5.dp
     val name = label ?: placeholder.orEmpty()
     Column(modifier) {
         if (label != null) {
@@ -425,6 +472,7 @@ fun RoomTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                .onFocusChanged { focused = it.isFocused }
                 .semantics {
                     contentDescription = name
                     if (error != null) stateDescription = error
@@ -437,25 +485,28 @@ fun RoomTextField(
             keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
             decorationBox = { field ->
+                val clear = onClear != null && value.isNotEmpty()
                 Row(
                     Modifier
-                        .heightIn(min = if (large) 60.dp else 52.dp)
-                        .drawBehind {
-                            val thick = 3.dp.toPx()
-                            drawRect(line, Offset(0f, size.height - thick), Size(size.width, thick))
-                        },
+                        .fillMaxWidth()
+                        .heightIn(min = if (large) 60.dp else 54.dp)
+                        .glass(role, PillRadius)
+                        .border(thick, line, RoundedCornerShape(PillRadius))
+                        .padding(start = 20.dp, end = if (clear) 4.dp else 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (leadingIcon != null) Icon(leadingIcon, null, Modifier.size(26.dp), tint = colors.ink)
+                    if (leadingIcon != null) Icon(leadingIcon, null, Modifier.size(22.dp), tint = colors.ink)
                     Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
                         if (value.isEmpty() && placeholder != null) {
                             Text(placeholder, style = style, color = colors.muted, modifier = Modifier.clearAndSetSemantics {})
                         }
                         field()
                     }
-                    if (onClear != null && value.isNotEmpty()) {
-                        RoomIconButton(RoomIcons.Close, lString(R.string.room_clear), onClear)
+                    if (clear) {
+                        CompositionLocalProvider(LocalGlassOn provides on.copy(inGlass = true)) {
+                            RoomIconButton(RoomIcons.Close, lString(R.string.room_clear), onClear!!)
+                        }
                     }
                 }
             }
@@ -466,8 +517,17 @@ fun RoomTextField(
     }
 }
 
+/** Corners of a row's slice of a sheet. */
+internal fun sliceShape(place: GroupPlace): RoundedCornerShape {
+    val top = if (place.joinsTop) 0.dp else 28.dp
+    val bottom = if (place.joinsBottom) 0.dp else 28.dp
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+}
+
 /**
- * A list row on paper: no card, a hairline underneath that fills 3dp up to [progress].
+ * A list row. With [place] it is a slice of one glass card: stack the slices with no space between
+ * them (see [com.example.ui.glass.groupPlace]). Without, it lies on the page. A line along the
+ * bottom shows [progress].
  *
  * [checked] non-null makes it a tick row (queue selection). [spokenLabel] replaces everything the
  * row reads out; use it only for rows with no buttons inside.
@@ -485,9 +545,9 @@ fun RoomRow(
     progress: Float? = null,
     checked: Boolean? = null,
     spokenLabel: String? = null,
-    below: (@Composable ColumnScope.() -> Unit)? = null
+    below: (@Composable ColumnScope.() -> Unit)? = null,
+    place: GroupPlace? = null
 ) {
-    val colors = roomColors()
     val action = when {
         onClick == null -> Modifier
         checked != null -> Modifier.toggleable(checked, role = Role.Checkbox) { onClick() }
@@ -496,31 +556,62 @@ fun RoomRow(
     // With large text the trailing part would squeeze names until they broke.
     val trailingBelow = LocalDensity.current.fontScale >= 1.3f
     val quiet = if (spokenLabel == null) Modifier else Modifier.clearAndSetSemantics {}
-    Row(
-        modifier
-            .fillMaxWidth()
-            .then(if (checked == true) Modifier.clip(RoundedCornerShape(16.dp)).background(colors.lifted) else Modifier)
-            .then(action)
-            // Tick rows are inset so their fill has room around the text.
-            .padding(horizontal = if (checked != null) 10.dp else 0.dp)
-            .semantics(mergeDescendants = true) { if (spokenLabel != null) contentDescription = spokenLabel }
-            .hairlineBelow(colors.hairline, if (leading != null) 52.dp else 0.dp, progress, colors.accent)
-            .heightIn(min = 76.dp)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (leading != null) Box(Modifier.widthIn(min = 38.dp), contentAlignment = Alignment.Center) { leading() }
-        Column(Modifier.weight(1f).then(quiet)) {
-            Text(title, style = RoomType.RowTitle, color = colors.ink)
-            if (supporting != null) Text(supporting, style = RoomType.Small, color = colors.muted)
-            if (trailing != null && trailingBelow) Box(Modifier.align(Alignment.End).then(quiet)) { trailing() }
-            below?.invoke(this)
+    val sheet = place?.let { Modifier.glass(GlassRole.CARD, 28.dp, it.joinsTop, it.joinsBottom) } ?: Modifier
+    val row: @Composable () -> Unit = {
+        val colors = roomColors()
+        Row(
+            modifier
+                .fillMaxWidth()
+                .then(sheet)
+                .then(if (place == null) Modifier else Modifier.clip(sliceShape(place)).padding(sliceEnds(place)))
+                .then(
+                    if (checked != true) Modifier else Modifier
+                        .padding(horizontal = if (place == null) 0.dp else 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.lifted)
+                )
+                .then(action)
+                .padding(
+                    start = when {
+                        place != null -> if (checked == true) 12.dp else 20.dp
+                        checked != null -> 10.dp
+                        else -> 0.dp
+                    },
+                    end = when {
+                        place != null -> if (checked == true) 8.dp else 16.dp
+                        checked != null -> 10.dp
+                        else -> 0.dp
+                    }
+                )
+                .semantics(mergeDescendants = true) { if (spokenLabel != null) contentDescription = spokenLabel }
+                .then(
+                    if (progress == null || progress <= 0f) Modifier
+                    else Modifier.hairlineBelow(colors.hairline, if (leading != null) 52.dp else 0.dp, progress, colors.accent)
+                )
+                .heightIn(min = 72.dp)
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (leading != null) Box(Modifier.widthIn(min = 38.dp), contentAlignment = Alignment.Center) { leading() }
+            Column(Modifier.weight(1f).then(quiet)) {
+                Text(title, style = RoomType.RowTitle, color = colors.ink)
+                if (supporting != null) Text(supporting, style = RoomType.Small, color = colors.muted)
+                if (trailing != null && trailingBelow) Box(Modifier.align(Alignment.End).then(quiet)) { trailing() }
+                below?.invoke(this)
+            }
+            if (trailing != null && !trailingBelow) Box(quiet) { trailing() }
+            if (checked == true) Icon(RoomIcons.Check, null, Modifier.size(22.dp), tint = colors.accent)
         }
-        if (trailing != null && !trailingBelow) Box(quiet) { trailing() }
-        if (checked == true) Icon(RoomIcons.Check, null, Modifier.size(22.dp), tint = colors.accent)
     }
+    if (place == null) row() else InGlass(content = row)
 }
+
+/** The extra room above the first row and below the last. */
+internal fun sliceEnds(place: GroupPlace) = PaddingValues(
+    top = if (place.joinsTop) 0.dp else 6.dp,
+    bottom = if (place.joinsBottom) 0.dp else 6.dp
+)
 
 /** A section heading, marked as a heading. [actionLabel] adds a quiet button at the end. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -559,15 +650,18 @@ fun RoomMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     val paper = roomPaper()
+    val sheet = rememberGlassColors().paint(GlassRole.CARD).solid
     Box {
         RoomIconButton(icon, contentDescription, { open = true }, modifier)
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = paper.lifted
+            shape = RoundedCornerShape(24.dp),
+            containerColor = sheet,
+            border = BorderStroke(1.dp, paper.hairline)
         ) {
-            CompositionLocalProvider(LocalRoomColors provides paper) {
+            // Its own window: nothing of the room lies behind it.
+            CompositionLocalProvider(LocalRoomColors provides paper, LocalGlassScene provides null, LocalGlassOn provides GlassOn()) {
                 items.forEach { item ->
                     DropdownMenuItem(
                         text = { Text(item.label, style = RoomType.Button.copy(fontWeight = FontWeight.SemiBold), color = paper.ink) },
@@ -589,8 +683,8 @@ fun RoomChip(label: String, onRemove: () -> Unit, modifier: Modifier = Modifier)
     Row(
         modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(colors.button)
+            .glass(GlassRole.BUTTON, 24.dp)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(role = Role.Button, onClick = onRemove)
             .semantics { contentDescription = spoken }
             .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -602,32 +696,40 @@ fun RoomChip(label: String, onRemove: () -> Unit, modifier: Modifier = Modifier)
     }
 }
 
-/** A plain progress bar, outlined so the empty part is visible. */
+/** A progress bar with a gem at the point reached. The empty part is outlined. */
 @Composable
 fun RoomProgress(progress: Float, modifier: Modifier = Modifier, label: String? = null) {
     val colors = roomColors()
+    val groove = glassPaint(GlassRole.TRACK).tint
     val part = progress.coerceIn(0f, 1f)
     Box(
         modifier
             .fillMaxWidth()
-            .height(10.dp)
+            .height(18.dp)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f)
                 if (label != null) contentDescription = label
             }
             .drawBehind {
-                val radius = CornerRadius(size.height / 2)
-                val edge = 1.5.dp.toPx()
+                val tall = 8.dp.toPx()
+                val top = (size.height - tall) / 2
+                val radius = CornerRadius(tall / 2)
+                val edge = 1.dp.toPx()
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                drawRoundRect(groove, Offset(0f, top), Size(size.width, tall), radius)
                 drawRoundRect(
                     colors.outline,
-                    Offset(edge / 2, edge / 2),
-                    Size(size.width - edge, size.height - edge),
+                    Offset(edge / 2, top + edge / 2),
+                    Size(size.width - edge, tall - edge),
                     radius,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(edge)
+                    style = Stroke(edge)
                 )
                 val width = size.width * part
-                val x = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
-                if (width > 0f) drawRoundRect(colors.accent, Offset(x, 0f), Size(width, size.height), radius)
+                if (width > 0f) drawRoundRect(colors.accent, Offset(if (rtl) size.width - width else 0f, top), Size(width, tall), radius)
+                val side = 13.dp.toPx()
+                val half = size.height / 2
+                val x = width.coerceIn(half, (size.width - half).coerceAtLeast(half))
+                drawGem(colors.gold, Offset(if (rtl) size.width - x else x, half), side)
             }
     )
 }

@@ -1,6 +1,5 @@
 package com.example.ui.practice
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,16 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,11 +38,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.glass
+import com.example.ui.glass.groupPlace
+import com.example.ui.room.LocalRoomBottomSpace
+import com.example.ui.room.RoomContentTop
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,7 +64,6 @@ import com.example.ui.components.PracticeHubTab
 import com.example.ui.localization.lString
 import com.example.ui.memorization.CreateSalahPresetDialog
 import com.example.ui.memorization.MemorizationViewModel
-import com.example.ui.room.LocalRoomTone
 import com.example.ui.room.Room
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonStyle
@@ -171,7 +172,6 @@ fun PracticeHubScreen(
         PracticeRangePreset.CUSTOM -> (customEndInput.toIntOrNull() ?: maxAyah).coerceIn(resolvedStart, maxAyah)
     }
 
-    val room = if (activeTab == PracticeHubTab.COMMUTE_MODE) Room.COMMUTE else Room.PRACTICE
     val tabs = listOf(
         RoomTab(lString(R.string.practice_tab_recite), "practice_tab_recite"),
         RoomTab(lString(R.string.practice_tab_commute), "practice_tab_commute"),
@@ -179,11 +179,9 @@ fun PracticeHubScreen(
     )
 
     RoomScaffold(
-        room = room,
+        room = Room.PRACTICE,
         title = lString(R.string.room_practice_title),
         onBack = onNavigateBack,
-        largeTitle = false,
-        fullColor = true,
         actions = {
             if (activeTab == PracticeHubTab.SALAH_PREP) {
                 RoomIconButton(
@@ -342,9 +340,6 @@ private fun PracticeSentencePage(
     onRepeatClick: (() -> Unit)?,
     onStart: () -> Unit
 ) {
-    val colors = roomColors()
-    val tone = LocalRoomTone.current
-    val blankFill = tone?.disc ?: colors.button
     val sentenceStyle = RoomType.Title.copy(
         fontSize = 31.sp,
         lineHeight = 46.sp,
@@ -356,14 +351,22 @@ private fun PracticeSentencePage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 20.dp)
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = RoomContentTop,
+                bottom = 16.dp + LocalRoomBottomSpace.current
+            )
             .testTag("practice_hub_list"),
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            val colors = roomColors()
+            // Tight, so the start button below stays on a phone screen.
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -387,7 +390,6 @@ private fun PracticeSentencePage(
                             }
                             SentenceBlankButton(
                                 text = value,
-                                fill = blankFill,
                                 ink = colors.ink,
                                 style = sentenceStyle,
                                 onClick = onClick,
@@ -398,6 +400,12 @@ private fun PracticeSentencePage(
                 }
             }
 
+            // Side by side when both fit, one under the other when they do not.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
             if (repeatLabel != null && onRepeatClick != null) {
                 Box(
                     modifier = Modifier
@@ -439,49 +447,40 @@ private fun PracticeSentencePage(
                     )
                 }
             }
+            }
+            }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 28.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        GlassCard(Modifier.fillMaxWidth(), GlassRole.HERO) {
+            val colors = roomColors()
             val startLabel = lString(
                 if (isCommute) R.string.practice_start_commute else R.string.practice_start_reciting
             )
             val startHint = lString(
                 if (isCommute) R.string.practice_commute_hint else R.string.practice_voice_checked_hint
             )
-            Box(
-                modifier = Modifier
-                    .size(104.dp)
-                    .clip(RoundedCornerShape(38.dp))
-                    .background(colors.accent)
-                    .clickable(role = Role.Button, onClick = onStart)
-                    .semantics { contentDescription = startLabel }
-                    .testTag(if (isCommute) "practice_start_commute_btn" else "practice_start_recite_btn"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isCommute) RoomIcons.Listen else RoomIcons.Mic,
-                    contentDescription = null,
-                    tint = colors.onAccent,
-                    modifier = Modifier.size(38.dp)
-                )
-            }
             Text(
-                text = startLabel,
-                style = RoomType.Heading,
+                text = lString(
+                    if (isCommute) R.string.practice_tab_commute else R.string.practice_tab_recite
+                ),
+                style = RoomType.Title.copy(fontSize = 26.sp, lineHeight = 32.sp),
                 color = colors.ink,
-                textAlign = TextAlign.Center
+                modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = startHint,
                 style = RoomType.Small,
-                color = colors.ink,
-                textAlign = TextAlign.Center
+                color = colors.muted,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            RoomButton(
+                text = startLabel,
+                onClick = onStart,
+                icon = if (isCommute) RoomIcons.Listen else RoomIcons.Mic,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .testTag(if (isCommute) "practice_start_commute_btn" else "practice_start_recite_btn")
             )
         }
     }
@@ -490,7 +489,6 @@ private fun PracticeSentencePage(
 @Composable
 private fun SentenceBlankButton(
     text: String,
-    fill: androidx.compose.ui.graphics.Color,
     ink: androidx.compose.ui.graphics.Color,
     style: androidx.compose.ui.text.TextStyle,
     onClick: () -> Unit,
@@ -499,8 +497,8 @@ private fun SentenceBlankButton(
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-            .background(fill)
+            .glass(GlassRole.BUTTON, 10.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .drawBehind {
                 val underline = 3.dp.toPx()
@@ -529,7 +527,6 @@ private fun PracticeSalahTab(
     onRehearseRange: (surah: Int, start: Int, end: Int) -> Unit,
     onDeletePreset: (Long) -> Unit
 ) {
-    val colors = roomColors()
     if (presets.isEmpty()) {
         RoomEmpty(
             title = lString(R.string.salah_presets_heading),
@@ -545,27 +542,47 @@ private fun PracticeSalahTab(
         modifier = Modifier
             .fillMaxSize()
             .testTag("practice_hub_list"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = RoomContentTop,
+            bottom = 16.dp + LocalRoomBottomSpace.current
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "salah_header") {
-            RoomHeading(
-                text = lString(R.string.salah_presets_heading),
-                actionLabel = lString(R.string.salah_preset_add_btn),
-                onAction = onAddPreset
-            )
-        }
-
-        items(items = presets, key = { "practice_salah_${it.id}" }) { preset ->
+        itemsIndexed(items = presets, key = { _, it -> "practice_salah_${it.id}" }) { index, preset ->
             val s1 = surahMap[preset.rakah1Surah]?.transliteration
                 ?: lString(R.string.surah_fallback_name, preset.rakah1Surah)
             val s2 = surahMap[preset.rakah2Surah]?.transliteration
                 ?: lString(R.string.surah_fallback_name, preset.rakah2Surah)
-            Column(
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("salah_preset_${preset.id}")
             ) {
+                val colors = roomColors()
+                // The list's own heading lies in its first card, never bare on the drawing.
+                if (index == 0) {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = lString(R.string.salah_presets_heading),
+                            style = RoomType.Small,
+                            color = colors.muted,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        RoomButton(
+                            text = lString(R.string.salah_preset_add_btn),
+                            onClick = onAddPreset,
+                            style = RoomButtonStyle.TEXT
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -632,7 +649,6 @@ private fun PracticeSurahPickerSheet(
     onSelect: (SurahInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = roomColors()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(surahs, query) {
         val q = query.trim().lowercase()
@@ -665,7 +681,7 @@ private fun PracticeSurahPickerSheet(
                 .fillMaxWidth()
                 .height(360.dp)
         ) {
-            items(items = filtered, key = { it.number }) { surah ->
+            itemsIndexed(items = filtered, key = { _, it -> it.number }) { index, surah ->
                 RoomRow(
                     title = "${surah.number}. ${surah.transliteration}",
                     supporting = lString(R.string.surah_ayah_count, surah.ayahCount),
@@ -674,11 +690,12 @@ private fun PracticeSurahPickerSheet(
                             text = surah.arabicName,
                             fontFamily = AmiriQuranFontFamily,
                             fontSize = 22.sp,
-                            color = colors.ink
+                            color = roomColors().ink
                         )
                     },
                     checked = surah.number == selectedSurahNumber,
-                    onClick = { onSelect(surah) }
+                    onClick = { onSelect(surah) },
+                    place = groupPlace(index, filtered.size)
                 )
             }
         }
@@ -782,22 +799,23 @@ private fun PracticeHideModeSheet(
         onDismiss = onDismiss,
         title = lString(R.string.practice_hide_sheet_title)
     ) {
-        options.forEach { (mode, labelRes) ->
+        options.forEachIndexed { index, (mode, labelRes) ->
             RoomRow(
                 title = lString(labelRes),
                 checked = selected == mode,
                 onClick = { onSelectHideMode(mode) },
-                modifier = Modifier.testTag("practice_hide_opt_${mode.key}")
+                modifier = Modifier.testTag("practice_hide_opt_${mode.key}"),
+                place = groupPlace(index, options.size)
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        HorizontalDivider(color = roomColors().hairline)
+        Spacer(modifier = Modifier.height(12.dp))
         RoomSwitchRow(
             title = lString(R.string.practice_whisper_switch_title),
             supporting = lString(R.string.practice_whisper_switch_sub),
             checked = whisperEnabled,
             onCheckedChange = onToggleWhisper,
-            modifier = Modifier.testTag("practice_whisper_switch")
+            modifier = Modifier.testTag("practice_whisper_switch"),
+            place = GroupPlace.ONLY
         )
     }
 }

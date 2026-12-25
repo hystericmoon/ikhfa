@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.Window
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,11 +83,60 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.R
-import com.example.ui.home.HomeCard
-import com.example.ui.home.HomeCardArt
-import com.example.ui.home.JuzStrength
 import com.example.ui.localization.lString
 import kotlinx.coroutines.flow.drop
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import com.example.ui.art.DrawingState
+import com.example.ui.art.RoomDrawing
+import com.example.ui.art.rememberRoomPicture
+import com.example.ui.components.OpticalGlassBackdrop
+import com.example.ui.components.opticalGlassBackdropSource
+import com.example.ui.components.rememberOpticalGlassBackdrop
+import com.example.ui.glass.GlassOn
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GlassScene
+import com.example.ui.glass.GlassSurfacePainter
+import com.example.ui.glass.InGlass
+import com.example.ui.glass.LocalGlassOn
+import com.example.ui.glass.LocalGlassScene
+import com.example.ui.glass.LocalGlassTier
+import com.example.ui.glass.LocalPictureOverride
+import com.example.ui.glass.PageGlow
+import com.example.ui.glass.glass
+import com.example.ui.glass.glassPaint
+import com.example.ui.glass.pageGlow
+import com.example.ui.glass.rememberGlassColors
+import com.example.ui.glass.rememberGlassTier
+import com.example.ui.glass.rememberPageGlow
+import kotlin.math.roundToInt
 
 /** How far the header has collapsed. Screens rarely need it beyond [expand] and [collapse]. */
 @Stable
@@ -98,6 +145,9 @@ class RoomHeaderState internal constructor(initial: Float) {
 
     /** Pixels the header can give up; set while it is measured. */
     internal var range = 0
+
+    /** The collapsed fraction at which the title appears in the icon row. */
+    internal var titleFrom by mutableFloatStateOf(0.6f)
 
     /** 0 fully open, 1 fully collapsed. */
     val collapsedFraction: Float
@@ -131,7 +181,10 @@ fun rememberRoomHeaderState(): RoomHeaderState = rememberSaveable(
 /** One tab of a room. */
 class RoomTab(val label: String, val testTag: String? = null)
 
-/** The text-only tabs, with a gem under the selected one. They scroll sideways when they do not fit. */
+/**
+ * The tabs as a segmented control: a track of glass with a thumb on the selected tab and a small gem
+ * before its label. Equal widths when they fit, sideways scroll when they do not.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RoomTabs(
@@ -140,77 +193,153 @@ fun RoomTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = roomColors()
-    Row(
-        modifier
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        tabs.forEachIndexed { index, tab ->
-            val on = index == selected
-            val reveal = remember { BringIntoViewRequester() }
-            if (on) LaunchedEffect(Unit) { reveal.bringIntoView() }
-            val style = RoomType.Tab.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold)
-            Box(
-                Modifier
-                    .bringIntoViewRequester(reveal)
-                    .heightIn(min = 52.dp)
-                    .widthIn(min = 48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .then(tab.testTag?.let { Modifier.testTag(it) } ?: Modifier)
-                    .selectable(on, role = Role.Tab) { onSelect(index) }
+    val scroll = rememberScrollState()
+    Box(modifier.padding(horizontal = 10.dp).fillMaxWidth().glass(GlassRole.TRACK, 24.dp)) {
+        InGlass {
+            val colors = roomColors()
+            val thumb = glassPaint(GlassRole.THUMB)
+            val glass = rememberGlassColors()
+            val at = animateFloatAsState(
+                selected.toFloat(),
+                if (rememberReducedMotion()) snap() else tween(250),
+                label = "tab"
+            )
+            val places = remember(tabs.size) { IntArray(tabs.size * 2) }
+            val painter = remember { GlassSurfacePainter() }
+            val gem = if (glass.dark) colors.gold else colors.accent
+            Layout(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+                    .horizontalScroll(scroll)
                     .drawBehind {
-                        if (on) drawGem(colors.ink, Offset(center.x, size.height - 9.5.dp.toPx()), 9.dp.toPx())
+                        if (tabs.isEmpty()) return@drawBehind
+                        val spot = at.value.coerceIn(0f, tabs.size - 1f)
+                        val a = spot.toInt()
+                        val b = (a + 1).coerceAtMost(tabs.size - 1)
+                        val part = spot - a
+                        val x = places[a * 2] + (places[b * 2] - places[a * 2]) * part
+                        val w = places[a * 2 + 1] + (places[b * 2 + 1] - places[a * 2 + 1]) * part
+                        val edge = 4.dp.toPx()
+                        inset(x, edge, size.width - x - w, edge) {
+                            with(painter) {
+                                paint(thumb, 20.dp.toPx(), false, false, glass.tier, glass.dark, true, null)
+                            }
+                        }
                     }
-                    .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 18.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    tab.label,
-                    style = style,
-                    color = if (on) colors.ink else colors.ink.copy(alpha = 0.86f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                    .selectableGroup(),
+                content = {
+                    tabs.forEachIndexed { index, tab ->
+                        val on = index == selected
+                        val reveal = remember { BringIntoViewRequester() }
+                        if (on) LaunchedEffect(Unit) { reveal.bringIntoView() }
+                        Row(
+                            Modifier
+                                .bringIntoViewRequester(reveal)
+                                .heightIn(min = 48.dp)
+                                .widthIn(min = 48.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .then(tab.testTag?.let { Modifier.testTag(it) } ?: Modifier)
+                                .selectable(on, role = Role.Tab) { onSelect(index) }
+                                // The gem takes its room from the padding, so widths hold still.
+                                .padding(horizontal = if (on) 6.dp else 13.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (on) Gem(9.dp, gem, Modifier.padding(end = 5.dp))
+                            Text(
+                                tab.label,
+                                style = RoomType.Tab.copy(fontSize = 14.sp),
+                                color = if (on) colors.ink else colors.muted,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            ) { measurables, constraints ->
+                val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+                val room = constraints.minWidth
+                val count = natural.size.coerceAtLeast(1)
+                val widths = when {
+                    (natural.maxOrNull() ?: 0) * count <= room -> List(natural.size) { room / count }
+                    natural.sum() <= room -> natural.map { it + (room - natural.sum()) / count }
+                    else -> natural
+                }
+                val tall = measurables.indices.maxOfOrNull { measurables[it].minIntrinsicHeight(widths[it]) } ?: 0
+                val height = maxOf(tall, 48.dp.roundToPx())
+                val placed = measurables.mapIndexed { i, it -> it.measure(Constraints.fixed(widths[i], height)) }
+                val width = maxOf(widths.sum(), room)
+                layout(width, height) {
+                    var x = 0
+                    placed.forEachIndexed { i, it ->
+                        places[i * 2] = if (layoutDirection == LayoutDirection.Rtl) width - x - it.width else x
+                        places[i * 2 + 1] = it.width
+                        it.placeRelative(x, 0)
+                        x += it.width
+                    }
+                }
             }
         }
     }
 }
 
-/** The Home card's drawing for a room, for [RoomScaffold]'s art slot. Decorative. */
-@Composable
-fun RoomArt(room: Room, modifier: Modifier = Modifier, juz: List<JuzStrength> = emptyList()) {
-    val card = when (room) {
-        Room.QURAN -> HomeCard.QURAN
-        Room.MEMORIZE, Room.COMMUTE -> HomeCard.MEMORIZE
-        Room.PRACTICE -> HomeCard.PRACTICE
-        Room.HADITH -> HomeCard.HADITH
-        Room.NEUTRAL -> return
-    }
-    HomeCardArt(card, rememberRoomTone(room).art, juz, modifier.aspectRatio(240f / 236f))
-}
-
 private val MaxContent = 720.dp
 
+/** The space between the title panel and the first thing in a list. Also the depth of its fade. */
+val RoomContentTop = 12.dp
+
+/** How much of the content a floating bar covers at the bottom. Add it to contentPadding. */
+val LocalRoomBottomSpace = compositionLocalOf { 0.dp }
+
+/** What a floating bar blurs: the room's content behind it. */
+internal val LocalRoomBackdrop = compositionLocalOf<OpticalGlassBackdrop?> { null }
+
+/** A drawing's size and place, in dp, on a window 390dp wide. */
+private class Spot(val size: Float, val x: Float, val y: Float)
+
+private fun spotOf(drawing: RoomDrawing, room: Room): Spot = when {
+    room == Room.NEUTRAL -> Spot(270f, 112f, 6f)
+    drawing == RoomDrawing.ROSETTE -> Spot(404f, -7f, 42f)
+    drawing == RoomDrawing.BOOKS -> Spot(388f, 1f, 94f)
+    drawing == RoomDrawing.VOICE -> Spot(420f, -15f, 30f)
+    else -> Spot(400f, -5f, 28f)
+}
+
+private fun defaultDrawing(room: Room): RoomDrawing = when (room) {
+    Room.QURAN, Room.NEUTRAL -> RoomDrawing.MUSHAF
+    Room.MEMORIZE -> RoomDrawing.ROSETTE
+    Room.PRACTICE, Room.COMMUTE -> RoomDrawing.VOICE
+    Room.HADITH -> RoomDrawing.BOOKS
+}
+
+/** Where the title panel rests, from the top of an 844dp window. */
+private fun panelTop(room: Room): Dp = when (room) {
+    Room.QURAN, Room.HADITH -> 262.dp
+    Room.MEMORIZE, Room.PRACTICE, Room.COMMUTE -> 312.dp
+    Room.NEUTRAL -> 208.dp
+}
+
 /**
- * A room: coloured header, then paper.
+ * A room: the page, its drawing, a header and the content.
  *
- * The header has an icon row (back and [actions], at most two, or three with a [RoomMenu]), then
- * the large [title], [status], [art] at the end side and [signature] below them, then [tabs].
- * As the content scrolls up it collapses to one row with the title, keeping the tabs. Content that
- * scrolls (LazyColumn, verticalScroll) drives this by itself; add your own 20dp side padding.
- * The scaffold handles every window inset.
+ * The header is an icon row (back and [actions], at most two, or three with a [RoomMenu]), space for
+ * the drawing, then one glass panel with the [title], [status], [signature], [titleAction] and
+ * [tabs]. As the content scrolls up the drawing leaves first, then the title, keeping the tabs.
+ * Content that scrolls (LazyColumn, verticalScroll) drives this by itself; add your own side
+ * padding and [RoomContentTop]. The scaffold handles every window inset.
  *
  * @param largeTitle false puts the title (and status under it) in the icon row, for Reader,
- *   Memorize, Practice and Search; [signature] still collapses.
+ *   Memorize, Practice and Search; [signature] still collapses. Such rooms have no drawing.
  * @param titleContent replaces the title in the icon row (search field, range button). The large
- *   title, status and art are then left out.
+ *   title, status and drawing are then left out.
  * @param fullColor the whole screen in the room colour (Practice, Commute).
  * @param swipeable false when a tab has its own sideways gesture.
  * @param headerVisible false hides the header (mushaf full page).
+ * @param drawing the picture behind the top of the page, or null for none.
+ * @param titleAction a pill at the end of the title.
+ * @param floatingBar lies over the bottom of the content, usually a [RoomFloatBar].
  * @param content called with the tab index, 0 when there are no tabs.
  */
 @Composable
@@ -224,7 +353,6 @@ fun RoomScaffold(
     largeTitle: Boolean = true,
     titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-    art: (@Composable () -> Unit)? = null,
     signature: (@Composable () -> Unit)? = null,
     tabs: List<RoomTab> = emptyList(),
     selectedTab: Int = 0,
@@ -234,52 +362,102 @@ fun RoomScaffold(
     headerVisible: Boolean = true,
     headerState: RoomHeaderState = rememberRoomHeaderState(),
     bottomBar: (@Composable () -> Unit)? = null,
+    drawing: RoomDrawing? = defaultDrawing(room),
+    drawingState: DrawingState = DrawingState(),
+    titleAction: (@Composable () -> Unit)? = null,
+    floatingBar: (@Composable () -> Unit)? = null,
     content: @Composable (tab: Int) -> Unit
 ) {
     val tone = rememberRoomTone(room)
-    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val scheme = MaterialTheme.colorScheme
     val onRoom = remember(tone, scheme) { toneColors(tone, scheme) }
     val paper = roomPaper()
     val body = if (fullColor) onRoom else paper
-    StatusBarIcons(dark = (if (headerVisible) tone.card else body.ground).luminance() > 0.35f)
+    val tier = rememberGlassTier()
+    val schemeGlow = rememberPageGlow()
+    val page = if (!fullColor) schemeGlow else remember(onRoom) {
+        pageGlow(onRoom.ground, lerp(onRoom.ground, Color.White, 0.35f), listOf(onRoom.ink), 0.5f, 0.35f)
+    }
+    StatusBarIcons(dark = page.base.luminance() > 0.35f)
+
+    val shown = if (headerVisible && largeTitle && titleContent == null && !fullColor) drawing else null
+    val picture = if (shown == null) null else {
+        val fake = LocalPictureOverride.current
+        if (fake != null) fake(shown) else rememberRoomPicture(shown, drawingState).value
+    }
+    val scene = remember { GlassScene() }
+    SideEffect {
+        scene.picture = picture
+        scene.page = page
+    }
+    val backdrop = if (floatingBar == null) null else rememberOpticalGlassBackdrop()
+    var covered by remember { mutableStateOf(0.dp) }
+    var contentAt by remember { mutableStateOf(Offset.Zero) }
+    val density = LocalDensity.current
 
     val bottomInsets = WindowInsets.navigationBars.union(WindowInsets.ime)
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
-    CompositionLocalProvider(LocalRoomTone provides tone) {
+    CompositionLocalProvider(
+        LocalRoomTone provides tone,
+        LocalGlassTier provides tier,
+        LocalGlassScene provides scene,
+        LocalGlassOn provides GlassOn(tone = if (fullColor) onRoom else null)
+    ) {
         Layout(
             modifier = modifier
                 .fillMaxSize()
-                .background(body.ground)
+                .onGloballyPositioned { scene.origin = it.positionInRoot() }
+                .drawBehind { clipRect { drawRoomBack(scene, page, size) } }
                 .nestedScroll(headerState.connection),
             contents = listOf(
                 {
                     if (headerVisible) {
-                        CompositionLocalProvider(LocalRoomColors provides onRoom, LocalContentColor provides onRoom.ink) {
+                        CompositionLocalProvider(LocalRoomColors provides body, LocalContentColor provides body.ink) {
                             RoomHeader(
                                 state = headerState,
+                                scene = scene,
+                                room = room,
                                 title = title,
                                 onBack = onBack,
                                 status = status,
                                 onStatusClick = onStatusClick,
                                 largeTitle = largeTitle && titleContent == null,
                                 titleContent = titleContent,
+                                titleAction = titleAction,
                                 actions = actions,
-                                art = art,
+                                drawn = shown != null,
                                 signature = signature,
                                 tabs = tabs,
                                 selectedTab = selectedTab,
-                                onTabSelected = onTabSelected,
-                                rounded = !fullColor
+                                onTabSelected = onTabSelected
                             )
                         }
                     }
                 },
                 {
-                    CompositionLocalProvider(LocalRoomColors provides body, LocalContentColor provides body.ink) {
+                    CompositionLocalProvider(
+                        LocalRoomColors provides body,
+                        LocalContentColor provides body.ink,
+                        LocalRoomBottomSpace provides if (floatingBar == null) 0.dp else covered
+                    ) {
                         Box(
                             Modifier
                                 .fillMaxSize()
+                                .then(
+                                    if (backdrop == null) Modifier else Modifier
+                                        .onGloballyPositioned { contentAt = it.positionInRoot() }
+                                        .opticalGlassBackdropSource(backdrop)
+                                        // The bar blurs the page and drawing too, not only what lies on them.
+                                        .drawBehind {
+                                            clipRect {
+                                                translate(scene.origin.x - contentAt.x, scene.origin.y - contentAt.y) {
+                                                    drawRoomBack(scene, page, scene.pageSize)
+                                                }
+                                            }
+                                        }
+                                )
+                                .then(if (headerVisible) Modifier.topFade() else Modifier)
                                 .clipToBounds()
                                 .windowInsetsPadding(sides)
                                 .then(if (headerVisible) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars))
@@ -303,11 +481,40 @@ fun RoomScaffold(
                             }
                         }
                     }
+                },
+                {
+                    if (floatingBar != null) {
+                        CompositionLocalProvider(LocalRoomBackdrop provides backdrop, LocalGlassScene provides null) {
+                            Box(
+                                Modifier.fillMaxWidth().windowInsetsPadding(sides)
+                                    .then(if (bottomBar == null) Modifier.windowInsetsPadding(bottomInsets) else Modifier),
+                                contentAlignment = Alignment.TopCenter
+                            ) {
+                                Box(
+                                    Modifier
+                                        .widthIn(max = MaxContent)
+                                        .fillMaxWidth()
+                                        .onSizeChanged { covered = with(density) { it.height.toDp() } }
+                                        .padding(16.dp)
+                                ) { floatingBar() }
+                            }
+                        }
+                    }
                 }
             )
-        ) { (headerM, contentM, bottomM), constraints ->
+        ) { (headerM, contentM, bottomM, floatM), constraints ->
             val width = constraints.maxWidth
             val height = constraints.maxHeight
+            scene.pageSize = Size(width.toFloat(), height.toFloat())
+            scene.home = if (shown == null) Rect.Zero else {
+                val spot = spotOf(shown, room)
+                // Grows with the window up to 620dp, then stays centred over the content.
+                val scale = minOf(width.toDp().value / 390f, 620f / spot.size)
+                val side = (spot.size * scale).dp.toPx()
+                val left = width / 2f + ((spot.x + spot.size / 2f - 195f) * scale).dp.toPx() - side / 2f
+                val top = (spot.y * scale).dp.toPx()
+                Rect(Offset(left, top) + scene.origin, Size(side, side))
+            }
             val loose = Constraints(minWidth = width, maxWidth = width, maxHeight = height)
             val bottom = bottomM.map { it.measure(loose) }
             val bottomHeight = bottom.sumOf { it.height }
@@ -315,14 +522,48 @@ fun RoomScaffold(
             val headerHeight = header.sumOf { it.height }
             val rest = (height - bottomHeight - headerHeight).coerceAtLeast(0)
             val main = contentM.map { it.measure(Constraints.fixed(width, rest)) }
+            val floating = floatM.map { it.measure(loose) }
             layout(width, height) {
                 main.forEach { it.place(0, headerHeight) }
                 header.forEach { it.place(0, 0) }
                 bottom.forEach { it.place(0, height - bottomHeight) }
+                floating.forEach { it.place(0, height - bottomHeight - it.height) }
             }
         }
     }
 }
+
+/** The page and the room's drawing, with the window's top left corner at the origin. */
+private fun DrawScope.drawRoomBack(scene: GlassScene, page: PageGlow, pageSize: Size) {
+    page.draw(this, pageSize)
+    val picture = scene.picture ?: return
+    val alpha = scene.alpha.floatValue
+    val at = scene.home
+    if (alpha <= 0f || at.isEmpty) return
+    val origin = scene.origin
+    drawImage(
+        picture.sharp,
+        dstOffset = IntOffset(
+            (at.left - origin.x).roundToInt(),
+            (at.top - origin.y - scene.shift.floatValue).roundToInt()
+        ),
+        dstSize = IntSize(at.width.roundToInt(), at.height.roundToInt()),
+        alpha = alpha,
+        filterQuality = FilterQuality.Medium
+    )
+}
+
+/** Rows fade out as they pass under the header instead of being cut off. */
+private fun Modifier.topFade(): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithCache {
+            val deep = RoomContentTop.toPx()
+            val fade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, deep)
+            onDrawWithContent {
+                drawContent()
+                drawRect(fade, size = size.copy(height = deep), blendMode = BlendMode.DstIn)
+            }
+        }
 
 @Composable
 private fun RoomPages(
@@ -356,32 +597,37 @@ private fun RoomPages(
 @Composable
 private fun RoomHeader(
     state: RoomHeaderState,
+    scene: GlassScene,
+    room: Room,
     title: String,
     onBack: (() -> Unit)?,
     status: String?,
     onStatusClick: (() -> Unit)?,
     largeTitle: Boolean,
     titleContent: (@Composable () -> Unit)?,
+    titleAction: (@Composable () -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
-    art: (@Composable () -> Unit)?,
+    drawn: Boolean,
     signature: (@Composable () -> Unit)?,
     tabs: List<RoomTab>,
     selectedTab: Int,
-    onTabSelected: (Int) -> Unit,
-    rounded: Boolean
+    onTabSelected: (Int) -> Unit
 ) {
     val colors = roomColors()
-    val compactShown by remember(state) { derivedStateOf { state.collapsedFraction > 0.6f } }
+    val compactShown by remember(state) { derivedStateOf { state.collapsedFraction > state.titleFrom } }
     val gone by remember(state) { derivedStateOf { state.collapsedFraction >= 1f } }
     val drag = rememberScrollableState { state.drag(it) }
-    val shape = if (rounded) RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp) else RoundedCornerShape(0.dp)
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    val statusTop = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val large = LocalDensity.current.fontScale >= 1.3f
+    val block = largeTitle || signature != null
+    val overflow = remember { mutableStateOf(false) }
 
     Layout(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(colors.ground)
+            // A header taller than the window is cut at its edge. Otherwise the panel keeps its shadow.
+            .graphicsLayer { clip = overflow.value }
             // So the header can always be pushed away, even when it leaves no room for content.
             .scrollable(drag, Orientation.Vertical)
             .windowInsetsPadding(sides)
@@ -391,6 +637,7 @@ private fun RoomHeader(
                 Capped {
                     BarRow(
                         ownWidth = titleContent == null,
+                        oneWord = ' ' !in title && (largeTitle || status == null),
                         back = { if (onBack != null) RoomIconButton(RoomIcons.Back, lString(R.string.room_back), onBack) },
                         actions = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions) },
                         title = {
@@ -405,7 +652,10 @@ private fun RoomHeader(
                                     style = RoomType.BarTitle,
                                     color = colors.ink,
                                     modifier = Modifier
-                                        .graphicsLayer { alpha = ((state.collapsedFraction - 0.6f) / 0.4f).coerceIn(0f, 1f) }
+                                        .graphicsLayer {
+                                            val from = state.titleFrom
+                                            alpha = ((state.collapsedFraction - from) / (1f - from)).coerceIn(0f, 1f)
+                                        }
                                         .then(if (compactShown) Modifier.semantics { heading() } else Modifier.clearAndSetSemantics {})
                                 )
                             }
@@ -414,50 +664,79 @@ private fun RoomHeader(
                 }
             },
             {
-                if (largeTitle || signature != null) {
+                if (block) {
                     // Nothing to read or press once it has slid away.
-                    Box(if (gone) Modifier.clearAndSetSemantics {} else Modifier) { Capped {
-                        Column(Modifier.fillMaxWidth()) {
-                            if (largeTitle) TitleBlock(title, status, onStatusClick, art)
-                            if (signature != null) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { signature() }
+                    Box(if (gone) Modifier.clearAndSetSemantics {} else Modifier) {
+                        InGlass {
+                            Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = if (tabs.isEmpty()) 16.dp else 4.dp)) {
+                                if (largeTitle) TitleBlock(title, status, onStatusClick, titleAction)
+                                if (signature != null) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { signature() }
+                            }
                         }
-                    } }
+                    }
                 }
             },
             {
                 if (tabs.isNotEmpty()) {
-                    Capped { RoomTabs(tabs, selectedTab, onTabSelected, Modifier.fillMaxWidth()) }
+                    InGlass {
+                        RoomTabs(tabs, selectedTab, onTabSelected, Modifier.fillMaxWidth().padding(vertical = 10.dp))
+                    }
                 }
+            },
+            {
+                if (block || tabs.isNotEmpty()) Box(Modifier.glass(GlassRole.CARD, 28.dp))
             }
         )
-    ) { (rowM, blockM, tabsM), constraints ->
+    ) { (rowM, blockM, tabsM, panelM), constraints ->
         val width = constraints.maxWidth
-        val free = Constraints(minWidth = width, maxWidth = width)
-        val row = rowM.map { it.measure(free) }
-        val block = blockM.map { it.measure(free) }
-        val bar = tabsM.map { it.measure(free) }
+        val panelWidth = (minOf(width, MaxContent.roundToPx()) - 32.dp.roundToPx()).coerceAtLeast(0)
+        val left = (width - panelWidth) / 2
+        val row = rowM.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
+        val within = Constraints(minWidth = panelWidth, maxWidth = panelWidth)
+        val body = blockM.map { it.measure(within) }
+        val bar = tabsM.map { it.measure(within) }
         val rowHeight = row.sumOf { it.height }
         val barHeight = bar.sumOf { it.height }
-        val full = block.sumOf { it.height }
-        state.range = full
-        val off = state.offset.coerceIn(0f, full.toFloat()).toInt()
-        val room = if (constraints.hasBoundedHeight) (constraints.maxHeight - rowHeight - barHeight).coerceAtLeast(0) else full
-        val visible = (full - off).coerceIn(0, room)
-        val tail = if (tabs.isEmpty()) 16.dp.roundToPx() else 0
-        val height = (rowHeight + visible + barHeight + tail).coerceAtMost(constraints.maxHeight)
+        val full = body.sumOf { it.height }
+        // The space the drawing shows in; less on short windows and with large text.
+        val tall = if (constraints.hasBoundedHeight) constraints.maxHeight + statusTop else 844.dp.roundToPx()
+        val short = ((tall.toDp() - 480.dp) / (844.dp - 480.dp)).coerceIn(0f, 1f)
+        val space = when {
+            !drawn || short <= 0f -> 0
+            large -> 48.dp.roundToPx()
+            else -> ((panelTop(room).roundToPx() - statusTop - rowHeight).coerceAtLeast(0) * short).toInt()
+        }
+        val gap = if (space == 0 && panelM.isNotEmpty()) 4.dp.roundToPx() else 0
+        state.range = space + full
+        // The title shows in the icon row only once the drawing has gone.
+        state.titleFrom = if (space > 0) 0.9f else 0.6f
+        val off = state.offset.coerceIn(0f, state.range.toFloat()).toInt()
+        val art = (space - off).coerceAtLeast(0)
+        val slid = (off - space).coerceAtLeast(0)
+        val top = rowHeight + art + gap
+        val free = if (constraints.hasBoundedHeight) (constraints.maxHeight - rowHeight - barHeight - gap).coerceAtLeast(0) else full
+        val visible = (full - slid).coerceIn(0, free)
+        val panelHeight = visible + barHeight
+        val panel = panelM.map { it.measure(Constraints.fixed(panelWidth, panelHeight)) }
+        val fraction = state.collapsedFraction
+        scene.shift.floatValue = (space - art).toFloat()
+        scene.alpha.floatValue = 1f - ((fraction - 0.35f) / 0.55f).coerceIn(0f, 1f)
+        val height = (top + panelHeight).coerceAtMost(constraints.maxHeight)
+        overflow.value = top + full - slid + barHeight > constraints.maxHeight
         layout(width, height) {
+            if (panelHeight > 0) panel.forEach { it.place(left, top) }
             if (visible > 0) {
-                block.forEach {
+                body.forEach {
                     // Slides up under the icon row, clipped to what is left of it.
-                    it.placeWithLayer(0, rowHeight - off) {
+                    it.placeWithLayer(left, top - slid) {
                         clip = true
-                        this.shape = BlockWindow(off.toFloat(), visible.toFloat())
-                        alpha = 1f - (state.collapsedFraction - 0.5f).coerceAtLeast(0f) * 2f
+                        this.shape = BlockWindow(slid.toFloat(), visible.toFloat())
+                        alpha = 1f - (if (full > 0) slid.toFloat() / full - 0.5f else 0f).coerceAtLeast(0f) * 2f
                     }
                 }
             }
             row.forEach { it.place(0, 0) }
-            bar.forEach { it.place(0, rowHeight + visible) }
+            bar.forEach { it.place(left, top + visible) }
         }
     }
 }
@@ -479,13 +758,14 @@ private class BlockWindow(val top: Float, val height: Float) : androidx.compose.
 @Composable
 private fun BarRow(
     ownWidth: Boolean,
+    oneWord: Boolean,
     back: @Composable () -> Unit,
     title: @Composable () -> Unit,
     actions: @Composable () -> Unit
 ) {
     Layout(
         contents = listOf(back, title, actions),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
     ) { (backM, titleM, actionsM), constraints ->
         val gap = 8.dp.roundToPx()
         val width = constraints.maxWidth
@@ -494,7 +774,13 @@ private fun BarRow(
         val from = if (start == null) 0 else start.width + gap
         val between = (width - from - (end?.width?.let { if (it > 0) it + gap else 0 } ?: 0)).coerceAtLeast(0)
         val words = titleM.firstOrNull()
-        val below = ownWidth && words != null && words.minIntrinsicWidth(Constraints.Infinity) > between
+        // A title of one word, such as Al-Qur'an, is never cut in two.
+        val need = when {
+            !ownWidth || words == null -> 0
+            oneWord -> words.maxIntrinsicWidth(Constraints.Infinity)
+            else -> words.minIntrinsicWidth(Constraints.Infinity)
+        }
+        val below = need > between
         val room = if (below) width else between
         val text = words?.measure(Constraints(minWidth = room, maxWidth = room))
         val top = maxOf(48.dp.roundToPx(), start?.height ?: 0, end?.height ?: 0, if (below) 0 else text?.height ?: 0)
@@ -514,36 +800,35 @@ private fun Capped(content: @Composable () -> Unit) {
     }
 }
 
+/** The large title and status, with [action] at the end, or under them when text is large. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TitleBlock(title: String, status: String?, onStatusClick: (() -> Unit)?, art: (@Composable () -> Unit)?) {
+private fun TitleBlock(title: String, status: String?, onStatusClick: (() -> Unit)?, action: (@Composable () -> Unit)?) {
     val colors = roomColors()
     val large = LocalDensity.current.fontScale >= 1.3f
-    // Drawings shrink first when text is large.
-    val artSize = when {
-        large -> 108.dp
-        LocalConfiguration.current.screenWidthDp >= 600 -> 232.dp
-        else -> 168.dp
+    val words: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            Text(
+                title,
+                style = RoomType.Title.copy(fontSize = 32.sp, lineHeight = 38.sp),
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() }
+            )
+            if (status != null) StatusLine(status, onStatusClick)
+        }
     }
-    Layout(
-        contents = listOf(
-            {
-                Column(Modifier.padding(start = 20.dp, top = 12.dp, end = if (art == null) 20.dp else 8.dp, bottom = 4.dp)) {
-                    Text(title, style = RoomType.Title, color = colors.ink, modifier = Modifier.semantics { heading() })
-                    if (status != null) StatusLine(status, onStatusClick)
-                }
-            },
-            { if (art != null) Box(Modifier.width(artSize).heightIn(max = artSize)) { art() } }
-        )
-    ) { (textM, artM), constraints ->
-        val width = constraints.maxWidth
-        val picture = artM.map { it.measure(Constraints(maxWidth = artSize.roundToPx(), maxHeight = artSize.roundToPx())) }
-        val pictureWidth = picture.maxOfOrNull { it.width } ?: 0
-        val textWidth = (width - pictureWidth).coerceAtLeast(0)
-        val text = textM.map { it.measure(Constraints(minWidth = textWidth, maxWidth = textWidth)) }
-        val height = maxOf(text.sumOf { it.height }, picture.maxOfOrNull { it.height } ?: 0)
-        layout(width, height) {
-            text.forEach { it.placeRelative(0, 0) }
-            picture.forEach { it.placeRelative(width - pictureWidth, 0) }
+    val pad = Modifier.fillMaxWidth().padding(start = 20.dp, end = if (action == null) 20.dp else 12.dp, bottom = 4.dp)
+    if (action == null) {
+        words(pad)
+    } else if (large) {
+        Column(pad, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            words(Modifier)
+            action()
+        }
+    } else {
+        Row(pad, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            words(Modifier.weight(1f))
+            action()
         }
     }
 }
@@ -560,8 +845,8 @@ private fun StatusLine(status: String, onClick: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(status, style = RoomType.Body, color = colors.ink, modifier = Modifier.weight(1f, fill = false))
-        if (onClick != null) Icon(RoomIcons.ChevronEnd, null, Modifier.width(18.dp), tint = colors.ink)
+        Text(status, style = RoomType.Body, color = colors.muted, modifier = Modifier.weight(1f, fill = false))
+        if (onClick != null) Icon(RoomIcons.ChevronEnd, null, Modifier.width(18.dp), tint = colors.muted)
     }
 }
 
