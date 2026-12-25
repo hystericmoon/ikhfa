@@ -24,6 +24,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -357,7 +359,8 @@ class SettingsScreenTest {
         assertEquals(listOf("application/json", "text/*"), (launched[1] as Array<*>).toList())
 
         tap("settings_about_translation_btn")
-        rule.onNodeWithText(ctx.getString(R.string.about_translation_title)).assertIsDisplayed()
+        // The button has the same words, so look for the sheet's heading.
+        rule.onNode(hasText(ctx.getString(R.string.about_translation_title)) and isHeading()).assertIsDisplayed()
     }
 
     @Test

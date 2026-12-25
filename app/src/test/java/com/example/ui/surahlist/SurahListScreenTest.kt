@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -395,6 +396,10 @@ class SurahListScreenTest {
             }
         }
         waitForTag("surah_list_mini_player")
+        // The names load in the background; until then the bar says "Surah 2".
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription("Al-Baqara, ", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun barHeight() = rule.onNodeWithTag("surah_list_mini_player").getUnclippedBoundsInRoot().height
