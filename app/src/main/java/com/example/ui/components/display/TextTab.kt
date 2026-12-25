@@ -26,7 +26,6 @@ import com.example.ui.components.quranDrawText
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonStyle
-import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomRow
 import com.example.ui.room.RoomType
@@ -64,35 +63,38 @@ internal fun TextTab(
     onArabicFontOptionChange: (ArabicFontOption) -> Unit
 ) {
     val size = preferences.arabicFontSizeSp
-    Stepper(
-        label = lString(R.string.display_text_size),
-        valueText = lString(R.string.setting_font_size_value, size.roundToInt()),
-        value = size,
-        range = ReaderPreferences.MIN_ARABIC_FONT_SP..ReaderPreferences.MAX_ARABIC_FONT_SP,
-        onSlide = { onFontSizeChange((it / 2f).roundToInt() * 2f) },
-        onMinus = { onFontSizeChange(size - 2f) },
-        onPlus = { onFontSizeChange(size + 2f) },
-        minusLabel = lString(R.string.cd_decrease_font),
-        plusLabel = lString(R.string.cd_increase_font),
-        tag = "font_size_slider",
-        minusTag = "font_decrease_button",
-        plusTag = "font_increase_button",
-        steps = ((ReaderPreferences.MAX_ARABIC_FONT_SP - ReaderPreferences.MIN_ARABIC_FONT_SP) / 2f).toInt() - 1
-    )
+    OptionCard {
+        Stepper(
+            label = lString(R.string.display_text_size),
+            valueText = lString(R.string.setting_font_size_value, size.roundToInt()),
+            value = size,
+            range = ReaderPreferences.MIN_ARABIC_FONT_SP..ReaderPreferences.MAX_ARABIC_FONT_SP,
+            onSlide = { onFontSizeChange((it / 2f).roundToInt() * 2f) },
+            onMinus = { onFontSizeChange(size - 2f) },
+            onPlus = { onFontSizeChange(size + 2f) },
+            minusLabel = lString(R.string.cd_decrease_font),
+            plusLabel = lString(R.string.cd_increase_font),
+            tag = "font_size_slider",
+            minusTag = "font_decrease_button",
+            plusTag = "font_increase_button",
+            steps = ((ReaderPreferences.MAX_ARABIC_FONT_SP - ReaderPreferences.MIN_ARABIC_FONT_SP) / 2f).toInt() - 1
+        )
+    }
 
-    RoomHeading(lString(R.string.display_edition_heading))
-    Column(
-        Modifier.fillMaxWidth().selectableGroup().testTag("mushaf_edition_carousel"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        EDITIONS.forEach { edition ->
-            val selected = preferences.scriptStyle == edition.style ||
-                (preferences.scriptStyle == ScriptStyle.TAJWEED && edition.style == ScriptStyle.UTHMANI)
-            val font = edition.style.recommendedFont()
-            RadioRow(selected, { onScriptStyleChange(edition.style) }, "script_style_${edition.style.key}") {
-                Text(lString(edition.name), style = RoomType.RowTitle, color = roomColors().ink)
-                Text(lString(edition.line), style = RoomType.Small, color = roomColors().muted)
-                Specimen(quranDrawText(sample(edition.style), font), font)
+    OptionCard(lString(R.string.display_edition_heading), spacing = 8.dp) {
+        Column(
+            Modifier.fillMaxWidth().selectableGroup().testTag("mushaf_edition_carousel"),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            EDITIONS.forEach { edition ->
+                val selected = preferences.scriptStyle == edition.style ||
+                    (preferences.scriptStyle == ScriptStyle.TAJWEED && edition.style == ScriptStyle.UTHMANI)
+                val font = edition.style.recommendedFont()
+                RadioRow(selected, { onScriptStyleChange(edition.style) }, "script_style_${edition.style.key}") {
+                    Text(lString(edition.name), style = RoomType.RowTitle, color = roomColors().ink)
+                    Text(lString(edition.line), style = RoomType.Small, color = roomColors().muted)
+                    Specimen(quranDrawText(sample(edition.style), font), font)
+                }
             }
         }
     }
@@ -102,34 +104,35 @@ internal fun TextTab(
     val current = lString(FONT_NAMES.getValue(preferences.arabicFontOption).first)
     var open by rememberSaveable { mutableStateOf(false) }
     val openState = lString(if (open) R.string.display_state_open else R.string.display_state_closed)
-    RoomRow(
-        title = lString(R.string.display_change_font),
-        supporting = lString(if (automatic) R.string.display_font_auto else R.string.display_font_custom, current),
-        onClick = { open = !open },
-        trailing = { Icon(if (open) RoomIcons.ChevronDown else RoomIcons.ChevronEnd, null, tint = roomColors().ink) },
-        modifier = Modifier
-            .padding(top = 14.dp)
-            .testTag("custom_font_override_row")
-            .semantics { stateDescription = openState }
-    )
-    if (!automatic) {
-        RoomButton(
-            lString(R.string.display_font_use_edition),
-            { onArabicFontOptionChange(recommended) },
-            Modifier.testTag("custom_font_reset_btn"),
-            RoomButtonStyle.TEXT
+    OptionCard {
+        RoomRow(
+            title = lString(R.string.display_change_font),
+            supporting = lString(if (automatic) R.string.display_font_auto else R.string.display_font_custom, current),
+            onClick = { open = !open },
+            trailing = { Icon(if (open) RoomIcons.ChevronDown else RoomIcons.ChevronEnd, null, tint = roomColors().ink) },
+            modifier = Modifier
+                .testTag("custom_font_override_row")
+                .semantics { stateDescription = openState }
         )
-    }
-    if (open) {
-        Column(
-            Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup().testTag("font_family_carousel"),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            FONT_NAMES.forEach { (option, names) ->
-                RadioRow(preferences.arabicFontOption == option, { onArabicFontOptionChange(option) }, "font_card_${option.key}") {
-                    Text(lString(names.first), style = RoomType.RowTitle, color = roomColors().ink)
-                    Text(lString(names.second), style = RoomType.Small, color = roomColors().muted)
-                    Specimen(quranDrawText(sample(preferences.scriptStyle), option), option)
+        if (!automatic) {
+            RoomButton(
+                lString(R.string.display_font_use_edition),
+                { onArabicFontOptionChange(recommended) },
+                Modifier.testTag("custom_font_reset_btn"),
+                RoomButtonStyle.TEXT
+            )
+        }
+        if (open) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup().testTag("font_family_carousel"),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FONT_NAMES.forEach { (option, names) ->
+                    RadioRow(preferences.arabicFontOption == option, { onArabicFontOptionChange(option) }, "font_card_${option.key}") {
+                        Text(lString(names.first), style = RoomType.RowTitle, color = roomColors().ink)
+                        Text(lString(names.second), style = RoomType.Small, color = roomColors().muted)
+                        Specimen(quranDrawText(sample(preferences.scriptStyle), option), option)
+                    }
                 }
             }
         }

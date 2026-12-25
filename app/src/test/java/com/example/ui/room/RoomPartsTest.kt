@@ -1,5 +1,12 @@
 package com.example.ui.room
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertTrue
+import org.robolectric.annotation.GraphicsMode
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -301,5 +308,33 @@ class RoomPartsTest {
         rule.onNodeWithTag("icon").assert(role(Role.Button)).assertHeightIsAtLeast(48.dp)
         rule.onNodeWithTag("row").assert(role(Role.Button)).assertHeightIsAtLeast(72.dp)
         rule.onNodeWithText("Al-Baqara 2:255").assert(role(Role.Button)).assertHeightIsAtLeast(72.dp)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun choicesSplitNoWordAtDoubleText() {
+        val sets = listOf(
+            listOf("English", "Indonesia"),
+            listOf("Arab-Indic", "Western"),
+            listOf("5 ayat", "10 ayat"),
+            listOf("20 ayat", "Belum dulu")
+        )
+        show {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                // As narrow as the card of a 360dp phone.
+                Column(Modifier.width(288.dp)) { sets.forEach { RoomChoice(it, 0, {}) } }
+            }
+        }
+        sets.flatten().forEach { label ->
+            val results = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val text = results.single()
+            (0 until text.lineCount - 1).forEach { line ->
+                val before = label[text.getLineEnd(line) - 1]
+                assertTrue("$label is split after line $line", before.isWhitespace() || before == '-')
+            }
+        }
     }
 }

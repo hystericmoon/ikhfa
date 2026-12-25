@@ -1,6 +1,5 @@
 package com.example.ui.components.display
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,60 +35,66 @@ internal fun TranslationTab(
     } else {
         availableTranslations.firstOrNull { it.key == key }?.title ?: key
     }
-    RoomRow(
-        title = lString(R.string.display_translation_row),
-        supporting = current,
-        onClick = onOpenTranslationSettings,
-        trailing = onOpenTranslationSettings?.let {
-            { Text(lString(R.string.display_translation_change), style = RoomType.Button, color = colors.accent) }
-        },
-        modifier = Modifier.padding(top = 8.dp).testTag("sheet_translation_settings_shortcut")
-    )
+    OptionCard {
+        RoomRow(
+            title = lString(R.string.display_translation_row),
+            supporting = current,
+            onClick = onOpenTranslationSettings,
+            trailing = onOpenTranslationSettings?.let {
+                { Text(lString(R.string.display_translation_change), style = RoomType.Button, color = colors.accent) }
+            },
+            modifier = Modifier.testTag("sheet_translation_settings_shortcut")
+        )
+    }
 
     // The size also sets the Latin letters, so it stays usable while either is shown.
     val sizeUsed = translationOn || preferences.showLatinTransliteration
     val size = preferences.translationFontSizeSp
     val range = ReaderPreferences.MIN_TRANSLATION_FONT_SP..ReaderPreferences.MAX_TRANSLATION_FONT_SP
-    Stepper(
-        label = lString(R.string.display_translation_size),
-        valueText = lString(R.string.setting_font_size_value, size.roundToInt()),
-        value = size,
-        range = range,
-        onSlide = { onTranslationFontSizeChange(it.roundToInt().toFloat()) },
-        onMinus = { onTranslationFontSizeChange((ceil(size) - 1f).coerceIn(range)) },
-        onPlus = { onTranslationFontSizeChange((floor(size) + 1f).coerceIn(range)) },
-        minusLabel = lString(R.string.display_translation_smaller),
-        plusLabel = lString(R.string.display_translation_larger),
-        tag = "translation_size_slider",
-        enabled = sizeUsed
-    )
-    if (!translationOn) {
-        Text(
-            lString(if (sizeUsed) R.string.display_translation_off_latin else R.string.display_translation_off),
-            style = RoomType.Small,
-            color = colors.muted
+    OptionCard(spacing = 8.dp) {
+        Stepper(
+            label = lString(R.string.display_translation_size),
+            valueText = lString(R.string.setting_font_size_value, size.roundToInt()),
+            value = size,
+            range = range,
+            onSlide = { onTranslationFontSizeChange(it.roundToInt().toFloat()) },
+            onMinus = { onTranslationFontSizeChange((ceil(size) - 1f).coerceIn(range)) },
+            onPlus = { onTranslationFontSizeChange((floor(size) + 1f).coerceIn(range)) },
+            minusLabel = lString(R.string.display_translation_smaller),
+            plusLabel = lString(R.string.display_translation_larger),
+            tag = "translation_size_slider",
+            enabled = sizeUsed
         )
+        if (!translationOn) {
+            Text(
+                lString(if (sizeUsed) R.string.display_translation_off_latin else R.string.display_translation_off),
+                style = RoomType.Small,
+                color = roomColors().muted
+            )
+        }
     }
 
-    RoomSwitchRow(
-        title = lString(R.string.display_latin),
-        supporting = lString(R.string.display_latin_note),
-        checked = preferences.showLatinTransliteration,
-        onCheckedChange = onShowLatinTransliterationChange,
-        modifier = Modifier.padding(top = 18.dp).testTag("sheet_latin_transliteration_switch")
-    )
-    RoomSwitchRow(
-        title = lString(R.string.display_similar),
-        supporting = lString(R.string.display_similar_note),
-        checked = preferences.mutashabihatAlertsEnabled,
-        onCheckedChange = onMutashabihatAlertsChange,
-        modifier = Modifier.testTag("sheet_mutashabihat_switch")
-    )
-    RoomSwitchRow(
-        title = lString(R.string.display_screen_on),
-        supporting = lString(R.string.display_screen_on_note),
-        checked = preferences.keepScreenOn,
-        onCheckedChange = onKeepScreenOnChange,
-        modifier = Modifier.testTag("sheet_keep_screen_switch")
-    )
+    OptionCard {
+        RoomSwitchRow(
+            title = lString(R.string.display_latin),
+            supporting = lString(R.string.display_latin_note),
+            checked = preferences.showLatinTransliteration,
+            onCheckedChange = onShowLatinTransliterationChange,
+            modifier = Modifier.testTag("sheet_latin_transliteration_switch")
+        )
+        RoomSwitchRow(
+            title = lString(R.string.display_similar),
+            supporting = lString(R.string.display_similar_note),
+            checked = preferences.mutashabihatAlertsEnabled,
+            onCheckedChange = onMutashabihatAlertsChange,
+            modifier = Modifier.testTag("sheet_mutashabihat_switch")
+        )
+        RoomSwitchRow(
+            title = lString(R.string.display_screen_on),
+            supporting = lString(R.string.display_screen_on_note),
+            checked = preferences.keepScreenOn,
+            onCheckedChange = onKeepScreenOnChange,
+            modifier = Modifier.testTag("sheet_keep_screen_switch")
+        )
+    }
 }

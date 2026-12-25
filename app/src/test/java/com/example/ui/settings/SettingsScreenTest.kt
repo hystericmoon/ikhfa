@@ -1,5 +1,8 @@
 package com.example.ui.settings
 
+import com.example.ui.ProvideGlass
+import com.example.ui.glass.GlassTier
+import com.example.ui.glass.rememberGlassTier
 import android.Manifest
 import android.app.Application
 import android.content.Context
@@ -132,6 +135,7 @@ class SettingsScreenTest {
                             surahs = surahs,
                             onThemeModeChange = { log("theme $it"); vm?.setThemeMode(it) },
                             onColorPaletteChange = { log("palette $it"); vm?.setColorPalette(it) },
+                            onGlassEnabledChange = { log("glass $it"); vm?.setGlassEnabled(it) },
                             onConcealmentStyleChange = { log("conceal $it"); vm?.setConcealmentStyle(it) },
                             onAlignerStrictnessChange = { log("strictness $it"); vm?.setAlignerStrictness(it) },
                             onHesitationThresholdChange = { log("hesitation $it"); vm?.setHesitationThresholdSeconds(it) },
@@ -211,7 +215,8 @@ class SettingsScreenTest {
             "theme_opt_system" to "theme SYSTEM",
             "language_opt_in" to "language INDONESIAN",
             "language_opt_en" to "language ENGLISH",
-            "settings_open_display_sheet_card" to "display"
+            "settings_open_display_sheet_card" to "display",
+            "settings_glass_switch" to "glass false"
         ).forEach { (tag, expected) -> assertCall(tag, expected) }
         AppColorPalette.entries.forEach { assertCall("palette_opt_${it.key}", "palette $it") }
         calls.clear()
@@ -435,6 +440,19 @@ class SettingsScreenTest {
         rule.onNodeWithTag("language_opt_en").assertIsSelected()
     }
 
+    @Test
+    fun glassIsOnByDefaultAndSwitchingItOffMakesTheAppSolid() {
+        prefs = ReaderPreferences()
+        assertTrue(prefs.glassEnabled)
+        var tier: GlassTier? = null
+        rule.setContent { ProvideGlass(prefs) { tier = rememberGlassTier() } }
+        rule.waitForIdle()
+        assertEquals(GlassTier.LENS, tier)
+        prefs = prefs.copy(glassEnabled = false)
+        rule.waitForIdle()
+        assertEquals(GlassTier.SOLID, tier)
+    }
+
     /** The same stored key and value as before, through the same view model calls the route makes. */
     @Test
     fun choicesAreStoredUnderTheSameKeys() {
@@ -461,6 +479,7 @@ class SettingsScreenTest {
         tap("theme_opt_dark"); stored("theme_mode", "dark")
         tap("palette_opt_obsidian_gold"); stored("color_palette", "obsidian_gold")
         tap("language_opt_in"); stored("app_language", "in")
+        tap("settings_glass_switch"); stored("glass_enabled", false)
 
         tab = SettingsHubTab.RECITATION
         rule.waitForIdle()

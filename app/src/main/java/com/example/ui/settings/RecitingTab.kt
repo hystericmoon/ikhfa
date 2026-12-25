@@ -1,6 +1,5 @@
 package com.example.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,8 +31,10 @@ import com.example.data.MistakeFeedbackStyle
 import com.example.data.ReaderPreferences
 import com.example.data.RecognitionEngineMode
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.glass
 import com.example.ui.localization.lString
-import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomSlider
@@ -68,113 +69,121 @@ internal fun RecitingTab(
 ) {
     SettingsList(visible) {
         item(key = "hide_mode") {
-            RoomHeading(lString(R.string.setting_default_hide_mode))
-            Note(lString(R.string.setting_default_hide_mode_desc), Modifier.padding(bottom = 4.dp))
-            val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
-            RadioColumn {
-                HIDE_MODES.forEach { (mode, title, description) ->
-                    RadioRow(
-                        title = lString(title),
-                        supporting = lString(description),
-                        selected = preferences.defaultHideMode == mode,
-                        onSelect = { onDefaultHideModeChange(mode) },
-                        testTag = "hide_mode_opt_${mode.key}",
-                        below = {
-                            HideModeExample(mode, preferences.concealmentStyle, arabicFont, preferences.arabicFontOption)
-                        }
-                    )
+            SettingsCard(lString(R.string.setting_default_hide_mode)) {
+                Note(lString(R.string.setting_default_hide_mode_desc), Modifier.padding(bottom = 8.dp))
+                val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
+                RadioColumn {
+                    HIDE_MODES.forEach { (mode, title, description) ->
+                        RadioRow(
+                            title = lString(title),
+                            supporting = lString(description),
+                            selected = preferences.defaultHideMode == mode,
+                            onSelect = { onDefaultHideModeChange(mode) },
+                            testTag = "hide_mode_opt_${mode.key}",
+                            below = {
+                                HideModeExample(mode, preferences.concealmentStyle, arabicFont, preferences.arabicFontOption)
+                            }
+                        )
+                    }
                 }
             }
         }
 
         item(key = "concealment") {
-            RoomHeading(lString(R.string.setting_concealment_style))
-            Note(lString(R.string.setting_concealment_style_desc), Modifier.padding(bottom = 10.dp))
-            ConcealmentChoice(preferences, onConcealmentStyleChange)
+            SettingsCard(lString(R.string.setting_concealment_style)) {
+                Note(lString(R.string.setting_concealment_style_desc), Modifier.padding(bottom = 10.dp))
+                ConcealmentChoice(preferences, onConcealmentStyleChange)
+            }
         }
 
         item(key = "strictness") {
-            RoomHeading(lString(R.string.setting_aligner_strictness))
-            Note(lString(R.string.setting_aligner_strictness_desc))
-            RadioColumn {
-                listOf(
-                    Triple(AlignerStrictness.LENIENT, R.string.strictness_lenient, R.string.strictness_lenient_desc),
-                    Triple(AlignerStrictness.BALANCED, R.string.strictness_balanced, R.string.strictness_balanced_desc),
-                    Triple(AlignerStrictness.STRICT, R.string.strictness_strict, R.string.strictness_strict_desc)
-                ).forEach { (strictness, title, description) ->
-                    RadioRow(
-                        title = lString(title),
-                        supporting = lString(description),
-                        selected = preferences.alignerStrictness == strictness,
-                        onSelect = { onAlignerStrictnessChange(strictness) },
-                        testTag = "strictness_opt_${strictness.key}"
-                    )
+            SettingsCard(lString(R.string.setting_aligner_strictness)) {
+                Note(lString(R.string.setting_aligner_strictness_desc), Modifier.padding(bottom = 8.dp))
+                RadioColumn {
+                    listOf(
+                        Triple(AlignerStrictness.LENIENT, R.string.strictness_lenient, R.string.strictness_lenient_desc),
+                        Triple(AlignerStrictness.BALANCED, R.string.strictness_balanced, R.string.strictness_balanced_desc),
+                        Triple(AlignerStrictness.STRICT, R.string.strictness_strict, R.string.strictness_strict_desc)
+                    ).forEach { (strictness, title, description) ->
+                        RadioRow(
+                            title = lString(title),
+                            supporting = lString(description),
+                            selected = preferences.alignerStrictness == strictness,
+                            onSelect = { onAlignerStrictnessChange(strictness) },
+                            testTag = "strictness_opt_${strictness.key}"
+                        )
+                    }
                 }
             }
         }
 
         item(key = "hint_pause") {
-            RoomHeading(lString(R.string.setting_hesitation_threshold))
-            Note(lString(R.string.setting_hesitation_threshold_desc))
-            HintPause(preferences.hesitationThresholdSeconds, onHesitationThresholdChange)
+            SettingsCard(lString(R.string.setting_hesitation_threshold)) {
+                Note(lString(R.string.setting_hesitation_threshold_desc), Modifier.padding(bottom = 8.dp))
+                HintPause(preferences.hesitationThresholdSeconds, onHesitationThresholdChange)
+            }
         }
 
         item(key = "feedback") {
-            RoomHeading(lString(R.string.setting_mistake_feedback))
-            Note(lString(R.string.setting_mistake_feedback_desc))
-            RadioColumn {
-                listOf(
-                    Triple(MistakeFeedbackStyle.VIBRATION_ONLY, R.string.feedback_vibration_only, R.string.feedback_vibration_only_desc),
-                    Triple(MistakeFeedbackStyle.SOFT_TONE, R.string.feedback_soft_tone, R.string.feedback_soft_tone_desc),
-                    Triple(MistakeFeedbackStyle.SILENT_HIGHLIGHT, R.string.feedback_silent_highlight, R.string.feedback_silent_highlight_desc)
-                ).forEach { (style, title, description) ->
-                    RadioRow(
-                        title = lString(title),
-                        supporting = lString(description),
-                        selected = preferences.mistakeFeedbackStyle == style,
-                        onSelect = { onMistakeFeedbackStyleChange(style) },
-                        testTag = "mistake_feedback_${style.key}"
-                    )
+            SettingsCard(lString(R.string.setting_mistake_feedback)) {
+                Note(lString(R.string.setting_mistake_feedback_desc), Modifier.padding(bottom = 8.dp))
+                RadioColumn {
+                    listOf(
+                        Triple(MistakeFeedbackStyle.VIBRATION_ONLY, R.string.feedback_vibration_only, R.string.feedback_vibration_only_desc),
+                        Triple(MistakeFeedbackStyle.SOFT_TONE, R.string.feedback_soft_tone, R.string.feedback_soft_tone_desc),
+                        Triple(MistakeFeedbackStyle.SILENT_HIGHLIGHT, R.string.feedback_silent_highlight, R.string.feedback_silent_highlight_desc)
+                    ).forEach { (style, title, description) ->
+                        RadioRow(
+                            title = lString(title),
+                            supporting = lString(description),
+                            selected = preferences.mistakeFeedbackStyle == style,
+                            onSelect = { onMistakeFeedbackStyleChange(style) },
+                            testTag = "mistake_feedback_${style.key}"
+                        )
+                    }
                 }
             }
         }
 
         item(key = "switches") {
-            Column(Modifier.padding(top = 20.dp)) {
+            Column {
                 RoomSwitchRow(
                     title = lString(R.string.setting_recite_auto_scroll),
                     supporting = lString(R.string.setting_recite_auto_scroll_desc),
                     checked = preferences.reciteAutoScrollEnabled,
                     onCheckedChange = onReciteAutoScrollChange,
-                    modifier = Modifier.testTag("settings_recite_autoscroll_switch")
+                    modifier = Modifier.testTag("settings_recite_autoscroll_switch"),
+                    place = GroupPlace.FIRST
                 )
                 RoomSwitchRow(
                     title = lString(R.string.setting_hands_free_whisper),
                     supporting = lString(R.string.setting_hands_free_whisper_desc),
                     checked = preferences.handsFreeWhisperEnabled,
                     onCheckedChange = onHandsFreeWhisperChange,
-                    modifier = Modifier.testTag("settings_whisper_switch")
+                    modifier = Modifier.testTag("settings_whisper_switch"),
+                    place = GroupPlace.LAST
                 )
             }
         }
 
         item(key = "engine") {
-            RoomHeading(lString(R.string.setting_recognition_engine))
-            RadioColumn {
-                RadioRow(
-                    title = lString(R.string.engine_gemini_title),
-                    supporting = lString(R.string.engine_gemini_desc),
-                    selected = preferences.recognitionEngineMode == RecognitionEngineMode.GEMINI_CLOUD,
-                    onSelect = { onRecognitionEngineModeChange(RecognitionEngineMode.GEMINI_CLOUD) },
-                    testTag = "engine_opt_gemini"
-                )
-                RadioRow(
-                    title = lString(R.string.engine_offline_title),
-                    supporting = lString(R.string.engine_offline_desc),
-                    selected = preferences.recognitionEngineMode == RecognitionEngineMode.ON_DEVICE_OFFLINE,
-                    onSelect = { onRecognitionEngineModeChange(RecognitionEngineMode.ON_DEVICE_OFFLINE) },
-                    testTag = "engine_opt_offline"
-                )
+            SettingsCard(lString(R.string.setting_recognition_engine)) {
+                RadioColumn {
+                    RadioRow(
+                        title = lString(R.string.engine_gemini_title),
+                        supporting = lString(R.string.engine_gemini_desc),
+                        selected = preferences.recognitionEngineMode == RecognitionEngineMode.GEMINI_CLOUD,
+                        onSelect = { onRecognitionEngineModeChange(RecognitionEngineMode.GEMINI_CLOUD) },
+                        testTag = "engine_opt_gemini"
+                    )
+                    RadioRow(
+                        title = lString(R.string.engine_offline_title),
+                        supporting = lString(R.string.engine_offline_desc),
+                        selected = preferences.recognitionEngineMode == RecognitionEngineMode.ON_DEVICE_OFFLINE,
+                        onSelect = { onRecognitionEngineModeChange(RecognitionEngineMode.ON_DEVICE_OFFLINE) },
+                        testTag = "engine_opt_offline"
+                    )
+                }
             }
         }
     }
@@ -197,14 +206,16 @@ private fun ConcealmentChoice(preferences: ReaderPreferences, onSelect: (Conceal
         val shape = RoundedCornerShape(20.dp)
         Column(
             modifier
+                .glass(if (on) GlassRole.THUMB else GlassRole.BUTTON, 20.dp)
+                .then(if (on) Modifier.border(2.dp, colors.accent, shape) else Modifier)
                 .clip(shape)
-                .then(if (on) Modifier.background(colors.lifted).border(3.dp, colors.accent, shape) else Modifier.border(1.dp, colors.hairline, shape))
                 .testTag("conceal_opt_${style.key}")
                 .selectable(on, role = Role.RadioButton) { onSelect(style) }
                 .padding(horizontal = 8.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            RadioGem(on)
             Column(Modifier.clearAndSetSemantics {}) {
                 MiniArabicPreviewToken(
                     word = "ٱللَّهِ",
@@ -221,7 +232,7 @@ private fun ConcealmentChoice(preferences: ReaderPreferences, onSelect: (Conceal
                 color = colors.ink,
                 textAlign = TextAlign.Center
             )
-            Text(lString(description), style = RoomType.Small, color = colors.muted, textAlign = TextAlign.Center)
+            Text(lString(description), style = RoomType.Small, color = if (on) colors.ink else colors.muted, textAlign = TextAlign.Center)
         }
     }
 
@@ -243,7 +254,7 @@ private fun ConcealmentChoice(preferences: ReaderPreferences, onSelect: (Conceal
 @Composable
 private fun HintPause(seconds: Int, onChange: (Int) -> Unit) {
     val words = lString(R.string.settings_seconds, seconds)
-    Text(words, style = RoomType.RowTitle, color = roomColors().ink, modifier = Modifier.padding(top = 10.dp).clearAndSetSemantics {})
+    Text(words, style = RoomType.RowTitle, color = roomColors().ink, modifier = Modifier.clearAndSetSemantics {})
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RoomIconButton(
             MinusIcon,

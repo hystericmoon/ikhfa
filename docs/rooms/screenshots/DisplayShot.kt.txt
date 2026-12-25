@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,6 +25,8 @@ import com.example.data.AppThemeMode
 import com.example.data.ReaderPreferences
 import com.example.data.ReadingSurfacePreset
 import com.example.data.TranslationKeys
+import com.example.ui.art.LocalDrawInline
+import com.example.ui.glass.LocalGlassEnabled
 import com.example.ui.components.DisplaySettingsSheet
 import com.example.ui.components.display.DisplayPreviewAyah
 import com.example.ui.localization.ProvideLocalizedStrings
@@ -45,7 +48,8 @@ abstract class DisplayShotBase(
     private val palette: AppColorPalette = AppColorPalette.IKHFA_INDIGO,
     private val lang: AppLanguage = AppLanguage.ENGLISH,
     private val scale: Float = 1f,
-    private val all: Boolean = false
+    private val all: Boolean = false,
+    private val glass: Boolean = true
 ) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
 
@@ -124,7 +128,12 @@ abstract class DisplayShotBase(
         rule.mainClock.autoAdvance = false
         rule.setContent {
             IkhfaTheme(mode, palette) {
-                ProvideLocalizedStrings(lang) { key(run) { screen() } }
+                ProvideLocalizedStrings(lang) {
+                    CompositionLocalProvider(
+                        LocalDrawInline provides true,
+                        LocalGlassEnabled provides glass
+                    ) { key(run) { screen() } }
+                }
             }
         }
 
@@ -197,7 +206,7 @@ abstract class DisplayShotBase(
         val onboarding: @Composable () -> Unit = { OnboardingScreen(onFinished = {}) }
         show(onboarding)
         (1..5).forEach { page ->
-            if (all || page in listOf(1, 2, 5)) capture("onboarding-$page")
+            capture("onboarding-$page")
             if (page < 5) press("onboarding_primary_btn")
         }
         if (all) {
@@ -246,3 +255,18 @@ class DisplayShotHarnessLand : DisplayShotBase("land", AppThemeMode.LIGHT)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
 class DisplayShotHarnessTablet : DisplayShotBase("tablet", AppThemeMode.LIGHT)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class DisplayShotHarnessRose : DisplayShotBase("rose", AppThemeMode.LIGHT, AppColorPalette.ROSE_QUARTZ)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class DisplayShotHarnessSolid : DisplayShotBase("solid", AppThemeMode.LIGHT, glass = false)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class DisplayShotHarnessId200 : DisplayShotBase("id200", AppThemeMode.LIGHT, lang = AppLanguage.INDONESIAN, scale = 2f, all = true)

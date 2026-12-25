@@ -26,11 +26,11 @@ import com.example.data.TranslationKeys
 import com.example.data.TranslationMeta
 import com.example.data.TranslationUpdateResult
 import com.example.ui.BackupOperationState
+import com.example.ui.glass.GroupPlace
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
 import com.example.ui.room.RoomButtonStyle
-import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomProgress
 import com.example.ui.room.RoomRow
@@ -85,8 +85,7 @@ internal fun AppTab(
 
     SettingsList(visible) {
         item(key = "translation") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoomHeading(lString(R.string.translation_section_title))
+            SettingsCard(lString(R.string.translation_section_title), spacing = 8.dp) {
                 if (availableTranslations.size + 1 > INLINE_CHOICES) {
                     RoomRow(
                         title = activeMeta?.title ?: lString(R.string.translation_off),
@@ -135,31 +134,32 @@ internal fun AppTab(
         }
 
         item(key = "reminder") {
-            RoomHeading(lString(R.string.setting_daily_reminder))
-            RoomSwitchRow(
-                title = lString(R.string.settings_reminder_switch),
-                supporting = lString(
-                    R.string.setting_daily_reminder_desc,
-                    preferences.dailyReminderHour,
-                    preferences.dailyReminderMinute
-                ),
-                checked = preferences.dailyReminderEnabled,
-                onCheckedChange = onReminderToggle,
-                modifier = Modifier.testTag("daily_reminder_switch")
-            )
-            if (reminderPermissionDenied) {
-                StatusText(lString(R.string.settings_reminder_permission_denied), error = true)
-            }
-            if (preferences.dailyReminderEnabled) {
-                Column(Modifier.padding(top = 10.dp)) {
-                    ChoiceGrid(
-                        options = REMINDER_PRESETS.map { (h, m) -> String.format(Locale.US, "%02d:%02d", h, m) },
-                        selected = REMINDER_PRESETS.indexOfFirst { (h, m) ->
-                            preferences.dailyReminderHour == h && preferences.dailyReminderMinute == m
-                        },
-                        onSelect = { onReminderTime(REMINDER_PRESETS[it].first, REMINDER_PRESETS[it].second) },
-                        testTags = REMINDER_PRESETS.map { (h, m) -> "reminder_opt_${h}_$m" }
-                    )
+            SettingsCard(lString(R.string.setting_daily_reminder)) {
+                RoomSwitchRow(
+                    title = lString(R.string.settings_reminder_switch),
+                    supporting = lString(
+                        R.string.setting_daily_reminder_desc,
+                        preferences.dailyReminderHour,
+                        preferences.dailyReminderMinute
+                    ),
+                    checked = preferences.dailyReminderEnabled,
+                    onCheckedChange = onReminderToggle,
+                    modifier = Modifier.testTag("daily_reminder_switch")
+                )
+                if (reminderPermissionDenied) {
+                    StatusText(lString(R.string.settings_reminder_permission_denied), error = true)
+                }
+                if (preferences.dailyReminderEnabled) {
+                    Column(Modifier.padding(top = 10.dp)) {
+                        ChoiceGrid(
+                            options = REMINDER_PRESETS.map { (h, m) -> String.format(Locale.US, "%02d:%02d", h, m) },
+                            selected = REMINDER_PRESETS.indexOfFirst { (h, m) ->
+                                preferences.dailyReminderHour == h && preferences.dailyReminderMinute == m
+                            },
+                            onSelect = { onReminderTime(REMINDER_PRESETS[it].first, REMINDER_PRESETS[it].second) },
+                            testTags = REMINDER_PRESETS.map { (h, m) -> "reminder_opt_${h}_$m" }
+                        )
+                    }
                 }
             }
         }
@@ -172,8 +172,7 @@ internal fun AppTab(
         }
 
         item(key = "backup") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoomHeading(lString(R.string.setting_backup_title))
+            SettingsCard(lString(R.string.setting_backup_title), spacing = 8.dp) {
                 Note(lString(R.string.setting_backup_desc))
                 RoomButtonRow(Modifier.padding(top = 4.dp)) {
                     RoomButton(
@@ -211,9 +210,10 @@ internal fun AppTab(
         item(key = "about") {
             RoomRow(
                 title = lString(R.string.setting_about_app),
-                modifier = Modifier.padding(top = 20.dp).testTag("settings_about_app_btn"),
+                modifier = Modifier.testTag("settings_about_app_btn"),
                 onClick = onOpenAboutApp,
-                trailing = { Icon(RoomIcons.ChevronEnd, null, Modifier.size(22.dp), tint = roomColors().ink) }
+                trailing = { Icon(RoomIcons.ChevronEnd, null, Modifier.size(22.dp), tint = roomColors().ink) },
+                place = GroupPlace.ONLY
             )
         }
     }
@@ -262,8 +262,7 @@ private fun Updates(
     onComplete: () -> Unit,
     onOpenStore: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RoomHeading(lString(R.string.setting_auto_update_title))
+    SettingsCard(lString(R.string.setting_auto_update_title), spacing = 8.dp) {
         Text(
             lString(R.string.setting_app_version_info, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
             style = RoomType.Button,

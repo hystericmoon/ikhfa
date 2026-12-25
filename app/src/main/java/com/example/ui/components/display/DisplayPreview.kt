@@ -1,7 +1,6 @@
 package com.example.ui.components.display
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -23,23 +22,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.FootnoteParser
 import com.example.data.Ayah
+import com.example.data.FootnoteParser
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.TranslationKeys
@@ -47,6 +46,8 @@ import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
 import com.example.ui.localization.lString
 import com.example.ui.reader.resolveMushafEditionPalette
 import com.example.ui.room.RoomType
@@ -128,9 +129,10 @@ internal fun DisplayPreview(
     Column(
         modifier
             .fillMaxWidth()
+            // Only the frame is glass: the page itself is opaque, with no tint over the text.
+            .glass(GlassRole.CARD, 24.dp)
             .clip(shape)
             .background(surface.canvasBackground)
-            .border(1.5.dp, roomColors().hairline, shape)
             .testTag("display_sticky_live_preview")
             .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = 16.dp, vertical = 10.dp),

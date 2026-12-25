@@ -177,6 +177,8 @@
     <string name="setting_font_size_value">%1$d sp</string>
     <string name="setting_font_sample">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</string>
     <string name="setting_theme">Tema</string>
+    <string name="setting_glass">Kaca</string>
+    <string name="setting_glass_desc">Matikan agar semua permukaan padat</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_light">Terang</string>
     <string name="theme_dark">Gelap</string>
@@ -206,10 +208,10 @@
     <!-- About & Attribution Dialog -->
     <string name="about_title">Tentang Ikhfa</string>
     <string name="about_description">Ikhfa (إخفاء) adalah pendamping hafalan Al-Qur\'an yang tenang dengan metode setor bacaan, sembunyi-dan-tampilkan, serta jadwal muraja\'ah otomatis. Semua progres tersimpan lokal di perangkat Anda. Bebas iklan di seluruh aplikasi.</string>
-    <string name="about_tanzil_heading">Atribusi Teks Al-Qur\'an</string>
+    <string name="about_tanzil_heading">Atribusi teks Al-Qur\'an</string>
     <string name="about_tanzil_body">Teks Al-Qur\'an Utsmani dan Simple-Clean disediakan tanpa modifikasi oleh Tanzil Project (tanzil.net), di bawah lisensi Creative Commons Attribution 3.0 Unported (CC BY 3.0).</string>
     <string name="about_tanzil_url">https://tanzil.net</string>
-    <string name="about_quranenc_heading">Atribusi Terjemahan Al-Qur\'an</string>
+    <string name="about_quranenc_heading">Atribusi terjemahan Al-Qur\'an</string>
     <string name="about_quranenc_body">Terjemahan dan catatan kaki disediakan tanpa modifikasi dari QuranEnc.com (jaringan IslamHouse). Audio tilawah diputar dan disimpan dari EveryAyah.com.</string>
     <string name="about_font_heading">Tipografi</string>
     <string name="about_font_body">Teks Arab ditampilkan menggunakan Amiri Quran, huruf Naskh klasik yang dirancang khusus untuk penulisan mushaf Al-Qur\'an.</string>
@@ -274,13 +276,13 @@
 
     <!-- Kustomisasi Studio Setoran -->
     <string name="setting_recitation_studio">Studio Setoran &amp; Mode Sembunyi</string>
-    <string name="setting_default_hide_mode_desc">Pilih cara kata disembunyikan saat memulai sesi Setor</string>
-    <string name="hide_mode_show_all_desc">Semua kata tetap terlihat, cocok untuk membaca sambil menyimak</string>
+    <string name="setting_default_hide_mode_desc">Cara kata disembunyikan saat sesi Setor dimulai</string>
+    <string name="hide_mode_show_all_desc">Semua kata terlihat, untuk membaca sambil menyimak</string>
     <string name="hide_mode_upcoming_desc">Kata berikutnya disembunyikan dan muncul saat Anda baca</string>
-    <string name="hide_mode_whole_ayah_desc">Seluruh ayat tersembunyi dari awal hingga akhir untuk uji hafalan</string>
-    <string name="hide_mode_first_letter_desc">Hanya menampilkan huruf Arab pertama sebagai pancingan ringan</string>
+    <string name="hide_mode_whole_ayah_desc">Seluruh ayat tersembunyi sampai akhir untuk uji hafalan</string>
+    <string name="hide_mode_first_letter_desc">Hanya huruf Arab pertama yang tampak sebagai pancingan</string>
     <string name="hide_mode_smart_fade">Sembunyi bertahap</string>
-    <string name="hide_mode_smart_fade_desc">Menyembunyikan kata mudah lebih dulu, kata rawan tetap tampak</string>
+    <string name="hide_mode_smart_fade_desc">Kata mudah disembunyikan dulu, kata rawan tetap tampak</string>
     <string name="hide_mode_transitions">Transisi Ayat</string>
     <string name="hide_mode_transition_drill">Transisi Ayat</string>
     <string name="hide_mode_transitions_desc">Meremangkan tengah ayat untuk melatih sambungan antar-ayat</string>
@@ -296,7 +298,7 @@
     <string name="conceal_ghost">Samar</string>
     <string name="conceal_ghost_desc">Bayangan tipis</string>
     <string name="setting_aligner_strictness">Ketelitian pencocokan</string>
-    <string name="setting_aligner_strictness_desc">Seberapa ketat kata yang diucapkan dicocokkan dengan teks Qur\'an</string>
+    <string name="setting_aligner_strictness_desc">Seberapa ketat ucapan dicocokkan dengan teks Qur\'an</string>
     <string name="strictness_lenient">Longgar</string>
     <string name="strictness_lenient_desc">Toleran terhadap logat atau potongan suara (72%)</string>
     <string name="strictness_balanced">Seimbang</string>
@@ -304,24 +306,24 @@
     <string name="strictness_strict">Ketat</string>
     <string name="strictness_strict_desc">Pemeriksaan huruf per huruf lebih ketat (88%)</string>
     <string name="setting_hesitation_threshold">Jeda sebelum petunjuk</string>
-    <string name="setting_hesitation_threshold_desc">Lama jeda sebelum pancingan suara diputar (jika Bisikan Otomatis aktif)</string>
+    <string name="setting_hesitation_threshold_desc">Jeda sebelum pancingan suara, jika Bisikan Otomatis aktif</string>
     <string name="setting_haptic_feedback">Getar Saat Keliru</string>
     <string name="setting_haptic_feedback_desc">Getaran halus saat kata keliru agar bisa menyetor sambil memejamkan mata</string>
     <string name="setting_hands_free_whisper">Bisikan audio otomatis</string>
-    <string name="setting_hands_free_whisper_desc">Putar pancingan qari singkat jika Anda berhenti melebihi batas ragu</string>
+    <string name="setting_hands_free_whisper_desc">Putar pancingan qari jika jeda melewati batas ragu</string>
     <string name="cd_hands_free_whisper">Aktifkan bisikan audio otomatis</string>
     <string name="hands_free_banner_desc">Bisikan Otomatis AKTIF: jeda lebih dari %1$dd akan memutar pancingan qari singkat.</string>
     <string name="setting_recognition_engine">Pengenal suara</string>
     <string name="engine_gemini_title">Gemini Cloud (disarankan)</string>
-    <string name="engine_gemini_desc">Transkripsi Arab Al-Qur\'an akurasi tinggi secara streaming</string>
+    <string name="engine_gemini_desc">Transkripsi Arab Al-Qur\'an akurat dari audio streaming</string>
     <string name="engine_offline_title">Offline di perangkat (beta)</string>
-    <string name="engine_offline_desc">Menggunakan pengenal suara Arab offline Android tanpa internet</string>
+    <string name="engine_offline_desc">Pengenal suara Arab bawaan Android, tanpa internet</string>
 
     <!-- Pemutar Audio & Latihan Ulangi -->
     <string name="setting_playback_speed">Kecepatan putar</string>
     <string name="setting_playback_speed_desc">Mengatur seberapa cepat qari membaca saat memutar audio</string>
     <string name="setting_pause_to_repeat">Jeda untuk mengulang</string>
-    <string name="setting_pause_to_repeat_desc">Jeda hening setelah tiap ayat agar Anda bisa mengulang dari ingatan</string>
+    <string name="setting_pause_to_repeat_desc">Jeda setelah tiap ayat untuk mengulang dari ingatan</string>
     <string name="pause_gap_off_desc">Langsung ke ayat berikut</string>
     <string name="pause_gap_short_desc">Jeda napas singkat (0.5×)</string>
     <string name="pause_gap_full_desc">Seukuran panjang ayat (1.0×)</string>
@@ -367,7 +369,7 @@
 
     <!-- Cadangan JSON Lokal -->
     <string name="setting_backup_title">Cadangan dan pulihkan</string>
-    <string name="setting_backup_desc">Ekspor atau pulihkan data hafalan, riwayat setoran, peta kata rawan, target adaptif, dan preset shalat sebagai berkas JSON lokal tanpa akun cloud.</string>
+    <string name="setting_backup_desc">Simpan hafalan, riwayat, peta kata, target dan preset shalat dalam berkas JSON pribadi. Tanpa akun cloud.</string>
     <string name="backup_export_btn">Ekspor JSON</string>
     <string name="backup_import_btn">Impor JSON</string>
     <string name="backup_export_success">Cadangan berhasil diekspor.</string>
@@ -408,7 +410,7 @@
     <string name="hadith_vocabulary_heading">Kosakata Arab</string>
     <string name="hadith_hifz_title">Sembunyikan dan setor</string>
     <string name="hadith_hifz_progress">%1$d / %2$d kata cocok · %3$d bantuan</string>
-    <string name="about_hadeethenc_heading">Koleksi Hadis</string>
+    <string name="about_hadeethenc_heading">Koleksi hadis</string>
     <string name="about_hadeethenc_body">Teks hadis Nabi, penjelasan, dan terjemahannya ditampilkan utuh dari Ensiklopedia Terjemahan Hadis Nabawi oleh IslamHouse.</string>
     <string name="about_hadeethenc_url">Sumber: HadeethEnc.com (IslamHouse)</string>
 
@@ -525,11 +527,11 @@
     <!-- Pembaruan Otomatis Bawaan -->
     <string name="setting_auto_update_title">Pembaruan</string>
     <string name="setting_app_version_info">Versi terpasang: v%1$s (build %2$d)</string>
-    <string name="setting_auto_update_desc">Otomatis memeriksa rilis Ikhfa terbaru melalui GitHub Releases dan menyegarkan terjemahan luring di dalam aplikasi.</string>
+    <string name="setting_auto_update_desc">Cek versi baru di GitHub dan segarkan terjemahan</string>
     <string name="setting_auto_update_toggle">Periksa otomatis saat dibuka</string>
     <string name="setting_auto_update_toggle_desc">Memeriksa pembaruan secara senyap saat Ikhfa dibuka</string>
     <string name="setting_auto_update_wifi_only">Hanya Wi-Fi untuk cek otomatis</string>
-    <string name="setting_auto_update_wifi_only_desc">Hemat data seluler dengan mengecek pembaruan latar saat tersambung Wi-Fi</string>
+    <string name="setting_auto_update_wifi_only_desc">Hemat data: cek di latar hanya lewat Wi-Fi</string>
     <string name="setting_update_last_checked">Terakhir diperiksa: %1$s</string>
     <string name="update_status_checking">Memeriksa pembaruan…</string>
     <string name="update_status_up_to_date">Ikhfa v%1$s sudah versi terbaru.</string>
@@ -565,9 +567,9 @@
     <string name="audio_notif_shadow_pause">Jeda untuk mengulang…</string>
     <string name="audio_mgr_title">Audio &amp; Penyimpanan Offline</string>
     <string name="audio_mgr_total_storage">Audio offline tersimpan: %1$s</string>
-    <string name="audio_mgr_isolated_note">Setiap qari punya folder sendiri, jadi mengganti qari tidak menghapus file yang sudah diunduh.</string>
+    <string name="audio_mgr_isolated_note">Tiap qari punya folder sendiri. Ganti qari tidak menghapus unduhan.</string>
     <string name="audio_mgr_wifi_only">Unduh hanya lewat Wi-Fi</string>
-    <string name="audio_mgr_wifi_only_desc">Jeda otomatis unduhan audio massal saat menggunakan data seluler</string>
+    <string name="audio_mgr_wifi_only_desc">Jeda unduhan audio saat memakai data seluler</string>
     <string name="audio_mgr_waiting_wifi">Menunggu koneksi Wi-Fi…</string>
     <string name="audio_mgr_paused_progress">Dijeda · %1$d/%2$d ayat</string>
     <string name="audio_mgr_downloading_progress">Mengunduh · %1$d/%2$d ayat</string>
@@ -631,13 +633,13 @@
 
     <!-- Umpan Balik Kesalahan & Gulir Otomatis -->
     <string name="setting_mistake_feedback">Tanda saat keliru</string>
-    <string name="setting_mistake_feedback_desc">Pilih cara Ikhfa memberi tanda saat kata keliru atau terlewat</string>
+    <string name="setting_mistake_feedback_desc">Cara Ikhfa memberi tahu kata keliru atau terlewat</string>
     <string name="feedback_vibration_only">Getar saja</string>
-    <string name="feedback_vibration_only_desc">Getaran lembut saat kata keliru atau terlewat tanpa mengganggu bacaan</string>
+    <string name="feedback_vibration_only_desc">Getar lembut saat kata keliru atau terlewat, tak mengganggu</string>
     <string name="feedback_soft_tone">Nada lembut</string>
-    <string name="feedback_soft_tone_desc">Bunyi nada lembut bersama sorotan visual saat kata berbeda</string>
+    <string name="feedback_soft_tone_desc">Nada lembut dan sorotan saat kata berbeda</string>
     <string name="feedback_silent_highlight">Sorotan senyap</string>
-    <string name="feedback_silent_highlight_desc">Sorotan visual saja tanpa suara atau getaran saat setoran</string>
+    <string name="feedback_silent_highlight_desc">Sorotan saja, tanpa suara atau getaran saat setoran</string>
     <string name="setting_recite_auto_scroll">Gulir otomatis ke kata aktif</string>
     <string name="setting_recite_auto_scroll_desc">Ikuti bacaan Anda secara mulus pada ayat-ayat panjang</string>
 

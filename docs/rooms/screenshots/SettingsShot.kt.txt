@@ -2,12 +2,11 @@ package com.example
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +22,9 @@ import com.example.ui.BackupOperationState
 import com.example.ui.components.AboutDialog
 import com.example.ui.components.AppUpdateBanner
 import com.example.ui.components.SettingsHubTab
+import com.example.ui.art.LocalDrawInline
+import com.example.ui.components.UpdateBannerLayout
+import com.example.ui.glass.LocalGlassEnabled
 import com.example.ui.home.BentoHomeScreen
 import com.example.ui.home.BentoHomeUiState
 import com.example.ui.localization.ProvideLocalizedStrings
@@ -43,7 +45,8 @@ abstract class SettingsShotBase(
     private val mode: AppThemeMode = AppThemeMode.LIGHT,
     private val palette: AppColorPalette = AppColorPalette.IKHFA_INDIGO,
     private val lang: AppLanguage = AppLanguage.ENGLISH,
-    private val scale: Float = 1f
+    private val scale: Float = 1f,
+    private val glass: Boolean = true
 ) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
 
@@ -92,7 +95,12 @@ abstract class SettingsShotBase(
         rule.mainClock.autoAdvance = true
         rule.setContent {
             IkhfaTheme(mode, palette) {
-                ProvideLocalizedStrings(lang) { key(screen.value) { screen.value() } }
+                ProvideLocalizedStrings(lang) {
+                    CompositionLocalProvider(
+                        LocalDrawInline provides true,
+                        LocalGlassEnabled provides glass
+                    ) { key(screen.value) { screen.value() } }
+                }
             }
         }
         rule.runOnUiThread { screen.value = { Settings() } }
@@ -110,7 +118,7 @@ abstract class SettingsShotBase(
             backupState = backup.value,
             audioDownloadState = download.value,
             surahs = surahs,
-            onThemeModeChange = {}, onColorPaletteChange = {}, onConcealmentStyleChange = {},
+            onThemeModeChange = {}, onColorPaletteChange = {}, onGlassEnabledChange = {}, onConcealmentStyleChange = {},
             onAlignerStrictnessChange = {}, onHesitationThresholdChange = {}, onMistakeFeedbackStyleChange = {},
             onReciteAutoScrollChange = {}, onHandsFreeWhisperChange = {}, onRecognitionEngineModeChange = {},
             onPlaybackSpeedChange = {}, onPauseToRepeatFactorChange = {}, onLanguageChange = {},
@@ -260,7 +268,7 @@ class ShotHarnessReminder : SettingsShotBase("reminder") {
                 com.example.ui.settings.SettingsScreen(
                     preferences = ReaderPreferences(), availableTranslations = emptyList(), isCheckingUpdates = false, lastUpdateResult = null,
                     appUpdateState = AppUpdateUiState.Idle, backupState = BackupOperationState.Idle, audioDownloadState = BatchAudioDownloadState(), surahs = emptyList(),
-                    onThemeModeChange = {}, onColorPaletteChange = {}, onConcealmentStyleChange = {}, onAlignerStrictnessChange = {}, onHesitationThresholdChange = {},
+                    onThemeModeChange = {}, onColorPaletteChange = {}, onGlassEnabledChange = {}, onConcealmentStyleChange = {}, onAlignerStrictnessChange = {}, onHesitationThresholdChange = {},
                     onMistakeFeedbackStyleChange = {}, onReciteAutoScrollChange = {}, onHandsFreeWhisperChange = {}, onRecognitionEngineModeChange = {},
                     onPlaybackSpeedChange = {}, onPauseToRepeatFactorChange = {}, onLanguageChange = {}, onTranslationChange = {}, onCheckTranslationUpdates = {},
                     onAutoUpdateEnabledChange = {}, onAutoUpdateWifiOnlyChange = {}, onCheckAppUpdates = {}, onStartAppUpdate = {}, onCompleteAppUpdate = {},
@@ -288,10 +296,10 @@ abstract class BannerShotBase(prefix: String, lang: AppLanguage, scale: Float) :
             "installing" to AppUpdateUiState.Installing
         ).forEach { (name, state) ->
             content {
-                Box(Modifier.fillMaxSize()) {
-                    BentoHomeScreen(home, {}, {}, { _, _, _ -> }, {}, {}, {}, {})
-                    AppUpdateBanner(state, false, {}, {}, {}, Modifier.align(Alignment.BottomCenter))
-                }
+                UpdateBannerLayout(
+                    banner = { AppUpdateBanner(state, false, {}, {}, {}) },
+                    modifier = Modifier.fillMaxSize()
+                ) { BentoHomeScreen(home, {}, {}, { _, _, _ -> }, {}, {}, {}, {}) }
             }
             capture(name)
         }
@@ -345,4 +353,32 @@ class ShotHarnessEn200 : SettingsShotBase("en200", scale = 2f) {
 @Config(sdk = [34], qualifiers = "w840dp-h1100dp-xhdpi")
 class ShotHarnessTablet : SettingsShotBase("tablet") {
     @Test fun shots() { start(); allTabs(1) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessRose : SettingsShotBase("rose", palette = AppColorPalette.ROSE_QUARTZ) {
+    @Test fun shots() { start(); allTabs(2) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ShotHarnessSolid : SettingsShotBase("solid", glass = false) {
+    @Test fun shots() { start(); allTabs(2) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xhdpi")
+class ShotHarnessLand : SettingsShotBase("land") {
+    @Test fun shots() { start(); allTabs(2) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class ShotHarnessId200 : SettingsShotBase("id200", lang = AppLanguage.INDONESIAN, scale = 2f) {
+    @Test fun shots() { start(); allTabs(6) }
 }

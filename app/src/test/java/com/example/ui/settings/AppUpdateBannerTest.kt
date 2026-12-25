@@ -1,5 +1,12 @@
 package com.example.ui.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import com.example.ui.components.UpdateBannerLayout
+import org.junit.Assert.assertTrue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -51,6 +58,45 @@ class AppUpdateBannerTest {
     private fun set(next: AppUpdateUiState) {
         state = next
         rule.waitForIdle()
+    }
+
+    @Test
+    fun theBarIsSlimAtNormalText() {
+        show()
+        listOf(
+            AppUpdateUiState.UpdateAvailable(9, true, null, availableVersionName = "2.0"),
+            AppUpdateUiState.Downloading(5L, 10L),
+            AppUpdateUiState.DownloadedReadyToInstall,
+            AppUpdateUiState.Installing
+        ).forEach {
+            set(it)
+            val box = rule.onNodeWithTag("in_app_update_banner").getUnclippedBoundsInRoot()
+            assertTrue("$it is ${box.bottom - box.top} tall", box.bottom - box.top <= 56.dp)
+        }
+    }
+
+    @Test
+    fun theScreenEndsAboveTheBar() {
+        rule.setContent {
+            IkhfaTheme {
+                ProvideLocalizedStrings(AppLanguage.ENGLISH) {
+                    UpdateBannerLayout(
+                        modifier = Modifier.fillMaxSize(),
+                        banner = { AppUpdateBanner(state, dismissed, {}, {}, {}) }
+                    ) { Box(Modifier.fillMaxSize().testTag("screen")) }
+                }
+            }
+        }
+        fun bottom() = rule.onNodeWithTag("screen").getUnclippedBoundsInRoot().bottom
+        val full = bottom()
+
+        set(AppUpdateUiState.DownloadedReadyToInstall)
+        val banner = rule.onNodeWithTag("in_app_update_banner").getUnclippedBoundsInRoot()
+        assertTrue("screen ends at ${bottom()}, bar starts at ${banner.top}", bottom() <= banner.top)
+
+        dismissed = true
+        rule.waitForIdle()
+        assertEquals(full, bottom())
     }
 
     @Test

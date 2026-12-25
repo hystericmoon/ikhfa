@@ -52,6 +52,7 @@ fun SettingsScreen(
     surahs: List<SurahInfo>,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onColorPaletteChange: (AppColorPalette) -> Unit,
+    onGlassEnabledChange: (Boolean) -> Unit,
     onConcealmentStyleChange: (ConcealmentStyle) -> Unit,
     onAlignerStrictnessChange: (AlignerStrictness) -> Unit,
     onHesitationThresholdChange: (Int) -> Unit,
@@ -186,6 +187,7 @@ fun SettingsScreen(
                 preferences = preferences,
                 onThemeModeChange = onThemeModeChange,
                 onColorPaletteChange = onColorPaletteChange,
+                onGlassEnabledChange = onGlassEnabledChange,
                 onLanguageChange = onLanguageChange,
                 onOpenDisplaySettings = onOpenDisplaySettings
             )

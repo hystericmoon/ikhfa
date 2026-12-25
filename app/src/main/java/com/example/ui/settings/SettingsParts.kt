@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,9 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -36,31 +34,63 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
+import com.example.ui.room.LocalRoomBottomSpace
+import com.example.ui.room.RoomContentTop
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomType
 import com.example.ui.room.drawGem
 import com.example.ui.room.roomColors
 
-/** One tab: a flat list on paper. Only the visible one carries the list tag. */
+/** One tab: a column of glass cards. Only the visible one carries the list tag. */
 @Composable
 internal fun SettingsList(visible: Boolean, content: LazyListScope.() -> Unit) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .then(if (visible) Modifier.testTag("settings_list") else Modifier),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, top = RoomContentTop, end = 16.dp, bottom = 32.dp + LocalRoomBottomSpace.current
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
     )
 }
 
-internal fun Modifier.hairline(color: Color): Modifier = drawBehind {
-    val line = 1.dp.toPx()
-    drawRect(color, Offset(0f, size.height - line), Size(size.width, line))
+/** The heading inside a card. */
+@Composable
+internal fun CardTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = RoomType.Heading,
+        color = roomColors().ink,
+        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { heading() }
+    )
+}
+
+/** One group of settings: a card of glass with its heading inside. */
+@Composable
+internal fun SettingsCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    /** Space between the things in the card. */
+    spacing: Dp = 0.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    GlassCard(modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            CardTitle(title)
+            content()
+        }
+    }
 }
 
 /** Large text: things that sit side by side stack instead. */
@@ -100,7 +130,10 @@ internal fun RadioGem(selected: Boolean) {
     }
 }
 
-/** One choice of a radio group: gem, title, one quiet line, then whatever the chosen one opens. */
+/**
+ * One choice of a radio group: gem, title, one quiet line, then whatever the chosen one opens. The
+ * chosen one is raised on its own piece of glass and its gem is solid.
+ */
 @Composable
 internal fun RadioRow(
     title: String,
@@ -117,16 +150,17 @@ internal fun RadioRow(
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (open) Modifier.clip(RoundedCornerShape(20.dp)).background(colors.lifted) else Modifier.hairline(colors.hairline))
+            .then(if (selected) Modifier.glass(GlassRole.THUMB, 20.dp) else Modifier)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
                     .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
                     .testTag(testTag)
                     .selectable(selected, role = Role.RadioButton, onClick = onSelect)
-                    .heightIn(min = 64.dp)
-                    .padding(horizontal = if (open) 12.dp else 0.dp, vertical = 10.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -137,18 +171,21 @@ internal fun RadioRow(
                         style = RoomType.Button.copy(fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold),
                         color = colors.ink
                     )
-                    if (supporting != null) Text(supporting, style = RoomType.Small, color = colors.muted)
+                    // The raised glass is only measured for the ink.
+                    if (supporting != null) {
+                        Text(supporting, style = RoomType.Small, color = if (selected) colors.ink else colors.muted)
+                    }
                 }
             }
             trailing?.invoke()
         }
-        if (open) Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { below?.invoke() }
+        if (open) Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { below.invoke() }
     }
 }
 
 @Composable
 internal fun RadioColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().selectableGroup()) { content() }
+    Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
 
 /** Equal tiles in rows of [columns]: five or more short options, or any choice at large text, where
@@ -174,8 +211,11 @@ internal fun ChoiceGrid(
                         Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
+                            .then(
+                                if (on) Modifier.background(colors.accent, RoundedCornerShape(18.dp))
+                                else Modifier.glass(GlassRole.BUTTON, 18.dp)
+                            )
                             .clip(RoundedCornerShape(18.dp))
-                            .background(if (on) colors.accent else colors.button)
                             .testTag(testTags[index])
                             .selectable(on, role = Role.RadioButton) { onSelect(index) }
                             .padding(horizontal = 8.dp, vertical = 10.dp),

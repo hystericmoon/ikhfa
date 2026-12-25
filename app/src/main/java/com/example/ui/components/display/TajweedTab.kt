@@ -1,6 +1,5 @@
 package com.example.ui.components.display
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -36,6 +33,8 @@ import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
 import com.example.ui.localization.lString
 import com.example.ui.room.GemSwitch
 import com.example.ui.room.RoomIconButton
@@ -76,19 +75,22 @@ internal fun TajweedTab(
     val font = resolveArabicFontFamily(preferences.arabicFontOption)
     var openRule by rememberSaveable { mutableStateOf<TajweedRule?>(null) }
 
-    RoomSwitchRow(
-        title = lString(R.string.display_tajweed_colors),
-        supporting = lString(if (on) R.string.display_tajweed_on_note else R.string.display_tajweed_off_note),
-        checked = on,
-        onCheckedChange = onTajweedColorsChange,
-        modifier = Modifier.padding(top = 8.dp).testTag("sheet_tajweed_switch")
-    )
+    OptionCard {
+        RoomSwitchRow(
+            title = lString(R.string.display_tajweed_colors),
+            supporting = lString(if (on) R.string.display_tajweed_on_note else R.string.display_tajweed_off_note),
+            checked = on,
+            onCheckedChange = onTajweedColorsChange,
+            modifier = Modifier.testTag("sheet_tajweed_switch")
+        )
+    }
 
     RULES.forEach { item ->
         val name = lString(item.name)
         val checked = item.rule in enabled
         val open = openRule == item.rule
-        Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        OptionCard {
+            val colors = roomColors()
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -144,8 +146,7 @@ internal fun TajweedTab(
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.lifted)
+                        .glass(GlassRole.TRACK, 20.dp)
                         .testTag("tajweed_rule_legend_card")
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)

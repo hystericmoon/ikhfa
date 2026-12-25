@@ -41,13 +41,12 @@ import com.example.data.BatchAudioDownloadState
 import com.example.data.ReaderPreferences
 import com.example.data.ReciterOption
 import com.example.data.SurahInfo
+import com.example.ui.glass.GlassCard
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
 import com.example.ui.room.RoomButtonStyle
-import com.example.ui.room.RoomChoice
 import com.example.ui.room.RoomDialog
-import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomProgress
@@ -115,8 +114,7 @@ internal fun AudioTab(
 
     SettingsList(visible) {
         item(key = "storage") {
-            Column {
-                RoomHeading(lString(R.string.audio_mgr_total_storage, AudioDownloadManager.formatByteSize(totalBytes)))
+            SettingsCard(lString(R.string.audio_mgr_total_storage, AudioDownloadManager.formatByteSize(totalBytes))) {
                 Note(lString(R.string.audio_mgr_isolated_note))
                 RoomSwitchRow(
                     title = lString(R.string.audio_mgr_wifi_only),
@@ -135,8 +133,7 @@ internal fun AudioTab(
         }
 
         item(key = "downloads") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoomHeading(lString(R.string.settings_reciter_heading))
+            SettingsCard(lString(R.string.settings_reciter_heading), spacing = 10.dp) {
                 RoomRow(
                     title = selectedReciter.displayName,
                     modifier = Modifier.testTag("settings_reciter_row"),
@@ -144,7 +141,7 @@ internal fun AudioTab(
                     onClick = { showReciters = true },
                     trailing = { Icon(RoomIcons.ChevronEnd, null, Modifier.size(22.dp), tint = roomColors().ink) }
                 )
-                RoomHeading(lString(R.string.audio_mgr_download_for, selectedReciter.displayName))
+                CardTitle(lString(R.string.audio_mgr_download_for, selectedReciter.displayName), Modifier.padding(top = 8.dp))
                 RoomButton(
                     text = lString(R.string.audio_mgr_download_whole_quran),
                     onClick = { runWithNotifPrompt { onDownloadWholeQuran(selectedReciter) } },
@@ -191,35 +188,34 @@ internal fun AudioTab(
         }
 
         item(key = "speed") {
-            RoomHeading(lString(R.string.setting_playback_speed))
-            Note(lString(R.string.setting_playback_speed_desc), Modifier.padding(bottom = 10.dp))
-            ChoiceGrid(
-                options = SPEED_PRESETS.map { "$it×" },
-                selected = SPEED_PRESETS.indexOfFirst { abs(preferences.playbackSpeed - it) < 0.03f },
-                onSelect = { onPlaybackSpeedChange(SPEED_PRESETS[it]) },
-                testTags = SPEED_PRESETS.map { "speed_opt_$it" }
-            )
+            SettingsCard(lString(R.string.setting_playback_speed)) {
+                Note(lString(R.string.setting_playback_speed_desc), Modifier.padding(bottom = 10.dp))
+                ChoiceGrid(
+                    options = SPEED_PRESETS.map { "$it×" },
+                    selected = SPEED_PRESETS.indexOfFirst { abs(preferences.playbackSpeed - it) < 0.03f },
+                    onSelect = { onPlaybackSpeedChange(SPEED_PRESETS[it]) },
+                    testTags = SPEED_PRESETS.map { "speed_opt_$it" }
+                )
+            }
         }
 
         item(key = "gap") {
-            RoomHeading(lString(R.string.setting_pause_to_repeat))
-            Note(lString(R.string.setting_pause_to_repeat_desc), Modifier.padding(bottom = 10.dp))
-            val chosen = PAUSE_PRESETS.indexOfFirst { abs(preferences.pauseToRepeatFactor - it) < 0.05f }
-            val names = listOf(lString(R.string.listen_pause_off), "0.5×", "1.0×", "1.5×")
-            val tags = PAUSE_PRESETS.map { "pause_opt_$it" }
-            val choose: (Int) -> Unit = { onPauseToRepeatFactorChange(PAUSE_PRESETS[it]) }
-            if (largeText()) {
-                ChoiceGrid(names, chosen, choose, tags)
-            } else {
-                RoomChoice(options = names, selected = chosen, onSelect = choose, testTags = tags)
+            SettingsCard(lString(R.string.setting_pause_to_repeat)) {
+                Note(lString(R.string.setting_pause_to_repeat_desc), Modifier.padding(bottom = 10.dp))
+                val chosen = PAUSE_PRESETS.indexOfFirst { abs(preferences.pauseToRepeatFactor - it) < 0.05f }
+                val names = listOf(lString(R.string.listen_pause_off), "0.5×", "1.0×", "1.5×")
+                val tags = PAUSE_PRESETS.map { "pause_opt_$it" }
+                val choose: (Int) -> Unit = { onPauseToRepeatFactorChange(PAUSE_PRESETS[it]) }
+                // Four in one row leave no room for "Off" beside its check.
+                ChoiceGrid(names, chosen, choose, tags, columns = 2)
+                val meaning = listOf(
+                    R.string.pause_gap_off_desc,
+                    R.string.pause_gap_short_desc,
+                    R.string.pause_gap_full_desc,
+                    R.string.pause_gap_long_desc
+                ).getOrNull(chosen)
+                if (meaning != null) StatusText(lString(meaning))
             }
-            val meaning = listOf(
-                R.string.pause_gap_off_desc,
-                R.string.pause_gap_short_desc,
-                R.string.pause_gap_full_desc,
-                R.string.pause_gap_long_desc
-            ).getOrNull(chosen)
-            if (meaning != null) StatusText(lString(meaning))
         }
     }
 
@@ -294,11 +290,9 @@ private fun ActiveDownload(
     onResume: () -> Unit,
     onCancel: () -> Unit
 ) {
-    Column(
-        Modifier.fillMaxWidth().testTag("audio_mgr_active_progress_card"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        RoomHeading("${state.scopeLabel} · ${state.reciter?.displayName.orEmpty()}")
+    GlassCard(Modifier.fillMaxWidth().testTag("audio_mgr_active_progress_card")) {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CardTitle("${state.scopeLabel} · ${state.reciter?.displayName.orEmpty()}")
         val error = state.errorMessage
         StatusText(
             text = when {
@@ -326,6 +320,7 @@ private fun ActiveDownload(
                 icon = RoomIcons.Close
             )
         }
+      }
     }
 }
 

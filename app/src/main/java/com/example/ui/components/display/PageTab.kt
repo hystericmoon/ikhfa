@@ -38,7 +38,6 @@ import com.example.data.ReaderPreferences
 import com.example.data.ReadingSurfacePreset
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomChoice
-import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomSwitchRow
 import com.example.ui.room.RoomType
@@ -67,78 +66,85 @@ internal fun PageTab(
 ) {
     val colors = roomColors()
     val scheme = MaterialTheme.colorScheme
-    RoomHeading(lString(R.string.display_surface_heading))
-    Text(lString(R.string.display_surface_note), style = RoomType.Small, color = colors.muted)
-    val columns = if (LocalConfiguration.current.screenWidthDp >= 600) 4 else 2
-    Column(
-        Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        SURFACES.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (preset, label) ->
-                    SurfacePage(
-                        colors = readingSurfaceColors(preset, scheme),
-                        label = lString(label),
-                        selected = preferences.readingSurface == preset,
-                        onSelect = { onReadingSurfaceChange(preset) },
-                        tag = "surface_preset_${preset.key}",
-                        modifier = Modifier.weight(1f)
-                    )
+    OptionCard(lString(R.string.display_surface_heading)) {
+        Text(lString(R.string.display_surface_note), style = RoomType.Small, color = roomColors().muted)
+        val columns = if (LocalConfiguration.current.screenWidthDp >= 600) 4 else 2
+        Column(
+            Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SURFACES.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { (preset, label) ->
+                        SurfacePage(
+                            colors = readingSurfaceColors(preset, scheme),
+                            label = lString(label),
+                            selected = preferences.readingSurface == preset,
+                            onSelect = { onReadingSurfaceChange(preset) },
+                            tag = "surface_preset_${preset.key}",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
+
     }
 
-    RoomSwitchRow(
-        title = lString(R.string.display_15_line),
-        supporting = lString(R.string.display_15_line_note),
-        checked = preferences.mushafDisplayStyle == MushafDisplayStyle.FIXED_15_LINE,
-        onCheckedChange = { fixed ->
-            onMushafDisplayStyleChange(if (fixed) MushafDisplayStyle.FIXED_15_LINE else MushafDisplayStyle.FLOW)
-        },
-        modifier = Modifier.padding(top = 14.dp).testTag("sheet_mushaf_15line_switch")
-    )
+    OptionCard {
+        RoomSwitchRow(
+            title = lString(R.string.display_15_line),
+            supporting = lString(R.string.display_15_line_note),
+            checked = preferences.mushafDisplayStyle == MushafDisplayStyle.FIXED_15_LINE,
+            onCheckedChange = { fixed ->
+                onMushafDisplayStyleChange(if (fixed) MushafDisplayStyle.FIXED_15_LINE else MushafDisplayStyle.FLOW)
+            },
+            modifier = Modifier.testTag("sheet_mushaf_15line_switch")
+        )
+    }
 
     val height = preferences.arabicLineHeightMultiplier
     fun snapHeight(v: Float) = (v * 20f).roundToInt() / 20f
     val heightRange = ReaderPreferences.MIN_LINE_HEIGHT..ReaderPreferences.MAX_LINE_HEIGHT
-    Stepper(
-        label = lString(R.string.display_line_height),
-        valueText = lString(R.string.display_line_height_value, height),
-        value = height,
-        range = heightRange,
-        onSlide = { onLineHeightChange(snapHeight(it)) },
-        onMinus = { onLineHeightChange(snapHeight(height - 0.05f).coerceIn(heightRange)) },
-        onPlus = { onLineHeightChange(snapHeight(height + 0.05f).coerceIn(heightRange)) },
-        minusLabel = lString(R.string.display_line_height_less),
-        plusLabel = lString(R.string.display_line_height_more),
-        tag = "line_height_slider"
-    )
+    OptionCard(spacing = 18.dp) {
+        Stepper(
+            label = lString(R.string.display_line_height),
+            valueText = lString(R.string.display_line_height_value, height),
+            value = height,
+            range = heightRange,
+            onSlide = { onLineHeightChange(snapHeight(it)) },
+            onMinus = { onLineHeightChange(snapHeight(height - 0.05f).coerceIn(heightRange)) },
+            onPlus = { onLineHeightChange(snapHeight(height + 0.05f).coerceIn(heightRange)) },
+            minusLabel = lString(R.string.display_line_height_less),
+            plusLabel = lString(R.string.display_line_height_more),
+            tag = "line_height_slider"
+        )
 
-    val spacing = preferences.wordSpacingDp
-    val spacingRange = ReaderPreferences.MIN_WORD_SPACING_DP..ReaderPreferences.MAX_WORD_SPACING_DP
-    Stepper(
-        label = lString(R.string.display_word_spacing),
-        valueText = lString(R.string.display_word_spacing_value, spacing.roundToInt()),
-        value = spacing,
-        range = spacingRange,
-        onSlide = { onWordSpacingChange(it.roundToInt().toFloat()) },
-        onMinus = { onWordSpacingChange((ceil(spacing) - 1f).coerceIn(spacingRange)) },
-        onPlus = { onWordSpacingChange((floor(spacing) + 1f).coerceIn(spacingRange)) },
-        minusLabel = lString(R.string.display_word_spacing_less),
-        plusLabel = lString(R.string.display_word_spacing_more),
-        tag = "word_spacing_slider"
-    )
+        val spacing = preferences.wordSpacingDp
+        val spacingRange = ReaderPreferences.MIN_WORD_SPACING_DP..ReaderPreferences.MAX_WORD_SPACING_DP
+        Stepper(
+            label = lString(R.string.display_word_spacing),
+            valueText = lString(R.string.display_word_spacing_value, spacing.roundToInt()),
+            value = spacing,
+            range = spacingRange,
+            onSlide = { onWordSpacingChange(it.roundToInt().toFloat()) },
+            onMinus = { onWordSpacingChange((ceil(spacing) - 1f).coerceIn(spacingRange)) },
+            onPlus = { onWordSpacingChange((floor(spacing) + 1f).coerceIn(spacingRange)) },
+            minusLabel = lString(R.string.display_word_spacing_less),
+            plusLabel = lString(R.string.display_word_spacing_more),
+            tag = "word_spacing_slider"
+        )
+    }
 
-    RoomHeading(lString(R.string.display_number_heading))
-    val styles = listOf(AyahNumberStyle.ARABIC_INDIC, AyahNumberStyle.WESTERN)
-    RoomChoice(
-        options = listOf(lString(R.string.ayah_num_arabic_indic), lString(R.string.ayah_num_western)),
-        selected = styles.indexOf(preferences.ayahNumberStyle),
-        onSelect = { onAyahNumberStyleChange(styles[it]) },
-        testTags = listOf("ayah_num_arabic_indic", "ayah_num_western")
-    )
+    OptionCard(lString(R.string.display_number_heading), spacing = 8.dp) {
+        val styles = listOf(AyahNumberStyle.ARABIC_INDIC, AyahNumberStyle.WESTERN)
+        RoomChoice(
+            options = listOf(lString(R.string.ayah_num_arabic_indic), lString(R.string.ayah_num_western)),
+            selected = styles.indexOf(preferences.ayahNumberStyle),
+            onSelect = { onAyahNumberStyleChange(styles[it]) },
+            testTags = listOf("ayah_num_arabic_indic", "ayah_num_western")
+        )
+    }
 }
 
 /** A small drawn page in the surface's own colours. */

@@ -114,6 +114,7 @@ fun DisplaySettingsSheet(
             room = Room.NEUTRAL,
             title = title,
             onBack = null,
+            drawing = null,
             titleContent = {
                 val colors = roomColors()
                 Row(
@@ -172,9 +173,11 @@ fun DisplaySettingsSheet(
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
                             .testTag("display_options")
-                            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (!pinned) preview(Modifier.padding(top = 8.dp))
+                        // The page keeps its own 20dp sides, so its lines break as before.
+                        if (!pinned) preview(Modifier.padding(horizontal = 4.dp))
                         options()
                     }
                 }

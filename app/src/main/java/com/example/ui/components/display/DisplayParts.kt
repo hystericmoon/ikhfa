@@ -1,7 +1,6 @@
 package com.example.ui.components.display
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,14 +26,21 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ArabicFontOption
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
+import com.example.ui.room.LocalRoomColors
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomSlider
@@ -49,6 +55,19 @@ private val MinusIcon: ImageVector = ImageVector.Builder("Minus", 24.dp, 24.dp, 
         lineTo(19f, 12f)
     }
 }.build()
+
+/** One group of options: a card of glass, its parts spaced by [spacing]. */
+@Composable
+internal fun OptionCard(title: String? = null, spacing: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            if (title != null) {
+                Text(title, style = RoomType.Heading, color = roomColors().ink, modifier = Modifier.semantics { heading() })
+            }
+            content()
+        }
+    }
+}
 
 /** A named value with minus, a slider and plus. */
 @Composable
@@ -70,7 +89,7 @@ internal fun Stepper(
     enabled: Boolean = true
 ) {
     val colors = roomColors()
-    Column(modifier.fillMaxWidth().padding(top = 18.dp)) {
+    Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(label, style = RoomType.Heading, color = colors.ink, modifier = Modifier.weight(1f).clearAndSetSemantics {})
             Text(valueText, style = RoomType.Heading, color = if (enabled) colors.ink else colors.muted, modifier = Modifier.testTag("${tag}_value"))
@@ -96,7 +115,7 @@ internal fun Stepper(
     }
 }
 
-/** One of a set: an outlined gem that fills, and an outline round the chosen row. */
+/** One of a set: an outlined gem that fills, and the chosen row raised on its own glass and outlined. */
 @Composable
 internal fun RadioRow(
     selected: Boolean,
@@ -110,20 +129,25 @@ internal fun RadioRow(
     Row(
         modifier
             .fillMaxWidth()
+            .then(
+                if (selected) Modifier.glass(GlassRole.THUMB, 20.dp).border(2.dp, colors.accent, shape)
+                else Modifier
+            )
             .clip(shape)
-            .background(if (selected) colors.lifted else colors.ground)
-            .border(if (selected) 2.5.dp else 1.dp, if (selected) colors.accent else colors.hairline, shape)
             .testTag(tag)
             .selectable(selected, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Canvas(Modifier.padding(top = 3.dp).size(20.dp)) {
             if (selected) drawGem(colors.accent, center, size.minDimension)
             else drawGem(colors.outline, center, size.minDimension, stroke = 1.8.dp.toPx())
         }
-        Column(Modifier.weight(1f), content = content)
+        // The raised glass is only measured for the ink, so quiet text takes it too.
+        CompositionLocalProvider(LocalRoomColors provides if (selected) colors.copy(muted = colors.ink) else colors) {
+            Column(Modifier.weight(1f), content = content)
+        }
     }
 }
 
@@ -139,7 +163,8 @@ internal fun Specimen(text: AnnotatedString, font: ArabicFontOption, modifier: M
             style = RoomType.Body.copy(fontFamily = resolveArabicFontFamily(font), localeList = LocaleList("ar")),
             color = roomColors().ink,
             textAlign = TextAlign.Start,
-            modifier = modifier.fillMaxWidth().clearAndSetSemantics {}
+            // Tall marks rise above the line, so keep clear of the words over it.
+            modifier = modifier.padding(top = 6.dp).fillMaxWidth().clearAndSetSemantics {}
         )
     }
 }

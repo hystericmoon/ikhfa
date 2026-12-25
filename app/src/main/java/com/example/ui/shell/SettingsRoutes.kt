@@ -1,15 +1,15 @@
 package com.example.ui.shell
 
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.ui.components.AboutDialog
 import com.example.ui.components.DisplaySettingsSheet
-import com.example.ui.components.display.DisplayPreviewAyah
 import com.example.ui.components.SettingsHubTab
+import com.example.ui.components.display.DisplayPreviewAyah
 import com.example.ui.navigation.IkhfaRoutes
 import com.example.ui.settings.SettingsScreen
 
@@ -29,6 +29,7 @@ internal fun NavGraphBuilder.settingsRoutes(shell: AppShell) {
                 surahs = allSurahs,
                 onThemeModeChange = preferencesViewModel::setThemeMode,
                 onColorPaletteChange = preferencesViewModel::setColorPalette,
+                onGlassEnabledChange = preferencesViewModel::setGlassEnabled,
                 onConcealmentStyleChange = preferencesViewModel::setConcealmentStyle,
                 onAlignerStrictnessChange = preferencesViewModel::setAlignerStrictness,
                 onHesitationThresholdChange = preferencesViewModel::setHesitationThresholdSeconds,

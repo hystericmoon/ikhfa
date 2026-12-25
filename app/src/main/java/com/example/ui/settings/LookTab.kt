@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,11 +39,12 @@ import com.example.data.AppThemeMode
 import com.example.data.ReaderPreferences
 import com.example.ui.components.ColorPalettePickerSection
 import com.example.ui.components.paletteDisplayName
+import com.example.ui.glass.GroupPlace
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomChoice
-import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomRow
+import com.example.ui.room.RoomSwitchRow
 import com.example.ui.room.RoomType
 import com.example.ui.room.drawGem
 import com.example.ui.room.roomColors
@@ -55,41 +57,50 @@ internal fun LookTab(
     preferences: ReaderPreferences,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onColorPaletteChange: (AppColorPalette) -> Unit,
+    onGlassEnabledChange: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onOpenDisplaySettings: (() -> Unit)?
 ) {
     SettingsList(visible) {
         item(key = "theme") {
-            RoomHeading(lString(R.string.setting_theme))
-            ThemeScenes(preferences.themeMode, preferences.colorPalette, onThemeModeChange)
+            SettingsCard(lString(R.string.setting_theme)) {
+                ThemeScenes(preferences.themeMode, preferences.colorPalette, onThemeModeChange)
+                RoomSwitchRow(
+                    title = lString(R.string.setting_glass),
+                    supporting = lString(R.string.setting_glass_desc),
+                    checked = preferences.glassEnabled,
+                    onCheckedChange = onGlassEnabledChange,
+                    modifier = Modifier.padding(top = 8.dp).testTag("settings_glass_switch")
+                )
+            }
         }
         item(key = "palette") {
-            RoomHeading(lString(R.string.settings_colour_named, paletteDisplayName(preferences.colorPalette)))
-            ColorPalettePickerSection(preferences.colorPalette, preferences.themeMode, onColorPaletteChange)
+            SettingsCard(lString(R.string.settings_colour_named, paletteDisplayName(preferences.colorPalette))) {
+                ColorPalettePickerSection(preferences.colorPalette, preferences.themeMode, onColorPaletteChange)
+            }
         }
         item(key = "language") {
-            RoomHeading(lString(R.string.setting_language))
-            val languages = AppLanguage.entries
-            val names = languages.map {
-                lString(if (it == AppLanguage.ENGLISH) R.string.language_en else R.string.language_id)
-            }
-            val tags = languages.map { "language_opt_${it.code}" }
-            val chosen = languages.indexOf(preferences.language)
-            val choose: (Int) -> Unit = { onLanguageChange(languages[it]) }
-            if (largeText()) {
-                ChoiceGrid(names, chosen, choose, tags, largeColumns = 1)
-            } else {
-                RoomChoice(options = names, selected = chosen, onSelect = choose, testTags = tags)
+            SettingsCard(lString(R.string.setting_language)) {
+                val languages = AppLanguage.entries
+                RoomChoice(
+                    options = languages.map {
+                        lString(if (it == AppLanguage.ENGLISH) R.string.language_en else R.string.language_id)
+                    },
+                    selected = languages.indexOf(preferences.language),
+                    onSelect = { onLanguageChange(languages[it]) },
+                    testTags = languages.map { "language_opt_${it.code}" }
+                )
             }
         }
         if (onOpenDisplaySettings != null) {
             item(key = "reading_display") {
                 RoomRow(
                     title = lString(R.string.settings_reading_display),
-                    modifier = Modifier.padding(top = 20.dp).testTag("settings_open_display_sheet_card"),
+                    modifier = Modifier.testTag("settings_open_display_sheet_card"),
                     supporting = lString(R.string.settings_reading_display_desc),
                     onClick = onOpenDisplaySettings,
-                    trailing = { Icon(RoomIcons.ChevronEnd, null, Modifier.size(22.dp), tint = roomColors().ink) }
+                    trailing = { Icon(RoomIcons.ChevronEnd, null, Modifier.size(22.dp), tint = roomColors().ink) },
+                    place = GroupPlace.ONLY
                 )
             }
         }
@@ -174,7 +185,8 @@ private fun ThemeScenes(selected: AppThemeMode, palette: AppColorPalette, onSele
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             modes.forEach { (mode, res) ->
                 Column(Modifier.weight(1f).choice(mode), horizontalAlignment = Alignment.CenterHorizontally) {
-                    scene(mode, Modifier.fillMaxWidth())
+                    // On a wide screen full width would make the pictures taller than the window.
+                    scene(mode, Modifier.widthIn(max = 120.dp).fillMaxWidth())
                     label(mode, res, Modifier.padding(top = 6.dp, bottom = 4.dp))
                 }
             }

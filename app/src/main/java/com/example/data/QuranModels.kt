@@ -536,7 +536,8 @@ data class ReaderPreferences(
     val lastTranslationCheckMillis: Long = 0L,
     val autoUpdateEnabled: Boolean = true,
     val autoUpdateWifiOnly: Boolean = true,
-    val lastAppUpdateCheckMillis: Long = 0L
+    val lastAppUpdateCheckMillis: Long = 0L,
+    val glassEnabled: Boolean = true
 ) {
     val isTranslationEnabledInReader: Boolean
         get() = selectedTranslationKey.isNotBlank()

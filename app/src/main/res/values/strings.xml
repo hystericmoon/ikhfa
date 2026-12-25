@@ -178,6 +178,8 @@
     <string name="setting_font_size_value">%1$d sp</string>
     <string name="setting_font_sample">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</string>
     <string name="setting_theme">Theme</string>
+    <string name="setting_glass">Glass</string>
+    <string name="setting_glass_desc">Off makes every surface solid</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -207,10 +209,10 @@
     <!-- About & Attribution Dialog -->
     <string name="about_title">About Ikhfa</string>
     <string name="about_description">Ikhfa (إخفاء) is a calm Quran memorization companion designed around recite-along, hide-and-reveal practice, and spaced-repetition muraja\'ah. All personal progress is stored locally on your device. No ads are shown anywhere in the app.</string>
-    <string name="about_tanzil_heading">Quran Text Attribution</string>
+    <string name="about_tanzil_heading">Quran text attribution</string>
     <string name="about_tanzil_body">Quranic Uthmani and Simple-Clean texts are provided unmodified by the Tanzil Project (tanzil.net), distributed under the Creative Commons Attribution 3.0 Unported License (CC BY 3.0).</string>
     <string name="about_tanzil_url">https://tanzil.net</string>
-    <string name="about_quranenc_heading">Quran Translations Attribution</string>
+    <string name="about_quranenc_heading">Quran translations attribution</string>
     <string name="about_quranenc_body">Translations and footnotes are provided unmodified via QuranEnc.com (IslamHouse network). Audio recitations are streamed and cached from EveryAyah.com.</string>
     <string name="about_font_heading">Typography</string>
     <string name="about_font_body">Arabic script rendered with Amiri Quran, a classical Naskh typeface crafted for Quranic typesetting.</string>
@@ -275,13 +277,13 @@
 
     <!-- Recitation Studio Customization -->
     <string name="setting_recitation_studio">Recitation &amp; Hide-Mode Studio</string>
-    <string name="setting_default_hide_mode_desc">Choose how words are masked when you start a Recite session</string>
-    <string name="hide_mode_show_all_desc">Every word stays visible, so you can follow along as you read</string>
+    <string name="setting_default_hide_mode_desc">How words are hidden when a Recite session starts</string>
+    <string name="hide_mode_show_all_desc">Every word stays visible, so you can follow as you read</string>
     <string name="hide_mode_upcoming_desc">Upcoming words stay hidden and reveal as you recite</string>
     <string name="hide_mode_whole_ayah_desc">All words stay hidden from start to finish for pure recall</string>
     <string name="hide_mode_first_letter_desc">Shows only the first Arabic letter as a gentle cue</string>
     <string name="hide_mode_smart_fade">Gradual hiding</string>
-    <string name="hide_mode_smart_fade_desc">Hides easier words first while keeping tricky spots visible</string>
+    <string name="hide_mode_smart_fade_desc">Hides easier words first and keeps tricky spots visible</string>
     <string name="hide_mode_transitions">Transitions</string>
     <string name="hide_mode_transition_drill">Transitions</string>
     <string name="hide_mode_transitions_desc">Dims middle words and hides ayah-to-ayah bridges</string>
@@ -305,24 +307,24 @@
     <string name="strictness_strict">Strict</string>
     <string name="strictness_strict_desc">Close letter-by-letter precision check (88%)</string>
     <string name="setting_hesitation_threshold">Pause before a hint</string>
-    <string name="setting_hesitation_threshold_desc">Pause length before playing a gentle audio hint (when Hands-Free Whisper is on)</string>
+    <string name="setting_hesitation_threshold_desc">Pause before an audio hint, when Hands-Free Whisper is on</string>
     <string name="setting_haptic_feedback">Haptic Mistake Cue</string>
     <string name="setting_haptic_feedback_desc">Subtle vibration when a word is missed so you can recite eyes-closed</string>
     <string name="setting_hands_free_whisper">Hands-free audio whisper</string>
-    <string name="setting_hands_free_whisper_desc">Softly play the reciter cue if you pause past the hesitation limit</string>
+    <string name="setting_hands_free_whisper_desc">Plays a soft reciter cue if you pause past the hint limit</string>
     <string name="cd_hands_free_whisper">Toggle hands-free audio whisper</string>
     <string name="hands_free_banner_desc">Hands-Free Whisper ON: pauses longer than %1$ds will play a short reciter prompt.</string>
     <string name="setting_recognition_engine">Speech recognition</string>
     <string name="engine_gemini_title">Gemini Cloud (recommended)</string>
-    <string name="engine_gemini_desc">High-accuracy Quranic Arabic transcription via streaming audio</string>
+    <string name="engine_gemini_desc">Accurate Quranic Arabic transcription from streamed audio</string>
     <string name="engine_offline_title">On-device offline (beta)</string>
-    <string name="engine_offline_desc">Uses Android offline Arabic speech recognition with no internet required</string>
+    <string name="engine_offline_desc">Android\'s Arabic speech recognition, no internet needed</string>
 
     <!-- Listen & Shadow-Recite Upgrades -->
     <string name="setting_playback_speed">Playback speed</string>
     <string name="setting_playback_speed_desc">Adjusts how fast the reciter reads during Listen playback</string>
     <string name="setting_pause_to_repeat">Pause to repeat</string>
-    <string name="setting_pause_to_repeat_desc">Silent pause after each ayah so you can repeat aloud from memory</string>
+    <string name="setting_pause_to_repeat_desc">Silence after each ayah so you can repeat it from memory</string>
     <string name="pause_gap_off_desc">Next ayah plays right away</string>
     <string name="pause_gap_short_desc">Brief breath pause (0.5×)</string>
     <string name="pause_gap_full_desc">Same length as ayah (1.0×)</string>
@@ -369,7 +371,7 @@
 
     <!-- Local JSON Backup & Restore -->
     <string name="setting_backup_title">Backup and restore</string>
-    <string name="setting_backup_desc">Export or restore your memorization records, session logs, word heatmaps, pace plans, and Salah presets as a private JSON file. No cloud account needed.</string>
+    <string name="setting_backup_desc">Keep your records, sessions, heatmaps, plans and Salah presets in a private JSON file. No cloud account.</string>
     <string name="backup_export_btn">Export JSON</string>
     <string name="backup_import_btn">Import JSON</string>
     <string name="backup_export_success">Backup exported successfully.</string>
@@ -410,7 +412,7 @@
     <string name="hadith_vocabulary_heading">Arabic Vocabulary</string>
     <string name="hadith_hifz_title">Hide and recite</string>
     <string name="hadith_hifz_progress">%1$d / %2$d words matched · %3$d hints</string>
-    <string name="about_hadeethenc_heading">Hadith Collection</string>
+    <string name="about_hadeethenc_heading">Hadith collection</string>
     <string name="about_hadeethenc_body">Authentic Prophetic hadith, explanations, and translations are displayed unmodified from the Encyclopedia of Translated Prophetic Hadiths by IslamHouse.</string>
     <string name="about_hadeethenc_url">Source: HadeethEnc.com (IslamHouse)</string>
 
@@ -527,11 +529,11 @@
     <!-- Built-In Auto-Update -->
     <string name="setting_auto_update_title">Updates</string>
     <string name="setting_app_version_info">Installed version: v%1$s (build %2$d)</string>
-    <string name="setting_auto_update_desc">Automatically checks GitHub Releases for new Ikhfa builds and refreshes offline translations inside the app.</string>
+    <string name="setting_auto_update_desc">Looks on GitHub for new versions, and refreshes translations</string>
     <string name="setting_auto_update_toggle">Auto-check on launch</string>
     <string name="setting_auto_update_toggle_desc">Quietly checks for new updates when opening Ikhfa</string>
     <string name="setting_auto_update_wifi_only">Wi-Fi only for auto-checks</string>
-    <string name="setting_auto_update_wifi_only_desc">Save mobile data by running background update checks on Wi-Fi</string>
+    <string name="setting_auto_update_wifi_only_desc">Saves mobile data: background checks run on Wi-Fi only</string>
     <string name="setting_update_last_checked">Last checked: %1$s</string>
     <string name="update_status_checking">Checking for updates…</string>
     <string name="update_status_up_to_date">Ikhfa v%1$s is up to date.</string>
@@ -567,9 +569,9 @@
     <string name="audio_notif_shadow_pause">Pause to repeat…</string>
     <string name="audio_mgr_title">Audio &amp; Offline Storage</string>
     <string name="audio_mgr_total_storage">Offline audio stored: %1$s</string>
-    <string name="audio_mgr_isolated_note">Each reciter has its own folder, so switching reciters never deletes cached files.</string>
+    <string name="audio_mgr_isolated_note">Each reciter has its own folder. Switching deletes nothing.</string>
     <string name="audio_mgr_wifi_only">Download on Wi-Fi only</string>
-    <string name="audio_mgr_wifi_only_desc">Pause batch audio downloads automatically on cellular data</string>
+    <string name="audio_mgr_wifi_only_desc">Pauses audio downloads on mobile data</string>
     <string name="audio_mgr_waiting_wifi">Waiting for Wi-Fi connection…</string>
     <string name="audio_mgr_paused_progress">Paused · %1$d/%2$d ayat</string>
     <string name="audio_mgr_downloading_progress">Downloading · %1$d/%2$d ayat</string>
@@ -633,15 +635,15 @@
 
     <!-- Mistake Feedback & Recite Auto-Scroll -->
     <string name="setting_mistake_feedback">Mistake feedback</string>
-    <string name="setting_mistake_feedback_desc">Choose how Ikhfa alerts you when a recited word differs or is skipped</string>
+    <string name="setting_mistake_feedback_desc">How Ikhfa tells you a word differed or was skipped</string>
     <string name="feedback_vibration_only">Vibration only</string>
-    <string name="feedback_vibration_only_desc">Subtle haptic tap on mismatch or skip without interrupting your flow</string>
+    <string name="feedback_vibration_only_desc">A light tap for a wrong or skipped word, without stopping you</string>
     <string name="feedback_soft_tone">Soft tone</string>
-    <string name="feedback_soft_tone_desc">Gentle audio chime alongside the visual highlight when a word differs</string>
+    <string name="feedback_soft_tone_desc">A soft chime and a highlight when a word differs</string>
     <string name="feedback_silent_highlight">Silent highlight</string>
-    <string name="feedback_silent_highlight_desc">Visual highlight only with no sound or vibration during recitation</string>
+    <string name="feedback_silent_highlight_desc">Highlight only, no sound or vibration while you recite</string>
     <string name="setting_recite_auto_scroll">Auto-scroll to active word</string>
-    <string name="setting_recite_auto_scroll_desc">Smoothly follow your voice through long passages during recitation</string>
+    <string name="setting_recite_auto_scroll_desc">Follows your voice through long passages as you recite</string>
 
     <!-- Customizable Daily Goals & 1-Day Streak Shield -->
     <string name="daily_goal_title">Daily Study Goal</string>
@@ -1137,7 +1139,7 @@
     <string name="settings_tab_reciting">Reciting</string>
     <string name="settings_tab_audio">Audio</string>
     <string name="settings_tab_app">App</string>
-    <string name="settings_colour_named">Colour: %1$s</string>
+    <string name="settings_colour_named">Color: %1$s</string>
     <string name="settings_reading_display">Reading display</string>
     <string name="settings_reading_display_desc">Text, page, tajweed and translation</string>
     <string name="settings_seconds">%1$d seconds</string>

@@ -8,11 +8,12 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -20,11 +21,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,18 +42,23 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -65,17 +70,23 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.example.R
-import com.example.ui.home.HomeCard
-import com.example.ui.home.HomeCardArt
+import com.example.ui.art.DrawingState
+import com.example.ui.art.RoomDrawing
+import com.example.ui.art.RoomPicture
+import com.example.ui.art.rememberRoomPicture
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassScene
+import com.example.ui.glass.LocalGlassScene
+import com.example.ui.glass.rememberPageGlow
 import com.example.ui.home.JuzStrength
-import com.example.ui.home.homeCardTone
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonStyle
@@ -87,23 +98,41 @@ import com.example.ui.room.drawGem
 import com.example.ui.room.rememberReducedMotion
 import com.example.ui.room.roomColors
 import com.example.ui.theme.AmiriQuranFontFamily
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-private class Page(val card: HomeCard, val title: Int, val line: Int)
+private class Page(
+    val drawing: RoomDrawing,
+    val title: Int,
+    val line: Int,
+    val state: DrawingState = DrawingState()
+)
+
+/** The drawings that show progress get a sample of it: three juz done, a fourth begun, six books. */
+private val SAMPLE_JUZ = List(30) {
+    when {
+        it < 3 -> JuzStrength.COMPLETE
+        it == 3 -> JuzStrength.STARTED
+        else -> JuzStrength.UNTOUCHED
+    }
+}
 
 private val PAGES = listOf(
-    Page(HomeCard.QURAN, R.string.onboarding_read_title, R.string.onboarding_read_line),
-    Page(HomeCard.PRACTICE, R.string.onboarding_hide_title, R.string.onboarding_hide_line),
-    Page(HomeCard.MEMORIZE, R.string.onboarding_memorize_title, R.string.onboarding_memorize_line),
-    Page(HomeCard.HADITH, R.string.onboarding_hadith_title, R.string.onboarding_hadith_line),
-    Page(HomeCard.TODAY, R.string.onboarding_setup_title, R.string.onboarding_setup_line)
+    Page(RoomDrawing.MUSHAF, R.string.onboarding_read_title, R.string.onboarding_read_line),
+    Page(RoomDrawing.VOICE, R.string.onboarding_hide_title, R.string.onboarding_hide_line),
+    Page(
+        RoomDrawing.ROSETTE, R.string.onboarding_memorize_title, R.string.onboarding_memorize_line,
+        DrawingState(juz = SAMPLE_JUZ)
+    ),
+    Page(
+        RoomDrawing.BOOKS, R.string.onboarding_hadith_title, R.string.onboarding_hadith_line,
+        DrawingState(books = (0..5).toSet())
+    ),
+    Page(RoomDrawing.NUN, R.string.onboarding_setup_title, R.string.onboarding_setup_line)
 )
 
 /** Ayat a day; the last choice is "no goal yet", which writes nothing. */
 private val GOALS = listOf(5, 10, 20)
-
-/** The memorize drawing is decoration here, not progress, so it is drawn evenly filled. */
-private val ART_JUZ = List(30) { if (it < 12) JuzStrength.COMPLETE else JuzStrength.STARTED }
 
 /**
  * Five pages shown once. [onDailyGoalChosen] is called, before [onFinished], only when a number of
@@ -136,63 +165,92 @@ fun OnboardingScreen(
     }
 
     val scheme = MaterialTheme.colorScheme
-    val isDark = scheme.background.luminance() < 0.5f
-    StatusBarIcons(dark = homeCardTone(PAGES[pager.currentPage].card, scheme, isDark).card.luminance() > 0.35f)
+    val glow = rememberPageGlow()
+    StatusBarIcons(dark = scheme.background.luminance() > 0.35f)
+    // Where the page lies, so a card's glass can show the same glow behind it.
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(Size.Zero) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(scheme.background)) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned {
+                origin = it.positionInRoot()
+                size = it.size.toSize()
+            }
+            .drawBehind { glow.draw(this, this.size) }
+    ) {
         val wide = maxWidth > maxHeight
         val largeText = LocalDensity.current.fontScale >= 1.3f
-        val screenHeight = maxHeight
         Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { index ->
                 val page = PAGES[index]
                 val setup = index == PAGES.lastIndex
-                val words: @Composable () -> Unit = {
-                    PageWords(page) {
-                        if (index == 1) CoveredWords()
-                        if (setup) {
-                            Setup(
-                                micGranted = micGranted,
-                                micDenied = micDenied,
-                                onAllowMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                                goal = goal,
-                                onGoal = { goal = it }
-                            )
+                val picture = rememberRoomPicture(page.drawing, page.state).value
+                val scene = remember { GlassScene() }
+                SideEffect {
+                    scene.picture = picture
+                    scene.page = glow
+                    scene.origin = origin
+                    scene.pageSize = size
+                }
+                val words: @Composable (Modifier) -> Unit = { modifier ->
+                    CompositionLocalProvider(LocalGlassScene provides scene) {
+                        PageWords(page, modifier) {
+                            if (index == 1) CoveredWords()
+                            if (setup) {
+                                Setup(
+                                    micGranted = micGranted,
+                                    micDenied = micDenied,
+                                    onAllowMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                    goal = goal,
+                                    onGoal = { goal = it }
+                                )
+                            }
                         }
                     }
                 }
-                if (wide) {
-                    Row(Modifier.fillMaxSize()) {
-                        ArtBlock(
-                            page.card,
-                            isDark,
-                            artHeight = screenHeight * 0.5f,
-                            shape = RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp),
-                            modifier = Modifier.weight(0.42f).fillMaxHeight()
-                        )
-                        Box(
-                            Modifier
-                                .weight(0.58f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                        ) { words() }
-                    }
-                } else {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        val share = when {
-                            setup -> 0.18f
-                            largeText -> 0.28f
-                            else -> 0.42f
+                // The scrolling part ends above the buttons, so nothing is ever under them.
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                ) {
+                    if (wide) {
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(0.42f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                PageArt(picture, scene, Modifier.fillMaxSize().aspectRatio(1f))
+                            }
+                            Column(
+                                Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.Center
+                            ) { words(Modifier.padding(vertical = 8.dp)) }
                         }
-                        ArtBlock(
-                            page.card,
-                            isDark,
-                            artHeight = screenHeight * share,
-                            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        words()
+                    } else {
+                        // The setup page has the most to say, so its drawing is smaller.
+                        // The others run a little past the edges, like a drawing on a Home card.
+                        val side = minOf(maxWidth * if (setup) 1f else 1.06f, maxHeight * if (setup) 0.46f else 0.72f)
+                        val over = when {
+                            setup -> 0.62f
+                            largeText -> 0.6f
+                            else -> 0.8f
+                        }
+                        // Spare height is shared above and below. The usual height of the words is
+                        // enough for that, and keeps the drawings level from page to page.
+                        val usual = when {
+                            setup -> 430.dp
+                            largeText -> 340.dp
+                            else -> 200.dp
+                        }
+                        val top = ((maxHeight - side * over - usual) / 2).coerceAtLeast(0.dp)
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top)) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                PageArt(picture, scene, Modifier.requiredSize(side))
+                                words(Modifier.padding(top = side * over, bottom = 8.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -244,69 +302,59 @@ fun OnboardingScreen(
     }
 }
 
-/** The room's color with its Home drawing. */
+/** The page's drawing. It tells [scene] where it lies, so the glass over it can show it. */
 @Composable
-private fun ArtBlock(
-    card: HomeCard,
-    isDark: Boolean,
-    artHeight: Dp,
-    shape: RoundedCornerShape,
-    modifier: Modifier = Modifier
-) {
-    val tone = homeCardTone(card, MaterialTheme.colorScheme, isDark)
-    Box(
-        modifier
-            .clip(shape)
-            .background(tone.card)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        HomeCardArt(card, tone, ART_JUZ, Modifier.height(artHeight).aspectRatio(240f / 236f, matchHeightConstraintsFirst = true))
-    }
-}
-
-@Composable
-private fun PageWords(page: Page, extra: @Composable () -> Unit) {
-    val colors = roomColors()
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-        ) {
-            Text(
-                lString(page.title),
-                style = RoomType.Title,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() }
+private fun PageArt(picture: RoomPicture?, scene: GlassScene, modifier: Modifier) {
+    Canvas(modifier.onGloballyPositioned { scene.home = Rect(it.positionInRoot(), it.size.toSize()) }) {
+        if (picture != null) {
+            drawImage(
+                image = picture.sharp,
+                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                filterQuality = FilterQuality.Medium
             )
-            Text(
-                lString(page.line),
-                style = RoomType.Body.copy(fontSize = 17.sp, lineHeight = 25.sp),
-                color = colors.ink,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-            extra()
         }
     }
 }
 
+@Composable
+private fun PageWords(page: Page, modifier: Modifier, extra: @Composable () -> Unit) {
+    GlassCard(
+        modifier
+            .padding(horizontal = 12.dp)
+            .widthIn(max = 560.dp)
+            .fillMaxWidth()
+    ) {
+        val colors = roomColors()
+        Text(
+            lString(page.title),
+            style = RoomType.Title,
+            color = colors.ink,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            lString(page.line),
+            style = RoomType.Body.copy(fontSize = 17.sp, lineHeight = 25.sp),
+            color = colors.ink,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        extra()
+    }
+}
+
 /** A small picture of reciting: two words shown, two still covered. Covered words are not read out. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CoveredWords() {
     val colors = roomColors()
     val spoken = lString(R.string.onboarding_covered_words)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Row(
+        FlowRow(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 18.dp)
                 .clearAndSetSemantics { contentDescription = spoken },
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             listOf("بِسْمِ", "ٱللَّهِ", "ٱلرَّحْمَـٰنِ", "ٱلرَّحِيمِ").forEachIndexed { index, word ->
                 val covered = index >= 2
