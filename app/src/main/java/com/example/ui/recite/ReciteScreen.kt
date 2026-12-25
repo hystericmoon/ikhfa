@@ -105,6 +105,7 @@ import com.example.ui.components.FootnoteBottomSheet
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.quranDrawText
+import com.example.ui.components.rememberDrawnWidthRoom
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.glass.GlassCard
 import com.example.ui.glass.GroupPlace
@@ -851,6 +852,8 @@ internal fun ReciteWordToken(
         WordStatus.PENDING -> lString(R.string.recite_word_status_pending)
     }
 
+    val room = rememberDrawnWidthRoom()
+
     // Never draw over or restyle visible Quran text; the slip gem sits in the clear space below the word.
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -872,9 +875,11 @@ internal fun ReciteWordToken(
                 localeList = LocaleList("ar")
             ),
             color = colors.ink,
+            onTextLayout = room.onTextLayout,
             modifier = Modifier
                 .padding(horizontal = 2.dp)
                 .testTag("recite_word_text_${word.expected.globalIndex}")
+                .then(room.modifier)
         )
 
         Spacer(modifier = Modifier.height(4.dp))

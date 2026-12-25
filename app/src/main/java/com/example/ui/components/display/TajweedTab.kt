@@ -31,6 +31,7 @@ import com.example.align.TajweedRule
 import com.example.data.ReaderPreferences
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
+import com.example.ui.components.rememberDrawnWidthRoom
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.glass.GlassRole
@@ -112,6 +113,7 @@ internal fun TajweedTab(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    val room = rememberDrawnWidthRoom()
                     Text(
                         text = buildTajweedAnnotatedString(
                             text = item.sample,
@@ -125,9 +127,11 @@ internal fun TajweedTab(
                         lineHeight = 56.sp,
                         style = RoomType.Body.copy(fontFamily = font, localeList = LocaleList("ar")),
                         color = colors.ink,
+                        onTextLayout = room.onTextLayout,
                         modifier = Modifier
                             .testTag("tajweed_rule_sample_${item.rule.name.lowercase()}")
                             .clearAndSetSemantics {}
+                            .then(room.modifier)
                     )
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))

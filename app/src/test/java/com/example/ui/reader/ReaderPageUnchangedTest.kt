@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.toSize
 import androidx.room.Room
@@ -69,13 +70,20 @@ class ReaderPageUnchangedTest {
     }
 
     /** With [asSystem] the text size is the phone's own setting, which Android 14 does not scale evenly. */
-    private fun open(layout: ReaderLayoutMode, fontScale: Float, asSystem: Boolean = false): EveryAyahAudioPlayer {
+    private fun open(
+        layout: ReaderLayoutMode,
+        fontScale: Float,
+        asSystem: Boolean = false,
+        surah: Int = 67,
+        ayah: Int = 1,
+        tajweed: Boolean = false
+    ): EveryAyahAudioPlayer {
         if (asSystem) RuntimeEnvironment.setFontScale(fontScale)
         val quran = AssetQuranRepository(context)
         val offline = OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build()
         val viewModel = ReaderViewModel(
-            surahNumber = 67,
-            initialAyah = 1,
+            surahNumber = surah,
+            initialAyah = ayah,
             quranRepository = quran,
             translationRepository = QuranEncTranslationRepository(context, offline),
             latinTransliterationRepository = AssetLatinTransliterationRepository(context),
@@ -86,7 +94,9 @@ class ReaderPageUnchangedTest {
         val player = EveryAyahAudioPlayer(context, offline)
         this.viewModel = viewModel
         this.player = player
-        val preferences = ReaderPreferences(readerLayoutMode = layout, selectedTranslationKey = "")
+        val preferences = ReaderPreferences(
+            readerLayoutMode = layout, selectedTranslationKey = "", tajweedColorsEnabled = tajweed
+        )
         rule.setContent {
             val system = LocalDensity.current
             val density = if (asSystem) system else Density(system.density, fontScale)
@@ -247,8 +257,10 @@ class ReaderPageUnchangedTest {
     }
 
     /** Reading the 15-line page at a text size: no word over another, none squashed, none out of reach. */
-    private fun assertWordsReadable(fontScale: Float, mayScroll: Boolean = false) {
-        open(ReaderLayoutMode.MUSHAF_PAGE, fontScale, asSystem = true)
+    private fun assertWordsReadable(fontScale: Float, mayScroll: Boolean = false, tajweed: Boolean = false) {
+        // With tajweed colours on: pages 2 to 4, where many coloured words are wider than plain ones.
+        if (tajweed) open(ReaderLayoutMode.MUSHAF_PAGE, fontScale, asSystem = true, surah = 2, ayah = 6, tajweed = true)
+        else open(ReaderLayoutMode.MUSHAF_PAGE, fontScale, asSystem = true)
         waitFor { rule.onAllNodes(hasTestTag("mushaf_15line_container"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         val pages = rule.onAllNodes(hasTestTag("mushaf_15line_container"), useUnmergedTree = true).fetchSemanticsNodes()
@@ -261,6 +273,17 @@ class ReaderPageUnchangedTest {
                 Rect(word.positionInRoot - page.positionInRoot, word.size.toSize())
             }
             count += words.size
+            (scroll ?: page).children.filter { SemanticsActions.OnClick in it.config }.forEach { word ->
+                val text = word.children.firstOrNull { SemanticsActions.GetTextLayoutResult in it.config } ?: return@forEach
+                val layout = mutableListOf<TextLayoutResult>()
+                    .also { text.config[SemanticsActions.GetTextLayoutResult].action!!(it) }.single()
+                val left = text.positionInRoot.x + layout.getLineLeft(0)
+                val right = text.positionInRoot.x + layout.getLineRight(0)
+                // The word is clipped to its own box, so anything outside it is not drawn.
+                if (left < word.positionInRoot.x - 1f || right > word.positionInRoot.x + word.size.width + 1f) {
+                    problems += "page $index: ${layout.layoutInput.text} is cut off"
+                }
+            }
             if (scroll != null && !mayScroll) problems += "page $index scrolls"
             words.count { it.height < 20f }.let { if (it > 0) problems += "page $index: $it squashed words" }
             words.groupBy { it.center.y.roundToInt() }.values.forEach { line ->
@@ -300,6 +323,16 @@ class ReaderPageUnchangedTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     fun `mushaf words are readable in landscape`() = assertWordsReadable(1f, mayScroll = true)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `coloured mushaf words are whole and apart`() = assertWordsReadable(1f, tajweed = true)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun `coloured mushaf words are whole and apart at 200 percent text on a narrow phone`() =
+        assertWordsReadable(2f, mayScroll = true, tajweed = true)
 
     @Test
     fun `ayah list starts where it did`() {

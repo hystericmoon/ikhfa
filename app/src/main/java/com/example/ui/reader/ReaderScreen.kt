@@ -155,6 +155,7 @@ import com.example.ui.components.WordInspectorSheet
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.rememberDrawnWidthRoom
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.localization.LocalAppLanguage
@@ -1850,6 +1851,7 @@ private fun AyahReaderItem(
                             font = preferences.arabicFontOption
                         )
                     }
+                    val room = rememberDrawnWidthRoom()
                     Text(
                         text = styled,
                         fontFamily = fontFamily,
@@ -1857,6 +1859,7 @@ private fun AyahReaderItem(
                         lineHeight = (preferences.arabicFontSizeSp * preferences.arabicLineHeightMultiplier).sp,
                         style = arabicStyle,
                         color = surfaceColors.primaryInk,
+                        onTextLayout = room.onTextLayout,
                         modifier = Modifier
                             .pointerInput(ayah.surah, ayah.ayah, wIdx) {
                                 detectTapGestures(
@@ -1865,6 +1868,7 @@ private fun AyahReaderItem(
                                 )
                             }
                             .padding(horizontal = 2.dp)
+                            .then(room.modifier)
                     )
                 }
 

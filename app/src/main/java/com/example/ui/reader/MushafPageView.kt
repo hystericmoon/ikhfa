@@ -108,6 +108,7 @@ import com.example.data.SurahInfo
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.rememberDrawnWidthRoom
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.home.contrastOf
@@ -1293,6 +1294,7 @@ private fun MushafPrintedPagePanel(
                                                             isPlayingThis -> editionPalette.borderPrimary
                                                             else -> surfaceColors.primaryInk
                                                         }
+                                                        val room = rememberDrawnWidthRoom()
                                                         var wordCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
                                                         Surface(
@@ -1329,7 +1331,10 @@ private fun MushafPrintedPagePanel(
                                                                     localeList = LocaleList("ar")
                                                                 ),
                                                                 color = wordInk,
-                                                                modifier = Modifier.padding(horizontal = if (zone != null) 6.dp else 2.dp)
+                                                                onTextLayout = room.onTextLayout,
+                                                                modifier = Modifier
+                                                                    .padding(horizontal = if (zone != null) 6.dp else 2.dp)
+                                                                    .then(room.modifier)
                                                             )
                                                         }
                                                     }
