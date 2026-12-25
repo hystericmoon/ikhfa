@@ -23,15 +23,15 @@ Read next: `rooms/glass/GLASS.md` (design), `rooms/glass/BUILD.md` (how it is bu
 **Not ready to ship:** until the screens below are finished, some of them show bare text over a drawing.
 
 ### Unfinished, saved as patches in `rooms/glass/wip/`
-It has a note with what is done, what is left, and the traps. `BRIEF.md` holds the shared rules, `screens-map.md` maps the screens. It applies cleanly with `git apply --3way`. `gw.sh` runs Gradle one build at a time, `lead_sheet.py` puts screenshots side by side. Delete the whole `wip` folder once the patch has landed.
+It has a note with what is done, what is left, and the traps. `BRIEF.md` holds the shared rules, `screens-map.md` maps the screens. It applies cleanly with `git apply --3way`. `gw.sh` runs Gradle, at most two builds at a time, `lead_sheet.py` puts screenshots side by side. Delete the whole `wip` folder once the patch has landed.
 
 | Patch | Screens | State |
 |---|---|---|
 | `screens-c.patch` | Settings, Glass switch, slim update bar, palette picker, About, reading display, onboarding | All written, and it compiles. No tests run, no screenshots taken, not reviewed |
 
 ### Order from here
-1. Finish c: run its tests, take and look at the screenshots, review the code, then delete the patch.
-   Also look at the Hadith filter sheet at 200% text in Indonesian (`shoot.sh HadithShot '*HadithShotHarnessId200*'`): "Al-Bukhari" must not split. The fix is in, the screenshot was never seen. The owner asked for one helper at a time.
+1. Finish c, with one helper at a time as the owner asked: run its tests, take and look at the screenshots, review the code, then delete the patch.
+   Also look at the Hadith filter sheet at 200% text in Indonesian (`shoot.sh HadithShot '*HadithShotHarnessId200*'`): "Al-Bukhari" must not split. The fix is in, the screenshot was never seen.
 2. Show the owner the screenshots.
 3. Clean-up (Task 7): remove what is truly unused. Keep the glass parts.
 4. Rewrite `rooms/DESIGN.md` for glass, run the full tests and `assembleRelease`, update the pull request.
