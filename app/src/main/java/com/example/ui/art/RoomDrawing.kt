@@ -36,7 +36,11 @@ data class DrawingState(
  * object. [soft] is small and already blurred: it is what glass shows.
  */
 @Immutable
-class RoomPicture(val sharp: ImageBitmap, val soft: ImageBitmap)
+class RoomPicture(
+    val sharp: ImageBitmap,
+    val soft: ImageBitmap,
+    val layers: ArtLayers? = null
+)
 
 /** True draws pictures at once, during composition. For screenshots and previews. */
 val LocalDrawInline = staticCompositionLocalOf { false }

@@ -12,6 +12,8 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import com.example.ui.home.JuzStrength
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -150,6 +152,101 @@ internal class Painter(private val side: Int, private val t: Tones) {
     }
 
     private fun newBitmap(): Bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+
+    /** Crops a full-frame bitmap using known scene-space bounds, avoiding a full pixel scan. */
+    private fun cropToLayer(full: Bitmap, sceneBounds: RectF, padScene: Float): ArtLayer {
+        val l = floor(tx + (sceneBounds.left - padScene) * k).toInt().coerceIn(0, side - 1)
+        val t = floor(ty + (sceneBounds.top - padScene) * k).toInt().coerceIn(0, side - 1)
+        val r = ceil(tx + (sceneBounds.right + padScene) * k).toInt().coerceIn(l + 1, side)
+        val b = ceil(ty + (sceneBounds.bottom + padScene) * k).toInt().coerceIn(t + 1, side)
+        val cropped = Bitmap.createBitmap(full, l, t, r - l, b - t).apply {
+            density = Bitmap.DENSITY_NONE
+            prepareToDraw()
+        }
+        full.recycle()
+        val fSide = side.toFloat()
+        return ArtLayer(
+            bitmap = cropped.asImageBitmap(),
+            left = l / fSide,
+            top = t / fSide,
+            right = r / fSide,
+            bottom = b / fSide
+        )
+    }
+
+    /** Paints one or more fluted-glass levels (without the gem or overlay) into a cropped layer. */
+    private fun paintPart(levels: List<Level>, glows: List<Glow>, rim: Float, flat: Boolean): ArtLayer {
+        val partScene = Scene(levels = levels, glows = glows, gem = Gem(0f, 0f, 0f), rim = rim, flat = flat)
+        val body = newBitmap()
+        canvas = Canvas(body)
+        place(canvas)
+        levels(partScene)
+        glows(partScene.glows, body)
+
+        val out = newBitmap()
+        canvas = Canvas(out)
+        canvas.drawBitmap(body, 0f, 0f, null)
+        place(canvas)
+        ribs(partScene.levels, body)
+        body.recycle()
+        rims(partScene)
+        finish(out)
+        val union = RectF()
+        val tmp = RectF()
+        levels.forEachIndexed { idx, lvl ->
+            lvl.path.computeBounds(tmp, true)
+            if (idx == 0) union.set(tmp) else union.union(tmp)
+        }
+        return cropToLayer(out, union, padScene = 18f)
+    }
+
+    private fun paintGemLayer(g: Gem): ArtLayer {
+        val out = newBitmap()
+        canvas = Canvas(out)
+        place(canvas)
+        gem(g)
+        val gemBounds = RectF(g.x - g.r * 2.2f, g.y - g.r * 2.2f, g.x + g.r * 2.2f, g.y + g.r * 2.2f)
+        return cropToLayer(out, gemBounds, padScene = 8f)
+    }
+
+    private fun paintPetalsLayer(juz: List<JuzStrength>): ArtLayer? {
+        if (juz.none { it != JuzStrength.UNTOUCHED }) return null
+        val out = newBitmap()
+        canvas = Canvas(out)
+        place(canvas)
+        petals(juz)
+        return cropToLayer(out, RectF(-250f, 0f, 250f, 500f), padScene = 4f)
+    }
+
+    /**
+     * Renders [drawing] as separate fluted-glass parts, optional juz petals accent, and independent
+     * golden gem light source so motion art can animate each optical layer cleanly.
+     */
+    fun paintLayers(drawing: RoomDrawing, state: DrawingState): ArtLayers {
+        val scene = sceneFor(drawing, state)
+        val parts = when (drawing) {
+            RoomDrawing.NUN -> listOf(paintPart(scene.levels, scene.glows, scene.rim, scene.flat))
+            RoomDrawing.MUSHAF -> mushafSplitLevels().map { paintPart(listOf(it), scene.glows, scene.rim, scene.flat) }
+            RoomDrawing.ROSETTE -> scene.levels.map { paintPart(listOf(it), scene.glows, scene.rim, flat = true) }
+            RoomDrawing.VOICE -> scene.levels.map { paintPart(listOf(it), scene.glows, scene.rim, scene.flat) }
+            RoomDrawing.BOOKS -> scene.levels.map { paintPart(listOf(it), scene.glows, scene.rim, scene.flat) }
+        }
+        val accent = if (drawing == RoomDrawing.ROSETTE) paintPetalsLayer(state.juz) else null
+        val gemLayer = paintGemLayer(scene.gem)
+        return ArtLayers(
+            drawing = drawing,
+            parts = parts,
+            accent = accent,
+            gem = gemLayer,
+            gemCenterX = (254f + scene.gem.x) / 508f,
+            gemCenterY = (4f + scene.gem.y) / 508f,
+            gemRadius = scene.gem.r / 508f,
+            goldCore = Color(t.light(.90, 1.0, 1.0)),
+            goldGlow = Color(t.light(.80, 1.0, 1.0)),
+            specShine = Color(t.shine(1.0)),
+            litIndices = if (drawing == RoomDrawing.BOOKS) state.books else emptySet()
+        )
+    }
 
     private fun levels(scene: Scene) = scene.levels.forEachIndexed { i, level ->
         val step = t.levels[level.tone]

@@ -79,8 +79,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.example.R
 import com.example.ui.art.DrawingState
+import com.example.ui.art.LocalDrawInline
 import com.example.ui.art.RoomDrawing
 import com.example.ui.art.RoomPicture
+import com.example.ui.art.drawMotionArt
+import com.example.ui.art.rememberMotionArtClock
 import com.example.ui.art.rememberRoomPicture
 import com.example.ui.glass.GlassCard
 import com.example.ui.glass.GlassScene
@@ -221,7 +224,13 @@ fun OnboardingScreen(
                     if (wide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(0.42f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                PageArt(picture, scene, Modifier.fillMaxSize().padding(8.dp).aspectRatio(1f))
+                                PageArt(
+                                    picture = picture,
+                                    scene = scene,
+                                    isActive = pager.currentPage == index,
+                                    animate = !reduced,
+                                    modifier = Modifier.fillMaxSize().padding(8.dp).aspectRatio(1f)
+                                )
                             }
                             Column(
                                 Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -247,7 +256,13 @@ fun OnboardingScreen(
                         val top = ((maxHeight - side * over - usual) / 2).coerceAtLeast(0.dp)
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top)) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                PageArt(picture, scene, Modifier.requiredSize(side))
+                                PageArt(
+                                    picture = picture,
+                                    scene = scene,
+                                    isActive = pager.currentPage == index,
+                                    animate = !reduced,
+                                    modifier = Modifier.requiredSize(side)
+                                )
                                 words(Modifier.padding(top = side * over, bottom = 8.dp))
                             }
                         }
@@ -304,13 +319,28 @@ fun OnboardingScreen(
 
 /** The page's drawing. It tells [scene] where it lies, so the glass over it can show it. */
 @Composable
-private fun PageArt(picture: RoomPicture?, scene: GlassScene, modifier: Modifier) {
+private fun PageArt(
+    picture: RoomPicture?,
+    scene: GlassScene,
+    isActive: Boolean,
+    animate: Boolean,
+    modifier: Modifier
+) {
+    val inline = LocalDrawInline.current
+    val clock = rememberMotionArtClock(
+        isActive = isActive,
+        animate = animate && !inline,
+        hasLayers = picture?.layers != null
+    )
     Canvas(modifier.onGloballyPositioned { scene.home = Rect(it.positionInRoot(), it.size.toSize()) }) {
         if (picture != null) {
-            drawImage(
-                image = picture.sharp,
-                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.Medium
+            drawMotionArt(
+                picture = picture,
+                rect = Rect(Offset.Zero, size),
+                entranceSec = clock.entranceSec.value,
+                ambientPhase = clock.ambientPhase.value,
+                parallaxFraction = 0f,
+                baseAlpha = 1f
             )
         }
     }

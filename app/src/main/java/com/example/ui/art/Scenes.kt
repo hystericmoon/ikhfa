@@ -53,6 +53,41 @@ private fun nun(): Scene {
     )
 }
 
+/** One half of the open Mushaf: [side] = 1 for the right page, -1 for the left. */
+internal fun mushafPage(side: Int): Path {
+    val th = 23 * PI.toFloat() / 180
+    val c = cos(th) * 246
+    val s = sin(th) * 246
+    val s0 = 212f
+    val s1 = 452f
+    val b = 62f
+    val q = 26f
+    val m = side
+    return Path().apply {
+        moveTo(0f, s1)
+        cubicTo(m * c * .22f, s1 - s * .1f - b, m * c * .62f, s1 - s * .55f - b, m * c, s1 - s)
+        lineTo(m * c, s0 - s + q)
+        quadTo(m * c, s0 - s, m * (c - q * .9f), s0 - s - q * .12f)
+        cubicTo(m * c * .62f, s0 - s * .55f - b, m * c * .22f, s0 - s * .1f - b, 0f, s0)
+        close()
+    }
+}
+
+/** Left and right Mushaf pages as separate [Level]s sharing the exact same [PageCurve]. */
+internal fun mushafSplitLevels(): List<Level> {
+    val th = 23 * PI.toFloat() / 180
+    val c = cos(th) * 246
+    val s = sin(th) * 246
+    val s0 = 212f
+    val s1 = 452f
+    val b = 62f
+    val curve = PageCurve(c, s, b, s0, s1, 7)
+    return listOf(
+        Level(mushafPage(-1), s0 - 90, s1, 2, curve),
+        Level(mushafPage(1), s0 - 90, s1, 2, curve)
+    )
+}
+
 /** An open book: two pages of seven lines each, fluted along their curve. */
 private fun mushaf(): Scene {
     val th = 23 * PI.toFloat() / 180
@@ -61,16 +96,9 @@ private fun mushaf(): Scene {
     val s0 = 212f
     val s1 = 452f
     val b = 62f
-    val q = 26f
     val pages = Path().apply {
-        for (m in intArrayOf(1, -1)) {
-            moveTo(0f, s1)
-            cubicTo(m * c * .22f, s1 - s * .1f - b, m * c * .62f, s1 - s * .55f - b, m * c, s1 - s)
-            lineTo(m * c, s0 - s + q)
-            quadTo(m * c, s0 - s, m * (c - q * .9f), s0 - s - q * .12f)
-            cubicTo(m * c * .62f, s0 - s * .55f - b, m * c * .22f, s0 - s * .1f - b, 0f, s0)
-            close()
-        }
+        addPath(mushafPage(1))
+        addPath(mushafPage(-1))
     }
     return Scene(
         levels = listOf(Level(pages, s0 - 90, s1, 2, PageCurve(c, s, b, s0, s1, 7))),
