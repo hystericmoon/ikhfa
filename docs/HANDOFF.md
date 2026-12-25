@@ -10,32 +10,34 @@ Branch `claude/dazzling-planck-to0jd3` (pull request 2) holds everything after T
 Read next: `rooms/glass/GLASS.md` (design), `rooms/glass/BUILD.md` (how it is built), the four `.jpg` mock-ups beside them, `rooms/PARTS.md` (parts).
 
 ### Done, on this branch as code
-353 unit tests, 0 failures. `assembleRelease` not run since the glass went in.
+356 unit tests, 0 failures. `assembleRelease` not run since the glass went in.
 - The five drawings, made from data (30 petals are the 30 juz, spines are the Six Books on the phone).
 - Glass in the shared room parts, with solid surfaces on Battery Saver or when switched off.
 - Home on glass with the real drawings. Screenshots match the mock-up. Not yet approved by the owner.
 - Reader bars on calm floating glass, reviewed. The Quran page is unchanged: a test compares its measured positions with the old code. Two small visual flaws are listed below.
 - The reader bars go solid on Battery Saver, with the Glass switch off and on old Android. Header icons sit plain on the bar.
 - Memorize, Practice, Recite, Session summary and Commute on glass, reviewed on screenshots.
-- Tasks 5 and 6 in the older flat look, and the new widget.
+- Quran list, Hadith, the Six Books and Search on glass, reviewed on screenshots. Each of the Six Books is now one row that opens, downloads or cancels. Removing a book moved into its menu. A Continue bar on the Quran list goes back to the last ayah read.
+- Task 6 (Settings, reading display, onboarding) in the older flat look, and the new widget.
 
 **Not ready to ship:** until the screens below are finished, some of them show bare text over a drawing.
 
 ### Unfinished, saved as patches in `rooms/glass/wip/`
-Each has a note with what is done, what is left, and the traps. `BRIEF.md` holds the shared rules, `screens-map.md` maps the screens. The patches apply cleanly to this branch, one at a time (`git apply --3way`). Applied together, expect small conflicts in the two `strings.xml` files: keep both sides.
+It has a note with what is done, what is left, and the traps. `BRIEF.md` holds the shared rules, `screens-map.md` maps the screens. Apply with `git apply --3way`. Expect a conflict in `RoomControls.kt`: keep the `RoomChoice` that is in the branch.
 
 | Patch | Screens | State |
 |---|---|---|
-| `screens-a.patch` | Hadith, Six Books. Quran list and Search not started | Never compiled |
 | `screens-c.patch` | Settings, Glass switch, slim update bar. Palette picker, About, reading display and onboarding not started | Never compiled |
 
 ### Order from here
-1. Finish a, then c. Delete each patch as it lands. The owner asked for one helper at a time.
+1. Finish c. Delete the patch as it lands. The owner asked for one helper at a time.
 2. Show the owner the screenshots.
 3. Clean-up (Task 7): remove what is truly unused. Keep the glass parts.
 4. Rewrite `rooms/DESIGN.md` for glass, run the full tests and `assembleRelease`, update the pull request.
 
 ### Look into
+- Quran text in Search now sits in a card, so its lines are 32dp shorter and may wrap at other words. Size, spacing and colours are unchanged. The reader and the Mushaf page are not affected.
+- On the Quran list the audio player takes about 180dp, a lot in landscape and at 200% text.
 - The Mushaf page now scrolls when it is too short for 15 readable lines (landscape, very large text). Before, words overlapped at 200% text and the last lines went missing in landscape. The owner approved this change on 25 December 2026. A page that fits is drawn exactly as before.
 - In a window shorter than 480dp (a phone held sideways) the Mushaf page opens alone, as the owner asked on 25 December 2026. The header, control row and page buttons wait for a tap on the page margin or on the round "Show reader controls" button between the pages. They lie over the page, so no word moves. Scrolling or swiping the page hides them; turning pages with the buttons does not. The audio player stays while something plays. A page that scrolls shows a mark on its outer frame line.
 - The unit tests share one 512 MB process. A test that opens the reader must call `closeReader` in `tearDown`, or each one keeps a copy of the Quran and the run ends in OutOfMemoryError.
