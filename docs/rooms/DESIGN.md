@@ -11,14 +11,17 @@ Page = theme background with two soft glows of the primary colour.
 
 | Drawing | Rooms | Data it shows |
 |---|---|---|
-| Nun | Home's Today card, last onboarding page | none |
-| Mushaf | Quran list, Settings, neutral rooms | none |
-| Rosette | Memorize | 30 petals are the 30 juz, lit when memorized |
-| Voice | Practice, Commute | none |
-| Books | Hadith | six spines are the Six Books, lit when on the phone |
+| Nun: the logo's letter with a large gem | Home's Today card, last onboarding page | none |
+| Mushaf: one open book | Quran list, Settings, neutral rooms | none |
+| Rosette: a flower of three layers | Memorize | 30 petals are the 30 juz, lit when memorized |
+| Voice: five bars | Practice, Commute | none |
+| Books: six plain spines | Hadith | the spines are the Six Books, gold when on the phone. The card or panel says it in words too |
 
 No drawing: Search, the Recite session, reading display. The reader has its own chrome.
-A drawing scrolls with the page, fades out at the bottom, and is decoration to a screen reader. **Bare text never lies on a drawing.** Whatever a tab shows first goes in a card.
+**One simple shape each, seen whole.** The fluted ribs follow the shape: rings round the nun and inside the bars, lines along the book's pages, rays in the flower, upright only on the spines. Never one straight grid over everything.
+On a phone held upright a drawing ends under a card, never as a scrap in the gap between two.
+
+A drawing scrolls with the page and is decoration to a screen reader. **Bare text never lies on a drawing.** Whatever a tab shows first goes in a card.
 
 ## Glass
 | Role | For |

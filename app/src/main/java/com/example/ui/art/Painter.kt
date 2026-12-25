@@ -13,15 +13,19 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import com.example.ui.home.JuzStrength
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /** How much each fluted rib squeezes what is behind it. */
 private const val Lens = 3.4f
+/** The furthest a rib reaches for what it shows, in scene units. */
+private const val Reach = 34f
 
 private val Screen = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
 private val Atop = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
-private val Keep = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
 private val Cut = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
 
 private fun linear(x0: Float, y0: Float, x1: Float, y1: Float, vararg stops: Pair<Float, Int>) = LinearGradient(
@@ -37,6 +41,24 @@ private fun radial(x: Float, y: Float, r: Float, vararg stops: Pair<Float, Int>)
 )
 
 private fun alpha(a: Float) = (a * 255).toInt() shl 24
+
+/** Strength across one rib, from its stops, looked up by 256ths of the rib. */
+private fun ramp(vararg stops: Pair<Float, Float>) = FloatArray(256) { i ->
+    val f = i / 255f
+    var n = 1
+    while (n < stops.size - 1 && f > stops[n].first) n++
+    val (from, a) = stops[n - 1]
+    val (to, b) = stops[n]
+    a + (b - a) * ((f - from) / (to - from)).coerceIn(0f, 1f)
+}
+
+/** One channel of [under] moved towards the same channel of [light] and then of [shade]. */
+private fun lit(under: Int, light: Int, shade: Int, shift: Int, hi: Float, lo: Float): Int {
+    var v = (under shr shift and 0xFF).toFloat()
+    v += ((light shr shift and 0xFF) - v) * hi
+    v += ((shade shr shift and 0xFF) - v) * lo
+    return (v + .5f).toInt() shl shift
+}
 
 /** Draws one [Scene] into a square bitmap of [side] pixels. Not shared between threads. */
 internal class Painter(private val side: Int, private val t: Tones) {
@@ -118,9 +140,9 @@ internal class Painter(private val side: Int, private val t: Tones) {
         val out = newBitmap()
         canvas = Canvas(out)
         canvas.drawBitmap(body, 0f, 0f, null)
-        ribs(scene, body)
-        body.recycle()
         place(canvas)
+        ribs(scene.levels, body)
+        body.recycle()
         rims(scene)
         scene.over?.invoke(this)
         gem(scene.gem)
@@ -130,8 +152,7 @@ internal class Painter(private val side: Int, private val t: Tones) {
     private fun newBitmap(): Bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
 
     private fun levels(scene: Scene) = scene.levels.forEachIndexed { i, level ->
-        val index = min(4, level.tone)
-        val step = t.levels[index]
+        val step = t.levels[level.tone]
         fill(
             level.path,
             vertical(
@@ -142,7 +163,7 @@ internal class Painter(private val side: Int, private val t: Tones) {
             )
         )
         if (i > 0) {
-            val above = t.levels[maxOf(0, index - 1)]
+            val above = t.levels[maxOf(0, level.tone - 1)]
             inside(level.path) { strokes(level.path, 14, 5f, t.glass(above.l, above.k, if (t.dark) .05 else .055)) }
         }
     }
@@ -164,8 +185,10 @@ internal class Painter(private val side: Int, private val t: Tones) {
     }
 
     private fun glow(g: Glow) {
-        val f = t.gf
-        val place = Matrix().apply { setScale(g.sx, g.sy); postTranslate(g.x, g.y) }
+        val save = canvas.save()
+        g.clip?.let { canvas.clipRect(it) }
+        val f = t.gf * g.a
+        val place = Matrix().apply { setScale(g.sx, 1f); postTranslate(g.x, g.y) }
         fun warm(l: Double, c: Double, h: Double, a: Double) = oklchToArgb(l, .13 * c, h, a * f)
         // The far light is added, so gold over the glass turns warm and never muddy.
         val far = radial(
@@ -182,37 +205,90 @@ internal class Painter(private val side: Int, private val t: Tones) {
         )
         near.setLocalMatrix(place)
         wash(near, null)
+        canvas.restoreToCount(save)
     }
 
-    /** Cuts the glass into upright ribs, each a small lens with a lit side and a shaded side. */
-    private fun ribs(scene: Scene, body: Bitmap) {
-        val rib = scene.rib * k
-        val n = ceil(side / rib / 2).toInt() + 1
-        val lens = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val behind = BitmapShader(body, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        lens.shader = behind
-        lens.xfermode = Atop
-        val sheen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        sheen.shader = linear(
-            0f, 0f, rib, 0f,
-            0f to t.shine(if (t.dark) .2 else .5), .16f to t.shine(.1 * t.sf), .55f to t.shine(0.0),
-            .86f to t.glass(.22, .7, if (t.dark) .2 else .09), 1f to t.glass(.22, .7, if (t.dark) .34 else .2)
-        )
-        sheen.xfermode = Atop
-        val m = Matrix()
-        for (q in -n - 1..n) {
-            val x = tx + q * rib
-            if (x + rib < 0 || x > side) continue
-            val from = x + rib / 2 - rib * Lens / 2 + rib * .2f
-            m.setScale(1 / Lens, 1f)
-            m.postTranslate(x - from / Lens, 0f)
-            behind.setLocalMatrix(m)
-            lens.shader = behind
-            canvas.drawRect(x, 0f, x + rib + .6f, side.toFloat(), lens)
-            canvas.save()
-            canvas.translate(x, 0f)
-            canvas.drawRect(0f, 0f, rib + .6f, side.toFloat(), sheen)
-            canvas.restore()
+    /**
+     * Cuts each level into ribs that follow its shape, each a small lens with a lit side and a
+     * shaded side. They look into [body], the lit picture, and later levels cover earlier ones.
+     */
+    private fun ribs(levels: List<Level>, body: Bitmap) {
+        val source = IntArray(side * side)
+        body.getPixels(source, 0, side, 0, 0, side, side)
+        val shine = ramp(0f to if (t.dark) .2f else .5f, .16f to .1f * t.sf.toFloat(), .55f to 0f, 1f to 0f)
+        val shade = ramp(0f to 0f, .55f to 0f, .86f to if (t.dark) .2f else .09f, 1f to if (t.dark) .34f else .2f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = Atop }
+        val toScene = Matrix()
+        for (level in levels) {
+            level.path.computeBounds(bounds, true)
+            val left = (floor(tx + bounds.left * k).toInt() - 1).coerceIn(0, side - 1)
+            val top = (floor(ty + bounds.top * k).toInt() - 1).coerceIn(0, side - 1)
+            val right = (ceil(tx + bounds.right * k).toInt() + 1).coerceIn(left + 1, side)
+            val bottom = (ceil(ty + bounds.bottom * k).toInt() + 1).coerceIn(top + 1, side)
+            val width = right - left
+            val pixels = IntArray(width * (bottom - top))
+            flute(level.flute, source, pixels, left, top, width, shine, shade)
+            val layer = Bitmap.createBitmap(pixels, width, bottom - top, Bitmap.Config.ARGB_8888)
+            toScene.setTranslate(left - tx, top - ty)
+            toScene.postScale(1 / k, 1 / k)
+            paint.shader = BitmapShader(layer, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                .apply { setLocalMatrix(toScene) }
+            canvas.drawPath(level.path, paint)
+            layer.recycle()
+        }
+    }
+
+    /** Fills [out], a box of the picture at [left], [top], with what one level's ribs show. */
+    private fun flute(
+        flute: Flute,
+        source: IntArray,
+        out: IntArray,
+        left: Int,
+        top: Int,
+        width: Int,
+        shine: FloatArray,
+        shade: FloatArray
+    ) {
+        val light = t.shine(1.0)
+        val dim = t.glass(.22, .7)
+        val edge = shade[255]
+        val toScene = 1 / k
+        for (i in out.indices) {
+            val px = left + i % width
+            val py = top + i / width
+            val own = source[py * side + px]
+            if (own ushr 24 == 0 || !flute.at((px + .5f - tx) * toScene, (py + .5f - ty) * toScene)) continue
+            val gx = flute.gx
+            val gy = flute.gy
+            val g2 = gx * gx + gy * gy
+            val f = flute.u - flute.u.toInt()
+            var seen = own
+            if (g2 > 1e-9f && g2 < 1f) {
+                // How far across the ribs the lens looks, from here.
+                val want = (f - .5f) * Lens + .2f + .5f - f
+                var m = want / g2
+                val far = abs(want) / sqrt(g2)
+                if (far > Reach) m *= Reach / far
+                val sx = (px + gx * m * k + .5f).toInt().coerceIn(0, side - 1)
+                val sy = (py + gy * m * k + .5f).toInt().coerceIn(0, side - 1)
+                val there = source[sy * side + sx]
+                if (there ushr 24 >= 200) seen = there
+            }
+            // Ribs to the pixel. The edge between two ribs is blended over one pixel.
+            val pw = sqrt(g2) * toScene
+            var hi = shine[(f * 255).toInt()]
+            var lo = shade[(f * 255).toInt()]
+            if (f < pw) {
+                val m = f / pw
+                hi *= m
+                lo = lo * m + edge * (1 - m)
+            }
+            // Ribs too thin to see fade out.
+            val fine = ((1 / pw - 3) / 4).coerceIn(0f, 1f)
+            hi *= fine
+            lo *= fine
+            out[i] = -0x1000000 or
+                lit(seen, light, dim, 16, hi, lo) or lit(seen, light, dim, 8, hi, lo) or lit(seen, light, dim, 0, hi, lo)
         }
     }
 
@@ -251,20 +327,6 @@ internal class Painter(private val side: Int, private val t: Tones) {
         }
     }
 
-    /** Light rising from the fold of the open book. */
-    fun gutterLight() {
-        canvas.save()
-        canvas.scale(.2f, 1f)
-        fillPaint.color = -0x1000000
-        fillPaint.xfermode = null
-        fillPaint.shader = radial(
-            0f, 330f, 120f,
-            0f to t.light(.97, .45, .95), .5f to t.light(.88, .9, .5), 1f to t.light(.8, 1.0, 0.0)
-        )
-        canvas.drawRect(-130f, 200f, 130f, 460f, fillPaint)
-        canvas.restore()
-    }
-
     fun petals(juz: List<JuzStrength>) {
         for (i in 0 until min(30, juz.size)) {
             if (juz[i] == JuzStrength.UNTOUCHED) continue
@@ -273,31 +335,6 @@ internal class Painter(private val side: Int, private val t: Tones) {
             strokes(p, if (full) 5 else 2, 4f, t.light(.84, 1.0, .07))
             fill(p, t.light(if (full) .86 else .8, 1.0, if (full) 1.0 else .38))
             stroke(p, 1.6f, t.light(.96, .5, if (full) .9 else .5))
-        }
-    }
-
-    fun spines(spines: List<Spine>, lit: List<Int>) {
-        val flat = Path()
-        spines.forEachIndexed { i, s ->
-            val on = i in lit
-            if (on) inside(s.path()) {
-                flat.rewind()
-                flat.addRect(s.x + 13, s.y + 14, s.x + s.w - 13, s.y + 534, Path.Direction.CW)
-                fill(
-                    flat,
-                    vertical(
-                        s.y, 500f,
-                        0f to t.light(.8, 1.0, .25), .35f to t.light(.86, 1.0, .8),
-                        .75f to t.light(.95, .6, .95), 1f to t.light(.97, .4, .9)
-                    )
-                )
-            }
-            val band = if (on) t.light(.99, .2, .9) else t.light(.8, 1.0, .85)
-            for (y in floatArrayOf(44f, 56f, 206f, 218f)) {
-                flat.rewind()
-                flat.addRect(s.x + 3, s.y + y, s.x + s.w - 3, s.y + y + 3.4f, Path.Direction.CW)
-                fill(flat, band)
-            }
         }
     }
 
@@ -317,22 +354,14 @@ internal class Painter(private val side: Int, private val t: Tones) {
         inside(p) { stroke(p, 2.5f, t.shine(.8)) }
     }
 
-    /** Fades the finished picture out towards the bottom, then adds a fine grain. */
-    fun finish(bitmap: Bitmap, sceneFade: Float, frameFade: Float) {
+    /** Adds a fine grain. */
+    fun finish(bitmap: Bitmap) {
         canvas = Canvas(bitmap)
         val size = side.toFloat()
-        val paint = Paint().apply { xfermode = Keep; isDither = true }
-        if (sceneFade > 0) {
-            paint.shader = vertical(
-                size * (1 - sceneFade), size,
-                0f to alpha(1f), .35f to alpha(.86f), .65f to alpha(.48f), .88f to alpha(.1f), 1f to 0
-            )
-            canvas.drawRect(0f, 0f, size, size, paint)
+        val paint = Paint().apply {
+            xfermode = Atop
+            shader = BitmapShader(Grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         }
-        paint.shader = vertical(size * (1 - frameFade), size, 0f to alpha(1f), 1f to 0)
-        canvas.drawRect(0f, 0f, size, size, paint)
-        paint.xfermode = Atop
-        paint.shader = BitmapShader(Grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         canvas.drawRect(0f, 0f, size, size, paint)
     }
 }

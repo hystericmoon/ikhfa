@@ -2,6 +2,8 @@ package com.example.ui.art
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.RectF
+import android.graphics.Region
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,6 +34,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.hypot
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -102,6 +107,79 @@ class RoomDrawingTest {
         // With no book lit the gem still hangs, gold, over the first spine.
         assertTrue(gold(none.at(-192f, 46f)) > 80)
         assertTrue(gold(second.at(37f, 46f)) > 80)
+    }
+
+    @Test
+    fun aReadySpineIsGoldAndItsNeighboursAreNot() {
+        fun gold(argb: Int) = (argb shr 16 and 0xFF) - (argb and 0xFF)
+        for (ready in 0..5) {
+            val shelf = renderSharp(key(RoomDrawing.BOOKS, DrawingState(books = setOf(ready))))
+            for (i in 0..5) {
+                val seen = gold(shelf.at(-195f + i * 78, 300f))
+                if (i == ready) assertTrue("spine $i lit: $seen", seen > 40)
+                else assertTrue("spine $i beside lit $ready: $seen", seen < 0)
+            }
+        }
+    }
+
+    @Test
+    fun theBarsAndTheBookAreMirrorImages() {
+        // The gem is turned, so the light and its halo are left out: centre height and radius.
+        listOf(Triple(RoomDrawing.VOICE, 250f, 46f), Triple(RoomDrawing.MUSHAF, 92f, 42f)).forEach { (d, y, r) ->
+            val side = 508
+            val sharp = renderSharp(key(d, side = side))
+            val pixels = IntArray(side * side).also { sharp.getPixels(it, 0, side, 0, 0, side, side) }
+            val k = side / 508f
+            var wrong = 0
+            for (py in 0 until side) for (px in 0 until side / 2) {
+                val across = (px + .5f - side / 2f) / k
+                val down = (py + .5f - (side - 504 * k)) / k - y
+                if (hypot(across, down) < r * 1.42f + 22) continue
+                val here = pixels[py * side + px] ushr 24
+                val there = pixels[py * side + side - 1 - px] ushr 24
+                // Soft edge pixels are left out: the rim lit from the upper left weighs them unevenly.
+                if (here in 1..254 || there in 1..254) continue
+                if (here != there) wrong++
+            }
+            assertEquals("$d pixels solid on one side only", 0, wrong)
+        }
+    }
+
+    /** The ribs bend by these gradients, so each must be the slope of its own field. */
+    @Test
+    fun fluteGradientsMatchTheirFields() {
+        val h = .25f
+        RoomDrawing.entries.forEach { d ->
+            sceneFor(d, state).levels.forEachIndexed { index, level ->
+                val box = RectF().also { level.path.computeBounds(it, true) }
+                val inside = Region().apply {
+                    setPath(level.path, Region(floor(box.left).toInt(), floor(box.top).toInt(), ceil(box.right).toInt(), ceil(box.bottom).toInt()))
+                }
+                val flute = level.flute
+                fun u(x: Float, y: Float): Float {
+                    assertTrue(flute.at(x, y))
+                    return flute.u
+                }
+                // A whole rib more or less is the same place, as where the angle of the rays wraps.
+                fun slope(a: Float, b: Float) = (b - a - Math.round(b - a)) / (2 * h)
+                var checked = 0
+                for (y in box.top.toInt()..box.bottom.toInt() step 7) for (x in box.left.toInt()..box.right.toInt() step 7) {
+                    val well = listOf(-3 to 0, 3 to 0, 0 to -3, 0 to 3).all { (i, j) -> inside.contains(x + i, y + j) }
+                    // Fields fold on the axis of their shape, and the rays have no middle.
+                    if (!well || abs(x - box.centerX()) < 3 || hypot(x.toFloat(), y - 250f) < 25) continue
+                    val across = slope(u(x - h, y.toFloat()), u(x + h, y.toFloat()))
+                    val down = slope(u(x.toFloat(), y - h), u(x.toFloat(), y + h))
+                    assertTrue(flute.at(x.toFloat(), y.toFloat()))
+                    val off = hypot(flute.gx - across, flute.gy - down)
+                    assertTrue(
+                        "$d level $index at $x, $y: (${flute.gx}, ${flute.gy}) but ($across, $down)",
+                        off <= .02f * hypot(flute.gx, flute.gy)
+                    )
+                    checked++
+                }
+                assertTrue("$d level $index: only $checked points", checked > 40)
+            }
+        }
     }
 
     @Test

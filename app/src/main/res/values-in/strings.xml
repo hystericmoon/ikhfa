@@ -634,6 +634,7 @@
     <string name="home_bento_practice_subtitle">Setor hafalan dan dapat koreksi</string>
     <string name="home_bento_hadith_title">Hadis</string>
     <string name="home_bento_hadith_subtitle">Enam Kitab dan %d pilihan offline</string>
+    <string name="home_bento_hadith_subtitle_books">%1$d dari 6 kitab dan %2$d pilihan offline</string>
     <string name="home_search_button">Cari Al-Qur\'an, hadis, dan catatan</string>
 
     <!-- Tab topik hadits -->

@@ -21,5 +21,8 @@ internal fun darkest(t: Tones): Int {
     return over(t.shine(if (t.dark) .035 else .06), shaded)
 }
 
-/** The palest light there is: the gem, the fold of the book, a lit spine. All warm white. */
-internal fun lightest(t: Tones): Int = t.light(if (t.dark && !t.onHero) .93 else .96, .4)
+/**
+ * The palest light there is, all warm gold. In a dark theme nothing larger than a rim is paler than
+ * the top of the gem. On a light page, and in the pale version, halos and glows run on to warm white.
+ */
+internal fun lightest(t: Tones): Int = if (t.dark && !t.onHero) t.light(.9, .8) else t.light(.96, .4)

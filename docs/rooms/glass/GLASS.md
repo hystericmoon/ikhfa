@@ -8,7 +8,7 @@ Pictures: `1-home.jpg`, `2-rooms.jpg`, `3-dark.jpg`, `4-reader-settings-solid.jp
 
 ## The look
 - **Page:** base colour with two soft glows of the primary colour.
-- **Art:** one large fluted-glass drawing per room, at the top of the page, behind the cards. It fades out at the bottom. The gold gem is the light source.
+- **Art:** one large fluted-glass drawing per room, at the top of the page, behind the cards. The gold gem is the light source. The four pictures show the first drawings; since 25 December 2026 they are simpler, with ribs that follow the shape (`../DESIGN.md`).
 - **Cards:** see-through glass over the art. They frost it, bend it at the edge and let the gold through.
 - **Controls:** round buttons, pills, the segmented control, search and floating bars are glass too.
 - **Ikhfa's touch:** the nun drawing, the gem as marker, switch thumb and progress point, Indigo with gold as light only.

@@ -8,7 +8,7 @@ A page's picture never changes while it is on screen, so its blurred version is 
 Live blur (`ui/components/OpticalGlassSurface.kt` with a recorded layer) is only for bars that float over moving content: the reader's bars and a room's floating bottom bar.
 
 ## Packages
-- `ui/art`: draws the five drawings (`RoomDrawing`), in every palette. Port of `source/art.js`. Data drives them: 30 petals are the 30 juz, six spines are the Six Books.
+- `ui/art`: draws the five drawings (`RoomDrawing`), in every palette. Port of `source/art.js`. Each level has a `Flute` (`Flutes.kt`): the rib a point lies in and the way across it, so `Painter.ribs()` bends the light along the shape. Data drives them: 30 petals are the 30 juz, six spines are the Six Books.
 - `ui/glass`: `GlassScene` (what is behind), `GlassRole` and `glassColors()` (tint, rim, text colours), `Modifier.glass()`, `GlassTier`.
 - `ui/room`: the parts. They use `ui/glass`; screens do not call it directly except for a one-off card.
 

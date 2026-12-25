@@ -33,7 +33,7 @@ data class DrawingState(
 
 /**
  * One finished drawing. Both images cover the same square frame and are transparent around the
- * object, fading out at the bottom. [soft] is small and already blurred: it is what glass shows.
+ * object. [soft] is small and already blurred: it is what glass shows.
  */
 @Immutable
 class RoomPicture(val sharp: ImageBitmap, val soft: ImageBitmap)

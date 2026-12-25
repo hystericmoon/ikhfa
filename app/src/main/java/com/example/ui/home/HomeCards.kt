@@ -135,19 +135,19 @@ private const val SheetShare = 0.62f
 private class ArtPlace(val drawing: RoomDrawing, val size: Float, val x: Float, val y: Float)
 
 private fun artPlace(card: HomeCard) = when (card) {
-    HomeCard.TODAY -> ArtPlace(RoomDrawing.NUN, 404f, -39f, 6f)
-    HomeCard.QURAN -> ArtPlace(RoomDrawing.MUSHAF, 520f, -97f, 64f)
-    HomeCard.MEMORIZE -> ArtPlace(RoomDrawing.ROSETTE, 540f, -107f, 22f)
-    HomeCard.PRACTICE -> ArtPlace(RoomDrawing.VOICE, 520f, -97f, 48f)
-    HomeCard.HADITH -> ArtPlace(RoomDrawing.BOOKS, 470f, -24f, 84f)
+    HomeCard.TODAY -> ArtPlace(RoomDrawing.NUN, 331f, -3f, 28f)
+    HomeCard.QURAN -> ArtPlace(RoomDrawing.MUSHAF, 331f, -3f, 76f)
+    HomeCard.MEMORIZE -> ArtPlace(RoomDrawing.ROSETTE, 331f, -3f, 72f)
+    HomeCard.PRACTICE -> ArtPlace(RoomDrawing.VOICE, 331f, -3f, 72f)
+    HomeCard.HADITH -> ArtPlace(RoomDrawing.BOOKS, 331f, -3f, 88f)
 }
 
 /** The drawing's square inside a card of [card] pixels. */
 private fun artRect(place: ArtPlace, card: Size, density: Float, short: Boolean, rtl: Boolean): Rect {
     if (short) {
-        // Beside the words: centred in what the sheet leaves free.
+        // Beside the words: whole, and centred in what the sheet leaves free.
         val free = card.width * (1f - SheetShare)
-        val side = minOf(card.height * 1.15f, free * 1.35f)
+        val side = minOf(card.height, free) * 0.98f
         val centre = if (rtl) card.width - free / 2 else free / 2
         return Rect(Offset(centre - side / 2, (card.height - side) / 2), Size(side, side))
     }
@@ -358,7 +358,13 @@ internal fun HomeCardsRow(
                             }
                             else -> {
                                 title = lString(R.string.home_bento_hadith_title)
-                                subtitle = lString(R.string.home_bento_hadith_subtitle, uiState.offlineHadithCount)
+                                // The drawing shows the books on the phone in gold, so the words say it too.
+                                val books = uiState.downloadedBooks.size
+                                subtitle = if (books == 0) {
+                                    lString(R.string.home_bento_hadith_subtitle, uiState.offlineHadithCount)
+                                } else {
+                                    lString(R.string.home_bento_hadith_subtitle_books, books, uiState.offlineHadithCount)
+                                }
                                 tag = "bento_card_hadith"
                                 action = onOpenHadithHub
                             }

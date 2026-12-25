@@ -300,11 +300,11 @@ internal val LocalRoomBackdrop = compositionLocalOf<OpticalGlassBackdrop?> { nul
 private class Spot(val size: Float, val x: Float, val y: Float)
 
 private fun spotOf(drawing: RoomDrawing, room: Room): Spot = when {
-    room == Room.NEUTRAL -> Spot(400f, 80f, -14f)
-    drawing == RoomDrawing.ROSETTE -> Spot(580f, -95f, -22f)
-    drawing == RoomDrawing.BOOKS -> Spot(520f, -8f, 66f)
-    drawing == RoomDrawing.VOICE -> Spot(600f, -105f, -40f)
-    else -> Spot(560f, -85f, 14f)
+    room == Room.NEUTRAL -> Spot(270f, 112f, 6f)
+    drawing == RoomDrawing.ROSETTE -> Spot(404f, -7f, 42f)
+    drawing == RoomDrawing.BOOKS -> Spot(388f, 1f, 94f)
+    drawing == RoomDrawing.VOICE -> Spot(420f, -15f, 30f)
+    else -> Spot(400f, -5f, 28f)
 }
 
 private fun defaultDrawing(room: Room): RoomDrawing = when (room) {

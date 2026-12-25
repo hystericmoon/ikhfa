@@ -637,6 +637,7 @@
     <string name="home_bento_practice_subtitle">Recite aloud and get corrected</string>
     <string name="home_bento_hadith_title">Hadith</string>
     <string name="home_bento_hadith_subtitle">Six Books and %d offline picks</string>
+    <string name="home_bento_hadith_subtitle_books">%1$d of 6 books and %2$d picks offline</string>
     <string name="home_search_button">Search Quran, hadith and notes</string>
 
     <!-- Hadith topics tab -->

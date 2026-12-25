@@ -8,9 +8,9 @@ internal class Step(val l: Double, val k: Double)
 
 private fun steps(vararg v: Double) = List(v.size / 2) { Step(v[2 * it], v[2 * it + 1]) }
 
-private val OnHeroSteps = steps(.9, .3, .8, .55, .72, .7, .64, .8, .56, .85)
-private val DarkSteps = steps(.42, .5, .48, .8, .43, .85, .34, .72, .25, .55)
-private val LightSteps = steps(.86, .34, .67, .72, .5, .88, .375, .78, .29, .55)
+private val OnHeroSteps = steps(.9, .3, .8, .55, .72, .7, .64, .8)
+private val DarkSteps = steps(.42, .5, .48, .8, .43, .85, .34, .72)
+private val LightSteps = steps(.86, .34, .67, .72, .5, .88, .375, .78)
 
 private const val MaxChroma = .13
 /** A dark palette's accent is pale and so weaker in chroma; this brings it back to full strength. */

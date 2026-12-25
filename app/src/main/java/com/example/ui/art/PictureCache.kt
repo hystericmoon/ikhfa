@@ -44,8 +44,7 @@ internal fun renderSharp(key: PictureKey): Bitmap {
     val scene = sceneFor(key.drawing, key.state)
     val painter = Painter(key.side, Tones(key.primary, key.dark, key.onHero))
     val bitmap = painter.paint(scene)
-    val frameFade = if (key.drawing == RoomDrawing.NUN && key.onHero) .12f else .2f
-    painter.finish(bitmap, scene.fade, frameFade)
+    painter.finish(bitmap)
     return bitmap
 }
 

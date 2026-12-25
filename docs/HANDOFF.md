@@ -43,6 +43,7 @@ Read next: `rooms/DESIGN.md` (the design), `rooms/glass/BUILD.md` (how the glass
 - **Rooms Task 3 (`c2ee87d`):** Reader & 604-page Mushaf (slim collapsing Quran header, single-select ayah, playing-without-stealing, TalkBack custom actions, quiet Mushaf bar; `docs/rooms/checks/3-reader.md`).
 - **Rooms Task 4 (`70e819e`):** Memorize (`JuzFlower`, goal & real-activity week gems, settling tiers, `RoomSheet` dialogs), Mastery Map (16-week chart, 604-page grid, juz progress), Practice (tested EN/ID sentence blanks + sheets, Salah presets, Commute tab), Recite (covered ink bars with zero Arabic semantics leak, non-overlapping slip gems below words, waveform), Session Summary, and Commute Murajaah (`docs/rooms/checks/4-memorize-practice.md`).
 - **Glass and Tasks 5-7:** five drawings made from data (30 petals are the 30 juz, spines are the Six Books on the phone); glass on Home, the reader bars and every room; a Glass switch in Settings, and solid surfaces on Battery Saver; Hadith and Search; Settings, reading display and onboarding; the new widget; old code and strings removed, `JuzFlower` and `RoomArt` among them: the room drawing shows the 30 petals now (`docs/rooms/checks/5-hadith-search.md`, `6-settings.md`).
+- **Simpler drawings (25 December 2026):** one shape each, seen whole, with fluted ribs that follow it. The owner chose them from mock-ups.
 - The Quran list's player is one row in landscape and from 1.3x text. Search cards have narrow sides so Quran text is as wide as before the glass.
 
 ## Rooms

@@ -221,7 +221,7 @@ fun OnboardingScreen(
                     if (wide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(0.42f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                PageArt(picture, scene, Modifier.fillMaxSize().aspectRatio(1f))
+                                PageArt(picture, scene, Modifier.fillMaxSize().padding(8.dp).aspectRatio(1f))
                             }
                             Column(
                                 Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -229,9 +229,9 @@ fun OnboardingScreen(
                             ) { words(Modifier.padding(vertical = 8.dp)) }
                         }
                     } else {
-                        // The setup page has the most to say, so its drawing is smaller.
-                        // The others run a little past the edges, like a drawing on a Home card.
-                        val side = minOf(maxWidth * if (setup) 1f else 1.06f, maxHeight * if (setup) 0.46f else 0.72f)
+                        // The setup page has the most to say, so its drawing is smaller. No drawing is so
+                        // large that its foot shows below the card.
+                        val side = minOf(maxWidth, maxHeight * if (setup) 0.46f else 0.72f, 560.dp)
                         val over = when {
                             setup -> 0.62f
                             largeText -> 0.6f
