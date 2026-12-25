@@ -69,11 +69,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -375,8 +377,8 @@ private fun MushafSinglePagePager(
             .background(surfaceColors.canvasBackground)
             .statusBarsPadding()
             .padding(
-                start = 8.dp,
-                end = 8.dp,
+                start = 4.dp,
+                end = 4.dp,
                 top = animatedTopClearance,
                 bottom = bottomPaddingDp
             ),
@@ -926,17 +928,14 @@ private fun MushafPrintedPagePanel(
         }
     }
 
-    // Outer printed book page container (mirrored odd/even margins + paper edges + spine shadow + rosette)
-    val startPad = if (isOddPage) {
-        if (isTwoPageSpread) 10.dp else 12.dp
-    } else {
-        if (isTwoPageSpread) 22.dp else 24.dp
-    }
-    val endPad = if (isOddPage) {
-        if (isTwoPageSpread) 22.dp else 24.dp
-    } else {
-        if (isTwoPageSpread) 10.dp else 12.dp
-    }
+    // Portrait stays slim (10dp) for larger Arabic; landscape spread keeps 16dp inner spine (clears center button)
+    // and 22dp outer margin (clears edge words' 48dp touch targets for margin taps).
+    val startPad = if (isTwoPageSpread) {
+        if (isOddPage) 16.dp else 22.dp
+    } else 10.dp
+    val endPad = if (isTwoPageSpread) {
+        if (isOddPage) 22.dp else 16.dp
+    } else 10.dp
 
     Box(
         modifier = Modifier
@@ -1012,8 +1011,8 @@ private fun MushafPrintedPagePanel(
                         )
                     }
                     .padding(
-                        horizontal = if (isCeremonialOpeningPage) 14.dp else 10.dp,
-                        vertical = if (isCeremonialOpeningPage) 10.dp else 6.dp
+                        horizontal = if (isCeremonialOpeningPage) 10.dp else 6.dp,
+                        vertical = if (isCeremonialOpeningPage) 8.dp else 4.dp
                     )
             ) {
                 if (isFixed15Line) {
@@ -1711,22 +1710,29 @@ private fun MushafQuietTabButton(
             color = if (selected) activeFill else surfaceColors.chromeBackground,
             border = BorderStroke(1.dp, if (selected) activeFill else surfaceColors.hairlineBorder)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Box(
+                modifier = Modifier
+                    .drawWithContent {
+                        drawContent()
+                        if (selected) {
+                            val side = 4.dp.toPx()
+                            val center = Offset(size.width / 2f, size.height - 4.5.dp.toPx())
+                            rotate(degrees = 33f, pivot = center) {
+                                drawRoundRect(
+                                    color = activeInk,
+                                    topLeft = Offset(center.x - side / 2f, center.y - side / 2f),
+                                    size = Size(side, side),
+                                    cornerRadius = CornerRadius(side * 0.18f)
+                                )
+                            }
+                        }
+                    }
+                    .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 9.dp),
+                contentAlignment = Alignment.Center
             ) {
-                if (selected) {
-                    Icon(
-                        imageVector = RoomIcons.Check,
-                        contentDescription = null,
-                        tint = activeInk,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
                 Text(
                     text = label,
-                    style = RoomType.Action,
+                    style = if (selected) RoomType.Action.copy(fontWeight = FontWeight.Bold) else RoomType.Action,
                     color = if (selected) activeInk else surfaceColors.primaryInk,
                     maxLines = 1,
                     softWrap = false

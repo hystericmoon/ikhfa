@@ -896,8 +896,20 @@ internal fun ReciteWordToken(
         ) {
             when (word.status) {
                 WordStatus.WRONG -> {
-                    Canvas(modifier = Modifier.size(10.dp)) {
-                        drawGem(colors.error, center, 8.dp.toPx())
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Canvas(modifier = Modifier.size(8.dp)) {
+                            drawGem(colors.error, center, 7.dp.toPx())
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(colors.error)
+                        )
                     }
                 }
                 WordStatus.SKIPPED -> {

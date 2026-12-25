@@ -201,6 +201,17 @@ class RecitationAligner(
                 bufferedMissedSpoken = null
                 return snapshot()
             }
+            val splitCorrectionIdx = findRecentWrongMatch(combined)
+            if (splitCorrectionIdx != null) {
+                applySelfCorrection(
+                    splitCorrectionIdx,
+                    SpokenForm(
+                        norm = normalizedExpected[splitCorrectionIdx],
+                        canon = canonicalExpected[splitCorrectionIdx]
+                    )
+                )
+                return snapshot()
+            }
         }
 
         // 2. Find best single-word match and best 1-spoken -> 2-expected merge match in window [cursor, windowEnd)
@@ -210,6 +221,14 @@ class RecitationAligner(
         val chosenMatch = chooseBestMatch(singleMatch, mergeMatch)
 
         if (chosenMatch != null && chosenMatch.similarity >= matchThreshold) {
+            // Prefer self-correcting a recent WRONG word over jumping further ahead past cursor.
+            if (chosenMatch.startIndex > cursor) {
+                val correctionIdx = findRecentWrongMatch(spoken)
+                if (correctionIdx != null) {
+                    applySelfCorrection(correctionIdx, spoken)
+                    return snapshot()
+                }
+            }
             // e.g. An-Nas: repeating "برب الناس" must not jump to the "الناس" of the next ayah
             if (chosenMatch.startIndex > cursor && isRecentCorrectRepeat(spoken)) {
                 pendingJump = chosenMatch
@@ -223,6 +242,14 @@ class RecitationAligner(
             lastMatchedSpoken = spoken
             consecutiveMissCount = 0
             bufferedMissedSpoken = null
+            return snapshot()
+        }
+
+        // 2b. Self-correction: if the user re-recites a recently marked WRONG word, clear the error
+        //     and resume from the word immediately after it.
+        val correctionIdx = findRecentWrongMatch(spoken)
+        if (correctionIdx != null) {
+            applySelfCorrection(correctionIdx, spoken)
             return snapshot()
         }
 
@@ -274,6 +301,27 @@ class RecitationAligner(
         cursor = next
         consecutiveMissCount = 0
         bufferedMissedSpoken = null
+    }
+
+    private fun findRecentWrongMatch(spoken: SpokenForm): Int? {
+        val start = maxOf(0, cursor - SELF_CORRECTION_WINDOW)
+        for (i in start until cursor) {
+            if (items[i].status == WordStatus.WRONG &&
+                similarityExpectedAt(spoken, i) >= matchThreshold
+            ) {
+                return i
+            }
+        }
+        return null
+    }
+
+    private fun applySelfCorrection(index: Int, spoken: SpokenForm) {
+        items[index] = items[index].copy(status = WordStatus.CORRECT)
+        cursor = index + 1
+        lastMatchedSpoken = spoken
+        consecutiveMissCount = 0
+        bufferedMissedSpoken = null
+        pendingJump = null
     }
 
     private fun isRecentCorrectRepeat(spoken: SpokenForm): Boolean {
@@ -445,6 +493,7 @@ class RecitationAligner(
     companion object {
         const val WINDOW_SIZE = 6
         const val RECENT_REPEAT_WINDOW = 4
+        const val SELF_CORRECTION_WINDOW = 4
         const val MATCH_THRESHOLD = 0.8
         const val MISS_THRESHOLD = 0.5
         const val CONSECUTIVE_MISSES_FOR_WRONG = 2

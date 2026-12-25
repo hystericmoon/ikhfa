@@ -301,17 +301,18 @@ fun RoomPlayButton(
     contentDescription: String,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    size: androidx.compose.ui.unit.Dp = 64.dp
 ) {
     val colors = roomColors()
     val surface = when {
-        !enabled -> Modifier.glass(GlassRole.BUTTON, 32.dp)
-        LocalGlassOn.current.hero -> Modifier.glass(GlassRole.MAIN, 32.dp)
+        !enabled -> Modifier.glass(GlassRole.BUTTON, size / 2)
+        LocalGlassOn.current.hero -> Modifier.glass(GlassRole.MAIN, size / 2)
         else -> Modifier.background(colors.accent, CircleShape)
     }
     Box(
         modifier
-            .size(64.dp)
+            .size(size)
             .then(surface)
             .clip(CircleShape)
             .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
@@ -319,13 +320,15 @@ fun RoomPlayButton(
         contentAlignment = Alignment.Center
     ) {
         val tint = if (enabled) colors.onAccent else colors.muted
-        if (loading) BusyGem(tint) else Icon(if (playing) RoomIcons.Pause else RoomIcons.Play, null, Modifier.size(28.dp), tint = tint)
+        val iconSize = if (size <= 52.dp) 22.dp else 28.dp
+        if (loading) BusyGem(tint) else Icon(if (playing) RoomIcons.Pause else RoomIcons.Play, null, Modifier.size(iconSize), tint = tint)
     }
 }
 
 /**
- * Pick one of 2 to 4 options. The chosen one is filled, bold and ticked. Options wrap onto more
- * lines when they do not fit. [testTags], if given, line up with [options].
+ * Pick one of 2 to 4 options. The chosen one is filled, bold, and marked with a tiny gem pip
+ * centered along the bottom edge so labels keep their full width. Options wrap onto more lines
+ * when they do not fit. [testTags], if given, line up with [options].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -347,7 +350,7 @@ fun RoomChoice(
         options.forEachIndexed { index, label ->
             val on = index == selected
             val content = if (on) colors.onAccent else colors.ink
-            Row(
+            Box(
                 Modifier
                     .then(if (equal) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 52.dp)
@@ -358,11 +361,15 @@ fun RoomChoice(
                     .clip(RoundedCornerShape(PillRadius))
                     .then(testTags.getOrNull(index)?.let { Modifier.testTag(it) } ?: Modifier)
                     .selectable(on, role = Role.RadioButton) { onSelect(index) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
+                    .drawWithContent {
+                        drawContent()
+                        if (on) {
+                            drawGem(content, Offset(size.width / 2f, size.height - 5.5.dp.toPx()), 4.5.dp.toPx())
+                        }
+                    }
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                if (on) Icon(RoomIcons.Check, null, Modifier.size(18.dp), tint = content)
                 Text(
                     label,
                     style = if (on) RoomType.Button else RoomType.Button.copy(fontWeight = FontWeight.SemiBold),
@@ -464,7 +471,12 @@ fun RoomTextField(
     val name = label ?: placeholder.orEmpty()
     Column(modifier) {
         if (label != null) {
-            Text(label, style = RoomType.Small, color = colors.muted, modifier = Modifier.clearAndSetSemantics {})
+            Text(
+                label,
+                style = RoomType.Small,
+                color = colors.muted,
+                modifier = Modifier.padding(start = 6.dp, bottom = 6.dp).clearAndSetSemantics {}
+            )
         }
         BasicTextField(
             value = value,

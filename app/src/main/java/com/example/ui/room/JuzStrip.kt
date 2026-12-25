@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -45,8 +44,8 @@ import kotlin.math.roundToInt
 
 private const val Juz = 30
 
-/** Bar colours on a room's ground: every one at 3:1, the current one outlined in ink. */
-internal class JuzColors(val complete: Color, val started: Color, val untouched: Color, val current: Color, val ring: Color)
+/** Bar colours on a room's ground: every bar at 3:1, the current pillar crowned with a gold gem. */
+internal class JuzColors(val complete: Color, val started: Color, val untouched: Color, val current: Color, val gem: Color)
 
 internal fun juzColors(colors: RoomColors): JuzColors {
     val untouched = atLeast(lerp(colors.ground, colors.ink, 0.5f), colors.ground, colors.ink)
@@ -54,15 +53,15 @@ internal fun juzColors(colors: RoomColors): JuzColors {
         complete = colors.ink,
         started = lerp(untouched, colors.ink, 0.5f),
         untouched = untouched,
-        current = colors.gold,
-        ring = colors.ink
+        current = colors.accent,
+        gem = colors.gold
     )
 }
 
 /**
  * Thirty bars that act as one slider. Tall is all memorized, middle is started, short is
- * untouched; [current] (1 to 30) is gold, outlined, and named below. Drag, tap or use TalkBack's
- * slider gestures; [onJuzChange] is only called when the juz changes.
+ * untouched; [current] (1 to 30) is the accent pillar topped by a gold gem and named below.
+ * Drag, tap or use TalkBack's slider gestures; [onJuzChange] is only called when the juz changes.
  */
 @Composable
 fun JuzStrip(
@@ -119,7 +118,7 @@ fun JuzStrip(
             }
             .padding(vertical = 4.dp)
     ) {
-        Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(48.dp)) {
             val gap = 3.dp.toPx()
             val bar = (size.width - gap * (Juz - 1)) / Juz
             val radius = CornerRadius(minOf(4.dp.toPx(), bar / 2))
@@ -127,10 +126,10 @@ fun JuzStrip(
                 val on = i == juz - 1
                 val strength = strengths.getOrNull(i) ?: JuzStrength.UNTOUCHED
                 val tall = when {
-                    on -> 40.dp
-                    strength == JuzStrength.COMPLETE -> 30.dp
-                    strength == JuzStrength.STARTED -> 21.dp
-                    else -> 12.dp
+                    on -> 34.dp
+                    strength == JuzStrength.COMPLETE -> 26.dp
+                    strength == JuzStrength.STARTED -> 19.dp
+                    else -> 11.dp
                 }.toPx()
                 val x = (if (rtl) Juz - 1 - i else i) * (bar + gap)
                 val top = Offset(x, size.height - 2.dp.toPx() - tall)
@@ -142,7 +141,9 @@ fun JuzStrip(
                     else -> palette.untouched
                 }
                 drawRoundRect(color, top, box, radius)
-                if (on) drawRoundRect(palette.ring, top, box, radius, style = Stroke(1.5.dp.toPx()))
+                if (on) {
+                    drawGem(palette.gem, Offset(x + bar / 2f, top.y - 6.dp.toPx()), 7.dp.toPx())
+                }
             }
         }
         // The label follows the current bar and stays inside the strip.

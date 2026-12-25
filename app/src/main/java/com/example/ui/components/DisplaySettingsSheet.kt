@@ -161,7 +161,7 @@ fun DisplaySettingsSheet(
                 if (pinned) {
                     preview(
                         Modifier
-                            .padding(start = 20.dp, end = 20.dp, top = 12.dp)
+                            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)
                             .heightIn(max = (configuration.screenHeightDp * 0.32f).dp)
                     )
                 }

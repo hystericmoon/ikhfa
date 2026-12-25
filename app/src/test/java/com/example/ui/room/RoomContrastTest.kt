@@ -43,7 +43,7 @@ class RoomContrastTest {
         check(where, "juz complete", juz.complete, c.ground, 3f)
         check(where, "juz started", juz.started, c.ground, 3f)
         check(where, "juz untouched", juz.untouched, c.ground, 3f)
-        check(where, "juz current outline", juz.ring, c.ground, 3f)
+        check(where, "juz current", juz.current, c.ground, 3f)
     }
 
     @Test
