@@ -2,14 +2,14 @@
 Look: liquid glass (`glass/GLASS.md`, engineering `glass/BUILD.md`). The parts use `ui/glass`, so screens do not call it except for a one-off card.
 Scaffold: `RoomScaffold(Room.QURAN, title, onBack, status=, onStatusClick=, actions={}, signature={}, tabs=listOf(RoomTab("Surahs","tag")), selectedTab=t, onTabSelected={t=it}, bottomBar={}) { tab -> LazyColumn(contentPadding = PaddingValues(16.dp, RoomContentTop, 16.dp, LocalRoomBottomSpace.current)) {} }`
   Layers: page glow, the room's drawing, icon row, then one glass panel (title, status, signature, `titleAction`, tabs). Content starts under the panel and fades out as it passes beneath.
-  Glass extras: `drawing = RoomDrawing.BOOKS` (null for none), `drawingState = DrawingState(juz, books)`, `titleAction = { RoomButton("Change", ..., style = SECONDARY) }`, `floatingBar = { RoomFloatBar("Continue", "Al-Baqara 2:255", onClick) }`. `art` is deprecated and ignored.
+  Glass extras: `drawing = RoomDrawing.BOOKS` (null for none), `drawingState = DrawingState(juz, books)`, `titleAction = { RoomButton("Change", ..., style = SECONDARY) }`, `floatingBar = { RoomFloatBar("Continue", "Al-Baqara 2:255", onClick) }`.
   Put text in cards: bare text must not lie on a drawing.
   Options: `largeTitle=false` (title in icon row: Reader, Memorize, Practice, Search), `titleContent={}` (search field / range button), `fullColor=true`, `swipeable=false`, `headerVisible=false`, `headerState.expand()/collapse()`. It handles all insets; no dock, no extra padding.
 Tone: `val tone = rememberRoomTone(Room.HADITH)` (card, ink, main, disc, shade, gold); in a room `LocalRoomTone.current`; `roomColors()` (ink, muted, accent, lifted, hairline, outline, gold); `roomPaper()`; `RoomType.Title/Heading/RowTitle/Body/Small`
 Icons: `Icon(RoomIcons.Tafsir, label)`; Back Search Save SaveFilled Play Pause Stop Next Previous Mic Tafsir Note Edit Voice TextSize Listen Queue Eye Check Salah Map Download Settings Close More Add Repeat Delete Share Copy Calendar Filter Info ChevronDown ChevronEnd
 Gem number: `GemNumber(12, GemState.LEARNING)`; `gemStateLabel(state)` for spokenLabel text
 Gem dots: `GemDots(filled = 6, total = 10)` (a bar past 10; `label=` to reword speech)
-Gem: `Gem(28.dp, color, second = gold, ring = ink)` (decorative; `GemShape` to clip; `DrawScope.drawGem(color, center, side, stroke)`)
+Gem: `Gem(28.dp, color, second = gold, ring = ink)` (decorative; `DrawScope.drawGem(color, center, side, stroke)`)
 Switch row: `RoomSwitchRow("Card motion", on, { on = it }, supporting = "Pictures drift")`; bare `GemSwitch(on, onChange)`
 Glass card: `GlassCard(Modifier.fillMaxWidth(), GlassRole.HERO) { ... }` (`com.example.ui.glass`; CARD by default, `radius`, `padding`). Read colours inside it with `roomColors()`.
 Rows as one card: `RoomRow(..., place = groupPlace(index, count))`, also `RoomSwitchRow(place=)`; no space between them
@@ -31,5 +31,4 @@ Sheet: `RoomSheet(onDismiss, "Choose a range", scrollable = true, action = { Roo
 Dialog (destructive or metered only): `RoomDialog(onDismiss, "Delete download?", "Delete", onDelete, text = "4 MB.", destructive = true)`
 States: `RoomEmpty("Nothing saved yet", actionLabel = "Open Quran", onAction = {})`; `RoomLoading()`; `RoomError("Could not load.", onRetry = {})`; `RoomMark(size = 96.dp)`
 Juz strip: `JuzStrip(juzStrengths, current = juz, onJuzChange = { scrollToJuz(it) })` (in `signature`; testTag "juz_strip")
-Juz flower: `JuzFlower(juzStrengths, Modifier.size(272.dp)) { Column { ... } }` (30-petal flower with empty centre ring; shares geometry with Home art)
 Motion: `rememberReducedMotion()`

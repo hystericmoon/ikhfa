@@ -35,7 +35,7 @@ enum class Room { QURAN, MEMORIZE, PRACTICE, COMMUTE, HADITH, NEUTRAL }
 class RoomTone internal constructor(
     val room: Room,
     val isDark: Boolean,
-    /** The Home card colours, for drawing its art. */
+    /** The Home card colours this room takes its own from. */
     internal val art: HomeCardTone,
     val gold: Color,
     val headerButton: Color

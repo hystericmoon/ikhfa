@@ -25,14 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -44,7 +38,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -59,25 +52,6 @@ import com.example.ui.localization.lString
 
 private const val GemTurn = 33f
 private const val GemCorner = 0.16f
-
-/** Width of a turned square per unit of side. */
-private const val GemSpan = 1.3833f
-
-/** The gem as a Compose shape, sized to stay inside its bounds. */
-object GemShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val side = size.minDimension / GemSpan
-        val half = side / 2f
-        val path = Path().apply {
-            addRoundRect(RoundRect(Rect(-half, -half, half, half), CornerRadius(side * GemCorner)))
-            transform(Matrix().apply { rotateZ(GemTurn) })
-            translate(size.center())
-        }
-        return Outline.Generic(path)
-    }
-
-    private fun Size.center() = Offset(width / 2f, height / 2f)
-}
 
 /** Draws a gem with sides of [side] pixels around [center]. */
 fun DrawScope.drawGem(color: Color, center: Offset, side: Float, stroke: Float? = null) {

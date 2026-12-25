@@ -46,15 +46,6 @@ class RoomContrastTest {
         check(where, "juz current outline", juz.ring, c.ground, 3f)
     }
 
-    private fun flower(where: String, c: RoomColors, tone: RoomTone?) {
-        val f = juzFlowerColors(c, tone)
-        check(where, "flower ink/disc", c.ink, f.disc, 4.5f)
-        check(where, "flower ring", f.ring, c.ground, 3f)
-        check(where, "flower complete", f.complete, c.ground, 3f)
-        check(where, "flower started", f.started, c.ground, 3f)
-        check(where, "flower untouched", f.untouched, c.ground, 3f)
-    }
-
     @Test
     fun everyToneAndPairReads() {
         AppColorPalette.entries.forEach { palette ->
@@ -63,13 +54,11 @@ class RoomContrastTest {
                 val mode = "${palette.name} ${if (dark) "dark" else "light"}"
                 val paper = paperColors(scheme)
                 common("$mode paper", paper)
-                flower("$mode paper", paper, null)
                 Room.entries.forEach { room ->
                     val tone = roomTone(room, scheme, dark)
                     val where = "$mode $room"
                     val onRoom = toneColors(tone, scheme)
                     common(where, onRoom)
-                    flower(where, onRoom, tone)
                     // The Practice sentence's blanks and the header buttons.
                     check(where, "ink/disc", tone.ink, tone.disc, 4.5f)
                     check(where, "ink/headerButton", tone.ink, tone.headerButton, 4.5f)
@@ -114,10 +103,8 @@ class RoomContrastTest {
 
                     val onSheet = cardColors(scheme, glass)
                     common("$where card", onSheet)
-                    flower("$where card", onSheet, null)
                     val onMain = heroColors(scheme, glass)
                     common("$where hero", onMain)
-                    flower("$where hero", onMain, null)
                     // A field's outline on its own glass.
                     listOf(paperColors(scheme), onSheet).forEach { c ->
                         val field = glass[GlassRole.FLOAT].tint.compositeOver(c.ground)

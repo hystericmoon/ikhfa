@@ -38,7 +38,6 @@ import com.example.data.ReaderPreferences
 import com.example.recognition.OnDeviceRecognitionEngine
 import com.example.ui.BackupOperationState
 import com.example.ui.IkhfaApp
-import com.example.ui.LocalBottomDockClearance
 import com.example.ui.PreferencesViewModel
 import com.example.ui.components.HadithHubTab
 import com.example.ui.components.LocalGlassTunerState
@@ -58,7 +57,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import androidx.compose.ui.unit.dp
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
@@ -176,7 +174,6 @@ class AppShellTest {
         IkhfaTheme {
             ProvideLocalizedStrings(AppLanguage.ENGLISH) {
                 CompositionLocalProvider(
-                    LocalBottomDockClearance provides 16.dp,
                     LocalGlassTunerState provides rememberGlassTunerState()
                 ) {
                     NavHost(

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,9 +83,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.R
-import com.example.ui.home.HomeCard
-import com.example.ui.home.HomeCardArt
-import com.example.ui.home.JuzStrength
 import com.example.ui.localization.lString
 import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.core.animateFloatAsState
@@ -289,19 +285,6 @@ fun RoomTabs(
     }
 }
 
-/** The Home card's drawing for a room. [RoomScaffold] no longer shows it; it draws its own. */
-@Composable
-fun RoomArt(room: Room, modifier: Modifier = Modifier, juz: List<JuzStrength> = emptyList()) {
-    val card = when (room) {
-        Room.QURAN -> HomeCard.QURAN
-        Room.MEMORIZE, Room.COMMUTE -> HomeCard.MEMORIZE
-        Room.PRACTICE -> HomeCard.PRACTICE
-        Room.HADITH -> HomeCard.HADITH
-        Room.NEUTRAL -> return
-    }
-    HomeCardArt(card, rememberRoomTone(room).art, juz, modifier.aspectRatio(240f / 236f))
-}
-
 private val MaxContent = 720.dp
 
 /** The space between the title panel and the first thing in a list. Also the depth of its fade. */
@@ -351,7 +334,6 @@ private fun panelTop(room: Room): Dp = when (room) {
  *   Memorize, Practice and Search; [signature] still collapses. Such rooms have no drawing.
  * @param titleContent replaces the title in the icon row (search field, range button). The large
  *   title, status and drawing are then left out.
- * @param art deprecated and not shown: the room draws [drawing] instead.
  * @param fullColor the whole screen in the room colour (Practice, Commute).
  * @param swipeable false when a tab has its own sideways gesture.
  * @param headerVisible false hides the header (mushaf full page).
@@ -371,7 +353,6 @@ fun RoomScaffold(
     largeTitle: Boolean = true,
     titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-    art: (@Composable () -> Unit)? = null,
     signature: (@Composable () -> Unit)? = null,
     tabs: List<RoomTab> = emptyList(),
     selectedTab: Int = 0,

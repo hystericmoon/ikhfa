@@ -24,7 +24,6 @@ import com.example.data.hadithbooks.HadithBooksFixtures.Row
 import com.example.data.hadithbooks.HadithBooksRepository
 import com.example.data.hadithbooks.HadithTransfer
 import com.example.ui.localization.ProvideLocalizedStrings
-import com.example.ui.navigation.ContextualDockCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +31,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,13 +97,5 @@ class HadithBooksScreenTest {
         rule.onNodeWithTag("hadithbooks_translation").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Kembali").performClick()
         waitForTag("hadithbook_hit_bukhari_1")
-    }
-
-    @Test
-    fun `hadith dock has four tabs with six books second`() {
-        assertEquals(
-            listOf("dock_hadith_library", "dock_hadith_books", "dock_hadith_saved", "dock_hadith_topics"),
-            ContextualDockCatalog.hadithDock.map { it.testTag }
-        )
     }
 }
