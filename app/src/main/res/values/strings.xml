@@ -1014,7 +1014,7 @@
     <string name="display_screen_on">Keep screen on</string>
     <string name="display_screen_on_note">No sleep while you read or recite</string>
     <string name="onboarding_read_title">Read</string>
-    <string name="onboarding_read_line">Read offline with no ads. Your progress is saved on your device, and Android may back it up to your Google account.</string>
+    <string name="onboarding_read_line">Read offline with no ads. Progress is saved on your device, and in your Google backup if it is on.</string>
     <string name="onboarding_hide_title">Hide and recite</string>
     <string name="onboarding_hide_line">Cover the words, recite aloud and watch them appear.</string>
     <string name="onboarding_memorize_title">Memorize</string>

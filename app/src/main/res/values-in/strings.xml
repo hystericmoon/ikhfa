@@ -1010,7 +1010,7 @@
     <string name="display_screen_on">Layar tetap menyala</string>
     <string name="display_screen_on_note">Layar tidak mati saat membaca atau menyetor bacaan</string>
     <string name="onboarding_read_title">Baca</string>
-    <string name="onboarding_read_line">Baca tanpa internet dan tanpa iklan. Progres Anda disimpan di perangkat, dan Android dapat mencadangkannya ke akun Google Anda.</string>
+    <string name="onboarding_read_line">Baca offline tanpa iklan. Progres disimpan di perangkat, juga di cadangan Google jika aktif.</string>
     <string name="onboarding_hide_title">Tutup lalu baca</string>
     <string name="onboarding_hide_line">Tutup katanya, baca dengan suara, lalu lihat kata itu muncul.</string>
     <string name="onboarding_memorize_title">Hafalkan</string>
