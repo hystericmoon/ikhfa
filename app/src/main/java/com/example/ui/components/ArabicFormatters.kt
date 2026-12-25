@@ -48,6 +48,9 @@ fun formatArabicAyahMarker(
 /** Small low seen, only in 52:37. The Hafs font has a placeholder disc for it. */
 private const val SMALL_LOW_SEEN = '\u06E3'
 
+/** Four rare Madinah marks that IndoPak Nastaliq draws wrong or out of place (52:37, 11:41, 12:11, 41:44). */
+private val INDOPAK_FALLBACK_SIGNS = setOf('\u06E3', '\u06EA', '\u06EB', '\u06EC')
+
 /**
  * Maps Quran words to the code points [font] draws them with. Length-preserving, so character
  * offsets (Tajweed spans) stay valid.
@@ -60,24 +63,30 @@ private const val SMALL_LOW_SEEN = '\u06E3'
  *
  * IndoPak Nastaliq draws wrong signs for U+06E5 (small waw) and U+06E6 (small yeh), so they are
  * swapped for U+0657 (inverted damma) and U+0656 (subscript alef), matching `toIndoPakDisplay`.
+ * It also draws a floating blob for U+06E0 (rectangular zero), so U+06E0 is mapped to U+06DF
+ * (blank in that font, matching Indo-Pak print). Words holding [INDOPAK_FALLBACK_SIGNS] are left
+ * unmapped because [quranDrawText] draws them in [AmiriQuranFontFamily].
  *
  * NOT idempotent (a second pass would turn silent circles into sukun marks).
  */
 internal fun quranDrawChars(text: String, font: ArabicFontOption): String {
     if (font == ArabicFontOption.INDOPAK_NASTALIQ) {
-        if ('\u06E5' !in text && '\u06E6' !in text) return text
+        if ('\u06E5' !in text && '\u06E6' !in text && '\u06E0' !in text) return text
+        val foreign = wordsContaining(text, INDOPAK_FALLBACK_SIGNS)
         val chars = text.toCharArray()
         for (i in chars.indices) {
+            if (foreign.any { i in it }) continue
             when (chars[i]) {
                 '\u06E5' -> chars[i] = '\u0657'
                 '\u06E6' -> chars[i] = '\u0656'
+                '\u06E0' -> chars[i] = '\u06DF'
             }
         }
         return String(chars)
     }
     if (font != ArabicFontOption.KFGQPC_HAFS) return text
     val chars = text.toCharArray()
-    val foreign = lowSeenWords(text)
+    val foreign = wordsContaining(text, setOf(SMALL_LOW_SEEN))
     for (i in chars.indices) {
         if (foreign.any { i in it }) continue
         when (chars[i]) {
@@ -93,9 +102,9 @@ internal fun quranDrawChars(text: String, font: ArabicFontOption): String {
     return String(chars)
 }
 
-private fun lowSeenWords(text: String): List<IntRange> {
-    if (SMALL_LOW_SEEN !in text) return emptyList()
-    return Regex("\\S+").findAll(text).filter { SMALL_LOW_SEEN in it.value }.map { it.range }.toList()
+private fun wordsContaining(text: String, targets: Set<Char>): List<IntRange> {
+    if (text.none { it in targets }) return emptyList()
+    return Regex("\\S+").findAll(text).filter { m -> m.value.any { it in targets } }.map { it.range }.toList()
 }
 
 /**
@@ -106,10 +115,18 @@ private fun lowSeenWords(text: String): List<IntRange> {
  */
 fun quranDrawText(text: String, font: ArabicFontOption): AnnotatedString = buildAnnotatedString {
     append(quranDrawChars(text, font))
-    if (font == ArabicFontOption.KFGQPC_HAFS) {
-        lowSeenWords(text).forEach {
-            addStyle(SpanStyle(fontFamily = AmiriQuranFontFamily), it.first, it.last + 1)
+    when (font) {
+        ArabicFontOption.KFGQPC_HAFS -> {
+            wordsContaining(text, setOf(SMALL_LOW_SEEN)).forEach {
+                addStyle(SpanStyle(fontFamily = AmiriQuranFontFamily), it.first, it.last + 1)
+            }
         }
+        ArabicFontOption.INDOPAK_NASTALIQ -> {
+            wordsContaining(text, INDOPAK_FALLBACK_SIGNS).forEach {
+                addStyle(SpanStyle(fontFamily = AmiriQuranFontFamily), it.first, it.last + 1)
+            }
+        }
+        else -> Unit
     }
 }
 

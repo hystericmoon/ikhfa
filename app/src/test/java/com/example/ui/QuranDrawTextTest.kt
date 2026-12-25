@@ -46,7 +46,8 @@ class QuranDrawTextTest {
 
     @Test
     fun `other fonts are untouched`() {
-        ArabicFontOption.entries.filter { it != hafs }.forEach { font ->
+        val indopak = ArabicFontOption.INDOPAK_NASTALIQ
+        ArabicFontOption.entries.filter { it != hafs && it != indopak }.forEach { font ->
             val drawn = quranDrawText("$problem \u0635\u06E3", font)
             assertEquals("$font", "$problem \u0635\u06E3", drawn.text)
             assertTrue(drawn.spanStyles.isEmpty())
@@ -126,6 +127,44 @@ class QuranDrawTextTest {
     }
 
     @Test
+    fun `IndoPak Nastaliq hides U+06E0 via U+06DF and falls back to Amiri Quran for the four rare marks`() {
+        val indopak = ArabicFontOption.INDOPAK_NASTALIQ
+        val ana = "\u0623\u064E\u0646\u064E\u0627\u06E0" // أَنَا۠ (2:258)
+        val majreha = "\u0645\u064E\u062C\u0652\u0631\u06EA\u0649\u0670\u0647\u064E\u0627" // 11:41
+        val tamanna = "\u062A\u064E\u0623\u0652\u0645\u064E\u06EB\u0646\u0651\u064E\u0627" // 12:11
+        val aajami = "\u0621\u064E\u0627\u06EC\u0639\u0652\u062C\u064E\u0645\u0650\u0649\u0651\u064C" // 41:44
+        val musaytirun = "\u0671\u0644\u0652\u0645\u064F\u0635\u06E3\u064E\u064A\u0652\u0637\u0650\u0631\u064F\u0648\u0646\u064E" // 52:37
+
+        val drawnAna = quranDrawText(ana, indopak)
+        assertEquals("\u0623\u064E\u0646\u064E\u0627\u06DF", drawnAna.text)
+        assertEquals(ana.length, drawnAna.text.length)
+        assertTrue(drawnAna.spanStyles.isEmpty())
+
+        listOf(majreha, tamanna, aajami, musaytirun).forEach { word ->
+            val drawn = quranDrawText(word, indopak)
+            assertEquals(word, drawn.text)
+            val span = drawn.spanStyles.single()
+            assertEquals(0 to word.length, span.start to span.end)
+            assertEquals(AmiriQuranFontFamily, span.item.fontFamily)
+        }
+
+        val mixed = "$ana $musaytirun"
+        val drawnMixed = quranDrawText(mixed, indopak)
+        assertEquals("\u0623\u064E\u0646\u064E\u0627\u06DF $musaytirun", drawnMixed.text)
+        val mixedSpan = drawnMixed.spanStyles.single()
+        assertEquals(ana.length + 1 to mixed.length, mixedSpan.start to mixedSpan.end)
+        assertEquals(AmiriQuranFontFamily, mixedSpan.item.fontFamily)
+
+        ArabicFontOption.entries.filter { it != hafs && it != indopak }.forEach { font ->
+            listOf(ana, majreha, tamanna, aajami, musaytirun).forEach { word ->
+                val drawn = quranDrawText(word, font)
+                assertEquals("$font", word, drawn.text)
+                assertTrue("$font", drawn.spanStyles.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun `whole bundled Uthmani text leaves no small waw or small yeh in IndoPak Nastaliq`() {
         val indopak = ArabicFontOption.INDOPAK_NASTALIQ
         val json = RuntimeEnvironment.getApplication().assets.open("quran_ayat.json")
@@ -135,24 +174,32 @@ class QuranDrawTextTest {
 
         var smallWaw = 0
         var smallYeh = 0
+        var rectZero = 0
         val leftovers = mutableListOf<String>()
+        val fallbackRefs = mutableListOf<String>()
         for (i in 0 until ayat.length()) {
             val ayah = ayat.getJSONObject(i)
             val words = ayah.getJSONArray("displayWords")
             for (w in 0 until words.length()) {
                 val word = words.getString(w)
-                val drawn = quranDrawText(word, indopak).text
-                assertEquals(word.length, drawn.length)
+                val drawn = quranDrawText(word, indopak)
+                assertEquals(word.length, drawn.text.length)
                 smallWaw += word.count { it == '\u06E5' }
                 smallYeh += word.count { it == '\u06E6' }
-                if ('\u06E5' in drawn || '\u06E6' in drawn) {
+                rectZero += word.count { it == '\u06E0' }
+                if ('\u06E5' in drawn.text || '\u06E6' in drawn.text || '\u06E0' in drawn.text) {
                     leftovers += "${ayah.getInt("surah")}:${ayah.getInt("ayah")} $word"
+                }
+                if (drawn.spanStyles.any { it.item.fontFamily == AmiriQuranFontFamily }) {
+                    fallbackRefs += "${ayah.getInt("surah")}:${ayah.getInt("ayah")}"
                 }
             }
         }
         assertTrue(smallWaw > 0)
         assertTrue(smallYeh > 0)
+        assertTrue(rectZero > 0)
         assertEquals(emptyList<String>(), leftovers)
+        assertEquals(listOf("11:41", "12:11", "41:44", "52:37"), fallbackRefs)
     }
 
     @Test
