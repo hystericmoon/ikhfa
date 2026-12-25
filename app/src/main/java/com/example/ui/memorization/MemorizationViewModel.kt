@@ -319,7 +319,7 @@ class MemorizationViewModel(
     ) {
         viewModelScope.launch {
             memorizationRepository.saveSalahPreset(
-                title = title.ifBlank { "Salah Preset" },
+                title = title.ifBlank { "Salah preset" },
                 rakah1Surah = r1Surah.coerceIn(1, 114),
                 rakah1StartAyah = r1Start.coerceAtLeast(1),
                 rakah1EndAyah = r1End.coerceAtLeast(r1Start.coerceAtLeast(1)),

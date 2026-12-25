@@ -68,9 +68,6 @@ class GlassTunerState {
     val backgroundStyle: PaperBackgroundStyle = PaperBackgroundStyle.CLEAN_PAPER
     val showWatermark: Boolean = false
 
-    // Appearance sheet visibility
-    var showPanel by mutableStateOf(false)
-
     var onSettingsChanged: ((GlassLookPreset) -> Unit)? = null
 
     fun applyLookPreset(preset: GlassLookPreset) {
@@ -149,22 +146,6 @@ class GlassTunerState {
         tintColorOverride = chromeColor,
         fallbackKeepsTintAlpha = true,
         blurDp = if (menu) 14.dp else 13.dp
-    )
-
-    // Locked Search pill spec: BLACK@0% / f=0.64 / r=12dp / p=0.19 / b=6dp / rim=0.51 / bdr=0% / sh=0dp
-    fun toSearchSpec(isDarkSurface: Boolean): OpticalGlassSpec = OpticalGlassSpec(
-        refractionDp = 12.dp,
-        frost = 0.64f,
-        dispersion = 0.19f,
-        bevelDp = 6.dp,
-        tintAlpha = 0.00f,
-        elevationDp = 0.dp,
-        borderWidthDp = 0.dp,
-        borderAlpha = 0.00f,
-        rimLight = 0.51f,
-        sheen = 0.00f,
-        isDarkGlass = isDarkSurface,
-        tintColorOverride = GlassTintTone.BLACK.color
     )
 }
 

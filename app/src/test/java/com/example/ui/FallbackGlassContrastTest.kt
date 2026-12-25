@@ -4,13 +4,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.example.ui.components.GlassTintTone
-import com.example.ui.components.GlassTunerState
 import com.example.ui.components.fallbackGlassTint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The search glass spec below Android 13, over the worst backdrop for each theme. */
+/** Untinted glass below Android 13, over the worst backdrop for each theme. */
 class FallbackGlassContrastTest {
 
     private fun contrast(fg: Color, bg: Color): Float {
@@ -20,15 +19,14 @@ class FallbackGlassContrastTest {
     }
 
     private fun assertSearchInkReadable(isDark: Boolean) {
-        val spec = GlassTunerState().toSearchSpec(isDark)
         val primary = if (isDark) Color.White else Color(0xFF141619)
         val muted = primary.copy(alpha = if (isDark) 0.78f else 0.68f)
         val worstBackdrop = if (isDark) Color.White else Color.Black
 
         listOf(true, false).forEach { blurred ->
             val surface = fallbackGlassTint(
-                tint = spec.tintColorOverride!!,
-                isDarkGlass = spec.isDarkGlass,
+                tint = GlassTintTone.BLACK.color,
+                isDarkGlass = isDark,
                 isDarkBg = isDark,
                 blurred = blurred
             ).compositeOver(worstBackdrop)

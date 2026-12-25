@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -54,6 +55,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -962,7 +964,7 @@ private fun RecognitionErrorBanner(
 }
 
 @Composable
-private fun ReciteControlBar(
+internal fun ReciteControlBar(
     status: RecognitionStatus,
     audioLevel: Float,
     isRecording: Boolean,
@@ -981,107 +983,152 @@ private fun ReciteControlBar(
         status == RecognitionStatus.Transcribing -> lString(R.string.recite_status_transcribing)
         else -> lString(R.string.recite_status_idle)
     }
+    // Live audio level bars (quiet static shape when idle or reduced motion)
+    val barLevel = if (isRecording && !reduced) audioLevel.coerceIn(0.15f, 1f) else 0.25f
 
-    // A card of its own along the bottom edge: it takes its own room and never covers the ayat.
-    GlassCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-        padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)
-    ) {
-        val colors = roomColors()
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = statusLine,
-                style = RoomType.Small,
-                color = colors.muted,
-                textAlign = TextAlign.Center
-            )
+    val stopButton: @Composable () -> Unit = {
+        RoomIconButton(
+            icon = RoomIcons.Stop,
+            contentDescription = lString(R.string.recite_stop),
+            onClick = onStop,
+            selected = true,
+            modifier = Modifier.testTag("recite_start_stop_button")
+        )
+    }
+    val showWordIcon: @Composable () -> Unit = {
+        RoomIconButton(
+            icon = RoomIcons.Eye,
+            contentDescription = lString(R.string.recite_show_word),
+            onClick = onShowWord,
+            enabled = canPeekWord,
+            modifier = Modifier.testTag("recite_show_word_button")
+        )
+    }
+    val showWordButton: @Composable () -> Unit = {
+        RoomButton(
+            text = lString(R.string.recite_show_word),
+            onClick = onShowWord,
+            style = RoomButtonStyle.SECONDARY,
+            icon = RoomIcons.Eye,
+            enabled = canPeekWord,
+            modifier = Modifier.testTag("recite_show_word_button")
+        )
+    }
+    val startButton: @Composable () -> Unit = {
+        RoomButton(
+            text = lString(R.string.recite_bar_start),
+            onClick = onStart,
+            style = RoomButtonStyle.PRIMARY,
+            icon = RoomIcons.Mic,
+            modifier = Modifier.testTag("recite_start_stop_button")
+        )
+    }
+    val finishButton: @Composable () -> Unit = {
+        RoomButton(
+            text = lString(R.string.recite_finish),
+            onClick = onFinish,
+            style = if (isRecording) RoomButtonStyle.PRIMARY else RoomButtonStyle.SECONDARY,
+            icon = RoomIcons.Check,
+            modifier = Modifier.testTag("recite_finish_button")
+        )
+    }
 
-            // Live audio level bars (quiet static shape when idle or reduced motion)
-            val barLevel = if (isRecording && !reduced) audioLevel.coerceIn(0.15f, 1f) else 0.25f
-            Canvas(
-                modifier = Modifier
-                    .width(132.dp)
-                    .height(28.dp)
-            ) {
-                val count = 13
-                val barW = 4.dp.toPx()
-                val gap = (size.width - count * barW) / (count - 1).coerceAtLeast(1)
-                for (i in 0 until count) {
-                    val envelope = sin((i + 1).toFloat() / (count + 1) * Math.PI).toFloat()
-                    val wave = if (isRecording) (0.35f + 0.65f * barLevel) else 0.35f
-                    val h = (size.height * (0.18f + 0.82f * envelope * wave)).coerceIn(4.dp.toPx(), size.height)
-                    val x = i * (barW + gap)
-                    drawRoundRect(
-                        color = if (isRecording) colors.accent else colors.outline,
-                        topLeft = Offset(x, (size.height - h) / 2f),
-                        size = Size(barW, h),
-                        cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                    )
-                }
+    // A short, wide window leaves the ayat too little room, so the bar becomes one row.
+    val short = LocalConfiguration.current.screenHeightDp < 480
+    val fontScale = LocalDensity.current.fontScale
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val oneRow = short && maxWidth >= 560.dp
+        // A card of its own along the bottom edge: it takes its own room and never covers the ayat.
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("recite_control_bar")
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (oneRow) 8.dp else 12.dp),
+            padding = if (oneRow) {
+                PaddingValues(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+            } else {
+                PaddingValues(horizontal = 10.dp, vertical = 14.dp)
             }
-
-            if (isRecording) {
-                RoomButtonRow(
-                    leading = {
-                        RoomIconButton(
-                            icon = RoomIcons.Stop,
-                            contentDescription = lString(R.string.recite_stop),
-                            onClick = onStop,
-                            selected = true,
-                            modifier = Modifier.testTag("recite_start_stop_button")
-                        )
-                    }
+        ) {
+            val colors = roomColors()
+            if (oneRow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RoomButton(
-                        text = lString(R.string.recite_show_word),
-                        onClick = onShowWord,
-                        style = RoomButtonStyle.SECONDARY,
-                        icon = RoomIcons.Eye,
-                        enabled = canPeekWord,
-                        modifier = Modifier.testTag("recite_show_word_button")
+                    Text(
+                        text = statusLine,
+                        style = RoomType.Small,
+                        color = colors.muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    RoomButton(
-                        text = lString(R.string.recite_finish),
-                        onClick = onFinish,
-                        style = RoomButtonStyle.PRIMARY,
-                        icon = RoomIcons.Check,
-                        modifier = Modifier.testTag("recite_finish_button")
-                    )
+                    // With large text the status line needs the room the bars would take.
+                    if (fontScale < 1.3f) {
+                        ReciteLevelBars(barLevel, isRecording, Modifier.width(96.dp).height(24.dp))
+                    }
+                    if (isRecording) {
+                        stopButton()
+                        if (fontScale < 1.3f) showWordButton() else showWordIcon()
+                    } else {
+                        showWordIcon()
+                        startButton()
+                    }
+                    finishButton()
                 }
             } else {
-                RoomButtonRow(
-                    leading = {
-                        RoomIconButton(
-                            icon = RoomIcons.Eye,
-                            contentDescription = lString(R.string.recite_show_word),
-                            onClick = onShowWord,
-                            enabled = canPeekWord,
-                            modifier = Modifier.testTag("recite_show_word_button")
-                        )
-                    }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    RoomButton(
-                        text = lString(R.string.recite_bar_start),
-                        onClick = onStart,
-                        style = RoomButtonStyle.PRIMARY,
-                        icon = RoomIcons.Mic,
-                        modifier = Modifier.testTag("recite_start_stop_button")
+                    Text(
+                        text = statusLine,
+                        style = RoomType.Small,
+                        color = colors.muted,
+                        textAlign = TextAlign.Center
                     )
-                    RoomButton(
-                        text = lString(R.string.recite_finish),
-                        onClick = onFinish,
-                        style = RoomButtonStyle.SECONDARY,
-                        icon = RoomIcons.Check,
-                        modifier = Modifier.testTag("recite_finish_button")
-                    )
+
+                    ReciteLevelBars(barLevel, isRecording, Modifier.width(132.dp).height(28.dp))
+
+                    if (isRecording) {
+                        RoomButtonRow(leading = stopButton) {
+                            showWordButton()
+                            finishButton()
+                        }
+                    } else {
+                        RoomButtonRow(leading = showWordIcon) {
+                            startButton()
+                            finishButton()
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReciteLevelBars(level: Float, isRecording: Boolean, modifier: Modifier) {
+    val colors = roomColors()
+    Canvas(modifier = modifier) {
+        val count = 13
+        val barW = 4.dp.toPx()
+        val gap = (size.width - count * barW) / (count - 1).coerceAtLeast(1)
+        for (i in 0 until count) {
+            val envelope = sin((i + 1).toFloat() / (count + 1) * Math.PI).toFloat()
+            val wave = if (isRecording) (0.35f + 0.65f * level) else 0.35f
+            val h = (size.height * (0.18f + 0.82f * envelope * wave)).coerceIn(4.dp.toPx(), size.height)
+            val x = i * (barW + gap)
+            drawRoundRect(
+                color = if (isRecording) colors.accent else colors.outline,
+                topLeft = Offset(x, (size.height - h) / 2f),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+            )
         }
     }
 }
