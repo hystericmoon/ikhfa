@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -957,7 +958,7 @@ private fun MushafPrintedPagePanel(
                     )
             ) {
                 if (isFixed15Line) {
-                    // Viewport-fitted 15-Line Justified Madinah Layout (zero vertical scrolling, zero bottom clipping)
+                    // 15-line justified Madinah layout, fitted to the page. It scrolls only when the page is too short.
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1008,16 +1009,27 @@ private fun MushafPrintedPagePanel(
                         } else {
                             (preferences.arabicFontSizeSp * 0.86f).coerceIn(15f, 28f)
                         }
-                        val heightFittedSp = (usableForTextDp / (textLineSlots * perLineFactor * fontScale))
-                            .coerceIn(11.5f, 32f)
-                        val baseLineFontSizeSp = minOf(userPreferredSp, heightFittedSp)
+                        val heightFittedSp = usableForTextDp / (textLineSlots * perLineFactor * fontScale)
+                        // Too short for the whole page at a readable size (landscape, very large text): the
+                        // page scrolls. Squeezed in, its last lines got no height and went missing.
+                        val scrolls = heightFittedSp < smallestMushafTextSp(density)
+                        val baseLineFontSizeSp = when {
+                            !scrolls -> minOf(userPreferredSp, heightFittedSp.coerceAtMost(32f))
+                            isCeremonialOpeningPage -> userPreferredSp
+                            // The width already limits the full lines, so the basmala must not outgrow them.
+                            else -> minOf(userPreferredSp, with(density) { userPreferredSp.dp.toSp().value })
+                        }
 
                         Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = if (isCeremonialOpeningPage) {
-                                Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                            modifier = if (scrolls) {
+                                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                             } else {
-                                Arrangement.SpaceBetween
+                                Modifier.fillMaxSize()
+                            },
+                            verticalArrangement = when {
+                                scrolls -> Arrangement.spacedBy(gapDp.dp)
+                                isCeremonialOpeningPage -> Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                                else -> Arrangement.SpaceBetween
                             },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {

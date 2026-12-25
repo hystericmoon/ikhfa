@@ -4,11 +4,15 @@ import android.content.Context
 import android.os.Looper
 import android.os.PowerManager
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.toSize
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.*
@@ -22,12 +26,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.IOException
 import kotlin.math.roundToInt
 
@@ -49,7 +56,9 @@ class ReaderPageUnchangedTest {
     @After
     fun tearDown() = database.close()
 
-    private fun open(layout: ReaderLayoutMode, fontScale: Float): EveryAyahAudioPlayer {
+    /** With [asSystem] the text size is the phone's own setting, which Android 14 does not scale evenly. */
+    private fun open(layout: ReaderLayoutMode, fontScale: Float, asSystem: Boolean = false): EveryAyahAudioPlayer {
+        if (asSystem) RuntimeEnvironment.setFontScale(fontScale)
         val quran = AssetQuranRepository(context)
         val offline = OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build()
         val viewModel = ReaderViewModel(
@@ -65,8 +74,9 @@ class ReaderPageUnchangedTest {
         val player = EveryAyahAudioPlayer(context, offline)
         val preferences = ReaderPreferences(readerLayoutMode = layout, selectedTranslationKey = "")
         rule.setContent {
-            val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+            val system = LocalDensity.current
+            val density = if (asSystem) system else Density(system.density, fontScale)
+            CompositionLocalProvider(LocalDensity provides density) {
                 IkhfaTheme(AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO) {
                     ProvideLocalizedStrings(AppLanguage.ENGLISH) {
                         ReaderScreen(
@@ -170,6 +180,61 @@ class ReaderPageUnchangedTest {
             "24,260 1734x230",
             "-1646,327 761x139; -801,327 761x139; 1822,327 761x139; 2667,327 761x139; 88,327 761x139; 933,327 761x139"
         ), mushaf(1f))
+
+    /** Reading the 15-line page at a text size: no word over another, none squashed, none out of reach. */
+    private fun assertWordsReadable(fontScale: Float, mayScroll: Boolean = false) {
+        open(ReaderLayoutMode.MUSHAF_PAGE, fontScale, asSystem = true)
+        waitFor { rule.onAllNodes(hasTestTag("mushaf_15line_container"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        val pages = rule.onAllNodes(hasTestTag("mushaf_15line_container"), useUnmergedTree = true).fetchSemanticsNodes()
+            .sortedBy { it.positionInRoot.x }
+        val problems = mutableListOf<String>()
+        var count = 0
+        pages.forEachIndexed { index, page ->
+            val scroll = page.children.singleOrNull { SemanticsProperties.VerticalScrollAxisRange in it.config }
+            val words = (scroll ?: page).children.filter { SemanticsActions.OnClick in it.config }.map { word ->
+                Rect(word.positionInRoot - page.positionInRoot, word.size.toSize())
+            }
+            count += words.size
+            if (scroll != null && !mayScroll) problems += "page $index scrolls"
+            words.count { it.height < 20f }.let { if (it > 0) problems += "page $index: $it squashed words" }
+            words.groupBy { it.center.y.roundToInt() }.values.forEach { line ->
+                line.sortedBy { it.left }.zipWithNext { left, right ->
+                    if (left.right > right.left + 1f) problems += "page $index: words overlap by ${left.right - right.left}px"
+                }
+            }
+            if (scroll == null && words.any { it.bottom > page.size.height + 1f }) problems += "page $index: cut off below"
+        }
+        assertTrue("found $count words", count > 200)
+        assertEquals(emptyList<String>(), problems.distinct())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `mushaf words are readable at normal text`() = assertWordsReadable(1f)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `mushaf words are readable at 130 percent text`() = assertWordsReadable(1.3f)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `mushaf words are readable at 200 percent text`() = assertWordsReadable(2f, mayScroll = true)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun `mushaf words are readable at normal text on a narrow phone`() = assertWordsReadable(1f)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun `mushaf words are readable at 200 percent text on a narrow phone`() = assertWordsReadable(2f, mayScroll = true)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun `mushaf words are readable in landscape`() = assertWordsReadable(1f, mayScroll = true)
 
     @Test
     fun `ayah list starts where it did`() {
