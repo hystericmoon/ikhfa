@@ -61,8 +61,13 @@ class ReaderLayoutSwitchTest {
     private lateinit var viewModel: ReaderViewModel
     private val switchedTo = mutableListOf<Pair<Int, Int>>()
 
+    private var player: EveryAyahAudioPlayer? = null
+
     @After
-    fun tearDown() = database.close()
+    fun tearDown() {
+        closeReader(if (::viewModel.isInitialized) viewModel else null, player)
+        database.close()
+    }
 
     private fun open(
         surah: Int,
@@ -90,6 +95,7 @@ class ReaderLayoutSwitchTest {
             preferencesRepository = recording
         )
         val player = EveryAyahAudioPlayer(context, offline)
+        this.player = player
         val tafsir = TafsirRepository(context, offline)
         val coach = GeminiTajweedCoachEngine(context, offline)
         rule.setContent {

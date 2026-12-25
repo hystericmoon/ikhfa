@@ -181,6 +181,12 @@ abstract class ReaderShotBase(
             settle(28)
             capture("mushaf")
             if (scale > 1f || rule.activity.resources.configuration.screenHeightDp < 500) {
+                if (rule.activity.resources.configuration.screenHeightDp < 500) {
+                    // Sideways the bars wait for a tap.
+                    rule.onNodeWithTag("reader_collapsed_header_pill").performClick()
+                    settle(14)
+                    capture("mushaf-bars")
+                }
                 rule.onNodeWithTag("mushaf_horizontal_pager").performTouchInput {
                     // Left of the middle: in landscape the middle is the gutter between two pages.
                     swipe(Offset(width * 0.25f, height * 0.9f), Offset(width * 0.25f, height * 0.1f), 300)
@@ -307,3 +313,8 @@ class ReaderShotPageNarrow200 : ReaderShotBase("light-narrow200", AppThemeMode.L
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xhdpi")
 class ReaderShotPageLand : ReaderShotBase("light-land", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xhdpi")
+class ReaderShotPageLandDark200 : ReaderShotBase("dark-land200", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 2f, includeMushaf = true)

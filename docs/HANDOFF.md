@@ -10,7 +10,7 @@ Branch `claude/dazzling-planck-to0jd3` (pull request 2) holds everything after T
 Read next: `rooms/glass/GLASS.md` (design), `rooms/glass/BUILD.md` (how it is built), the four `.jpg` mock-ups beside them, `rooms/PARTS.md` (parts).
 
 ### Done, on this branch as code
-351 unit tests, 0 failures. `assembleRelease` not run since the glass went in.
+353 unit tests, 0 failures. `assembleRelease` not run since the glass went in.
 - The five drawings, made from data (30 petals are the 30 juz, spines are the Six Books on the phone).
 - Glass in the shared room parts, with solid surfaces on Battery Saver or when switched off.
 - Home on glass with the real drawings. Screenshots match the mock-up. Not yet approved by the owner.
@@ -37,6 +37,8 @@ Each has a note with what is done, what is left, and the traps. `BRIEF.md` holds
 
 ### Look into
 - The Mushaf page now scrolls when it is too short for 15 readable lines (landscape, very large text). Before, words overlapped at 200% text and the last lines went missing in landscape. The owner approved this change on 25 December 2026. A page that fits is drawn exactly as before.
+- In a window shorter than 480dp (a phone held sideways) the Mushaf page opens alone, as the owner asked on 25 December 2026. The header, control row and page buttons wait for a tap on the page margin or on the round "Show reader controls" button between the pages. They lie over the page, so no word moves. Scrolling or swiping the page hides them; turning pages with the buttons does not. The audio player stays while something plays. A page that scrolls shows a mark on its outer frame line.
+- The unit tests share one 512 MB process. A test that opens the reader must call `closeReader` in `tearDown`, or each one keeps a copy of the Quran and the run ends in OutOfMemoryError.
 - The gap before the last word of 1:1 with tajweed on.
 - On landscape phones the Recite bar takes about 40% of the height, as it did before the glass.
 - Privacy copy: the Gemini engine sends audio to Google. "Saved on your device" sits beside `allowBackup="true"`.

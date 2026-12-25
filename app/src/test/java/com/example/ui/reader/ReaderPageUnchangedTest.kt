@@ -4,13 +4,19 @@ import android.content.Context
 import android.os.Looper
 import android.os.PowerManager
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.toSize
 import androidx.room.Room
@@ -53,8 +59,14 @@ class ReaderPageUnchangedTest {
     private val database = Room.inMemoryDatabaseBuilder(context, MemorizationDatabase::class.java)
         .allowMainThreadQueries().build()
 
+    private var viewModel: ReaderViewModel? = null
+    private var player: EveryAyahAudioPlayer? = null
+
     @After
-    fun tearDown() = database.close()
+    fun tearDown() {
+        closeReader(viewModel, player)
+        database.close()
+    }
 
     /** With [asSystem] the text size is the phone's own setting, which Android 14 does not scale evenly. */
     private fun open(layout: ReaderLayoutMode, fontScale: Float, asSystem: Boolean = false): EveryAyahAudioPlayer {
@@ -72,6 +84,8 @@ class ReaderPageUnchangedTest {
             preferencesRepository = DataStoreUserPreferencesRepository(context)
         )
         val player = EveryAyahAudioPlayer(context, offline)
+        this.viewModel = viewModel
+        this.player = player
         val preferences = ReaderPreferences(readerLayoutMode = layout, selectedTranslationKey = "")
         rule.setContent {
             val system = LocalDensity.current
@@ -171,15 +185,66 @@ class ReaderPageUnchangedTest {
             "-628,327 576x877; 748,327 576x877; 84,327 576x877"
         ), mushaf(1f))
 
+    /** The bars wait for a tap here, so the page has the whole window, or all of it above the player. */
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun `mushaf page is where it was in landscape`() = check(
+    fun `mushaf page fills the window in landscape`() = check(
         listOf(
-            "24,260 1734x384",
-            "-1646,327 761x293; -801,327 761x293; 1822,327 761x293; 2667,327 761x293; 88,327 761x293; 933,327 761x293",
-            "24,260 1734x230",
-            "-1646,327 761x139; -801,327 761x139; 1822,327 761x139; 2667,327 761x139; 88,327 761x139; 933,327 761x139"
+            "24,8 1734x806",
+            "-1646,75 761x715; -801,75 761x715; 1822,75 761x715; 2667,75 761x715; 88,75 761x715; 933,75 761x715",
+            "24,8 1734x482",
+            "-1646,75 761x391; -801,75 761x391; 1822,75 761x391; 2667,75 761x391; 88,75 761x391; 933,75 761x391"
         ), mushaf(1f))
+
+    private fun shown(tag: String) =
+        rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private val bars = listOf("reader_expanded_header_pill", "mushaf_jump_page_btn", "reader_floating_toolbar")
+
+    private fun barsShown(): List<Boolean> {
+        waitFor { shown("mushaf_15line_container") }
+        rule.waitForIdle()
+        return bars.map { shown(it) }
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun `in landscape the bars wait for a tap and never move the page`() {
+        open(ReaderLayoutMode.MUSHAF_PAGE, 1f)
+        assertEquals(listOf(false, false, false), barsShown())
+        val page = bounds("mushaf_15line_container")
+
+        // The way back is a button of its own, between the two pages.
+        val button = rule.onNodeWithTag("reader_collapsed_header_pill").fetchSemanticsNode().boundsInRoot
+        val words = rule.onAllNodes(hasTestTag("mushaf_15line_container"), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.width > 100f }
+        assertEquals(2, words.size)
+        assertEquals(96f, button.width) // 48dp to touch, around a circle of 40dp.
+        assertTrue("$button covers words in $words", words.none { it.overlaps(button.deflate(8f)) })
+        rule.onNodeWithTag("reader_collapsed_header_pill").performClick()
+        assertEquals(listOf(true, true, true), barsShown())
+        assertEquals(page, bounds("mushaf_15line_container"))
+
+        // Turning with the buttons keeps them, a swipe puts them away.
+        rule.onNodeWithTag("mushaf_next_page_btn").performClick()
+        assertEquals(listOf(true, true, true), barsShown())
+        rule.onNodeWithTag("mushaf_horizontal_pager").performTouchInput {
+            swipe(Offset(width * 0.3f, height * 0.6f), Offset(width * 0.7f, height * 0.6f))
+        }
+        assertEquals(listOf(false, false, false), barsShown())
+
+        // A tap on the page margin does the same as the button, both ways.
+        repeat(2) { turn ->
+            rule.onNodeWithTag("mushaf_horizontal_pager").performTouchInput { click(Offset(4f, height * 0.6f)) }
+            assertEquals(List(3) { turn == 0 }, barsShown())
+        }
+    }
+
+    @Test
+    fun `in portrait the bars are there from the start`() {
+        open(ReaderLayoutMode.MUSHAF_PAGE, 1f)
+        assertEquals(listOf(true, true, true), barsShown())
+    }
 
     /** Reading the 15-line page at a text size: no word over another, none squashed, none out of reach. */
     private fun assertWordsReadable(fontScale: Float, mayScroll: Boolean = false) {
