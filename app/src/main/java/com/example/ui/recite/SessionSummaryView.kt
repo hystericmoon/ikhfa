@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +28,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -54,11 +52,17 @@ import com.example.data.TranslationMeta
 import com.example.ui.components.AyahTranslationBlock
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
 import com.example.ui.localization.LocalLocalizedResources
+import com.example.ui.localization.lPlural
 import com.example.ui.localization.lString
+import com.example.ui.room.LocalRoomBottomSpace
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
 import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomContentTop
 import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
@@ -175,11 +179,18 @@ fun SessionSummaryView(
         modifier = modifier
             .fillMaxSize()
             .testTag("session_summary_list"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = RoomContentTop,
+            bottom = 16.dp + LocalRoomBottomSpace.current
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. Accuracy in large type + duration, hints, and Tasmi' share
         item(key = "summary_header") {
+            GlassCard(Modifier.fillMaxWidth()) {
+            val colors = roomColors()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -227,18 +238,18 @@ fun SessionSummaryView(
                     modifier = Modifier.testTag("summary_share_tasmi_btn")
                 )
             }
+            }
         }
 
         // 2. Passage preview with slip gems in place (never overlapping Quran text)
         if (snapshot.words.isNotEmpty()) {
             item(key = "summary_passage_preview") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(colors.lifted)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                // Same inner width as before, so the words break where they did.
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    padding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
                 ) {
+                    val colors = roomColors()
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -347,7 +358,7 @@ fun SessionSummaryView(
                 if (hesitationCount > 0) {
                     SummaryCountPill(
                         icon = RoomIcons.Info,
-                        text = lString(R.string.summary_hesitations_label, hesitationCount),
+                        text = lPlural(R.plurals.summary_hesitations_label, hesitationCount),
                         isError = false
                     )
                 }
@@ -356,18 +367,14 @@ fun SessionSummaryView(
 
         // 5. Mistakes to review
         item(key = "mistakes_heading") {
-            HorizontalDivider(color = colors.hairline)
-            RoomHeading(lString(R.string.summary_mistakes_heading))
+            RoomHeading(lString(R.string.summary_mistakes_heading), Modifier.padding(horizontal = 4.dp))
         }
 
         if (mistakesByAyah.isEmpty()) {
             item(key = "no_mistakes") {
+                GlassCard(Modifier.fillMaxWidth()) {
+                val colors = roomColors()
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(colors.lifted)
-                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -377,6 +384,7 @@ fun SessionSummaryView(
                         style = RoomType.Body.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.ink
                     )
+                }
                 }
             }
         } else {
@@ -429,12 +437,15 @@ private fun SummaryCountPill(
     isError: Boolean
 ) {
     val colors = roomColors()
-    val bg = if (isError) colors.error else colors.lifted
+    val surface = if (isError) {
+        Modifier.background(colors.error, RoundedCornerShape(14.dp))
+    } else {
+        Modifier.glass(GlassRole.BUTTON, 14.dp)
+    }
     val fg = if (isError) colors.onError else colors.ink
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
+            .then(surface)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -459,15 +470,15 @@ private fun MistakeAyahRow(
     onOpenFootnote: (ayah: Int, entries: List<FootnoteEntry>, selectedNumber: String) -> Unit,
     onOpenAboutTranslation: (TranslationMeta) -> Unit
 ) {
-    val colors = roomColors()
     val arabicFontFamily = resolveArabicFontFamily(arabicFontOption)
 
-    Column(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("mistake_ayah_card_$ayahNumber"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .testTag("mistake_ayah_card_$ayahNumber")
     ) {
+    val colors = roomColors()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -503,8 +514,7 @@ private fun MistakeAyahRow(
                     }
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.lifted)
+                            .glass(GlassRole.BUTTON, 14.dp)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -545,7 +555,6 @@ private fun MistakeAyahRow(
                 translationFontSizeSp = translationFontSizeSp
             )
         }
-
-        HorizontalDivider(color = colors.hairline)
+    }
     }
 }

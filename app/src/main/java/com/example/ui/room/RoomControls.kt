@@ -177,7 +177,7 @@ fun RoomButton(
             .clip(RoundedCornerShape(PillRadius))
             .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { if (loading) stateDescription = loadingLabel }
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = if (style == RoomButtonStyle.TEXT) 8.dp else 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         BesideOrAbove(mark) { Text(text, style = RoomType.Button, color = content, textAlign = TextAlign.Center) }

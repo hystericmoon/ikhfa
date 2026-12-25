@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,8 +77,10 @@ import com.example.recognition.RecognitionErrorType
 import com.example.recognition.RecognitionStatus
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
 import com.example.ui.localization.lString
-import com.example.ui.room.LocalRoomTone
 import com.example.ui.room.Room
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonStyle
@@ -274,9 +277,7 @@ fun CommuteMurajaahScreen(
         modifier = Modifier.testTag("commute_murajaah_root")
     ) {
         val colors = roomColors()
-        val tone = LocalRoomTone.current
         val reduced = rememberReducedMotion()
-        val peekZoneBg = tone?.disc ?: colors.button
 
         Column(
             modifier = Modifier
@@ -290,8 +291,8 @@ fun CommuteMurajaahScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1.25f)
+                    .glass(GlassRole.CARD, 32.dp)
                     .clip(RoundedCornerShape(32.dp))
-                    .background(peekZoneBg)
                     .clickable(role = Role.Button, onClick = peekAndWhisper)
                     .padding(24.dp)
                     .testTag("commute_peek_zone"),
@@ -359,27 +360,28 @@ fun CommuteMurajaahScreen(
                         lString(R.string.error_recog_timeout)
                     else -> lString(R.string.error_recog_failed)
                 }
-                Column(
+                GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.button)
-                        .padding(14.dp)
                         .testTag("commute_error_banner"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    radius = 20.dp,
+                    padding = PaddingValues(14.dp)
                 ) {
-                    Text(
-                        text = errorStatus?.detail?.takeIf { it.isNotBlank() } ?: errMsg,
-                        style = RoomType.Small,
-                        color = colors.ink
-                    )
-                    if (micPermissionDenied || errorStatus?.errorType == RecognitionErrorType.NO_MIC_PERMISSION) {
-                        RoomButton(
-                            text = lString(R.string.action_grant_mic),
-                            onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                            style = RoomButtonStyle.PRIMARY,
-                            modifier = Modifier.fillMaxWidth()
+                    val card = roomColors()
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = errorStatus?.detail?.takeIf { it.isNotBlank() } ?: errMsg,
+                            style = RoomType.Small,
+                            color = card.ink
                         )
+                        if (micPermissionDenied || errorStatus?.errorType == RecognitionErrorType.NO_MIC_PERMISSION) {
+                            RoomButton(
+                                text = lString(R.string.action_grant_mic),
+                                onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                style = RoomButtonStyle.PRIMARY,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }

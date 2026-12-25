@@ -80,8 +80,9 @@
     <string name="recite_range_label">Ayat %1$d–%2$d</string>
     <string name="recite_change_range">Range</string>
     <string name="recite_start">Start reciting</string>
+    <string name="recite_bar_start">Start</string>
     <string name="recite_stop">Stop</string>
-    <string name="recite_finish">Finish session</string>
+    <string name="recite_finish">Finish</string>
     <string name="recite_reset">Reset</string>
     <string name="recite_status_idle">Tap Start and recite aloud</string>
     <string name="recite_status_listening">Listening… recite clearly</string>
@@ -125,7 +126,10 @@
 
     <!-- Memorization & Review Screen (Phase 4) -->
     <string name="review_title">Muraja\'ah &amp; Progress</string>
-    <string name="streak_days_value">%1$d days</string>
+    <plurals name="streak_days_value">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="streak_label">Current streak</string>
     <string name="memorized_total_label">Ayat memorized</string>
     <string name="memorizing_total_label">In progress</string>
@@ -329,7 +333,10 @@
     <string name="audio_shadow_pause_active">Repeat aloud · %.1fs</string>
 
     <!-- Summary & Tasmi Report -->
-    <string name="summary_hesitations_label">%1$d hesitations</string>
+    <plurals name="summary_hesitations_label">
+        <item quantity="one">%1$d hesitation</item>
+        <item quantity="other">%1$d hesitations</item>
+    </plurals>
     <string name="tasmi_share_btn">Share Tasmi\' Report</string>
     <string name="tasmi_share_chooser">Share Tasmi\' Report</string>
 
@@ -649,7 +656,10 @@
     <string name="streak_shield_title">1-Day Streak Shield</string>
     <string name="streak_shield_ready_desc">Freeze your streak for 1 rest day without losing progress (refreshes every 7 days)</string>
     <string name="streak_shield_active_desc">Your streak is safely frozen for today. Rest well!</string>
-    <string name="streak_shield_cooldown_desc">Rest shield recharges in %1$d days</string>
+    <plurals name="streak_shield_cooldown_desc">
+        <item quantity="one">Rest shield recharges in %1$d day</item>
+        <item quantity="other">Rest shield recharges in %1$d days</item>
+    </plurals>
     <string name="streak_shield_use_btn">Use Shield</string>
     <string name="streak_shield_active_btn">Active</string>
 
@@ -1032,8 +1042,7 @@
     <string name="memorize_tab_plans">Plans</string>
     <string name="memorize_tab_weak">Weak spots</string>
     <string name="memorize_tab_map">Map</string>
-    <string name="memorize_of_30_juz">of 30 juz</string>
-    <string name="memorize_juz_flower_cd">%1$d of 30 juz memorized. Open map</string>
+    <string name="memorize_juz_status">%1$d of 30 juz memorized</string>
     <string name="memorize_due_today">Due today</string>
     <string name="memorize_then_more_one">Then 1 more passage</string>
     <string name="memorize_then_more_many">Then %1$d more passages</string>
@@ -1082,7 +1091,7 @@
     <string name="salah_rakah_2_short">Second rak\'ah</string>
     <string name="salah_start_btn">Start</string>
     <string name="recite_show_word">Show a word</string>
-    <string name="recite_words_and_slips">%1$d words said, %2$d slips</string>
+    <string name="recite_words_and_slips">Words: %1$d, slips: %2$d</string>
     <string name="recite_fade_level_heading">Fade level (%1$d fragile words kept)</string>
     <string name="summary_repeat_weak">Repeat the weak ayat</string>
     <string name="commute_title_short">Commute</string>

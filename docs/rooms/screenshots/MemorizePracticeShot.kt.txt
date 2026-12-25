@@ -8,10 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.example.align.AlignedWord
 import com.example.align.AlignmentSnapshot
@@ -29,10 +34,14 @@ import com.example.memorization.MemorizationRepository
 import com.example.memorization.MemorizationStatus
 import com.example.memorization.RecitationSessionEntity
 import com.example.memorization.SalahPresetEntity
+import com.example.memorization.WordHeatmapEntity
 import com.example.recognition.RecognitionEngine
 import com.example.recognition.RecognizedWord
 import com.example.ui.components.MemorizationHubTab
+import com.example.ui.art.LocalDrawInline
 import com.example.ui.components.PracticeHubTab
+import com.example.ui.glass.GlassTier
+import com.example.ui.glass.LocalGlassTier
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.memorization.MemorizationScreen
 import com.example.ui.memorization.MemorizationViewModel
@@ -67,7 +76,7 @@ abstract class MemorizePracticeShotBase(
     private val palette: AppColorPalette,
     private val lang: AppLanguage = AppLanguage.ENGLISH,
     private val scale: Float = 1f,
-    private val includeExtras: Boolean = false
+    private val tier: GlassTier = GlassTier.FROST
 ) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
 
@@ -99,6 +108,26 @@ abstract class MemorizePracticeShotBase(
         )
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         File(out, "$prefix-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun show(content: @Composable () -> Unit) {
+        rule.runOnUiThread { screen.value = content }
+        settle(28)
+    }
+
+    private fun swipe(tag: String) {
+        rule.onNodeWithTag(tag, useUnmergedTree = true).performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.15f) }
+        settle(12)
+    }
+
+    private fun tap(tag: String) {
+        rule.onNodeWithTag(tag, useUnmergedTree = true).performClick()
+        settle(12)
+    }
+
+    private fun dismiss() {
+        rule.runOnUiThread { org.robolectric.shadows.ShadowDialog.getLatestDialog()?.dismiss() }
+        settle(6)
     }
 
     private fun seedData(ctx: Context, repo: MemorizationRepository) {
@@ -153,6 +182,16 @@ abstract class MemorizePracticeShotBase(
                     epochDay = today - 2
                 )
             )
+            dao.upsertWordHeatmaps(
+                listOf(
+                    WordHeatmapEntity(67, 2, 3, "\u0627\u0644\u0652\u0645\u064E\u0648\u0652\u062A\u064E", wrongCount = 3),
+                    WordHeatmapEntity(67, 2, 4, "\u0648\u064E\u0627\u0644\u0652\u062D\u064E\u064A\u064E\u0627\u0629\u064E", skipCount = 2),
+                    WordHeatmapEntity(67, 3, 1, "\u0633\u064E\u0628\u0652\u0639\u064E", peekCount = 2),
+                    WordHeatmapEntity(36, 5, 0, "\u062A\u064E\u0646\u0632\u0650\u064A\u0644\u064E", wrongCount = 1)
+                )
+            )
+            repo.createHifzPlan("Juz 30", "MEMORIZE_JUZ", 30, null, 564, 60)
+            repo.createHifzPlan("Al-Mulk", "MEMORIZE_SURAH", null, 67, 30, 14)
             repo.saveSalahPreset(
                 title = "Fajr",
                 rakah1Surah = 87,
@@ -169,7 +208,6 @@ abstract class MemorizePracticeShotBase(
     fun render() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val graph = IkhfaAppGraph.get(ctx)
-        seedData(ctx, graph.memorizationRepository)
         val surahs = runBlocking { graph.quranRepository.getSurahs() }
         val memVm = MemorizationViewModel(graph.quranRepository, graph.memorizationRepository)
         val prefs = ReaderPreferences(
@@ -183,96 +221,57 @@ abstract class MemorizePracticeShotBase(
         rule.setContent {
             IkhfaTheme(mode, palette) {
                 ProvideLocalizedStrings(lang) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        key(screen.value) { screen.value() }
+                    CompositionLocalProvider(LocalDrawInline provides true, LocalGlassTier provides tier) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                            key(screen.value) { screen.value() }
+                        }
                     }
                 }
             }
         }
 
-        // 1. Memorize Today
-        rule.runOnUiThread {
-            screen.value = {
-                MemorizationScreen(
-                    viewModel = memVm,
-                    preferences = prefs,
-                    activeTab = MemorizationHubTab.TODAY,
-                    onUpdateDailyGoal = { _, _ -> },
-                    onActivateStreakShield = {},
-                    onStartReviewRecite = { _, _, _ -> },
-                    onNavigateBack = {}
-                )
-            }
+        fun memorize(tab: MemorizationHubTab) = show {
+            MemorizationScreen(
+                viewModel = memVm,
+                preferences = prefs,
+                activeTab = tab,
+                onUpdateDailyGoal = { _, _ -> },
+                onActivateStreakShield = {},
+                onStartReviewRecite = { _, _, _ -> },
+                onNavigateBack = {}
+            )
         }
-        settle(28)
-        capture("memorize-today")
-
-        // 2. Practice Recite (sentence UI)
-        rule.runOnUiThread {
-            screen.value = {
-                PracticeHubScreen(
-                    activeTab = PracticeHubTab.RECITE_STUDIO,
-                    surahs = surahs,
-                    preferences = prefs,
-                    memorizationViewModel = memVm,
-                    onStartRecite = { _, _, _ -> },
-                    onStartCommute = { _, _, _ -> },
-                    onNavigateBack = {}
-                )
-            }
+        fun practice(tab: PracticeHubTab) = show {
+            PracticeHubScreen(
+                activeTab = tab,
+                surahs = surahs,
+                preferences = prefs,
+                memorizationViewModel = memVm,
+                onStartRecite = { _, _, _ -> },
+                onStartCommute = { _, _, _ -> },
+                onNavigateBack = {}
+            )
         }
-        capture("practice-recite")
 
-        if (!includeExtras) return
+        // Empty states, before any data
+        memorize(MemorizationHubTab.TODAY); capture("empty-today")
+        memorize(MemorizationHubTab.PLANS); capture("empty-plans")
+        memorize(MemorizationHubTab.WEAK_SPOTS); capture("empty-weak")
+        practice(PracticeHubTab.SALAH_PREP); capture("empty-salah")
 
-        // 3. Memorize Map
-        rule.runOnUiThread {
-            screen.value = {
-                MemorizationScreen(
-                    viewModel = memVm,
-                    preferences = prefs,
-                    activeTab = MemorizationHubTab.MASTERY_MAP,
-                    onUpdateDailyGoal = { _, _ -> },
-                    onActivateStreakShield = {},
-                    onStartReviewRecite = { _, _, _ -> },
-                    onNavigateBack = {}
-                )
-            }
-        }
-        settle(26)
-        capture("memorize-map")
-
-        // 4. Practice Commute tab (dark MEMORIZE-tone sentence)
-        rule.runOnUiThread {
-            screen.value = {
-                PracticeHubScreen(
-                    activeTab = PracticeHubTab.COMMUTE_MODE,
-                    surahs = surahs,
-                    preferences = prefs,
-                    memorizationViewModel = memVm,
-                    onStartRecite = { _, _, _ -> },
-                    onStartCommute = { _, _, _ -> },
-                    onNavigateBack = {}
-                )
-            }
-        }
-        capture("practice-commute")
-
-        // 5. Practice Salah tab
-        rule.runOnUiThread {
-            screen.value = {
-                PracticeHubScreen(
-                    activeTab = PracticeHubTab.SALAH_PREP,
-                    surahs = surahs,
-                    preferences = prefs,
-                    memorizationViewModel = memVm,
-                    onStartRecite = { _, _, _ -> },
-                    onStartCommute = { _, _, _ -> },
-                    onNavigateBack = {}
-                )
-            }
-        }
-        capture("practice-salah")
+        seedData(ctx, graph.memorizationRepository)
+        memorize(MemorizationHubTab.TODAY); capture("memorize-today")
+        swipe("memorization_screen_list"); capture("memorize-today-2")
+        swipe("memorization_screen_list"); capture("memorize-today-3")
+        memorize(MemorizationHubTab.PLANS); capture("memorize-plans")
+        memorize(MemorizationHubTab.WEAK_SPOTS); capture("memorize-weak")
+        memorize(MemorizationHubTab.MASTERY_MAP); capture("memorize-map")
+        swipe("mastery_map_list"); capture("memorize-map-2")
+        swipe("mastery_map_list"); capture("memorize-map-3")
+        practice(PracticeHubTab.RECITE_STUDIO); capture("practice-recite")
+        swipe("practice_hub_list"); capture("practice-recite-2")
+        practice(PracticeHubTab.COMMUTE_MODE); capture("practice-commute")
+        practice(PracticeHubTab.SALAH_PREP); capture("practice-salah")
 
         // 6. Recite session (with some revealed words + slip gem + covered ink bars)
         val reciteVm = ReciteViewModel(
@@ -300,12 +299,18 @@ abstract class MemorizePracticeShotBase(
                 )
             }
         }
-        settle(24)
+        settle(30)
         // Peek first 3 words so both visible Arabic + covered bars + next-word primary bar show
         reciteVm.peekWord(0)
         reciteVm.peekWord(1)
         reciteVm.peekWord(2)
         capture("recite-session")
+        tap("recite_hide_mode_btn")
+        capture("recite-hide-sheet")
+        dismiss()
+        tap("recite_range_button")
+        capture("recite-range-sheet")
+        dismiss()
 
         // 7. Session Summary
         val surahMulk = surahs.first { it.number == 67 }
@@ -395,7 +400,7 @@ abstract class MemorizePracticeShotBase(
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class MemorizePracticeShotLight : MemorizePracticeShotBase("light", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeExtras = true)
+class MemorizePracticeShotLight : MemorizePracticeShotBase("light", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -409,10 +414,20 @@ class MemorizePracticeShotGold : MemorizePracticeShotBase("gold", AppThemeMode.D
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
-class MemorizePracticeShotId160 : MemorizePracticeShotBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class MemorizePracticeShotRose : MemorizePracticeShotBase("rose", AppThemeMode.LIGHT, AppColorPalette.ROSE_QUARTZ)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
-class MemorizePracticeShotTablet : MemorizePracticeShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class MemorizePracticeShotId200 : MemorizePracticeShotBase("id200", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 2f)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xhdpi")
+class MemorizePracticeShotLand : MemorizePracticeShotBase("land", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class MemorizePracticeShotSolid : MemorizePracticeShotBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, tier = GlassTier.SOLID)

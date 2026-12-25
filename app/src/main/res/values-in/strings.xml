@@ -80,8 +80,9 @@
     <string name="recite_range_label">Ayat %1$d–%2$d</string>
     <string name="recite_change_range">Rentang</string>
     <string name="recite_start">Mulai membaca</string>
+    <string name="recite_bar_start">Mulai</string>
     <string name="recite_stop">Berhenti</string>
-    <string name="recite_finish">Akhiri sesi</string>
+    <string name="recite_finish">Selesai</string>
     <string name="recite_reset">Ulangi</string>
     <string name="recite_status_idle">Ketuk Mulai lalu baca dengan suara jelas</string>
     <string name="recite_status_listening">Mendengarkan… baca perlahan &amp; jelas</string>
@@ -125,7 +126,9 @@
 
     <!-- Memorization & Review Screen (Phase 4) -->
     <string name="review_title">Muraja\'ah &amp; Progres</string>
-    <string name="streak_days_value">%1$d hari</string>
+    <plurals name="streak_days_value">
+        <item quantity="other">%1$d hari</item>
+    </plurals>
     <string name="streak_label">Runtun harian</string>
     <string name="memorized_total_label">Ayat hafal</string>
     <string name="memorizing_total_label">Sedang dihafal</string>
@@ -329,7 +332,9 @@
     <string name="audio_shadow_pause_active">Ulangi keras · %.1fd</string>
 
     <!-- Ringkasan & Laporan Tasmi -->
-    <string name="summary_hesitations_label">%1$d jeda ragu</string>
+    <plurals name="summary_hesitations_label">
+        <item quantity="other">%1$d jeda ragu</item>
+    </plurals>
     <string name="tasmi_share_btn">Bagikan Laporan Tasmi\'</string>
     <string name="tasmi_share_chooser">Bagikan Laporan Tasmi\'</string>
 
@@ -649,7 +654,9 @@
     <string name="streak_shield_title">Perisai Streak 1 Hari</string>
     <string name="streak_shield_ready_desc">Bekukan streak untuk 1 hari istirahat tanpa kehilangan progres (terisi ulang tiap 7 hari)</string>
     <string name="streak_shield_active_desc">Streak Anda aman terbekukan untuk hari ini. Selamat beristirahat!</string>
-    <string name="streak_shield_cooldown_desc">Perisai terisi ulang dalam %1$d hari</string>
+    <plurals name="streak_shield_cooldown_desc">
+        <item quantity="other">Perisai terisi ulang dalam %1$d hari</item>
+    </plurals>
     <string name="streak_shield_use_btn">Gunakan Perisai</string>
     <string name="streak_shield_active_btn">Aktif</string>
 
@@ -1032,8 +1039,7 @@
     <string name="memorize_tab_plans">Rencana</string>
     <string name="memorize_tab_weak">Titik lemah</string>
     <string name="memorize_tab_map">Peta</string>
-    <string name="memorize_of_30_juz">dari 30 juz</string>
-    <string name="memorize_juz_flower_cd">%1$d dari 30 juz dihafal. Buka peta</string>
+    <string name="memorize_juz_status">%1$d dari 30 juz dihafal</string>
     <string name="memorize_due_today">Jadwal hari ini</string>
     <string name="memorize_then_more_one">Lalu 1 bagian lagi</string>
     <string name="memorize_then_more_many">Lalu %1$d bagian lagi</string>

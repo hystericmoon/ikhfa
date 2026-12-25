@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,9 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +57,12 @@ import com.example.memorization.ConsistencyHeatmapData
 import com.example.memorization.PageMasteryStatus
 import com.example.memorization.PageMasteryTile
 import com.example.memorization.SpacedRepetition
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.InGlass
+import com.example.ui.glass.glass
+import com.example.ui.glass.groupPlace
+import com.example.ui.localization.lPlural
 import com.example.ui.localization.lString
 import com.example.ui.room.GemNumber
 import com.example.ui.room.GemState
@@ -63,6 +72,7 @@ import com.example.ui.room.RoomButtonStyle
 import com.example.ui.room.RoomHeading
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomLoading
+import com.example.ui.room.RoomProgress
 import com.example.ui.room.RoomRow
 import com.example.ui.room.RoomSheet
 import com.example.ui.room.RoomType
@@ -134,26 +144,28 @@ fun MasteryMapContent(
         modifier = modifier
             .fillMaxSize()
             .testTag("mastery_map_list"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = listPadding()
     ) {
         // 1. 16-Week Activity Chart
         item(key = "heatmap_card") {
-            ConsistencyHeatmapSection(
-                heatmap = state.activityHeatmap,
-                streakDays = effectiveStreakDays
-            )
+            GlassCard(Modifier.fillMaxWidth().testTag("consistency_heatmap_card")) {
+                ConsistencyHeatmapSection(
+                    heatmap = state.activityHeatmap,
+                    streakDays = effectiveStreakDays
+                )
+            }
         }
 
         // 2. Recent sessions (under the activity chart)
         if (state.recentSessions.isNotEmpty()) {
             item(key = "recent_sessions_header") {
-                RoomHeading(lString(R.string.recent_sessions_heading))
+                RoomHeading(lString(R.string.recent_sessions_heading), Modifier.padding(horizontal = 4.dp))
             }
-            items(
-                items = state.recentSessions.take(8),
-                key = { "sess_${it.id}" }
-            ) { session ->
+            val sessions = state.recentSessions.take(8)
+            itemsIndexed(
+                items = sessions,
+                key = { _, it -> "sess_${it.id}" }
+            ) { index, session ->
                 val surahName = state.surahMap[session.surah]?.transliteration
                     ?: lString(R.string.surah_fallback_name, session.surah)
                 RoomRow(
@@ -163,108 +175,134 @@ fun MasteryMapContent(
                         Text(
                             text = "${session.accuracyPercent}%",
                             style = RoomType.Button,
-                            color = colors.accent
+                            color = roomColors().accent
                         )
-                    }
+                    },
+                    place = groupPlace(index, sessions.size)
                 )
             }
         }
 
-        // 3. 604-Page Mastery Summary & Legend
+        // 3. The mosaic is one card, drawn in slices so the 604 pages stay lazy.
         item(key = "mosaic_header") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoomHeading(lString(R.string.mastery_grid_heading))
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+            Spacer(modifier = Modifier.height(CardGap))
+            MosaicSlice(first = true) {
+                Column(
+                    modifier = Modifier.padding(top = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    MasteryLegendChip(
-                        symbol = "✓",
-                        label = "${lString(R.string.mastery_legend_solid)} ($solidCount)",
-                        filled = true,
-                        isError = false
+                    Text(
+                        text = lString(R.string.mastery_grid_heading),
+                        style = RoomType.Heading,
+                        color = roomColors().ink,
+                        modifier = Modifier
+                            .padding(horizontal = 20.dp)
+                            .semantics { heading() }
                     )
-                    MasteryLegendChip(
-                        symbol = "!",
-                        label = "${lString(R.string.mastery_legend_due)} ($dueCount)",
-                        filled = true,
-                        isError = true
-                    )
-                    MasteryLegendChip(
-                        symbol = "•",
-                        label = "${lString(R.string.mastery_legend_learning)} ($learningCount)",
-                        filled = false,
-                        isError = false
-                    )
-                }
-            }
-        }
 
-        // 4. Juz Filter Row
-        item(key = "juz_filter_row") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                item(key = "all_juz") {
-                    MapFilterChip(
-                        label = lString(R.string.filter_all_juz),
-                        selected = selectedJuz == null,
-                        onClick = { selectedJuz = null }
-                    )
-                }
-                items((1..30).toList(), key = { "map_juz_$it" }) { juz ->
-                    MapFilterChip(
-                        label = lString(R.string.filter_juz_label, juz),
-                        selected = selectedJuz == juz,
-                        onClick = { selectedJuz = juz }
-                    )
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        MasteryLegendChip(
+                            symbol = "✓",
+                            label = "${lString(R.string.mastery_legend_solid)} ($solidCount)",
+                            filled = true,
+                            isError = false
+                        )
+                        MasteryLegendChip(
+                            symbol = "!",
+                            label = "${lString(R.string.mastery_legend_due)} ($dueCount)",
+                            filled = true,
+                            isError = true
+                        )
+                        MasteryLegendChip(
+                            symbol = "•",
+                            label = "${lString(R.string.mastery_legend_learning)} ($learningCount)",
+                            filled = false,
+                            isError = false
+                        )
+                    }
+
+                    // 4. Juz Filter Row
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        item(key = "all_juz") {
+                            MapFilterChip(
+                                label = lString(R.string.filter_all_juz),
+                                selected = selectedJuz == null,
+                                onClick = { selectedJuz = null }
+                            )
+                        }
+                        items((1..30).toList(), key = { "map_juz_$it" }) { juz ->
+                            MapFilterChip(
+                                label = lString(R.string.filter_juz_label, juz),
+                                selected = selectedJuz == juz,
+                                onClick = { selectedJuz = juz }
+                            )
+                        }
+                    }
                 }
             }
         }
 
         // 5. 604-Page Mosaic Grid (6 pages per row, minimum 48dp touch target)
-        items(
+        itemsIndexed(
             items = chunkedPages,
-            key = { row -> "page_row_${row.first().pageNumber}" }
-        ) { rowTiles ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                rowTiles.forEach { tile ->
-                    PageTileCell(
-                        tile = tile,
-                        onClick = { selectedPageTile = tile },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                repeat(6 - rowTiles.size) {
-                    Spacer(modifier = Modifier.weight(1f))
+            key = { _, row -> "page_row_${row.first().pageNumber}" }
+        ) { index, rowTiles ->
+            val last = index == chunkedPages.lastIndex
+            MosaicSlice(last = last) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (last) 16.dp else 0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowTiles.forEach { tile ->
+                        PageTileCell(
+                            tile = tile,
+                            onClick = { selectedPageTile = tile },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(6 - rowTiles.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
 
         // 6. Progress by Juz (under the map & activity chart)
         item(key = "juz_progress_header") {
-            RoomHeading(lString(R.string.juz_progress_heading))
+            RoomHeading(lString(R.string.juz_progress_heading), Modifier.padding(horizontal = 4.dp))
         }
-        items(
+        itemsIndexed(
             items = state.juzProgress,
-            key = { "juz_prog_${it.juzNumber}" }
-        ) { juz ->
+            key = { _, it -> "juz_prog_${it.juzNumber}" }
+        ) { index, juz ->
             val gemState = when {
                 juz.memorizedAyat >= juz.totalAyat && juz.totalAyat > 0 -> GemState.KNOWN
                 juz.memorizedAyat > 0 || juz.memorizingAyat > 0 -> GemState.LEARNING
                 else -> GemState.NOT_STARTED
             }
+            val fraction = juz.progressFraction.coerceIn(0f, 1f)
             RoomRow(
                 title = lString(R.string.filter_juz_label, juz.juzNumber),
                 supporting = lString(R.string.juz_progress_counts, juz.memorizedAyat, juz.totalAyat),
                 leading = { GemNumber(number = juz.juzNumber, state = gemState) },
-                progress = juz.progressFraction.coerceIn(0f, 1f)
+                below = if (fraction > 0f) {
+                    { RoomProgress(fraction) }
+                } else {
+                    null
+                },
+                place = groupPlace(index, state.juzProgress.size)
             )
         }
     }
@@ -291,6 +329,14 @@ fun MasteryMapContent(
     }
 }
 
+/** One lazy row's part of the mosaic card. */
+@Composable
+private fun MosaicSlice(first: Boolean = false, last: Boolean = false, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().glass(GlassRole.CARD, 28.dp, joinTop = !first, joinBottom = !last)) {
+        InGlass(content = content)
+    }
+}
+
 @Composable
 private fun ConsistencyHeatmapSection(
     heatmap: ConsistencyHeatmapData,
@@ -300,9 +346,7 @@ private fun ConsistencyHeatmapSection(
     val columns = remember(heatmap.cells) { heatmap.cells.chunked(7) }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("consistency_heatmap_card"),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
@@ -317,7 +361,7 @@ private fun ConsistencyHeatmapSection(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = lString(R.string.streak_days_value, streakDays),
+                text = lPlural(R.plurals.streak_days_value, streakDays),
                 style = RoomType.Button,
                 color = colors.accent
             )
@@ -333,7 +377,7 @@ private fun ConsistencyHeatmapSection(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     week.forEach { cell ->
                         val fill = when (cell.intensityLevel) {
-                            0 -> colors.lifted
+                            0 -> colors.hairline
                             1 -> colors.accent.copy(alpha = 0.30f)
                             2 -> colors.accent.copy(alpha = 0.55f)
                             3 -> colors.accent.copy(alpha = 0.80f)
@@ -380,7 +424,7 @@ private fun ConsistencyHeatmapSection(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(if (alpha == 0f) colors.lifted else colors.accent.copy(alpha = alpha))
+                            .background(if (alpha == 0f) colors.hairline else colors.accent.copy(alpha = alpha))
                     )
                 }
                 Text(
@@ -434,13 +478,17 @@ private fun MapFilterChip(
     onClick: () -> Unit
 ) {
     val colors = roomColors()
-    val bg = if (selected) colors.accent else colors.button
+    val surface = if (selected) {
+        Modifier.background(colors.accent, RoundedCornerShape(24.dp))
+    } else {
+        Modifier.glass(GlassRole.BUTTON, 24.dp)
+    }
     val fg = if (selected) colors.onAccent else colors.ink
     Row(
         modifier = Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(bg)
+            .then(surface)
+            .clip(RoundedCornerShape(24.dp))
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -470,7 +518,7 @@ private fun PageTileCell(
         PageMasteryStatus.SOLID -> PageTileColors(colors.accent, colors.onAccent, colors.accent, "✓")
         PageMasteryStatus.DUE -> PageTileColors(colors.error, colors.onError, colors.error, "!")
         PageMasteryStatus.LEARNING -> PageTileColors(colors.lifted, colors.ink, colors.outline, "•")
-        PageMasteryStatus.UNSTARTED -> PageTileColors(colors.ground, colors.muted, colors.hairline, "")
+        PageMasteryStatus.UNSTARTED -> PageTileColors(Color.Transparent, colors.muted, colors.hairline, "")
     }
     val tileCd = lString(R.string.mushaf_page_title, tile.pageNumber)
     val tileShape = RoundedCornerShape(12.dp)
@@ -515,9 +563,9 @@ private fun PageTileCell(
 }
 
 private data class PageTileColors(
-    val bg: androidx.compose.ui.graphics.Color,
-    val fg: androidx.compose.ui.graphics.Color,
-    val border: androidx.compose.ui.graphics.Color,
+    val bg: Color,
+    val fg: Color,
+    val border: Color,
     val symbol: String
 )
 
@@ -569,12 +617,10 @@ private fun PageDetailBottomSheet(
                 style = RoomType.Body,
                 color = colors.muted
             )
+            GlassCard(Modifier.fillMaxWidth(), radius = 20.dp, padding = PaddingValues(16.dp)) {
+            val colors = roomColors()
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.lifted)
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -601,6 +647,7 @@ private fun PageDetailBottomSheet(
                     style = RoomType.Body,
                     color = colors.ink
                 )
+            }
             }
         }
     }
