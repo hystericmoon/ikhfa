@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,14 +25,13 @@ import com.example.ui.components.OpticalGlassSurface
 import com.example.ui.components.READER_GLASS_TINT_ALPHA
 import com.example.ui.components.rememberOpticalGlassBackdrop
 import com.example.ui.components.opticalGlassBackdropSource
+import com.example.ui.glass.GlassTier
+import com.example.ui.glass.rememberGlassTier
 import com.example.ui.room.RoomColors
 import com.example.ui.room.roomPaper
 import com.example.ui.theme.ReadingSurfaceColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-
-/** True when the reader's bars must be opaque (glass switched off, Battery Saver). */
-val LocalReaderGlassSolid = compositionLocalOf { false }
 
 internal val ReaderBarRadius = 28.dp
 internal val ReaderDockRadius = 32.dp
@@ -53,7 +51,7 @@ internal class ReaderGlassSource(
 
 @Composable
 internal fun rememberReaderGlassSource(): ReaderGlassSource {
-    val solid = LocalReaderGlassSolid.current
+    val solid = rememberGlassTier() == GlassTier.SOLID
     val layer = rememberOpticalGlassBackdrop()
     val haze = remember { HazeState() }
     return remember(solid, layer, haze) {
@@ -92,7 +90,7 @@ internal fun readerChromeSpec(surfaceColors: ReadingSurfaceColors, menu: Boolean
     return tuner.toReaderChromeSpec(
         isDarkSurface = surfaceColors.isDark,
         chromeColor = surfaceColors.chromeBackground,
-        opaque = LocalReaderGlassSolid.current,
+        opaque = rememberGlassTier() == GlassTier.SOLID,
         menu = menu
     )
 }
@@ -135,7 +133,7 @@ internal fun ReaderGlassBar(
     hazeState: HazeState? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val solid = LocalReaderGlassSolid.current
+    val solid = rememberGlassTier() == GlassTier.SOLID
     val live = !solid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         (backdrop != null || hazeState != null)
     val shape = RoundedCornerShape(radius)

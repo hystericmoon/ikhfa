@@ -2,6 +2,7 @@ package com.example.ui.reader
 
 import android.content.Context
 import android.os.Looper
+import android.os.PowerManager
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasTestTag
@@ -14,6 +15,7 @@ import com.example.data.*
 import com.example.memorization.MemorizationDatabase
 import com.example.memorization.MemorizationRepository
 import com.example.recognition.GeminiTajweedCoachEngine
+import com.example.ui.glass.LocalGlassEnabled
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.theme.IkhfaTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -203,12 +205,18 @@ class ReaderPageUnchangedTest {
     fun `bars are solid before Android 12`() = assertSource(solid = false, lens = false, blur = false)
 
     @Test
-    fun `bars are solid when asked`() = assertSource(solid = true, lens = false, blur = false)
+    fun `bars are solid when the glass switch is off`() = assertSource(solid = true, lens = false, blur = false)
+
+    @Test
+    fun `bars are solid on Battery Saver`() {
+        shadowOf(context.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(true)
+        assertSource(solid = false, lens = false, blur = false)
+    }
 
     private fun assertSource(solid: Boolean, lens: Boolean, blur: Boolean) {
         var source: ReaderGlassSource? = null
         rule.setContent {
-            CompositionLocalProvider(LocalReaderGlassSolid provides solid) { source = rememberReaderGlassSource() }
+            CompositionLocalProvider(LocalGlassEnabled provides !solid) { source = rememberReaderGlassSource() }
         }
         rule.waitForIdle()
         assertEquals(lens, source!!.backdrop != null)

@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -28,9 +31,11 @@ import com.example.data.AppColorPalette
 import com.example.data.AppThemeMode
 import com.example.ui.art.RoomPicture
 import com.example.ui.localization.LocalLocalizedResources
+import com.example.ui.room.LocalRoomColors
 import com.example.ui.room.Room
 import com.example.ui.room.RoomFloatBar
 import com.example.ui.room.RoomScaffold
+import com.example.ui.room.rememberCardColors
 import com.example.ui.theme.IkhfaTheme
 import com.example.ui.theme.resolveColorScheme
 import org.junit.Assert.assertEquals
@@ -205,5 +210,29 @@ class GlassTest {
         }
         val seen = shot.getPixel(180, contentTop() + 180)
         assertTrue(distance(seen, AndroidColor.rgb(0xF6, 0xF7, 0xFC)) > 20)
+    }
+
+    /** The reader's page can be dark in a light theme, so the theme's white discs must stay out of it. */
+    @Test
+    fun flatButtonsShowOnlyTheirFill() {
+        val behind = Color(0xFF203040)
+        rule.setContent {
+            IkhfaTheme(AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO) {
+                val colors = rememberCardColors().copy(button = Color.Transparent)
+                Box(Modifier.fillMaxSize().background(behind)) {
+                    CompositionLocalProvider(LocalRoomColors provides colors, LocalGlassOn provides GlassOn(flatButtons = true)) {
+                        Box(Modifier.size(48.dp).glass(GlassRole.BUTTON, 24.dp))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val shot = rule.runOnUiThread<Bitmap> {
+            val view = rule.activity.window.decorView
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        }
+        listOf(0, 1, 6, 24, 47).forEach { y ->
+            assertEquals("y=$y", behind.toArgb(), shot.getPixel(24, contentTop() + y))
+        }
     }
 }

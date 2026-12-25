@@ -160,6 +160,8 @@ import com.example.ui.localization.lString
 import com.example.ui.room.Gem
 import com.example.ui.room.GemNumber
 import com.example.ui.room.GemState
+import com.example.ui.glass.GlassOn
+import com.example.ui.glass.LocalGlassOn
 import com.example.ui.room.LocalRoomColors
 import com.example.ui.room.LocalRoomTone
 import com.example.ui.room.Room
@@ -603,6 +605,7 @@ fun ReaderScreen(
     CompositionLocalProvider(
         LocalRoomTone provides quranTone,
         LocalRoomColors provides paperColors,
+        LocalGlassOn provides GlassOn(flatButtons = true),
         LocalContentColor provides paperColors.ink
     ) {
         Scaffold(
@@ -2270,7 +2273,8 @@ private fun ReaderActionBar(
                     CompositionLocalProvider(LocalLayoutDirection provides direction) {
                         Row(
                             modifier = Modifier
-                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                // Without a page arrow after it, the last label keeps clear of the rounded end.
+                                .padding(start = 4.dp, end = if (mushafPage == null) 14.dp else 4.dp, top = 4.dp, bottom = 4.dp)
                                 .heightIn(min = 64.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically

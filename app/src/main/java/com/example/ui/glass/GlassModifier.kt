@@ -8,6 +8,8 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.snapshots.Snapshot
@@ -32,12 +34,19 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.room.RoomColors
+import com.example.ui.room.roomColors
 
 /**
  * What the parts here are standing on. [inGlass] glass only adds its tint, [hero] is the main
- * colour, [tone] a room's own colour.
+ * colour, [tone] a room's own colour. [flatButtons]: buttons are only their fill in the room colours,
+ * for the reader, whose page and bars take their inks from the reading surface, not the theme.
  */
-internal data class GlassOn(val inGlass: Boolean = false, val hero: Boolean = false, val tone: RoomColors? = null)
+internal data class GlassOn(
+    val inGlass: Boolean = false,
+    val hero: Boolean = false,
+    val tone: RoomColors? = null,
+    val flatButtons: Boolean = false
+)
 
 internal val LocalGlassOn = compositionLocalOf { GlassOn() }
 
@@ -68,6 +77,9 @@ internal fun tonePaint(tone: RoomColors, role: GlassRole, base: GlassPaint): Gla
  */
 @Composable
 fun Modifier.glass(role: GlassRole, radius: Dp, joinTop: Boolean = false, joinBottom: Boolean = false): Modifier {
+    if (role == GlassRole.BUTTON && LocalGlassOn.current.flatButtons) {
+        return this then Modifier.background(roomColors().button, RoundedCornerShape(radius))
+    }
     val paint = glassPaint(role)
     val colors = rememberGlassColors()
     val scene = if (LocalGlassOn.current.inGlass) null else LocalGlassScene.current

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +28,12 @@ import com.example.data.MushafDisplayStyle
 import com.example.data.ReaderLayoutMode
 import com.example.data.ReaderPreferences
 import com.example.data.ReadingBookmark
+import com.example.data.ReadingSurfacePreset
 import com.example.memorization.AyahMemorizationEntity
 import com.example.memorization.AyahNoteEntity
 import com.example.memorization.MemorizationDatabase
 import com.example.memorization.MemorizationStatus
+import com.example.ui.glass.LocalGlassEnabled
 import com.example.ui.localization.ProvideLocalizedStrings
 import com.example.ui.reader.ReaderScreen
 import com.example.ui.reader.ReaderViewModel
@@ -51,7 +54,9 @@ abstract class ReaderShotBase(
     private val lang: AppLanguage = AppLanguage.ENGLISH,
     private val scale: Float = 1f,
     private val includeExtras: Boolean = false,
-    private val includeMushaf: Boolean = false
+    private val includeMushaf: Boolean = false,
+    private val paper: ReadingSurfacePreset = ReadingSurfacePreset.APP_THEME,
+    private val glass: Boolean = true
 ) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
 
@@ -121,7 +126,8 @@ abstract class ReaderShotBase(
         preferences = ReaderPreferences(
             readerLayoutMode = ReaderLayoutMode.AYAH_BY_AYAH,
             selectedTranslationKey = defaultTranslation,
-            savedBookmarks = listOf(ReadingBookmark(67, 1), ReadingBookmark(67, 2))
+            savedBookmarks = listOf(ReadingBookmark(67, 1), ReadingBookmark(67, 2)),
+            readingSurface = paper
         )
 
         org.robolectric.RuntimeEnvironment.setFontScale(scale)
@@ -130,7 +136,7 @@ abstract class ReaderShotBase(
             IkhfaTheme(mode, palette) {
                 ProvideLocalizedStrings(lang) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        key(screen.value) { screen.value() }
+                        CompositionLocalProvider(LocalGlassEnabled provides glass) { key(screen.value) { screen.value() } }
                     }
                 }
             }
@@ -250,3 +256,23 @@ class ReaderShotId160 : ReaderShotBase("id160", AppThemeMode.LIGHT, AppColorPale
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
 class ReaderShotTablet : ReaderShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class ReaderShotNarrow : ReaderShotBase("narrow", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class ReaderShotNarrowId : ReaderShotBase("narrow-id", AppThemeMode.LIGHT, AppColorPalette.ROSE_QUARTZ, AppLanguage.INDONESIAN, includeMushaf = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ReaderShotBlackPaper : ReaderShotBase("black-paper", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true, paper = ReadingSurfacePreset.TRUE_BLACK_OLED)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ReaderShotSolid : ReaderShotBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true, glass = false)
