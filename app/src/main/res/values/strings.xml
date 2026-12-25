@@ -64,7 +64,7 @@
     <string name="audio_repeat_endless">until stopped</string>
     <string name="audio_speed_label">Speed</string>
     <string name="audio_loop_range">Loop range</string>
-    <string name="audio_range_title">Audio Range</string>
+    <string name="audio_range_title">Audio range</string>
     <string name="audio_from_ayah">From ayah</string>
     <string name="audio_to_ayah">To ayah</string>
     <string name="audio_apply_range">Play range</string>
@@ -109,7 +109,7 @@
     <string name="summary_correct_label">Correct: %1$d</string>
     <string name="summary_skipped_label">Skipped: %1$d</string>
     <string name="summary_wrong_label">Wrong: %1$d</string>
-    <string name="summary_mistakes_heading">Mistakes to Review</string>
+    <string name="summary_mistakes_heading">Mistakes to review</string>
     <string name="summary_no_mistakes">No mistakes recorded in this session.</string>
     <string name="summary_jump_to_ayah">Jump to ayah</string>
     <string name="summary_practice_again">Practice again</string>
@@ -124,13 +124,13 @@
     <string name="due_queue_last_acc">Last accuracy: %1$d%%</string>
     <string name="juz_progress_heading">Progress by Juz</string>
     <string name="juz_progress_counts">%1$d / %2$d memorized</string>
-    <string name="recent_sessions_heading">Recent Sessions</string>
+    <string name="recent_sessions_heading">Recent sessions</string>
     <string name="status_not_started">Not started</string>
     <string name="status_memorizing">Memorizing</string>
     <string name="status_memorized">Memorized</string>
 
     <!-- Daily Reminder Notification -->
-    <string name="reminder_channel_name">Daily Muraja\'ah Reminder</string>
+    <string name="reminder_channel_name">Daily review reminder</string>
     <string name="reminder_channel_desc">Gentle daily reminder to review your memorized ayat.</string>
     <string name="reminder_notification_title">Time for your Quran review</string>
     <string name="reminder_notification_body">Open Ikhfa for a calm muraja\'ah session.</string>
@@ -148,7 +148,7 @@
     <string name="translation_update_failed">Could not check updates: %1$s</string>
     <string name="translation_weekly_wifi_note">Checks silently once a week on Wi-Fi.</string>
     <string name="footnotes_all_title">Footnotes · Ayah %1$d</string>
-    <string name="about_translation_title">About This Translation</string>
+    <string name="about_translation_title">About this translation</string>
     <string name="about_translation_publisher">Publisher: %1$s</string>
     <string name="about_translation_version">Version: %1$s · Source: %2$s</string>
     <string name="about_translation_updated">Last updated: %1$s</string>
@@ -180,7 +180,7 @@
 
     <!-- About & Attribution Dialog -->
     <string name="about_title">About Ikhfa</string>
-    <string name="about_description">Ikhfa (إخفاء) is a calm Quran memorization companion designed around recite-along, hide-and-reveal practice, and spaced-repetition muraja\'ah. All personal progress is stored locally on your device. No ads are shown anywhere in the app.</string>
+    <string name="about_description">Ikhfa (إخفاء) is a calm Quran memorization companion designed around recite-along, hide-and-reveal practice, and spaced-repetition muraja\'ah. Your progress is saved on your device, and Android may back it up to your Google account. No ads are shown anywhere in the app.</string>
     <string name="about_tanzil_heading">Quran text attribution</string>
     <string name="about_tanzil_body">Quranic Uthmani and Simple-Clean texts are provided unmodified by the Tanzil Project (tanzil.net), distributed under the Creative Commons Attribution 3.0 Unported License (CC BY 3.0).</string>
     <string name="about_tanzil_url">https://tanzil.net</string>
@@ -207,20 +207,20 @@
     <string name="cd_toggle_mushaf_view">Toggle 604-page Mushaf view</string>
     <string name="mushaf_page_title">Page %1$d</string>
     <string name="mushaf_jump_page">Jump</string>
-    <string name="mushaf_jump_page_title">Jump to Mushaf Page (1–604)</string>
+    <string name="mushaf_jump_page_title">Go to page (1–604)</string>
     <string name="mushaf_prev_page">Previous</string>
     <string name="mushaf_next_page">Next</string>
 
     <!-- Word Inspector & Mutashabihat -->
     <string name="word_inspector_title">Word %1$d</string>
     <string name="word_inspector_simple_label">Match form</string>
-    <string name="word_inspector_tajweed_heading">Detected Tajweed Rules</string>
+    <string name="word_inspector_tajweed_heading">Tajweed rules in this word</string>
     <string name="word_inspector_no_tajweed">No highlighted Tajweed rule detected on this word.</string>
-    <string name="word_inspector_history_heading">Your Recitation History</string>
+    <string name="word_inspector_history_heading">Your recitation history</string>
     <string name="word_inspector_history_stats">Slips: %1$d · Peeks: %2$d · Hesitations: %3$d · Clean streak: %4$d</string>
-    <string name="word_inspector_listen_ayah">Listen to Ayah</string>
+    <string name="word_inspector_listen_ayah">Listen to ayah</string>
     <string name="mutashabihat_pill">%1$d similar</string>
-    <string name="mutashabihat_sheet_title">Mutashabihat (Similar Ayat)</string>
+    <string name="mutashabihat_sheet_title">Similar ayat (mutashabihat)</string>
     <string name="mutashabihat_diff_hint">Differing words are highlighted below so you never mix up similar endings or phrases.</string>
     <string name="mutashabihat_similarity_pct">%1$d%% similar</string>
 
@@ -236,7 +236,7 @@
     <string name="hide_mode_transition_drill">Transitions</string>
     <string name="hide_mode_transitions_desc">Dims middle words and hides ayah-to-ayah bridges</string>
     <string name="smart_fade_next_pass_btn">Next gradual hiding pass (Level %1$d)</string>
-    <string name="transition_drill_hint">Ayah-Transition Bridge: recite the last 2 words of each ayah straight into the opening 2 words of the next.</string>
+    <string name="transition_drill_hint">Recite the last 2 words of each ayah straight into the first 2 words of the next.</string>
     <string name="setting_concealment_style">Hidden word style</string>
     <string name="setting_concealment_style_desc">How masked words look before you recite or tap to peek</string>
     <string name="conceal_pill">Pill</string>
@@ -254,11 +254,11 @@
     <string name="strictness_strict">Strict</string>
     <string name="strictness_strict_desc">Close letter-by-letter precision check (88%)</string>
     <string name="setting_hesitation_threshold">Pause before a hint</string>
-    <string name="setting_hesitation_threshold_desc">Pause before an audio hint, when Hands-Free Whisper is on</string>
-    <string name="setting_hands_free_whisper">Hands-free audio whisper</string>
+    <string name="setting_hesitation_threshold_desc">Pause before a whisper hint, when hints are on</string>
+    <string name="setting_hands_free_whisper">Whisper hints</string>
     <string name="setting_hands_free_whisper_desc">Plays a soft reciter cue if you pause past the hint limit</string>
-    <string name="cd_hands_free_whisper">Toggle hands-free audio whisper</string>
-    <string name="hands_free_banner_desc">Hands-Free Whisper ON: pauses longer than %1$ds will play a short reciter prompt.</string>
+    <string name="cd_hands_free_whisper">Turn whisper hints on or off</string>
+    <string name="hands_free_banner_desc">Whisper hints are on. If you pause longer than %1$d s, the reciter plays a short prompt.</string>
     <string name="setting_recognition_engine">Speech recognition</string>
     <string name="engine_gemini_title">Gemini Cloud (recommended)</string>
     <string name="engine_gemini_desc">Accurate Quranic Arabic transcription from streamed audio</string>
@@ -284,16 +284,16 @@
         <item quantity="one">%1$d hesitation</item>
         <item quantity="other">%1$d hesitations</item>
     </plurals>
-    <string name="tasmi_share_btn">Share Tasmi\' Report</string>
-    <string name="tasmi_share_chooser">Share Tasmi\' Report</string>
+    <string name="tasmi_share_btn">Share tasmi\' report</string>
+    <string name="tasmi_share_chooser">Share tasmi\' report</string>
 
     <!-- Weak Spots, Pace Planner & Salah Presets -->
 
-    <string name="weak_spots_heading">Mistake &amp; Hesitation Heatmap</string>
+    <string name="weak_spots_heading">Where you slip or pause</string>
     <string name="weak_spots_drill_btn">Drill</string>
 
-    <string name="pace_planner_add_btn">New Plan</string>
-    <string name="pace_planner_new_title">Create Hifz Pace Plan</string>
+    <string name="pace_planner_add_btn">New plan</string>
+    <string name="pace_planner_new_title">New memorization plan</string>
     <string name="pace_planner_label_hint">Plan name (e.g., Juz 30 before Ramadan)</string>
     <string name="pace_planner_type_juz">Juz</string>
     <string name="pace_planner_type_surah">Surah</string>
@@ -301,18 +301,18 @@
     <string name="pace_planner_surah_hint">Surah number (1–114)</string>
     <string name="pace_planner_days_hint">Target days (e.g., 30)</string>
     <string name="pace_planner_quota_summary">Today: %1$d ayat · %2$d days left · %3$d/%4$d memorized</string>
-    <string name="pace_planner_recite_quota">Recite Today\'s %1$d Ayat</string>
+    <string name="pace_planner_recite_quota">Recite today\'s %1$d ayat</string>
 
-    <string name="salah_presets_heading">Salah Rehearsal Presets</string>
-    <string name="salah_preset_add_btn">New Preset</string>
-    <string name="salah_presets_empty">Pair Rak\'ah 1 and Rak\'ah 2 passages (e.g., Fajr or Tahajjud) to rehearse them back-to-back before prayer.</string>
-    <string name="salah_preset_new_title">New Salah Rehearsal Preset</string>
+    <string name="salah_presets_heading">Salah practice</string>
+    <string name="salah_preset_add_btn">New preset</string>
+    <string name="salah_presets_empty">Pair passages for rak\'ah 1 and rak\'ah 2, for example for Fajr or Tahajjud, and rehearse them together before prayer.</string>
+    <string name="salah_preset_new_title">New salah preset</string>
     <string name="salah_preset_name_hint">Preset name (e.g., Fajr Sunnah)</string>
     <string name="action_delete">Delete</string>
 
     <!-- Local JSON Backup & Restore -->
     <string name="setting_backup_title">Backup and restore</string>
-    <string name="setting_backup_desc">Keep your records, sessions, heatmaps, plans and Salah presets in a private JSON file. No cloud account.</string>
+    <string name="setting_backup_desc">Save your records, sessions, word map, plans and Salah presets to a private JSON file. No cloud account.</string>
     <string name="backup_export_btn">Export JSON</string>
     <string name="backup_import_btn">Import JSON</string>
     <string name="backup_export_success">Backup exported successfully.</string>
@@ -320,18 +320,18 @@
     <string name="backup_failed">Backup error: %1$s</string>
 
     <!-- Home Screen Widget -->
-    <string name="widget_label">Ikhfa Muraja\'ah</string>
+    <string name="widget_label">Ikhfa review</string>
     <string name="widget_description">Shows today\'s due Quran review passages and your daily streak.</string>
     <string name="widget_due_count">%1$d passages due today</string>
     <string name="widget_all_caught_up">All muraja\'ah caught up</string>
     <string name="widget_streak_days">%1$d-day streak</string>
-    <string name="widget_tap_review">Tap to open Muraja\'ah</string>
+    <string name="widget_tap_review">Tap to review</string>
 
     <!-- Navigation & Expressive Controls -->
     <string name="action_stop">Stop</string>
     <string name="recite_listening">Listening…</string>
-    <string name="cd_open_tafsir">Open Tafsir for ayah %1$d</string>
-    <string name="cd_voice_compare_ayah">Compare your recitation with Qari for ayah %1$d</string>
+    <string name="cd_open_tafsir">Open tafsir for ayah %1$d</string>
+    <string name="cd_voice_compare_ayah">Compare your recitation with the reciter for ayah %1$d</string>
     <string name="cd_peek_hidden_word">Tap to peek hidden word</string>
 
     <!-- IslamHouse Hadith Library & Hadith Hifz (HadeethEnc.com) -->
@@ -343,8 +343,8 @@
     <string name="hadith_attribution_footer">Authentic hadith provided unmodified by HadeethEnc.com (IslamHouse.com).</string>
     <string name="hadith_bookmark_cd">Bookmark hadith</string>
     <string name="hadith_explanation_heading">Explanation</string>
-    <string name="hadith_benefits_heading">Key Benefits</string>
-    <string name="hadith_vocabulary_heading">Arabic Vocabulary</string>
+    <string name="hadith_benefits_heading">Key benefits</string>
+    <string name="hadith_vocabulary_heading">Arabic vocabulary</string>
     <string name="hadith_hifz_title">Hide and recite</string>
     <string name="hadith_hifz_progress">%1$d / %2$d words matched · %3$d hints</string>
     <string name="about_hadeethenc_heading">Hadith collection</string>
@@ -352,22 +352,22 @@
     <string name="about_hadeethenc_url">Source: HadeethEnc.com (IslamHouse)</string>
 
     <!-- Quran-Linked Tafsir Drawer -->
-    <string name="tafsir_sheet_title">Tafsir &amp; Context</string>
+    <string name="tafsir_sheet_title">Tafsir and context</string>
     <string name="tafsir_loading">Loading tafsir…</string>
     <string name="tafsir_offline_error">Unable to fetch tafsir right now. Connect once to cache this surah for offline reading.</string>
 
     <!-- Self-Recording & Reciter A/B Comparison Studio -->
-    <string name="voice_compare_title">Voice A/B Studio</string>
+    <string name="voice_compare_title">Compare your voice</string>
     <string name="voice_compare_recording_sec">Recording… %1$.1fs</string>
-    <string name="voice_compare_playing_qari">Playing Qari reference…</string>
+    <string name="voice_compare_playing_qari">Playing the reciter…</string>
     <string name="voice_compare_playing_user">Playing your recording…</string>
-    <string name="voice_compare_ready">Recording ready — tap Qari, My Voice, or A → B</string>
-    <string name="voice_compare_prompt">Record yourself reciting this ayah, then compare with the Qari</string>
-    <string name="voice_compare_start_rec">Record My Voice</string>
-    <string name="voice_compare_stop_rec">Stop Recording</string>
-    <string name="voice_compare_qari_btn">Qari (A)</string>
-    <string name="voice_compare_my_voice_btn">My Voice (B)</string>
-    <string name="voice_compare_ab_btn">Play A → B Back-to-Back</string>
+    <string name="voice_compare_ready">Recording ready. Play the reciter, your voice, or both.</string>
+    <string name="voice_compare_prompt">Record yourself reciting this ayah, then compare it with the reciter.</string>
+    <string name="voice_compare_start_rec">Record my voice</string>
+    <string name="voice_compare_stop_rec">Stop recording</string>
+    <string name="voice_compare_qari_btn">Reciter (A)</string>
+    <string name="voice_compare_my_voice_btn">My voice (B)</string>
+    <string name="voice_compare_ab_btn">Play A, then B</string>
 
     <!-- Eyes-Closed Commute / Audio-Only Muraja'ah Mode -->
     <string name="reader_dock_commute">Commute</string>
@@ -378,35 +378,35 @@
     <string name="mushaf_anchor_recall">Recall</string>
 
     <!-- AI Tajweed & Pronunciation Coach -->
-    <string name="tajweed_coach_check_btn">Check Tajweed with AI Coach</string>
-    <string name="tajweed_coach_analyzing">Listening &amp; evaluating your Tajweed…</string>
-    <string name="tajweed_coach_title">AI Tajweed Coach</string>
-    <string name="tajweed_coach_strengths">What You Did Well</string>
-    <string name="tajweed_coach_tips">Gentle Tajweed Tips</string>
+    <string name="tajweed_coach_check_btn">Check tajweed with AI coach</string>
+    <string name="tajweed_coach_analyzing">Listening to your tajweed…</string>
+    <string name="tajweed_coach_title">AI tajweed coach</string>
+    <string name="tajweed_coach_strengths">What you did well</string>
+    <string name="tajweed_coach_tips">Tajweed tips</string>
 
     <!-- Personal Hifz Mnemonics, Tadabbur Notes & Cross-Verse Word Finder -->
     <string name="cd_ayah_note">Personal note for ayah %1$d</string>
-    <string name="ayah_note_sheet_title">Personal Verse Note</string>
-    <string name="ayah_note_tag_mnemonic">Hifz Mnemonic</string>
-    <string name="ayah_note_tag_tadabbur">Tadabbur Reflection</string>
+    <string name="ayah_note_sheet_title">Note on this ayah</string>
+    <string name="ayah_note_tag_mnemonic">Memory aid</string>
+    <string name="ayah_note_tag_tadabbur">Reflection (tadabbur)</string>
     <string name="ayah_note_mnemonic_placeholder">Memory cue, transition bridge, or reminder…</string>
     <string name="ayah_note_tadabbur_placeholder">Personal reflection or lesson from this ayah…</string>
-    <string name="ayah_note_save_btn">Save Note</string>
+    <string name="ayah_note_save_btn">Save note</string>
     <string name="word_occurrence_heading">Appears %1$d times in the Quran</string>
     <string name="word_occurrence_unique_here">This exact form appears only in this ayah.</string>
 
     <!-- 604-Page Mastery Map & Consistency Heatmap -->
-    <string name="heatmap_heading">16-Week Consistency Heatmap</string>
+    <string name="heatmap_heading">Last 16 weeks</string>
     <string name="heatmap_stats_summary">%1$d active days · %2$d sessions · %3$d min</string>
     <string name="heatmap_less">Less</string>
     <string name="heatmap_more">More</string>
-    <string name="mastery_grid_heading">604-Page Madani Mastery Grid</string>
+    <string name="mastery_grid_heading">All 604 pages</string>
     <string name="mastery_legend_solid">Solid</string>
     <string name="mastery_legend_due">Due</string>
     <string name="mastery_legend_learning">Learning</string>
     <string name="mastery_page_stats">%1$d / %2$d ayat memorized · %3$d due</string>
-    <string name="mastery_read_page_btn">Read Page</string>
-    <string name="mastery_recite_page_btn">Recite Page</string>
+    <string name="mastery_read_page_btn">Read page</string>
+    <string name="mastery_recite_page_btn">Recite page</string>
 
     <!-- Unified Search & Curated Topic Collections -->
     <string name="unified_search_empty_hint">Try an Arabic word, words from the translation, a topic, or an ayah number like 2:255.</string>
@@ -464,12 +464,12 @@
     <string name="search_placeholder">Search surah…</string>
 
     <!-- Whole-Quran Offline Audio & Reciter Manager -->
-    <string name="audio_download_channel_name">Offline Audio Downloads</string>
+    <string name="audio_download_channel_name">Audio downloads</string>
     <string name="audio_download_channel_desc">Shows live progress while downloading Quran recitations for offline listening</string>
-    <string name="audio_playback_channel_name">Quran Audio Playback</string>
-    <string name="audio_playback_channel_desc">Lock-screen and notification controls for Listen and Shadow-Recite playback</string>
+    <string name="audio_playback_channel_name">Quran audio player</string>
+    <string name="audio_playback_channel_desc">Lock screen and notification controls while a recitation plays</string>
     <string name="audio_notif_shadow_pause">Pause to repeat…</string>
-    <string name="audio_mgr_title">Audio &amp; Offline Storage</string>
+    <string name="audio_mgr_title">Audio and storage</string>
     <string name="audio_mgr_total_storage">Offline audio stored: %1$s</string>
     <string name="audio_mgr_isolated_note">Each reciter has its own folder. Switching deletes nothing.</string>
     <string name="audio_mgr_wifi_only">Download on Wi-Fi only</string>
@@ -523,14 +523,14 @@
     <string name="setting_recite_auto_scroll_desc">Follows your voice through long passages as you recite</string>
 
     <!-- Customizable Daily Goals & 1-Day Streak Shield -->
-    <string name="daily_goal_edit_btn">Edit Goal</string>
-    <string name="daily_goal_dialog_title">Customize Daily Goal</string>
+    <string name="daily_goal_edit_btn">Edit goal</string>
+    <string name="daily_goal_dialog_title">Daily goal</string>
     <string name="daily_goal_target_label">Daily target</string>
     <string name="goal_unit_ayat">ayat</string>
     <string name="goal_unit_pages">pages</string>
     <string name="goal_unit_minutes">minutes</string>
     <string name="streak_shield_ready_desc">Freeze your streak for 1 rest day without losing progress (refreshes every 7 days)</string>
-    <string name="streak_shield_active_desc">Your streak is safely frozen for today. Rest well!</string>
+    <string name="streak_shield_active_desc">Your streak is safe for today.</string>
     <plurals name="streak_shield_cooldown_desc">
         <item quantity="one">Rest shield recharges in %1$d day</item>
         <item quantity="other">Rest shield recharges in %1$d days</item>
@@ -538,7 +538,7 @@
     <string name="streak_shield_active_btn">Active</string>
 
     <!-- Full-Surah Recitation & Range Presets -->
-    <string name="recite_range_full_surah">Full Surah (1–%1$d)</string>
+    <string name="recite_range_full_surah">Full surah (1–%1$d)</string>
     <string name="recite_range_first_ten">Ayat 1–10</string>
     <string name="summary_continue_remaining">Continue ayat %1$d–%2$d</string>
 
@@ -557,19 +557,19 @@
     <string name="action_clear">Clear</string>
     <string name="action_listen">Listen</string>
     <string name="cd_prev_surah">Previous surah</string>
-    <string name="surah_queue_select_title">Select Surahs</string>
+    <string name="surah_queue_select_title">Select surahs</string>
     <string name="surah_queue_selected_count">%1$d selected</string>
-    <string name="surah_queue_select_hint">Tap Surahs in the order you want to listen.</string>
+    <string name="surah_queue_select_hint">Tap surahs in the order you want to listen.</string>
     <string name="surah_queue_play_action">Listen (%1$d)</string>
-    <string name="audio_loop_off">Loop Off</string>
-    <string name="audio_loop_surah">Loop Surah</string>
-    <string name="audio_loop_all">Loop All</string>
+    <string name="audio_loop_off">Loop off</string>
+    <string name="audio_loop_surah">Loop surah</string>
+    <string name="audio_loop_all">Loop all</string>
     <string name="setting_translation_sample">In the name of Allah, the Entirely Merciful, the Especially Merciful.</string>
     <string name="translation_source_prefix">Source</string>
     <string name="translation_report_issue_short">Report an issue</string>
     <string name="mushaf_anchor_hint_read">Switch to Anchors to highlight page landmarks, or Recall to hide words between them.</string>
     <string name="mushaf_anchor_hint_highlight">Highlights top, middle, and bottom page landmarks to anchor visual memory.</string>
-    <string name="mushaf_anchor_hint_recall">Hides words between landmarks for recall practice — tap any hidden word to peek.</string>
+    <string name="mushaf_anchor_hint_recall">Hides words between landmarks so you can test yourself. Tap a hidden word to peek.</string>
 
     <!-- Latin Transliteration & Kemenag RI Translation -->
     <string name="setting_latin_sample">Bismillāhir-raḥmānir-raḥīm(i).</string>
@@ -578,8 +578,8 @@
     <!-- Mushaf Editions, Rasm Imla'i (Iqro'), Floating Ayah Bar & Two-Page Spread -->
     <string name="mushaf_edition_madani_1421_title">Madani Mushaf (1421)</string>
     <string name="mushaf_edition_classic_1405_title">Classic Madani (1405)</string>
-    <string name="mushaf_edition_shemerly_title">Shemerly Mushaf</string>
-    <string name="mushaf_edition_indopak_title">Indo-Pak Script</string>
+    <string name="mushaf_edition_shemerly_title">Shemerly mushaf</string>
+    <string name="mushaf_edition_indopak_title">Indo-Pak script</string>
     <string name="mushaf_edition_imlaei_iqro_title">Rasm Imla\'i (Iqro\' / Kemenag)</string>
     <string name="mushaf_action_bookmark">Bookmark ayah</string>
     <string name="mushaf_action_note">Add or edit note</string>
@@ -587,12 +587,12 @@
     <string name="mushaf_action_translate">Translation &amp; word inspector</string>
     <string name="mushaf_action_play">Play audio from this ayah</string>
     <string name="mushaf_ayah_sheet_title">%1$s · Ayah %2$d</string>
-    <string name="mushaf_ayah_inspect_word">Inspect Word</string>
-    <string name="mushaf_ayah_open_tafsir">Open Tafsir</string>
-    <string name="mushaf_ayah_share_chooser">Share Ayah</string>
-    <string name="mushaf_ayah_no_translation">Translation is turned off. Enable a translation in Display Settings to read it here.</string>
+    <string name="mushaf_ayah_inspect_word">Inspect word</string>
+    <string name="mushaf_ayah_open_tafsir">Open tafsir</string>
+    <string name="mushaf_ayah_share_chooser">Share ayah</string>
+    <string name="mushaf_ayah_no_translation">Translation is off. Turn one on in Reading display to read it here.</string>
     <string name="mushaf_recall_toggle">Recall</string>
-    <string name="mushaf_recall_active_hint">Tap hidden words to reveal — lines stay locked in place</string>
+    <string name="mushaf_recall_active_hint">Tap a hidden word to show it. Lines stay in place.</string>
     <string name="mushaf_two_page_spread_label">Pages %1$d–%2$d</string>
 
     <!-- Hadith Subcategories, In-Category Filters & Pagination -->
@@ -625,7 +625,7 @@
     <string name="home_today_start_title">Start with Al-Fatihah</string>
     <string name="home_today_start_line">Read its seven ayat to begin</string>
     <string name="home_today_start_reading">Start reading</string>
-    <string name="home_settings_cd">Settings &amp; Style</string>
+    <string name="home_settings_cd">Settings</string>
     <string name="home_bento_quran_title">Quran</string>
     <string name="home_bento_quran_subtitle">Read, listen and study</string>
     <string name="home_bento_quran_last_read">Last: %1$s · %2$d</string>
@@ -644,16 +644,16 @@
     <string name="dock_hadith_topics">Topics</string>
 
     <!-- Practice & Recite Hub -->
-    <string name="practice_pick_surah_sheet_title">Choose Surah</string>
-    <string name="practice_search_surah_hint">Search Surah name or number…</string>
-    <string name="practice_range_label">Ayah Range</string>
-    <string name="practice_range_full">Full Surah</string>
+    <string name="practice_pick_surah_sheet_title">Choose surah</string>
+    <string name="practice_search_surah_hint">Search surah name or number…</string>
+    <string name="practice_range_label">Ayah range</string>
+    <string name="practice_range_full">Full surah</string>
     <string name="practice_range_first_ten">Ayat 1–10</string>
     <string name="practice_range_custom">Custom</string>
     <string name="practice_range_from">From</string>
     <string name="practice_range_to">To</string>
-    <string name="practice_whisper_on">Whisper Hints ON</string>
-    <string name="practice_whisper_off">Whisper Hints OFF</string>
+    <string name="practice_whisper_on">Whisper hints on</string>
+    <string name="practice_whisper_off">Whisper hints off</string>
 
     <!-- Unified Search Multi-Facet Filters & Hadith Topics Tab -->
     <string name="search_scope_topics">Topics</string>
@@ -677,19 +677,19 @@
         <item quantity="other">Show %1$d results</item>
     </plurals>
     <string name="search_facet_browse_hint">Showing results matching your active filters.</string>
-    <string name="search_hadith_open_detail_hint">Opens Hadith details</string>
+    <string name="search_hadith_open_detail_hint">Opens hadith details</string>
     <string name="hadith_topics_tab_heading">Browse by topic</string>
     <string name="hadith_topics_tab_subtitle">Choose a topic to see its hadith</string>
 
     <!-- Saved Quran Bookmarks Sheet, Collapsing Reader Header & Speech Fallback -->
-    <string name="bookmarks_sheet_title">Saved Bookmarks</string>
-    <string name="bookmarks_last_read_label">Last Read</string>
+    <string name="bookmarks_sheet_title">Bookmarks</string>
+    <string name="bookmarks_last_read_label">Last read</string>
     <string name="bookmarks_empty_title">No saved bookmarks yet</string>
     <string name="bookmarks_empty_desc">Tap the bookmark icon on any ayah in the Reader or Mushaf to save it here.</string>
     <string name="bookmarks_ayah_ref">Surah %1$d · Ayah %2$d</string>
     <string name="cd_open_saved_bookmarks">Open saved bookmarks</string>
     <string name="cd_expand_reader_header">Show reader controls</string>
-    <string name="recite_gemini_fallback_notice">Gemini Cloud limit reached — switched automatically to On-Device speech recognition for this session.</string>
+    <string name="recite_gemini_fallback_notice">Gemini Cloud limit reached. This session now uses speech recognition on your device.</string>
 
     <!-- Hadith, Search, Appearance, Session report -->
     <string name="hadith_detail_error">Couldn\'t load this hadith. Check your connection and try again.</string>
@@ -698,8 +698,8 @@
     <string name="search_notes_empty_title">No notes yet</string>
     <string name="search_notes_empty_hint">Add a note to an ayah while reading and it appears here.</string>
     <string name="share_session_report_subject">Ikhfa recitation report</string>
-    <string name="share_session_report_body">"Ikhfa (إخفاء) — Tasmi\' Recitation Report\nSurah: %1$s (%2$s)\nPassage: Ayat %3$d–%4$d\nAccuracy: %5$d%%  |  Duration: %6$s\nCorrect: %7$d · Skipped: %8$d · Wrong: %9$d · Hints: %10$d · Hesitations: %11$d\n%12$s"</string>
-    <string name="share_session_report_mistakes_none">"\nMistakes: None — clean recitation!"</string>
+    <string name="share_session_report_body">"Ikhfa (إخفاء) · Tasmi\' report\nSurah: %1$s (%2$s)\nPassage: Ayat %3$d–%4$d\nAccuracy: %5$d%%  |  Duration: %6$s\nCorrect: %7$d · Skipped: %8$d · Wrong: %9$d · Hints: %10$d · Hesitations: %11$d\n%12$s"</string>
+    <string name="share_session_report_mistakes_none">"\nMistakes: none"</string>
     <string name="share_session_report_mistakes_heading">"\nMistakes to review:"</string>
 
     <!-- Kutubus Sittah -->
@@ -1014,7 +1014,7 @@
     <string name="display_screen_on">Keep screen on</string>
     <string name="display_screen_on_note">No sleep while you read or recite</string>
     <string name="onboarding_read_title">Read</string>
-    <string name="onboarding_read_line">Read offline with no ads. Your progress is saved on your device.</string>
+    <string name="onboarding_read_line">Read offline with no ads. Progress is saved on your device, and in your Google backup if it is on.</string>
     <string name="onboarding_hide_title">Hide and recite</string>
     <string name="onboarding_hide_line">Cover the words, recite aloud and watch them appear.</string>
     <string name="onboarding_memorize_title">Memorize</string>

@@ -63,7 +63,7 @@ Type (`RoomType`, size/line): Title 36/40, Heading 20/26, RowTitle 18/23, Button
 
 ## Header and scrolling
 Icon row (back at the start, at most two or three actions at the end), then one glass panel: title, one status line, optional signature, tabs. On scroll it shrinks to one row with the title, and the tabs stay. Content fades out under it.
-Tabs are text on a glass bed, scroll sideways when they do not fit, and pages can be swiped except where a tab has its own sideways gesture.
+Tabs are text on a glass bed. When they do not fit they wrap onto more rows from 1.3x text, because a hidden tab is easy to miss, and scroll sideways at normal text and in short windows. Pages can be swiped except where a tab has its own sideways gesture.
 Motion stops when the system's animations are off. Drawing is edge to edge; the scaffold handles all insets.
 
 ## Large text and short windows

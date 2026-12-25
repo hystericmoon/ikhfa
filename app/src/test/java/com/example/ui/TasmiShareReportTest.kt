@@ -59,21 +59,21 @@ class TasmiShareReportTest {
     fun `report follows the given language with every value in its place`() {
         val english = report("en", listOf(WordStatus.SKIPPED, WordStatus.WRONG))
         assertEquals(
-            "Ikhfa (إخفاء) — Tasmi' Recitation Report\nSurah: Al-Ikhlas (الإخلاص)\nPassage: Ayat 1–4\n" +
+            "Ikhfa (إخفاء) · Tasmi' report\nSurah: Al-Ikhlas (الإخلاص)\nPassage: Ayat 1–4\n" +
                 "Accuracy: 80%  |  Duration: 01:05\n" +
                 "Correct: 8 · Skipped: 1 · Wrong: 1 · Hints: 2 · Hesitations: 3\n" +
-                "\nMistakes to review:\n• 112:3 — كلمة0 (skipped) ، كلمة1 (wrong)",
+                "\nMistakes to review:\n• 112:3 · كلمة0 (skipped) ، كلمة1 (wrong)",
             english
         )
 
         val indonesian = report("id", listOf(WordStatus.SKIPPED, WordStatus.WRONG))
-        assertTrue(indonesian, indonesian.contains("Laporan Bacaan Tasmi'"))
-        assertTrue(indonesian, indonesian.endsWith("• 112:3 — كلمة0 (terlewat) ، كلمة1 (keliru)"))
+        assertTrue(indonesian, indonesian.contains("Laporan tasmi'"))
+        assertTrue(indonesian, indonesian.endsWith("• 112:3 · كلمة0 (terlewat) ، كلمة1 (keliru)"))
     }
 
     @Test
     fun `clean recitation says there are no mistakes`() {
-        assertTrue(report("en", emptyList()).endsWith("\nMistakes: None — clean recitation!"))
-        assertTrue(report("id", emptyList()).endsWith("\nKesalahan: Tidak ada — bacaan bersih!"))
+        assertTrue(report("en", emptyList()).endsWith("\nMistakes: none"))
+        assertTrue(report("id", emptyList()).endsWith("\nKesalahan: tidak ada"))
     }
 }

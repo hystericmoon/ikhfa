@@ -330,7 +330,7 @@ enum class ReciterOption(
     HUSARY_MUALLIM(
         id = "husary_muallim",
         displayName = "Mahmoud Khalil Al-Husary (Muallim)",
-        styleLabel = "Muallim Teaching · 128 kbps",
+        styleLabel = "Muallim teaching · 128 kbps",
         everyAyahFolder = "Husary_Muallim_128kbps"
     ),
     MINSHAWI(

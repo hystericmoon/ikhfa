@@ -97,7 +97,7 @@ internal fun buildTasmiShareReport(
                     )
                     "${mistake.displayWord} (${status.lowercase(res.configuration.locales[0])})"
                 }
-                append("\n• ${surah.number}:$ayahNum — $words")
+                append("\n• ${surah.number}:$ayahNum · $words")
             }
         }
     }

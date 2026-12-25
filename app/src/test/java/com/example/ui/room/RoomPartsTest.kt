@@ -308,4 +308,60 @@ class RoomPartsTest {
             }
         }
     }
+
+    @Test
+    fun tabRowsUseTheFewestRowsAndTheNarrowestWidest() {
+        assertEquals(listOf(4), tabRows(listOf(100, 100, 100, 100), 400))
+        assertEquals(listOf(2, 2), tabRows(listOf(100, 100, 100, 100), 300))
+        assertEquals(listOf(2, 3), tabRows(listOf(150, 150, 80, 80, 80), 320))
+        assertEquals(listOf(3, 2), tabRows(listOf(80, 80, 80, 150, 150), 320))
+        assertEquals(listOf(2, 2, 1), tabRows(listOf(100, 100, 100, 100, 100), 220))
+        assertEquals(null, tabRows(listOf(100, 301, 100), 300))
+    }
+
+    private var picked by mutableIntStateOf(0)
+
+    private fun showLongTabs(scale: Float) = show {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = scale)) {
+            RoomTabs(
+                listOf("Display", "Reciting", "Offline audio", "Application").mapIndexed { i, it -> RoomTab(it, "tab_$i") },
+                picked,
+                { picked = it },
+                Modifier.testTag("tabs")
+            )
+        }
+    }
+
+    private fun tabBounds() = List(4) { rule.onNodeWithTag("tab_$it").fetchSemanticsNode().boundsInRoot }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [36], qualifiers = "w390dp-h844dp")
+    fun tabsWrapIntoTwoRowsWithLargeText() {
+        showLongTabs(2f)
+        val room = rule.onNodeWithTag("tabs").fetchSemanticsNode().boundsInRoot
+        repeat(4) { rule.onNodeWithTag("tab_$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp) }
+        val bounds = tabBounds()
+        bounds.forEach { assertTrue("$it outside $room", it.left >= room.left && it.right <= room.right) }
+        assertEquals(2, bounds.map { it.top }.distinct().size)
+        rule.onNodeWithTag("tab_3").performClick().assertIsSelected()
+        assertEquals(3, picked)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [36], qualifiers = "w390dp-h844dp")
+    fun tabsStayOnOneRowAtNormalText() {
+        showLongTabs(1f)
+        assertEquals(1, tabBounds().map { it.top }.distinct().size)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [36], qualifiers = "w640dp-h360dp-land")
+    fun tabsKeepOneRowInAShortWindow() {
+        showLongTabs(2f)
+        assertEquals(1, tabBounds().map { it.top }.distinct().size)
+    }
 }

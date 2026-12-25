@@ -36,8 +36,9 @@ import com.example.memorization.MemorizationStatus
 import com.example.memorization.RecitationSessionEntity
 import com.example.memorization.SalahPresetEntity
 import com.example.memorization.WordHeatmapEntity
-import com.example.recognition.RecognitionEngine
+import com.example.recognition.RecognitionStatus
 import com.example.recognition.RecognizedWord
+import com.example.recognition.StatusAwareRecognitionEngine
 import com.example.ui.components.MemorizationHubTab
 import com.example.ui.art.LocalDrawInline
 import com.example.ui.components.PracticeHubTab
@@ -55,6 +56,7 @@ import com.example.ui.room.Room
 import com.example.ui.room.RoomScaffold
 import com.example.ui.theme.IkhfaTheme
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -65,10 +67,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-private class NoOpRecognitionEngine : RecognitionEngine {
+private class NoOpRecognitionEngine : StatusAwareRecognitionEngine {
     override val words: Flow<RecognizedWord> = emptyFlow()
-    override fun start() = Unit
-    override fun stop() = Unit
+    override val status = MutableStateFlow<RecognitionStatus>(RecognitionStatus.Idle)
+    override val audioLevel = MutableStateFlow(0.7f)
+    override fun start() { status.value = RecognitionStatus.Listening }
+    override fun stop() { status.value = RecognitionStatus.Idle }
 }
 
 abstract class MemorizePracticeShotBase(
@@ -326,6 +330,10 @@ abstract class MemorizePracticeShotBase(
         reciteVm.peekWord(1)
         reciteVm.peekWord(2)
         capture("recite-session")
+        rule.runOnUiThread { reciteVm.startReciting() }
+        capture("recite-recording")
+        rule.runOnUiThread { reciteVm.stopReciting() }
+        settle(6)
         tap("recite_hide_mode_btn")
         capture("recite-hide-sheet")
         dismiss()

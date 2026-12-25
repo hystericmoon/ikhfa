@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -196,9 +195,6 @@ fun Modifier.opticalGlassBackdropSource(
             drawContent()
         }
     }
-
-val LocalContentGlassBackdrop = compositionLocalOf<OpticalGlassBackdrop?> { null }
-val LocalPaperGlassBackdrop = compositionLocalOf<OpticalGlassBackdrop?> { null }
 
 /**
  * Real optical liquid-glass AGSL shader (Android 13+ / API 33+):

@@ -183,7 +183,8 @@ class RoomTab(val label: String, val testTag: String? = null)
 
 /**
  * The tabs as a segmented control: a track of glass with a thumb on the selected tab and a small gem
- * before its label. Equal widths when they fit, sideways scroll when they do not.
+ * before its label. Equal widths when they fit, sideways scroll when they do not. With large text
+ * (from 1.3) in a window at least 480dp high they wrap into rows instead.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -194,6 +195,7 @@ fun RoomTabs(
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
+    val wraps = LocalDensity.current.fontScale >= 1.3f && LocalConfiguration.current.screenHeightDp >= 480
     Box(modifier.padding(horizontal = 10.dp).fillMaxWidth().glass(GlassRole.TRACK, 24.dp)) {
         InGlass {
             val colors = roomColors()
@@ -204,7 +206,8 @@ fun RoomTabs(
                 if (rememberReducedMotion()) snap() else tween(250),
                 label = "tab"
             )
-            val places = remember(tabs.size) { IntArray(tabs.size * 2) }
+            // x, y, width and height of each tab, for the thumb.
+            val places = remember(tabs.size) { IntArray(tabs.size * 4) }
             val painter = remember { GlassSurfacePainter() }
             val gem = if (glass.dark) colors.gold else colors.accent
             Layout(
@@ -218,10 +221,13 @@ fun RoomTabs(
                         val a = spot.toInt()
                         val b = (a + 1).coerceAtMost(tabs.size - 1)
                         val part = spot - a
-                        val x = places[a * 2] + (places[b * 2] - places[a * 2]) * part
-                        val w = places[a * 2 + 1] + (places[b * 2 + 1] - places[a * 2 + 1]) * part
+                        fun between(k: Int) = places[a * 4 + k] + (places[b * 4 + k] - places[a * 4 + k]) * part
+                        val x = between(0)
+                        val y = between(1)
+                        val w = between(2)
+                        val h = between(3)
                         val edge = 4.dp.toPx()
-                        inset(x, edge, size.width - x - w, edge) {
+                        inset(x, y + edge, size.width - x - w, size.height - y - h + edge) {
                             with(painter) {
                                 paint(thumb, 20.dp.toPx(), false, false, glass.tier, glass.dark, true, null)
                             }
@@ -261,28 +267,69 @@ fun RoomTabs(
             ) { measurables, constraints ->
                 val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
                 val room = constraints.minWidth
-                val count = natural.size.coerceAtLeast(1)
-                val widths = when {
-                    (natural.maxOrNull() ?: 0) * count <= room -> List(natural.size) { room / count }
-                    natural.sum() <= room -> natural.map { it + (room - natural.sum()) / count }
-                    else -> natural
-                }
+                // One row, which scrolls if it must, unless wrapping is allowed and every label fits.
+                val rows = (if (wraps) tabRows(natural, room) else null) ?: listOf(natural.size)
+                val widths = mutableListOf<Int>()
+                rows.forEach { count -> widths += tabWidths(natural.subList(widths.size, widths.size + count), room) }
                 val tall = measurables.indices.maxOfOrNull { measurables[it].minIntrinsicHeight(widths[it]) } ?: 0
                 val height = maxOf(tall, 48.dp.roundToPx())
                 val placed = measurables.mapIndexed { i, it -> it.measure(Constraints.fixed(widths[i], height)) }
-                val width = maxOf(widths.sum(), room)
-                layout(width, height) {
-                    var x = 0
-                    placed.forEachIndexed { i, it ->
-                        places[i * 2] = if (layoutDirection == LayoutDirection.Rtl) width - x - it.width else x
-                        places[i * 2 + 1] = it.width
-                        it.placeRelative(x, 0)
-                        x += it.width
+                val width = if (rows.size > 1) room else maxOf(widths.sum(), room)
+                layout(width, height * rows.size) {
+                    var i = 0
+                    rows.forEachIndexed { row, count ->
+                        var x = 0
+                        repeat(count) {
+                            val item = placed[i]
+                            places[i * 4] = if (layoutDirection == LayoutDirection.Rtl) width - x - item.width else x
+                            places[i * 4 + 1] = row * height
+                            places[i * 4 + 2] = item.width
+                            places[i * 4 + 3] = height
+                            item.placeRelative(x, row * height)
+                            x += item.width
+                            i++
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** Equal widths when the widest fits, else each its own plus an equal share of what is left. */
+private fun tabWidths(natural: List<Int>, room: Int): List<Int> {
+    val count = natural.size.coerceAtLeast(1)
+    return when {
+        (natural.maxOrNull() ?: 0) * count <= room -> List(natural.size) { room / count }
+        natural.sum() <= room -> natural.map { it + (room - natural.sum()) / count }
+        else -> natural
+    }
+}
+
+/**
+ * How many tabs go on each row, in order: as few rows as will hold them, then the split whose widest
+ * row is narrowest. Null when one label is wider than the room by itself.
+ */
+internal fun tabRows(natural: List<Int>, room: Int): List<Int>? {
+    if (natural.any { it > room }) return null
+    // Every way to cut the tabs from [from] on into [rows] rows, with the width of the widest.
+    fun split(from: Int, rows: Int): Pair<Int, List<Int>>? {
+        if (rows == 1) {
+            val wide = natural.subList(from, natural.size).sum()
+            return if (wide <= room) wide to listOf(natural.size - from) else null
+        }
+        var best: Pair<Int, List<Int>>? = null
+        for (end in from + 1..natural.size - rows + 1) {
+            val first = natural.subList(from, end).sum()
+            if (first > room) break
+            val rest = split(end, rows - 1) ?: continue
+            val wide = maxOf(first, rest.first)
+            // On a tie the earlier row takes more.
+            if (best == null || wide <= best.first) best = wide to (listOf(end - from) + rest.second)
+        }
+        return best
+    }
+    return (1..natural.size).firstNotNullOfOrNull { split(0, it)?.second }
 }
 
 private val MaxContent = 720.dp

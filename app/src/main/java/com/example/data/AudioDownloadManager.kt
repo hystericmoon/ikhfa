@@ -108,7 +108,7 @@ class AudioDownloadManager(
         scope.launch {
             val allAyat = runCatching { quranRepository.getAllAyat() }.getOrDefault(emptyList())
             val pairs = allAyat.map { it.surah to it.ayah }
-            startBatch(reciter, "Whole Quran (114 Surahs)", pairs, request)
+            startBatch(reciter, "Whole Quran (114 surahs)", pairs, request)
         }
     }
 
