@@ -58,9 +58,23 @@ private const val SMALL_LOW_SEEN = '\u06E3'
  * the small meem, where Tanzil keeps the tanween. A word holding U+06E3 is left unmapped, because
  * [quranDrawText] draws it in a Tanzil-encoded font.
  *
+ * IndoPak Nastaliq draws wrong signs for U+06E5 (small waw) and U+06E6 (small yeh), so they are
+ * swapped for U+0657 (inverted damma) and U+0656 (subscript alef), matching `toIndoPakDisplay`.
+ *
  * NOT idempotent (a second pass would turn silent circles into sukun marks).
  */
 internal fun quranDrawChars(text: String, font: ArabicFontOption): String {
+    if (font == ArabicFontOption.INDOPAK_NASTALIQ) {
+        if ('\u06E5' !in text && '\u06E6' !in text) return text
+        val chars = text.toCharArray()
+        for (i in chars.indices) {
+            when (chars[i]) {
+                '\u06E5' -> chars[i] = '\u0657'
+                '\u06E6' -> chars[i] = '\u0656'
+            }
+        }
+        return String(chars)
+    }
     if (font != ArabicFontOption.KFGQPC_HAFS) return text
     val chars = text.toCharArray()
     val foreign = lowSeenWords(text)

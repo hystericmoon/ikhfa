@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
@@ -61,8 +62,9 @@ import com.example.data.Ayah
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.ui.components.buildTajweedAnnotatedString
+import com.example.ui.components.drawnWidth
 import com.example.ui.components.formatArabicAyahMarker
-import com.example.ui.components.quranDrawText
+import com.example.ui.components.rememberDrawnWidthRoom
 import com.example.ui.localization.lString
 import com.example.ui.room.LocalRoomColors
 import com.example.ui.room.Room
@@ -228,12 +230,29 @@ internal fun MushafJustifiedTextLine(
     val peekWordCd = lString(R.string.cd_peek_hidden_word)
 
     // Estimate horizontal width of this line so dense lines smoothly scale down slightly and NEVER wrap raggedly
-    val lineConcatText = remember(lineItem.tokens, preferences.ayahNumberStyle, preferences.arabicFontOption, preferences.scriptStyle) {
-        buildString {
+    // Tajweed colours are measured too, because they change the width some words are drawn in
+    val lineText = remember(
+        lineItem.tokens,
+        preferences.ayahNumberStyle,
+        preferences.arabicFontOption,
+        preferences.scriptStyle,
+        preferences.tajweedColorsEnabled,
+        enabledRules,
+        tajweedColors
+    ) {
+        val styled = buildAnnotatedString {
             lineItem.tokens.forEachIndexed { idx, tok ->
                 if (idx > 0) append(' ')
                 when (tok) {
-                    is QuranScriptFormatter.MushafLineToken.Word -> append(quranDrawText(tok.displayText, preferences.arabicFontOption))
+                    is QuranScriptFormatter.MushafLineToken.Word -> append(
+                        buildTajweedAnnotatedString(
+                            text = tok.displayText,
+                            enabled = preferences.tajweedColorsEnabled,
+                            colors = tajweedColors,
+                            enabledRules = enabledRules,
+                            font = preferences.arabicFontOption
+                        )
+                    )
                     is QuranScriptFormatter.MushafLineToken.AyahMarker -> {
                         append(formatArabicAyahMarker(tok.ayah.ayah, preferences.ayahNumberStyle, preferences.arabicFontOption))
                         if (tok.isSajdah) append(" ۩")
@@ -241,10 +260,11 @@ internal fun MushafJustifiedTextLine(
                 }
             }
         }
+        if (preferences.tajweedColorsEnabled) styled else AnnotatedString(styled.text)
     }
 
-    val effectiveFontSizeSp = remember(lineConcatText, baseFontSizeSp, availableWidthPx, fontFamily, tokenClusters.size, density) {
-        if (availableWidthPx <= 0 || lineConcatText.isBlank()) {
+    val effectiveFontSizeSp = remember(lineText, baseFontSizeSp, availableWidthPx, fontFamily, tokenClusters.size, density) {
+        if (availableWidthPx <= 0 || lineText.isBlank()) {
             baseFontSizeSp
         } else {
             val probeStyle = TextStyle(
@@ -255,11 +275,11 @@ internal fun MushafJustifiedTextLine(
                 localeList = LocaleList("ar")
             )
             val measured = textMeasurer.measure(
-                text = AnnotatedString(lineConcatText),
+                text = lineText,
                 style = probeStyle,
                 maxLines = 1,
                 softWrap = false
-            ).size.width
+            ).drawnWidth()
             // Account for small per-word padding + minimum inter-cluster gap
             val minPaddingPx = with(density) { (tokenClusters.size * 5.dp.toPx()).roundToInt() }
             val requiredPx = measured + minPaddingPx
@@ -319,6 +339,7 @@ internal fun MushafJustifiedTextLine(
                             )
                         }
 
+                        val room = rememberDrawnWidthRoom()
                         var clusterCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                         val clusterHighlightBg = if (isSelectedAyah) {
                             editionPalette.selectionTint
@@ -369,7 +390,10 @@ internal fun MushafJustifiedTextLine(
                                         } else {
                                             surfaceColors.primaryInk
                                         },
-                                        modifier = Modifier.alpha(if (isHiddenInRecall) 0f else 1f)
+                                        onTextLayout = room.onTextLayout,
+                                        modifier = Modifier
+                                            .alpha(if (isHiddenInRecall) 0f else 1f)
+                                            .then(room.modifier)
                                     )
                                     if (isHiddenInRecall) {
                                         Box(

@@ -45,6 +45,7 @@ import com.example.data.TranslationKeys
 import com.example.ui.components.buildTajweedAnnotatedString
 import com.example.ui.components.enabledTajweedRules
 import com.example.ui.components.formatArabicAyahMarker
+import com.example.ui.components.rememberDrawnWidthRoom
 import com.example.ui.components.resolveArabicFontFamily
 import com.example.ui.glass.GlassRole
 import com.example.ui.glass.glass
@@ -147,6 +148,7 @@ internal fun DisplayPreview(
                     modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
                 ) {
                     val word: @Composable (String) -> Unit = { text ->
+                        val room = rememberDrawnWidthRoom()
                         Text(
                             text = buildTajweedAnnotatedString(
                                 text = text,
@@ -160,7 +162,8 @@ internal fun DisplayPreview(
                             lineHeight = lineHeight,
                             style = arabicStyle,
                             color = surface.primaryInk,
-                            modifier = Modifier.padding(horizontal = 2.dp)
+                            onTextLayout = room.onTextLayout,
+                            modifier = Modifier.padding(horizontal = 2.dp).then(room.modifier)
                         )
                     }
                     line.words.dropLast(1).forEach { word(it) }
