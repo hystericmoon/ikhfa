@@ -133,7 +133,7 @@ class ReaderLayoutSwitchTest {
         condition()
     }
 
-    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun waitForTag(tag: String) = waitFor { exists(tag) }
 
@@ -156,6 +156,7 @@ class ReaderLayoutSwitchTest {
     }
 
     private fun turnToPage(page: Int) {
+        if (exists("reader_collapsed_header_pill")) rule.onNodeWithTag("reader_collapsed_header_pill").performClick()
         waitForTag("mushaf_next_page_btn")
         rule.onNodeWithTag("mushaf_next_page_btn").performClick()
         waitFor { shownPage() == page }
@@ -214,7 +215,7 @@ class ReaderLayoutSwitchTest {
         writes.clear()
 
         toggleLayout()
-        waitForTag("mushaf_next_page_btn")
+        waitForTag("mushaf_15line_container")
         settle()
 
         waitFor { shownPage() == expected }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
@@ -34,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.ScriptStyle
 import com.example.data.SurahInfo
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.BrandGold
 import com.example.ui.theme.ReadingSurfaceColors
 
 /**
@@ -66,141 +69,44 @@ fun resolveMushafEditionPalette(
     surfaceColors: ReadingSurfaceColors
 ): MushafEditionPalette {
     val isDark = surfaceColors.isDark
-    val paperEdge = if (isDark) Color(0xFF424242) else Color(0xFFB5AA93)
+    val accent = surfaceColors.ornamentAccent
+    val paperEdge = if (isDark) Color(0xFF424242) else lerp(surfaceColors.hairlineBorder, accent, 0.22f)
     val spine = if (isDark) Color(0xFF000000) else Color(0xFF3E3529)
-
-    return when (scriptStyle) {
-        ScriptStyle.UTHMANI, ScriptStyle.TAJWEED -> {
-            // Madani 1421 — muted sage-teal & soft gold
-            if (!isDark) {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFF5A8A7D),
-                    borderSecondary = Color(0xFFC39C4A),
-                    bannerFill = Color(0xFFEAF2EF),
-                    bannerAccentFill = Color(0xFFD5E6E0),
-                    ornamentHighlight = Color(0xFFC39C4A),
-                    medallionColor = Color(0xFF4F7F72),
-                    selectionTint = Color(0xFF4E8C7D).copy(alpha = 0.18f),
-                    selectionBorder = Color(0xFF3A7264).copy(alpha = 0.40f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.MADANI_1421
-                )
-            } else {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFF72B0A0),
-                    borderSecondary = Color(0xFFD9B664),
-                    bannerFill = Color(0xFF152520),
-                    bannerAccentFill = Color(0xFF1F3830),
-                    ornamentHighlight = Color(0xFFD9B664),
-                    medallionColor = Color(0xFF83C2B2),
-                    selectionTint = Color(0xFF6AB5A3).copy(alpha = 0.24f),
-                    selectionBorder = Color(0xFF85CFC0).copy(alpha = 0.50f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.MADANI_1421
-                )
-            }
-        }
-
-        ScriptStyle.UTHMANI_REGULAR -> {
-            // Classic Madani 1405 — crisp ink-black / warm charcoal
-            if (!isDark) {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFF1F1E1C),
-                    borderSecondary = Color(0xFF54504A),
-                    bannerFill = Color(0xFFFBF9F4),
-                    bannerAccentFill = Color(0xFFEDEAE2),
-                    ornamentHighlight = Color(0xFF2B2824),
-                    medallionColor = Color(0xFF2C2A27),
-                    selectionTint = Color(0xFF3E6F64).copy(alpha = 0.16f),
-                    selectionBorder = Color(0xFF2D594F).copy(alpha = 0.36f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.CLASSIC_1405
-                )
-            } else {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFFD9D5CC),
-                    borderSecondary = Color(0xFF918C82),
-                    bannerFill = Color(0xFF171715),
-                    bannerAccentFill = Color(0xFF242320),
-                    ornamentHighlight = Color(0xFFE5E1D8),
-                    medallionColor = Color(0xFFC9C4B8),
-                    selectionTint = Color(0xFF72B5A4).copy(alpha = 0.22f),
-                    selectionBorder = Color(0xFF8EC9BA).copy(alpha = 0.45f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.CLASSIC_1405
-                )
-            }
-        }
-
-        ScriptStyle.SHEMERLY -> {
-            // Shemerly Mushaf — warm terracotta / peach & amber-gold
-            if (!isDark) {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFFC96F3C),
-                    borderSecondary = Color(0xFFDE9B43),
-                    bannerFill = Color(0xFFFBE6D2),
-                    bannerAccentFill = Color(0xFFF4CBA6),
-                    ornamentHighlight = Color(0xFFB55A2A),
-                    medallionColor = Color(0xFF2A211B),
-                    selectionTint = Color(0xFFC96F3C).copy(alpha = 0.17f),
-                    selectionBorder = Color(0xFFB25A28).copy(alpha = 0.40f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.SHEMERLY
-                )
-            } else {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFFE4935E),
-                    borderSecondary = Color(0xFFEBB665),
-                    bannerFill = Color(0xFF2B1C14),
-                    bannerAccentFill = Color(0xFF3E271B),
-                    ornamentHighlight = Color(0xFFF1B87D),
-                    medallionColor = Color(0xFFE6B68A),
-                    selectionTint = Color(0xFFE4935E).copy(alpha = 0.24f),
-                    selectionBorder = Color(0xFFF0AD7C).copy(alpha = 0.48f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.SHEMERLY
-                )
-            }
-        }
-
-        ScriptStyle.INDO_PAK, ScriptStyle.LPMQ -> {
-            // Indo-Pak & Rasm Imla'i (Iqro' / Kemenag) — classic emerald & gold
-            if (!isDark) {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFF1D6B4A),
-                    borderSecondary = Color(0xFFC59B38),
-                    bannerFill = Color(0xFFE6F3EC),
-                    bannerAccentFill = Color(0xFFCDE6D8),
-                    ornamentHighlight = Color(0xFFC59B38),
-                    medallionColor = Color(0xFF1B6445),
-                    selectionTint = Color(0xFF1D6B4A).copy(alpha = 0.16f),
-                    selectionBorder = Color(0xFF16563B).copy(alpha = 0.38f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.INDOPAK_IMLAEI
-                )
-            } else {
-                MushafEditionPalette(
-                    borderPrimary = Color(0xFF5DC494),
-                    borderSecondary = Color(0xFFE0BA5F),
-                    bannerFill = Color(0xFF11261C),
-                    bannerAccentFill = Color(0xFF1A3A2B),
-                    ornamentHighlight = Color(0xFFE0BA5F),
-                    medallionColor = Color(0xFF72D1A5),
-                    selectionTint = Color(0xFF5DC494).copy(alpha = 0.22f),
-                    selectionBorder = Color(0xFF78D6AA).copy(alpha = 0.48f),
-                    paperEdgeLine = paperEdge,
-                    spineShadow = spine,
-                    styleVariant = MushafBannerVariant.INDOPAK_IMLAEI
-                )
-            }
-        }
+    val variant = when (scriptStyle) {
+        ScriptStyle.UTHMANI, ScriptStyle.TAJWEED -> MushafBannerVariant.MADANI_1421
+        ScriptStyle.UTHMANI_REGULAR -> MushafBannerVariant.CLASSIC_1405
+        ScriptStyle.SHEMERLY -> MushafBannerVariant.SHEMERLY
+        ScriptStyle.INDO_PAK, ScriptStyle.LPMQ -> MushafBannerVariant.INDOPAK_IMLAEI
+    }
+    return if (!isDark) {
+        MushafEditionPalette(
+            borderPrimary = accent,
+            borderSecondary = BrandGold,
+            bannerFill = accent.copy(alpha = 0.08f),
+            bannerAccentFill = accent.copy(alpha = 0.14f),
+            ornamentHighlight = BrandGold,
+            medallionColor = accent,
+            selectionTint = accent.copy(alpha = 0.14f),
+            selectionBorder = accent.copy(alpha = 0.36f),
+            paperEdgeLine = paperEdge,
+            spineShadow = spine,
+            styleVariant = variant
+        )
+    } else {
+        val softAccent = lerp(accent, Color.White, 0.22f)
+        MushafEditionPalette(
+            borderPrimary = softAccent,
+            borderSecondary = BrandGold,
+            bannerFill = softAccent.copy(alpha = 0.12f),
+            bannerAccentFill = softAccent.copy(alpha = 0.20f),
+            ornamentHighlight = BrandGold,
+            medallionColor = softAccent,
+            selectionTint = softAccent.copy(alpha = 0.20f),
+            selectionBorder = softAccent.copy(alpha = 0.44f),
+            paperEdgeLine = paperEdge,
+            spineShadow = spine,
+            styleVariant = variant
+        )
     }
 }
 
@@ -318,9 +224,9 @@ fun DrawScope.drawPrintedPagePaperAndMargins(
 }
 
 /**
- * Draws the authentic rectangular printed Mushaf manuscript border enclosing the 15 lines:
- * - Standard pages (3..604): sharp rectangular outer frame + inner double hairline + stepped geometric corner rosettes
- * - Ceremonial opening pages (1 & 2): richer double-banded illuminated ornamental border with repeating diamond lattice
+ * Draws the slim Ikhfa manuscript border enclosing the Quran lines:
+ * - Standard pages (3..604): crisp 1dp rounded theme hairline + 4 tiny rotated gold corner gems
+ * - Ceremonial opening pages (1 & 2): slim double rounded hairline in theme accent & gold + corner gems
  */
 fun DrawScope.drawPrintedManuscriptTextBorder(
     palette: MushafEditionPalette,
@@ -330,146 +236,71 @@ fun DrawScope.drawPrintedManuscriptTextBorder(
     val h = size.height
     if (w <= 4f || h <= 4f) return
 
+    val outerRadius = 10.dp.toPx()
+    val cornerOffset = 2.8.dp.toPx()
+
     if (isCeremonialOpeningPage) {
-        val band = 8.5.dp.toPx()
-        val outerStroke = 1.6.dp.toPx()
-        val innerStroke = 1.1.dp.toPx()
-
-        // Outer illuminated band fill
-        drawRect(
-            color = palette.bannerFill.copy(alpha = 0.85f),
-            topLeft = Offset(0f, 0f),
-            size = Size(w, band)
-        )
-        drawRect(
-            color = palette.bannerFill.copy(alpha = 0.85f),
-            topLeft = Offset(0f, h - band),
-            size = Size(w, band)
-        )
-        drawRect(
-            color = palette.bannerFill.copy(alpha = 0.85f),
-            topLeft = Offset(0f, band),
-            size = Size(band, h - band * 2f)
-        )
-        drawRect(
-            color = palette.bannerFill.copy(alpha = 0.85f),
-            topLeft = Offset(w - band, band),
-            size = Size(band, h - band * 2f)
-        )
-
-        // Outer and inner crisp rectangular borders
-        drawRect(
-            color = palette.borderPrimary,
-            topLeft = Offset(outerStroke / 2f, outerStroke / 2f),
-            size = Size(w - outerStroke, h - outerStroke),
-            style = Stroke(width = outerStroke)
-        )
-        drawRect(
-            color = palette.borderSecondary.copy(alpha = 0.85f),
-            topLeft = Offset(2.8.dp.toPx(), 2.8.dp.toPx()),
-            size = Size(w - 5.6.dp.toPx(), h - 5.6.dp.toPx()),
-            style = Stroke(width = 0.75.dp.toPx())
-        )
-        drawRect(
-            color = palette.borderPrimary,
-            topLeft = Offset(band, band),
-            size = Size(w - band * 2f, h - band * 2f),
-            style = Stroke(width = innerStroke)
-        )
-        drawRect(
-            color = palette.borderSecondary.copy(alpha = 0.75f),
-            topLeft = Offset(band + 2.5.dp.toPx(), band + 2.5.dp.toPx()),
-            size = Size(w - (band + 2.5.dp.toPx()) * 2f, h - (band + 2.5.dp.toPx()) * 2f),
-            style = Stroke(width = 0.65.dp.toPx())
-        )
-
-        // Repeating diamond filigree along top & bottom bands
-        val step = 10.dp.toPx()
-        val diamondR = 2.6.dp.toPx()
-        var x = band + step * 0.5f
-        while (x < w - band - diamondR) {
-            drawDiamond(Offset(x, band / 2f), diamondR, palette.borderPrimary.copy(alpha = 0.62f))
-            drawDiamond(Offset(x, h - band / 2f), diamondR, palette.borderPrimary.copy(alpha = 0.62f))
-            x += step
-        }
-        // Repeating diamond filigree along left & right bands
-        var y = band + step * 0.5f
-        while (y < h - band - diamondR) {
-            drawDiamond(Offset(band / 2f, y), diamondR, palette.borderPrimary.copy(alpha = 0.62f))
-            drawDiamond(Offset(w - band / 2f, y), diamondR, palette.borderPrimary.copy(alpha = 0.62f))
-            y += step
-        }
-
-        // Ceremonial 8-point corner rosettes
-        val cr = band * 0.52f
-        listOf(
-            Offset(band / 2f, band / 2f),
-            Offset(w - band / 2f, band / 2f),
-            Offset(band / 2f, h - band / 2f),
-            Offset(w - band / 2f, h - band / 2f)
-        ).forEach { corner ->
-            drawRubElHizbStar(
-                center = corner,
-                radius = cr,
-                primaryColor = palette.borderPrimary,
-                accentColor = palette.borderSecondary,
-                fillColor = palette.bannerAccentFill
-            )
-        }
-    } else {
-        // Standard printed Mushaf sharp rectangular double-hairline frame + stepped corner brackets
         val outerStroke = 1.25.dp.toPx()
-        val innerInset = 3.2.dp.toPx()
+        val innerInset = 3.dp.toPx()
         val innerStroke = 0.75.dp.toPx()
+        val innerRadius = 8.dp.toPx()
 
-        // Outer crisp rectangular rule
-        drawRect(
-            color = palette.borderPrimary.copy(alpha = 0.80f),
+        drawRoundRect(
+            color = palette.borderPrimary.copy(alpha = 0.60f),
             topLeft = Offset(outerStroke / 2f, outerStroke / 2f),
             size = Size(w - outerStroke, h - outerStroke),
+            cornerRadius = CornerRadius(outerRadius),
             style = Stroke(width = outerStroke)
         )
-
-        // Inner double-hairline rectangular border
-        drawRect(
-            color = palette.borderSecondary.copy(alpha = 0.62f),
+        drawRoundRect(
+            color = palette.borderSecondary.copy(alpha = 0.65f),
             topLeft = Offset(innerInset, innerInset),
             size = Size(w - innerInset * 2f, h - innerInset * 2f),
+            cornerRadius = CornerRadius(innerRadius),
             style = Stroke(width = innerStroke)
         )
 
-        // Detailed stepped Islamic geometric corner brackets & mini corner rosettes
-        val arm = 9.dp.toPx()
-        val step = 3.2.dp.toPx()
-        val cornerStroke = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Square, join = StrokeJoin.Miter)
+        val gemSize = 4.5.dp.toPx()
         val corners = listOf(
-            Pair(1f, 1f),    // Top-Left
-            Pair(-1f, 1f),   // Top-Right
-            Pair(1f, -1f),   // Bottom-Left
-            Pair(-1f, -1f)   // Bottom-Right
+            Offset(cornerOffset, cornerOffset),
+            Offset(w - cornerOffset, cornerOffset),
+            Offset(cornerOffset, h - cornerOffset),
+            Offset(w - cornerOffset, h - cornerOffset)
         )
-        corners.forEach { (dx, dy) ->
-            val ox = if (dx > 0) innerInset else w - innerInset
-            val oy = if (dy > 0) innerInset else h - innerInset
-            val bracketPath = Path().apply {
-                moveTo(ox, oy + dy * arm)
-                lineTo(ox + dx * step, oy + dy * arm)
-                lineTo(ox + dx * step, oy + dy * step)
-                lineTo(ox + dx * arm, oy + dy * step)
-                lineTo(ox + dx * arm, oy)
-            }
-            drawPath(
-                path = bracketPath,
-                color = palette.borderPrimary.copy(alpha = 0.82f),
-                style = cornerStroke
-            )
-            // Small corner rosette dot/diamond
-            drawDiamond(
-                center = Offset(ox + dx * (step * 0.55f), oy + dy * (step * 0.55f)),
-                radius = 1.8.dp.toPx(),
-                color = palette.borderSecondary
-            )
+        corners.forEach { corner ->
+            drawRotatedGem(corner, gemSize, palette.borderSecondary)
         }
+    } else {
+        val outerStroke = 1.dp.toPx()
+        drawRoundRect(
+            color = palette.borderPrimary.copy(alpha = 0.45f),
+            topLeft = Offset(outerStroke / 2f, outerStroke / 2f),
+            size = Size(w - outerStroke, h - outerStroke),
+            cornerRadius = CornerRadius(outerRadius),
+            style = Stroke(width = outerStroke)
+        )
+
+        val gemSize = 3.dp.toPx()
+        val corners = listOf(
+            Offset(cornerOffset, cornerOffset),
+            Offset(w - cornerOffset, cornerOffset),
+            Offset(cornerOffset, h - cornerOffset),
+            Offset(w - cornerOffset, h - cornerOffset)
+        )
+        corners.forEach { corner ->
+            drawRotatedGem(corner, gemSize, palette.borderSecondary)
+        }
+    }
+}
+
+private fun DrawScope.drawRotatedGem(center: Offset, size: Float, color: Color) {
+    rotate(degrees = 33f, pivot = center) {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(center.x - size / 2f, center.y - size / 2f),
+            size = Size(size, size),
+            cornerRadius = CornerRadius(size * 0.18f)
+        )
     }
 }
 
@@ -572,198 +403,30 @@ private fun DrawScope.drawPrintedSurahBannerArtwork(
     val h = size.height
     if (w <= 8f || h <= 8f) return
 
-    val outerStroke = if (compact) 1.dp.toPx() else 1.25.dp.toPx()
-    val inset = if (compact) 2.2.dp.toPx() else 3.dp.toPx()
-    val sideWidth = (w * 0.25f).coerceIn(22.dp.toPx(), 78.dp.toPx())
+    val strokeW = if (compact) 0.9.dp.toPx() else 1.dp.toPx()
+    val corner = CornerRadius(h / 2f)
     val cy = h / 2f
 
-    // 1. Base rectangular banner fill
-    drawRect(color = palette.bannerFill)
-
-    // 2. Side ornate panel fills
-    drawRect(
-        color = palette.bannerAccentFill.copy(alpha = 0.72f),
-        topLeft = Offset(inset, inset),
-        size = Size(sideWidth - inset, h - inset * 2f)
+    // Clean Ikhfa rounded cartouche banner tinted with the active theme palette
+    drawRoundRect(
+        color = palette.bannerFill,
+        topLeft = Offset.Zero,
+        size = Size(w, h),
+        cornerRadius = corner
     )
-    drawRect(
-        color = palette.bannerAccentFill.copy(alpha = 0.72f),
-        topLeft = Offset(w - sideWidth, inset),
-        size = Size(sideWidth - inset, h - inset * 2f)
-    )
-
-    // 3. Sharp double rectangular outer border
-    drawRect(
-        color = palette.borderPrimary,
-        topLeft = Offset(outerStroke / 2f, outerStroke / 2f),
-        size = Size(w - outerStroke, h - outerStroke),
-        style = Stroke(width = outerStroke)
-    )
-    drawRect(
-        color = palette.borderSecondary.copy(alpha = 0.75f),
-        topLeft = Offset(inset, inset),
-        size = Size(w - inset * 2f, h - inset * 2f),
-        style = Stroke(width = 0.75.dp.toPx())
+    drawRoundRect(
+        color = palette.borderPrimary.copy(alpha = 0.35f),
+        topLeft = Offset(strokeW / 2f, strokeW / 2f),
+        size = Size(w - strokeW, h - strokeW),
+        cornerRadius = corner,
+        style = Stroke(width = strokeW)
     )
 
-    // 4. Edition-specific side arabesque & cartouche framing
-    val cartoucheLeft = sideWidth
-    val cartoucheRight = w - sideWidth
-    val neckRadius = (h * 0.34f).coerceAtMost(14.dp.toPx())
-
-    when (palette.styleVariant) {
-        MushafBannerVariant.MADANI_1421 -> {
-            // Soft curved arabesque arches + botanical side loops (matching 02_mushaf_madani_1421)
-            val stroke = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round)
-            listOf(true, false).forEach { isLeft ->
-                val sx = if (isLeft) inset + 3.dp.toPx() else w - inset - 3.dp.toPx()
-                val ex = if (isLeft) cartoucheLeft else cartoucheRight
-                val midX = (sx + ex) / 2f
-                val loopR = (h * 0.27f).coerceAtMost(11.dp.toPx())
-
-                // Interlocking S-scroll waves
-                val wavePath = Path().apply {
-                    moveTo(sx, inset + 2.dp.toPx())
-                    quadraticTo(midX, cy - loopR * 0.4f, ex, cy)
-                    quadraticTo(midX, cy + loopR * 0.4f, sx, h - inset - 2.dp.toPx())
-                }
-                drawPath(wavePath, color = palette.borderPrimary.copy(alpha = 0.78f), style = stroke)
-                drawCircle(
-                    color = palette.borderSecondary.copy(alpha = 0.75f),
-                    radius = loopR * 0.42f,
-                    center = Offset(midX, cy),
-                    style = Stroke(width = 0.85.dp.toPx())
-                )
-                drawCircle(
-                    color = palette.borderPrimary.copy(alpha = 0.55f),
-                    radius = 1.6.dp.toPx(),
-                    center = Offset(midX, cy)
-                )
-            }
-            // Curved cartouche brackets flanking central title
-            drawCartoucheBracket(cartoucheLeft, h, inset, neckRadius, isLeft = true, color = palette.borderPrimary)
-            drawCartoucheBracket(cartoucheRight, h, inset, neckRadius, isLeft = false, color = palette.borderPrimary)
-        }
-
-        MushafBannerVariant.CLASSIC_1405 -> {
-            // Crisp black/charcoal dense arabesque lattice + twin circular medallions (matching 03_mushaf_classic_1405)
-            val medallionR = (h * 0.32f).coerceAtMost(12.dp.toPx())
-            listOf(true, false).forEach { isLeft ->
-                val panelStart = if (isLeft) inset else cartoucheRight
-                val panelEnd = if (isLeft) cartoucheLeft else w - inset
-                val panelCenter = (panelStart + panelEnd) / 2f
-                val medallionX = if (isLeft) panelEnd - medallionR * 1.15f else panelStart + medallionR * 1.15f
-                val latticeStart = if (isLeft) panelStart + 2.dp.toPx() else medallionX + medallionR + 1.5.dp.toPx()
-                val latticeEnd = if (isLeft) medallionX - medallionR - 1.5.dp.toPx() else panelEnd - 2.dp.toPx()
-
-                // Dense geometric scrollwork lattice
-                if (latticeEnd > latticeStart + 4f) {
-                    val latticeW = latticeEnd - latticeStart
-                    val cols = 3
-                    val cellW = latticeW / cols
-                    for (c in 0 until cols) {
-                        val cx = latticeStart + cellW * (c + 0.5f)
-                        drawDiamond(
-                            center = Offset(cx, cy),
-                            radius = (cellW * 0.42f).coerceAtMost(h * 0.28f),
-                            color = palette.borderPrimary.copy(alpha = 0.75f),
-                            strokeOnly = true
-                        )
-                        drawCircle(
-                            color = palette.borderPrimary.copy(alpha = 0.70f),
-                            radius = 1.4.dp.toPx(),
-                            center = Offset(cx, cy)
-                        )
-                    }
-                }
-                // Classic circular open medallion
-                drawCircle(
-                    color = palette.bannerFill,
-                    radius = medallionR,
-                    center = Offset(medallionX, cy)
-                )
-                drawCircle(
-                    color = palette.borderPrimary,
-                    radius = medallionR,
-                    center = Offset(medallionX, cy),
-                    style = Stroke(width = 1.dp.toPx())
-                )
-                drawCircle(
-                    color = palette.borderSecondary.copy(alpha = 0.7f),
-                    radius = medallionR * 0.72f,
-                    center = Offset(medallionX, cy),
-                    style = Stroke(width = 0.6.dp.toPx())
-                )
-                // Inner accent dot at outer corner
-                drawCircle(
-                    color = palette.borderPrimary,
-                    radius = 1.2.dp.toPx(),
-                    center = Offset(panelCenter, inset + 2.dp.toPx())
-                )
-            }
-            // Central double-curved cartouche frame
-            drawCartoucheBracket(cartoucheLeft, h, inset, neckRadius, isLeft = true, color = palette.borderPrimary)
-            drawCartoucheBracket(cartoucheRight, h, inset, neckRadius, isLeft = false, color = palette.borderPrimary)
-        }
-
-        MushafBannerVariant.SHEMERLY -> {
-            // Warm terracotta/peach banner with white-outlined diamond side medallions (matching 04_mushaf_shemerly)
-            val step = 6.dp.toPx()
-            // Subtle zig-zag ornamental trim along top & bottom
-            val trimStroke = Stroke(width = 0.75.dp.toPx())
-            val topZig = Path().apply {
-                moveTo(inset, inset + 1.5.dp.toPx())
-                var x = inset
-                var up = false
-                while (x < w - inset) {
-                    x = (x + step).coerceAtMost(w - inset)
-                    lineTo(x, inset + if (up) 1.dp.toPx() else 3.2.dp.toPx())
-                    up = !up
-                }
-            }
-            drawPath(topZig, color = palette.borderPrimary.copy(alpha = 0.55f), style = trimStroke)
-
-            // Side diamond medallions with bright center
-            listOf(true, false).forEach { isLeft ->
-                val panelStart = if (isLeft) inset else cartoucheRight
-                val panelEnd = if (isLeft) cartoucheLeft else w - inset
-                val cx = (panelStart + panelEnd) / 2f
-                val rx = ((panelEnd - panelStart) * 0.38f).coerceAtMost(18.dp.toPx())
-                val ry = (h * 0.30f).coerceAtMost(12.dp.toPx())
-                val diamond = Path().apply {
-                    moveTo(cx, cy - ry)
-                    lineTo(cx + rx, cy)
-                    lineTo(cx, cy + ry)
-                    lineTo(cx - rx, cy)
-                    close()
-                }
-                drawPath(diamond, color = palette.bannerFill)
-                drawPath(diamond, color = palette.borderPrimary, style = Stroke(width = 1.dp.toPx()))
-                drawDiamond(Offset(cx, cy), (ry * 0.36f), palette.borderSecondary.copy(alpha = 0.85f))
-            }
-            drawCartoucheBracket(cartoucheLeft, h, inset, neckRadius, isLeft = true, color = palette.borderPrimary)
-            drawCartoucheBracket(cartoucheRight, h, inset, neckRadius, isLeft = false, color = palette.borderPrimary)
-        }
-
-        MushafBannerVariant.INDOPAK_IMLAEI -> {
-            // Classic emerald & gold octagonal rosettes and lattice panels
-            listOf(true, false).forEach { isLeft ->
-                val panelStart = if (isLeft) inset else cartoucheRight
-                val panelEnd = if (isLeft) cartoucheLeft else w - inset
-                val cx = (panelStart + panelEnd) / 2f
-                val r = (h * 0.28f).coerceAtMost(10.dp.toPx())
-                drawRubElHizbStar(
-                    center = Offset(cx, cy),
-                    radius = r,
-                    primaryColor = palette.borderPrimary,
-                    accentColor = palette.borderSecondary,
-                    fillColor = palette.bannerFill
-                )
-            }
-            drawCartoucheBracket(cartoucheLeft, h, inset, neckRadius, isLeft = true, color = palette.borderSecondary)
-            drawCartoucheBracket(cartoucheRight, h, inset, neckRadius, isLeft = false, color = palette.borderSecondary)
-        }
-    }
+    // Subtle rotated BrandGold gem finials anchoring both ends
+    val gemSize = if (compact) 5.dp.toPx() else 6.5.dp.toPx()
+    val insetX = (if (compact) 14.dp else 20.dp).toPx().coerceAtMost(w * 0.16f)
+    drawRotatedGem(Offset(insetX, cy), gemSize, palette.borderSecondary)
+    drawRotatedGem(Offset(w - insetX, cy), gemSize, palette.borderSecondary)
 }
 
 private fun DrawScope.drawCartoucheBracket(

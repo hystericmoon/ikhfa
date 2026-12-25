@@ -419,12 +419,34 @@ fun ReaderScreen(
 
     // Last read, mushaf layout: the first ayah of the settled page (which may be another surah).
     val mushafPage = successState?.activeMushafPage
+    var lastSyncedAudioPage by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(isAudioActive, isMushafMode) {
+        if (!isAudioActive || !isMushafMode) lastSyncedAudioPage = -1
+    }
     LaunchedEffect(mushafPage?.pageNumber, isMushafMode) {
         val state = successState ?: return@LaunchedEffect
         if (!isMushafMode || mushafPage == null) return@LaunchedEffect
         delay(READING_POSITION_SETTLE_MS)
         if (hasTurnedMushafPage) {
             mushafPage.ayat.firstOrNull()?.let { viewModel.saveReadingPosition(it.surah, it.ayah) }
+            // Keep the audio player aligned when the user swipes to another Mushaf page.
+            if (isAudioActive && lastSyncedAudioPage != mushafPage.pageNumber) {
+                val audioOnPage = mushafPage.ayat.any {
+                    it.surah == audioState.surah && it.ayah == audioState.currentAyah
+                }
+                if (!audioOnPage) {
+                    val range = resolveMushafPagePrimaryRange(mushafPage)
+                    if (range != null) {
+                        lastSyncedAudioPage = mushafPage.pageNumber
+                        val live = audioPlayer.state.value
+                        if (live.isPlaying || live.isLoading) {
+                            audioPlayer.playRange(range.first, range.second, range.third)
+                        } else {
+                            audioPlayer.stop()
+                        }
+                    }
+                }
+            }
         } else if (!hasSwitchedLayout && lastRead?.surahNumber != state.surah.number) {
             viewModel.saveReadingPosition(state.surah.number, state.initialAyah)
         }
@@ -479,9 +501,9 @@ fun ReaderScreen(
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 64
         }
     }
-    // On a phone held sideways the bars leave only a few Quran lines, so they wait for a tap instead.
+    // Mushaf opens full-screen with floating controls on demand (tap margin or top/gutter button).
     val isShortWindow = LocalConfiguration.current.screenHeightDp < ReaderShortWindowDp
-    val barsWaitForTap = isMushafMode && isShortWindow
+    val barsWaitForTap = isMushafMode
     var isHeaderExpanded by rememberSaveable { mutableStateOf(!barsWaitForTap) }
 
     LaunchedEffect(isMushafMode, isShortWindow) {
@@ -1536,64 +1558,106 @@ private fun SurahOpeningHeader(
 
     val meaning = surah.localizedMeaning(language)
     val showMeaning = meaning.isNotBlank() && !meaning.equals(surah.transliteration, ignoreCase = true)
+    val metaLine = lString(
+        R.string.reader_surah_meta,
+        surah.number,
+        revelationLabel,
+        lString(R.string.surah_ayah_count, surah.ayahCount)
+    )
+    val compact = LocalDensity.current.fontScale < 1.3f
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = if (compact) 10.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        if (compact) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = surah.transliteration,
+                        style = RoomType.Heading,
+                        color = surfaceColors.primaryInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (showMeaning) "$meaning · $metaLine" else metaLine,
+                        style = RoomType.Small,
+                        color = surfaceColors.secondaryInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Text(
+                        text = surah.arabicName,
+                        fontFamily = AmiriFontFamily,
+                        fontSize = 28.sp,
+                        lineHeight = 36.sp,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = 0.sp,
+                            localeList = LocaleList("ar")
+                        ),
+                        color = surfaceColors.primaryInk,
+                        textAlign = TextAlign.End
+                    )
+                }
+            }
+        } else {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = surah.arabicName,
+                    fontFamily = AmiriFontFamily,
+                    fontSize = 32.sp,
+                    lineHeight = 44.sp,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.sp,
+                        localeList = LocaleList("ar")
+                    ),
+                    color = surfaceColors.primaryInk,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
             Text(
-                text = surah.arabicName,
-                fontFamily = AmiriFontFamily,
-                fontSize = 32.sp,
-                lineHeight = 44.sp,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.Normal,
-                    letterSpacing = 0.sp,
-                    localeList = LocaleList("ar")
-                ),
+                text = surah.transliteration,
+                style = RoomType.Heading,
                 color = surfaceColors.primaryInk,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
+                textAlign = TextAlign.Center
             )
-        }
 
-        Spacer(modifier = Modifier.height(4.dp))
+            if (showMeaning) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = meaning,
+                    style = RoomType.Body,
+                    color = surfaceColors.secondaryInk,
+                    textAlign = TextAlign.Center
+                )
+            }
 
-        Text(
-            text = surah.transliteration,
-            style = RoomType.Heading,
-            color = surfaceColors.primaryInk,
-            textAlign = TextAlign.Center
-        )
+            Spacer(modifier = Modifier.height(4.dp))
 
-        if (showMeaning) {
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = meaning,
-                style = RoomType.Body,
+                text = metaLine,
+                style = RoomType.Small,
                 color = surfaceColors.secondaryInk,
                 textAlign = TextAlign.Center
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = lString(
-                R.string.reader_surah_meta,
-                surah.number,
-                revelationLabel,
-                lString(R.string.surah_ayah_count, surah.ayahCount)
-            ),
-            style = RoomType.Small,
-            color = surfaceColors.secondaryInk,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -1624,7 +1688,7 @@ private fun SurahOpeningHeader(
         }
 
         if (!surah.bismillah.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
             val bismillahSize = (preferences.arabicFontSizeSp * 0.92f).coerceIn(22f, 40f)
             val formattedBismillah = remember(surah.bismillah, preferences.scriptStyle) {
                 surah.bismillah.split(" ").joinToString(" ") {
@@ -1649,7 +1713,7 @@ private fun SurahOpeningHeader(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
         HorizontalDivider(thickness = 1.dp, color = surfaceColors.hairlineBorder)
     }
 }
@@ -2354,6 +2418,7 @@ private fun ReaderActionBar(
     ) {
         ReaderGlassBar(
             surfaceColors = surfaceColors,
+            radius = if (largeFont) ReaderDockRadius else 26.dp,
             backdrop = glass.backdrop,
             hazeState = glass.hazeState,
             modifier = (if (largeFont) Modifier.widthIn(max = ReaderMaxContentWidth).fillMaxWidth() else Modifier)
@@ -2367,8 +2432,8 @@ private fun ReaderActionBar(
                         Row(
                             modifier = Modifier
                                 // Without a page arrow after it, the last label keeps clear of the rounded end.
-                                .padding(start = 4.dp, end = if (mushafPage == null) 14.dp else 4.dp, top = 4.dp, bottom = 4.dp)
-                                .heightIn(min = 64.dp),
+                                .padding(start = 4.dp, end = if (mushafPage == null) 14.dp else 4.dp, top = 3.dp, bottom = 3.dp)
+                                .heightIn(min = 52.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -2384,6 +2449,7 @@ private fun ReaderActionBar(
                                 playing = false,
                                 onClick = onListen,
                                 contentDescription = lString(R.string.reader_listen_btn),
+                                size = 48.dp,
                                 modifier = Modifier.clip(CircleShape).testTag("toolbar_listen_btn")
                             )
                             MushafCompactActionButton(
@@ -2505,19 +2571,19 @@ private fun MushafCompactActionButton(
     val colors = roomColors()
     Column(
         modifier = modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(colors.button)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 6.dp),
+            .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = colors.ink,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(18.dp)
         )
         Text(
             text = label,

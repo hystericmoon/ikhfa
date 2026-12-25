@@ -192,4 +192,45 @@ class RecitationAlignerTest {
         assertEquals(4, afterAyah1.correctCount)
         assertEquals(0, afterAyah1.wrongCount)
     }
+
+    @Test
+    fun `re-reciting a wrong word directly clears the error and resumes after it`() {
+        val aligner = RecitationAligner(buildFatihahAyah1And2())
+        aligner.processWord("بسم")
+        // Two unrelated words mark "الله" (index 1) WRONG and advance cursor to index 2.
+        aligner.processWord("غلط")
+        val afterWrong = aligner.processWord("خطأ")
+        assertEquals(WordStatus.WRONG, afterWrong.words[1].status)
+        assertEquals(1, afterWrong.wrongCount)
+        assertEquals(2, afterWrong.cursor)
+
+        // User self-corrects by reciting "الله" again.
+        val afterFix = aligner.processWord("الله")
+        assertEquals(WordStatus.CORRECT, afterFix.words[1].status)
+        assertEquals(0, afterFix.wrongCount)
+        assertEquals(2, afterFix.cursor)
+
+        // Continuing forward finishes cleanly.
+        val done = aligner.processSpokenText("الرحمن الرحيم الحمد لله رب العالمين")
+        assertTrue(done.isComplete)
+        assertEquals(8, done.correctCount)
+        assertEquals(0, done.wrongCount)
+    }
+
+    @Test
+    fun `restarting one word before a wrong word clears the error and continues`() {
+        val aligner = RecitationAligner(buildFatihahAyah1And2())
+        aligner.processWord("بسم")
+        aligner.processWord("غلط")
+        val afterWrong = aligner.processWord("خطأ")
+        assertEquals(WordStatus.WRONG, afterWrong.words[1].status)
+
+        // Restart from "بسم" then read "الله الرحمن"
+        val afterRestart = aligner.processSpokenText("بسم الله الرحمن")
+        assertEquals(WordStatus.CORRECT, afterRestart.words[0].status)
+        assertEquals(WordStatus.CORRECT, afterRestart.words[1].status)
+        assertEquals(WordStatus.CORRECT, afterRestart.words[2].status)
+        assertEquals(0, afterRestart.wrongCount)
+        assertEquals(3, afterRestart.cursor)
+    }
 }

@@ -241,6 +241,8 @@ class ReaderScreenTest {
     @Test
     fun `mushaf quiet control row supports jump sheet and flow anchor controls`() {
         open(surah = 67, initialAyah = 1, layout = ReaderLayoutMode.MUSHAF_PAGE)
+        waitForTag("reader_collapsed_header_pill")
+        rule.onNodeWithTag("reader_collapsed_header_pill").performClick()
         waitForTag("mushaf_jump_page_btn")
 
         rule.onNodeWithTag("mushaf_recall_toggle_btn").assertIsDisplayed()

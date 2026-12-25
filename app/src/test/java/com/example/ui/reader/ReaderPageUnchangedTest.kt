@@ -170,29 +170,29 @@ class ReaderPageUnchangedTest {
     @Test
     fun `mushaf page is where it was`() = check(
         listOf(
-            "16,260 790x1344",
-            "-730,327 678x1253; 84,327 678x1253; 850,327 678x1253",
-            "16,260 790x1190",
-            "-730,327 678x1099; 84,327 678x1099; 850,327 678x1099"
+            "8,8 806x1766",
+            "-766,71 742x1683; 40,71 742x1683; 846,71 742x1683",
+            "8,8 806x1442",
+            "-766,71 742x1359; 40,71 742x1359; 846,71 742x1359"
         ), mushaf(1f))
 
     @Test
     fun `mushaf page is where it was at 200 percent text`() = check(
         listOf(
-            "16,342 790x1119",
-            "-730,409 678x1028; 84,409 678x1028; 850,409 678x1028",
-            "16,342 790x1108",
-            "-730,409 678x1017; 84,409 678x1017; 850,409 678x1017"
+            "8,8 806x1766",
+            "-766,71 742x1683; 40,71 742x1683; 846,71 742x1683",
+            "8,8 806x1442",
+            "-766,71 742x1359; 40,71 742x1359; 846,71 742x1359"
         ), mushaf(2f))
 
     @Test
     @Config(qualifiers = "w360dp-h780dp-xhdpi")
     fun `mushaf page is where it was on a narrow phone`() = check(
         listOf(
-            "16,260 688x1122",
-            "-628,327 576x1031; 748,327 576x1031; 84,327 576x1031",
-            "16,260 688x968",
-            "-628,327 576x877; 748,327 576x877; 84,327 576x877"
+            "8,8 704x1544",
+            "-664,71 640x1461; 40,71 640x1461; 744,71 640x1461",
+            "8,8 704x1220",
+            "-664,71 640x1137; 40,71 640x1137; 744,71 640x1137"
         ), mushaf(1f))
 
     /** The bars wait for a tap here, so the page has the whole window, or all of it above the player. */
@@ -201,9 +201,9 @@ class ReaderPageUnchangedTest {
     fun `mushaf page fills the window in landscape`() = check(
         listOf(
             "24,8 1734x806",
-            "-1646,75 761x715; -801,75 761x715; 1822,75 761x715; 2667,75 761x715; 88,75 761x715; 933,75 761x715",
+            "-1654,71 765x723; -797,71 765x723; 1814,71 765x723; 2671,71 765x723; 80,71 765x723; 937,71 765x723",
             "24,8 1734x482",
-            "-1646,75 761x391; -801,75 761x391; 1822,75 761x391; 2667,75 761x391; 88,75 761x391; 933,75 761x391"
+            "-1654,71 765x399; -797,71 765x399; 1814,71 765x399; 2671,71 765x399; 80,71 765x399; 937,71 765x399"
         ), mushaf(1f))
 
     private fun shown(tag: String) =
@@ -251,9 +251,13 @@ class ReaderPageUnchangedTest {
     }
 
     @Test
-    fun `in portrait the bars are there from the start`() {
+    fun `in portrait the bars wait for a tap and never move the page`() {
         open(ReaderLayoutMode.MUSHAF_PAGE, 1f)
+        assertEquals(listOf(false, false, false), barsShown())
+        val page = bounds("mushaf_15line_container")
+        rule.onNodeWithTag("reader_collapsed_header_pill").performClick()
         assertEquals(listOf(true, true, true), barsShown())
+        assertEquals(page, bounds("mushaf_15line_container"))
     }
 
     /** Reading the 15-line page at a text size: no word over another, none squashed, none out of reach. */
@@ -340,7 +344,7 @@ class ReaderPageUnchangedTest {
         check(
         listOf(
             "0,0 822x1782",
-            "24,577 774x271"
+            "24,447 774x271"
         ), listOf(bounds("reader_ayah_list"), bounds("ayah_item_1")))
     }
 
@@ -352,8 +356,8 @@ class ReaderPageUnchangedTest {
         rule.waitForIdle()
         val root = rule.onRoot().fetchSemanticsNode().size.height
         val pill = rule.onAllNodes(hasTestTag("reader_floating_toolbar")).fetchSemanticsNodes().first()
-        // 174px: the full-width bar this replaced.
-        assertEquals(174, (root - (pill.positionInRoot.y - 10).roundToInt()))
+        // 146px: the slimmer floating pill dock.
+        assertEquals(146, (root - (pill.positionInRoot.y - 10).roundToInt()))
     }
 
     @Test
