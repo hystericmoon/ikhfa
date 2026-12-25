@@ -29,6 +29,7 @@ import com.example.R
 import com.example.data.HadithDetail
 import com.example.data.ReaderPreferences
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GlassCard
 import com.example.ui.hadithbooks.withPlainArabicPunctuation
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
@@ -164,7 +165,9 @@ private fun HadithDetailSheet(
             }
         }
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        GlassCard(Modifier.fillMaxWidth()) {
+          val colors = roomColors()
+          Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     detail.title,
@@ -199,6 +202,10 @@ private fun HadithDetailSheet(
             }
             val quiet = listOf(detail.grade, detail.attribution).filter { it.isNotBlank() }.joinToString(", ")
             if (quiet.isNotEmpty()) Text(quiet, style = RoomType.Small, color = colors.muted)
+          }
+        }
+        GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            val colors = roomColors()
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(
                     text = detail.translationText,

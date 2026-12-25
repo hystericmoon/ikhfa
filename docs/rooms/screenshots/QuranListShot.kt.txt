@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppColorPalette
@@ -29,6 +31,10 @@ import com.example.data.AudioLoopMode
 import com.example.data.AudioPlaybackState
 import com.example.data.Ayah
 import com.example.data.ReadingBookmark
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.art.LocalDrawInline
+import com.example.ui.glass.GlassTier
+import com.example.ui.glass.LocalGlassTier
 import com.example.data.SurahQueueItem
 import com.example.memorization.AyahMemorizationEntity
 import com.example.memorization.AyahNoteEntity
@@ -57,7 +63,8 @@ abstract class QuranListShotBase(
     private val palette: AppColorPalette,
     private val lang: AppLanguage = AppLanguage.ENGLISH,
     private val scale: Float = 1f,
-    private val includeExtras: Boolean = false
+    private val includeExtras: Boolean = false,
+    private val tier: GlassTier? = null
 ) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
 
@@ -134,7 +141,9 @@ abstract class QuranListShotBase(
             IkhfaTheme(mode, palette) {
                 ProvideLocalizedStrings(lang) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        key(screen.value) { screen.value() }
+                        CompositionLocalProvider(LocalDrawInline provides true, LocalGlassTier provides tier) {
+                            key(screen.value) { screen.value() }
+                        }
                     }
                 }
             }
@@ -154,14 +163,17 @@ abstract class QuranListShotBase(
         }
         settle(24)
         capture("list")
-
-        if (!includeExtras) return
+        rule.onNodeWithTag("surah_list").performTouchInput { swipeUp() }
+        capture("scrolled")
 
         // 2. Search mode active
         rule.onNodeWithTag("quran_search_btn").performClick()
         settle(10)
         rule.onNode(hasSetTextAction()).performTextInput("Mulk")
         capture("search")
+
+        vm.onSearchQueryChange("zzzz")
+        capture("search-empty")
 
         // Reset search
         vm.onSearchQueryChange("")
@@ -181,7 +193,8 @@ abstract class QuranListShotBase(
         }
         settle(16)
         rule.onNodeWithTag("surah_item_1").performClick()
-        rule.onNodeWithTag("surah_item_3").performClick()
+        // Short screens have not composed the third row.
+        if (rule.onAllNodesWithTag("surah_item_3").fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithTag("surah_item_3").performClick()
         capture("queue")
 
         // 4. Mini player active
@@ -198,6 +211,8 @@ abstract class QuranListShotBase(
             }
         }
         capture("miniplayer")
+
+        if (!includeExtras) return
 
         // 5. Saved bookmarks sheet
         val surahsByNum = runBlocking { graph.quranRepository.getSurahs().associateBy { it.number } }
@@ -278,14 +293,34 @@ class QuranListShotDark : QuranListShotBase("dark", AppThemeMode.DARK, AppColorP
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class QuranListShotRose : QuranListShotBase("rose", AppThemeMode.LIGHT, AppColorPalette.ROSE_QUARTZ)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
 class QuranListShotGold : QuranListShotBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
-class QuranListShotId160 : QuranListShotBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+class QuranListShotId200 : QuranListShotBase("id200", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 2f)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-xhdpi")
+class QuranListShotLand : QuranListShotBase("land", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class QuranListShotNarrow : QuranListShotBase("narrow", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class QuranListShotSolid : QuranListShotBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, tier = GlassTier.SOLID)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w840dp-h1180dp-mdpi")
 class QuranListShotTablet : QuranListShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)

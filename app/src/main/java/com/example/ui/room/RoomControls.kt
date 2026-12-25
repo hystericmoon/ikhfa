@@ -337,6 +337,8 @@ fun RoomChoice(
     testTags: List<String> = emptyList()
 ) {
     val colors = roomColors()
+    // With large text equal shares would cut words in two, so each choice takes its own width.
+    val equal = LocalDensity.current.fontScale < 1.3f
     FlowRow(
         modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -347,7 +349,7 @@ fun RoomChoice(
             val content = if (on) colors.onAccent else colors.ink
             Row(
                 Modifier
-                    .weight(1f)
+                    .then(if (equal) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 52.dp)
                     .then(
                         if (on) Modifier.background(colors.accent, RoundedCornerShape(PillRadius))

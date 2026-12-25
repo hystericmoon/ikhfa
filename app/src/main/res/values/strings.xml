@@ -876,8 +876,10 @@
     <string name="search_filter_group_memorization">Memorization</string>
     <string name="search_filters_clear">Clear all</string>
     <string name="search_filter_show_results">Show results</string>
-    <string name="search_filter_show_one_result">Show 1 result</string>
-    <string name="search_filter_show_count">Show %1$d results</string>
+    <plurals name="search_filter_show_count">
+        <item quantity="one">Show %1$d result</item>
+        <item quantity="other">Show %1$d results</item>
+    </plurals>
     <string name="search_facet_browse_hint">Showing results matching your active filters.</string>
     <string name="search_hadith_open_detail_hint">Opens Hadith details</string>
     <string name="hadith_topics_tab_heading">Browse by topic</string>
@@ -921,11 +923,9 @@
     <string name="hadithbooks_download_book_cd">Download %1$s, about %2$d MB</string>
     <string name="hadithbooks_count_size">%1$,d hadith · about %2$d MB download</string>
     <string name="hadithbooks_count">%1$,d hadith</string>
-    <string name="hadithbooks_state_missing">Not downloaded</string>
     <string name="hadithbooks_state_queued">Waiting to download</string>
     <string name="hadithbooks_state_downloading">Downloading %1$d%%</string>
     <string name="hadithbooks_state_preparing">Preparing search…</string>
-    <string name="hadithbooks_state_ready">Ready offline</string>
     <string name="hadithbooks_failed_network">Download failed. Check your connection.</string>
     <string name="hadithbooks_failed_checksum">The downloaded file did not match the expected copy, so nothing was added.</string>
     <string name="hadithbooks_failed_storage">Could not save the book. Check free storage.</string>
@@ -1127,14 +1127,9 @@
     <string name="hadithroom_error_title">Couldn\'t load hadith</string>
     <string name="hadithroom_memorize">Memorize this hadith</string>
     <string name="hadithroom_source_short">fawazahmed0/hadith-api</string>
-    <string name="hadithbooks_count_languages">%1$,d hadith in Arabic, English and Indonesian</string>
-    <string name="hadithbooks_open">Open</string>
-    <string name="hadithbooks_download_size">Download, %1$d MB</string>
     <string name="hadithbooks_spoken">%1$s, %2$,d hadith, %3$s</string>
     <string name="hadithbooks_spoken_downloaded">downloaded</string>
     <string name="hadithbooks_spoken_missing">not downloaded</string>
-    <string name="hadithbooks_spoken_failed">download failed</string>
-    <string name="hadithbooks_percent">%1$d%%</string>
 
 
     <!-- Rooms: Settings, About, update banner (task 6) -->

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,6 +43,8 @@ import com.example.R
 import com.example.data.ReaderPreferences
 import com.example.data.hadithbooks.HadithSearchRequest
 import com.example.ui.components.FilterAction
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.groupPlace
 import com.example.ui.hadithbooks.HadithEntryCard
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
@@ -50,6 +52,7 @@ import com.example.ui.room.LocalRoomColors
 import com.example.ui.room.Room
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomContentTop
 import com.example.ui.room.RoomEmpty
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
@@ -185,7 +188,8 @@ fun UnifiedSearchScreen(
         selectedTab = state.scope.ordinal,
         onTabSelected = { viewModel.onScopeSelected(SearchScope.entries[it]) },
         swipeable = false,
-        headerState = header
+        headerState = header,
+        drawing = null
     ) { tab ->
         // The state holds one scope at a time, so only the chosen page has anything to show.
         Box(Modifier.fillMaxSize()) {
@@ -228,7 +232,7 @@ private val UnifiedSearchUiState.totalHits: Int
 internal val UnifiedSearchUiState.resultCount: Int?
     get() = if (isIndexing || isSearching || showsTopics) null else totalHits
 
-private val Gutter = 20.dp
+private val Gutter = 16.dp
 
 @Composable
 private fun SearchResults(
@@ -266,8 +270,8 @@ private fun SearchResults(
     Box(Modifier.fillMaxSize().testTag("unified_search_results")) {
         if (state.isIndexing || empty) {
             Column(Modifier.fillMaxSize()) {
-                if (hasChips) SearchActiveFilters(filters, viewModel, Modifier.padding(start = Gutter, end = Gutter, top = 14.dp))
-                if (needsBooks) NoBooksLine(actions.onOpenSixBooks, Modifier.padding(horizontal = Gutter))
+                if (hasChips) SearchActiveFilters(filters, viewModel, Modifier.padding(start = Gutter, end = Gutter, top = RoomContentTop))
+                if (needsBooks) NoBooksLine(actions.onOpenSixBooks, Modifier.padding(start = Gutter, end = Gutter, top = RoomContentTop))
                 Box(Modifier.weight(1f)) {
                     when {
                         state.isIndexing -> RoomLoading(label = lString(R.string.loading_quran))
@@ -289,18 +293,21 @@ private fun SearchResults(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Gutter, end = Gutter, bottom = 24.dp)
+                contentPadding = PaddingValues(start = Gutter, end = Gutter, top = RoomContentTop, bottom = 24.dp)
             ) {
                 if (hasChips) {
-                    item(key = "chips") { SearchActiveFilters(filters, viewModel, Modifier.padding(top = 14.dp)) }
+                    item(key = "chips") { SearchActiveFilters(filters, viewModel) }
                 }
                 if (needsBooks) {
-                    item(key = "no_books") { NoBooksLine(actions.onOpenSixBooks) }
+                    item(key = "no_books") {
+                        NoBooksLine(actions.onOpenSixBooks, Modifier.padding(top = if (hasChips) 12.dp else 0.dp))
+                    }
                 }
                 if (topics) {
                     item(key = "topics_header") { SearchHeading(lString(R.string.topics_heading)) }
-                    items(items = state.topics, key = { "topic_${it.id}" }) { topic ->
+                    itemsIndexed(items = state.topics, key = { _, it -> "topic_${it.id}" }) { index, topic ->
                         TopicRow(
+                            place = groupPlace(index, state.topics.size),
                             topic = topic,
                             language = language,
                             expanded = state.selectedTopicId == topic.id,
@@ -314,15 +321,19 @@ private fun SearchResults(
                 }
 
                 if (state.query.isBlank() && hasChips) {
-                    item(key = "facet_browse_banner") { QuietLine(lString(R.string.search_facet_browse_hint)) }
+                    item(key = "facet_browse_banner") {
+                        GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            QuietLine(lString(R.string.search_facet_browse_hint))
+                        }
+                    }
                 }
 
                 if (state.quranHits.isNotEmpty()) {
                     item(key = "hdr_quran") {
                         SearchHeading(lString(R.string.search_heading_count, lString(R.string.search_scope_quran), state.quranHits.size))
                     }
-                    items(items = state.quranHits, key = { "qh_${it.surah}_${it.ayah}" }) { hit ->
-                        QuranResult(hit, state.query, preferences, actions)
+                    itemsIndexed(items = state.quranHits, key = { _, it -> "qh_${it.surah}_${it.ayah}" }) { index, hit ->
+                        QuranResult(hit, state.query, preferences, actions, groupPlace(index, state.quranHits.size))
                     }
                 }
 
@@ -330,8 +341,10 @@ private fun SearchResults(
                     item(key = "hdr_hadith") {
                         SearchHeading(lString(R.string.search_heading_count, lString(R.string.search_scope_hadith), state.hadithHits.size))
                     }
-                    items(items = state.hadithHits, key = { "hh_${it.id}" }) { hit ->
-                        HadithResult(hit, state.query) { actions.onOpenHadith(hit.id) }
+                    itemsIndexed(items = state.hadithHits, key = { _, it -> "hh_${it.id}" }) { index, hit ->
+                        HadithResult(hit, state.query, groupPlace(index, state.hadithHits.size)) {
+                            actions.onOpenHadith(hit.id)
+                        }
                     }
                 }
 
@@ -344,8 +357,9 @@ private fun SearchResults(
                             onAction = { state.bookRequest?.let(actions.onSeeAllBookHits) }
                         )
                     }
-                    items(items = books.entries, key = { "bk_${it.ref}" }) { entry ->
+                    itemsIndexed(items = books.entries, key = { _, it -> "bk_${it.ref}" }) { index, entry ->
                         HadithEntryCard(
+                            place = groupPlace(index, books.entries.size),
                             entry = entry,
                             words = books.words,
                             onClick = { actions.onOpenBookHadith(entry.ref) }
@@ -357,8 +371,10 @@ private fun SearchResults(
                     item(key = "hdr_notes") {
                         SearchHeading(lString(R.string.search_heading_count, lString(R.string.search_scope_notes), state.noteHits.size))
                     }
-                    items(items = state.noteHits, key = { "nh_${it.surah}_${it.ayah}" }) { note ->
-                        NoteResult(note, state.query) { actions.onOpenReader(note.surah, note.ayah) }
+                    itemsIndexed(items = state.noteHits, key = { _, it -> "nh_${it.surah}_${it.ayah}" }) { index, note ->
+                        NoteResult(note, state.query, groupPlace(index, state.noteHits.size)) {
+                            actions.onOpenReader(note.surah, note.ayah)
+                        }
                     }
                 }
 
@@ -375,12 +391,12 @@ private fun SearchResults(
 
 @Composable
 private fun NoBooksLine(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().testTag("search_no_books")) {
+    GlassCard(modifier.fillMaxWidth().testTag("search_no_books")) {
         QuietLine(lString(R.string.search_books_none))
         RoomButton(
             lString(R.string.search_books_none_btn),
             onOpen,
-            Modifier.fillMaxWidth().padding(top = 8.dp).testTag("search_open_six_books"),
+            Modifier.fillMaxWidth().padding(top = 12.dp).testTag("search_open_six_books"),
             RoomButtonStyle.SECONDARY
         )
     }

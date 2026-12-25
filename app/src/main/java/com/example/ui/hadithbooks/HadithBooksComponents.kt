@@ -30,7 +30,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.sp
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomType
-import com.example.ui.room.hairlineBelow
+import com.example.ui.room.sliceEnds
+import com.example.ui.room.sliceShape
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.InGlass
+import com.example.ui.glass.glass
+import com.example.ui.glass.joinsBottom
+import com.example.ui.glass.joinsTop
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.example.ui.room.roomColors
 import com.example.R
 import com.example.data.AppLanguage
@@ -128,21 +139,50 @@ internal fun GradeLine(text: String, weak: Boolean, modifier: Modifier = Modifie
     }
 }
 
-/** A hadith in a list: a flat row, one TalkBack node, the whole row opens it. */
+/**
+ * One row's slice of a sheet of glass, holding its own content. [modifier] goes on the slice
+ * itself, inside its corners, so a press stays within them.
+ */
 @Composable
-fun HadithEntryCard(entry: HadithEntry, words: List<String>, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = roomColors()
+internal fun GlassSlice(
+    place: GroupPlace,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 6.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxWidth().glass(GlassRole.CARD, 28.dp, place.joinsTop, place.joinsBottom)) {
+        InGlass {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(sliceShape(place))
+                    .then(modifier)
+                    .padding(sliceEnds(place))
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                content = content
+            )
+        }
+    }
+}
+
+/** A hadith in a list: one TalkBack node, the whole row opens it. [place] joins it to its sheet. */
+@Composable
+fun HadithEntryCard(
+    entry: HadithEntry,
+    words: List<String>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    place: GroupPlace? = null
+) {
     val indonesian = LocalAppLanguage.current == AppLanguage.INDONESIAN
     val snippet = HadithSnippets.of(entry, words, indonesian)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("hadithbook_hit_${entry.bookKey}_${entry.id}")
-            .clickable(role = Role.Button, onClick = onClick)
-            .hairlineBelow(colors.hairline)
-            .padding(vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
+    val row = modifier
+        .testTag("hadithbook_hit_${entry.bookKey}_${entry.id}")
+        .clickable(role = Role.Button, onClick = onClick)
+        .semantics(mergeDescendants = true) {}
+    GlassSlice(place ?: GroupPlace.ONLY, row) {
+        val colors = roomColors()
         Text(
             text = citationLabel(entry),
             style = RoomType.Small.copy(fontWeight = FontWeight.Bold),

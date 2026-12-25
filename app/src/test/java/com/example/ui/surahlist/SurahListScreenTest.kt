@@ -316,4 +316,44 @@ class SurahListScreenTest {
         rule.onNodeWithTag("saved_bookmark_item_67_1").assertIsDisplayed()
         rule.onNodeWithText("Al-Mulk").assertIsDisplayed()
     }
+
+    @Test
+    fun continueBarResumesAndStandsAsideForSearchAndAudio() {
+        val graph = IkhfaAppGraph.get(ctx)
+        val vm = SurahListViewModel(graph.quranRepository, graph.memorizationRepository)
+        var resumed = 0
+        var audio by mutableStateOf(AudioPlaybackState())
+
+        rule.setContent {
+            IkhfaTheme {
+                ProvideLocalizedStrings(AppLanguage.ENGLISH) {
+                    SurahListScreen(
+                        viewModel = vm,
+                        audioState = audio,
+                        lastReadBookmark = ReadingBookmark(2, 255),
+                        onOpenSurah = { _, _ -> },
+                        onResumeReading = { resumed++ }
+                    )
+                }
+            }
+        }
+
+        waitForTag("surah_list_continue_bar")
+        rule.onNodeWithText("Al-Baqara 2:255").assertIsDisplayed()
+        // The bar says where to go on, so the title does not say it a second time.
+        rule.onNodeWithTag("room_status").assertDoesNotExist()
+        rule.onNodeWithTag("surah_list_continue_bar").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, resumed)
+
+        rule.onNodeWithTag("quran_search_btn").performClick()
+        waitForTag("search_surah_input")
+        rule.onNodeWithTag("surah_list_continue_bar").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Back").performClick()
+        waitForTag("surah_list_continue_bar")
+
+        audio = AudioPlaybackState(isPlaying = true, surah = 2, currentAyah = 1, rangeStartAyah = 1, rangeEndAyah = 286)
+        waitForTag("surah_list_mini_player")
+        rule.onNodeWithTag("surah_list_continue_bar").assertDoesNotExist()
+        rule.onNodeWithTag("room_status").assertExists()
+    }
 }

@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -76,6 +76,9 @@ import com.example.ui.room.RoomButtonStyle
 import com.example.ui.room.RoomChip
 import com.example.ui.room.RoomChoice
 import com.example.ui.room.RoomHeading
+import com.example.ui.room.RoomContentTop
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.groupPlace
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomLoading
@@ -115,7 +118,7 @@ private fun BooksList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().testTag(testTag),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = RoomContentTop, bottom = 28.dp),
         content = content
     )
 }
@@ -138,7 +141,6 @@ private fun gradeLabel(word: String) =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SixBooksResults(state: HadithBooksUiState, viewModel: HadithBooksViewModel) {
-    val colors = roomColors()
     val download = rememberDownload(viewModel)
     val listState = rememberLazyListState()
     val results = state.results
@@ -152,47 +154,51 @@ internal fun SixBooksResults(state: HadithBooksUiState, viewModel: HadithBooksVi
     }
     LoadMoreAtEnd(listState, results?.entries?.size ?: 0, viewModel::loadMoreResults)
 
+    // One character that is not a number searches nothing yet.
+    val tooShort = state.query.trim().let { it.length < 2 && it.toIntOrNull() == null }
+    // The empty block below says it; no "0 results" line above it.
+    val none = !tooShort && !state.searching && results?.total == 0
+    val filtered = state.bookFilter != null || state.hideWeak || state.gradeWord != null
     BooksList("hadithbooks_results", listState) {
-        item(key = "filters") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.bookFilter?.let { key ->
-                    RoomChip(
-                        bookShortName(key),
-                        { viewModel.setBookFilter(null) },
-                        Modifier.testTag("hadithbooks_chip_book")
+        if (filtered || !none) item(key = "filters") {
+            GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp), padding = PaddingValues(20.dp, 14.dp)) {
+                val colors = roomColors()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.bookFilter?.let { key ->
+                        RoomChip(
+                            bookShortName(key),
+                            { viewModel.setBookFilter(null) },
+                            Modifier.testTag("hadithbooks_chip_book")
+                        )
+                    }
+                    if (state.hideWeak) {
+                        RoomChip(
+                            lString(R.string.hadithbooks_filter_hide_weak),
+                            { viewModel.setHideWeak(false) },
+                            Modifier.testTag("hadithbooks_chip_weak")
+                        )
+                    }
+                    state.gradeWord?.let { grade ->
+                        RoomChip(lString(gradeLabel(grade)), viewModel::clearGrade, Modifier.testTag("hadithbooks_filter_grade"))
+                    }
+                }
+                if (!none) {
+                    val status = when {
+                        tooShort -> lString(R.string.hadithbooks_keep_typing)
+                        state.searching || results == null -> lString(R.string.hadithbooks_searching)
+                        results.total == 1 -> lString(R.string.hadithbooks_one_result)
+                        else -> lString(R.string.hadithbooks_results, results.total)
+                    }
+                    Text(
+                        text = status,
+                        style = RoomType.Small.copy(fontWeight = FontWeight.Bold),
+                        color = colors.ink,
+                        modifier = Modifier.padding(top = if (filtered) 8.dp else 0.dp)
+                            .testTag("hadithbooks_count")
+                            .semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
-                if (state.hideWeak) {
-                    RoomChip(
-                        lString(R.string.hadithbooks_filter_hide_weak),
-                        { viewModel.setHideWeak(false) },
-                        Modifier.testTag("hadithbooks_chip_weak")
-                    )
-                }
-                state.gradeWord?.let { grade ->
-                    RoomChip(lString(gradeLabel(grade)), viewModel::clearGrade, Modifier.testTag("hadithbooks_filter_grade"))
-                }
             }
-        }
-        // One character that is not a number searches nothing yet.
-        val tooShort = state.query.trim().let { it.length < 2 && it.toIntOrNull() == null }
-        // The empty block below says it; no "0 results" line above it.
-        val none = !tooShort && !state.searching && results?.total == 0
-        if (!none) item(key = "count") {
-            val status = when {
-                tooShort -> lString(R.string.hadithbooks_keep_typing)
-                state.searching || results == null -> lString(R.string.hadithbooks_searching)
-                results.total == 1 -> lString(R.string.hadithbooks_one_result)
-                else -> lString(R.string.hadithbooks_results, results.total)
-            }
-            Text(
-                text = status,
-                style = RoomType.Small.copy(fontWeight = FontWeight.Bold),
-                color = colors.ink,
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-                    .testTag("hadithbooks_count")
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-            )
         }
         if (results != null && !tooShort) {
             if (results.total == 0 && !state.searching) {
@@ -202,52 +208,62 @@ internal fun SixBooksResults(state: HadithBooksUiState, viewModel: HadithBooksVi
                     val resources = LocalLocalizedResources.current
                     val names = searched.joinToString(", ") { resources.getString(it.shortNameRes) }
                     val missing = missingBooks(state, viewModel.catalog)
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        RoomHeading(lString(R.string.hadithbooks_no_results_title))
-                        Text(
-                            text = lString(R.string.hadithbooks_no_results_body, state.resultsQuery.trim(), names),
-                            style = RoomType.Body,
-                            color = colors.ink,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                        )
-                        if (state.hideWeak) {
+                    GlassCard(Modifier.fillMaxWidth()) {
+                        val colors = roomColors()
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = lString(R.string.hadithbooks_no_results_hide_weak),
-                                style = RoomType.Small,
-                                color = colors.muted
+                                lString(R.string.hadithbooks_no_results_title),
+                                style = RoomType.Heading,
+                                color = colors.ink,
+                                modifier = Modifier.semantics { heading() }
                             )
-                        }
-                        if (state.bookFilter != null || state.hideWeak || state.gradeWord != null) {
-                            RoomButton(
-                                lString(R.string.hadithbooks_clear_filters),
-                                viewModel::clearFilters,
-                                Modifier.fillMaxWidth().testTag("hadithbooks_clear_filters")
+                            Text(
+                                text = lString(R.string.hadithbooks_no_results_body, state.resultsQuery.trim(), names),
+                                style = RoomType.Body,
+                                color = colors.ink,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             )
-                        }
-                        if (missing.isNotEmpty()) {
-                            RoomButton(
-                                lString(R.string.hadithbooks_download_rest, missing.sumOf { it.downloadMb }),
-                                { download(missing) },
-                                Modifier.fillMaxWidth().testTag("hadithbooks_download_missing"),
-                                style = RoomButtonStyle.SECONDARY,
-                                icon = RoomIcons.Download
-                            )
+                            if (state.hideWeak) {
+                                Text(
+                                    text = lString(R.string.hadithbooks_no_results_hide_weak),
+                                    style = RoomType.Small,
+                                    color = colors.muted
+                                )
+                            }
+                            if (filtered) {
+                                RoomButton(
+                                    lString(R.string.hadithbooks_clear_filters),
+                                    viewModel::clearFilters,
+                                    Modifier.fillMaxWidth().testTag("hadithbooks_clear_filters")
+                                )
+                            }
+                            if (missing.isNotEmpty()) {
+                                RoomButton(
+                                    lString(R.string.hadithbooks_download_rest, missing.sumOf { it.downloadMb }),
+                                    { download(missing) },
+                                    Modifier.fillMaxWidth().testTag("hadithbooks_download_missing"),
+                                    style = RoomButtonStyle.SECONDARY,
+                                    icon = RoomIcons.Download
+                                )
+                            }
                         }
                     }
                 }
             }
-            items(results.entries, key = { it.ref }) { entry ->
-                HadithEntryCard(entry, results.words, onClick = { viewModel.openDetail(entry) })
+            itemsIndexed(results.entries, key = { _, it -> it.ref }) { index, entry ->
+                HadithEntryCard(
+                    entry,
+                    results.words,
+                    onClick = { viewModel.openDetail(entry) },
+                    place = groupPlace(index, results.entries.size)
+                )
             }
             if (results.entries.size < results.total) {
                 item(key = "more") {
                     RoomButton(
                         lString(R.string.hadithbooks_load_more),
                         viewModel::loadMoreResults,
-                        Modifier.fillMaxWidth().padding(top = 16.dp).testTag("hadithbooks_load_more"),
+                        Modifier.fillMaxWidth().padding(top = 12.dp).testTag("hadithbooks_load_more"),
                         style = RoomButtonStyle.SECONDARY
                     )
                 }
@@ -284,52 +300,55 @@ internal fun SixBooksFilterSheet(state: HadithBooksUiState, viewModel: HadithBoo
 
 @Composable
 internal fun SixBooksChapters(state: HadithBooksUiState, viewModel: HadithBooksViewModel, book: String) {
-    val colors = roomColors()
     var number by rememberSaveable { mutableStateOf("") }
     BooksList("hadithbooks_chapters") {
         item(key = "jump") {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    RoomTextField(
-                        value = number,
-                        onValueChange = { number = it.take(8) },
-                        label = lString(R.string.hadithbooks_jump_label),
-                        // Muslim has numbers such as 1599a, so the keyboard must offer letters.
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = if (book == "muslim") KeyboardType.Ascii else KeyboardType.Decimal,
-                            imeAction = ImeAction.Go
-                        ),
-                        keyboardActions = KeyboardActions(onGo = { viewModel.jumpTo(number) }),
-                        modifier = Modifier.weight(1f).testTag("hadithbooks_jump_input")
-                    )
-                    RoomButton(
-                        lString(R.string.hadithbooks_jump_go),
-                        { viewModel.jumpTo(number) },
-                        Modifier.widthIn(min = 80.dp).testTag("hadithbooks_jump_go"),
-                        style = RoomButtonStyle.SECONDARY
-                    )
-                }
-                state.jumpMissing?.let {
-                    Text(
-                        text = lString(R.string.hadithbooks_jump_missing, it),
-                        style = RoomType.Small,
-                        color = colors.ink,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
+            GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp), padding = PaddingValues(16.dp)) {
+                val colors = roomColors()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RoomTextField(
+                            value = number,
+                            onValueChange = { number = it.take(8) },
+                            label = lString(R.string.hadithbooks_jump_label),
+                            // Muslim has numbers such as 1599a, so the keyboard must offer letters.
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (book == "muslim") KeyboardType.Ascii else KeyboardType.Decimal,
+                                imeAction = ImeAction.Go
+                            ),
+                            keyboardActions = KeyboardActions(onGo = { viewModel.jumpTo(number) }),
+                            modifier = Modifier.weight(1f).testTag("hadithbooks_jump_input")
+                        )
+                        RoomButton(
+                            lString(R.string.hadithbooks_jump_go),
+                            { viewModel.jumpTo(number) },
+                            Modifier.widthIn(min = 80.dp).testTag("hadithbooks_jump_go"),
+                            style = RoomButtonStyle.SECONDARY
+                        )
+                    }
+                    state.jumpMissing?.let {
+                        Text(
+                            text = lString(R.string.hadithbooks_jump_missing, it),
+                            style = RoomType.Small,
+                            color = colors.ink,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
                 }
             }
         }
-        items(state.sections, key = { it.number }) { section ->
+        itemsIndexed(state.sections, key = { _, it -> it.number }) { index, section ->
             val count = lString(R.string.hadithbooks_count, section.count)
             RoomRow(
                 title = chapterTitle(book, section.number, section.title),
                 supporting = if (section.number == 0) count
                 else lString(R.string.hadithbooks_chapter_number, section.number) + ", " + count,
                 onClick = { viewModel.openSection(section.number) },
-                modifier = Modifier.testTag("hadithbooks_chapter_${section.number}")
+                modifier = Modifier.testTag("hadithbooks_chapter_${section.number}"),
+                place = groupPlace(index, state.sections.size)
             )
         }
     }
@@ -342,10 +361,24 @@ internal fun SixBooksSection(state: HadithBooksUiState, viewModel: HadithBooksVi
     LoadMoreAtEnd(listState, state.sectionEntries.size, viewModel::loadMoreSection)
     BooksList("hadithbooks_section", listState) {
         if (section != null) {
-            item(key = "title") { RoomHeading(chapterTitle(book, number, section.title)) }
+            item(key = "title") {
+                GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    Text(
+                        chapterTitle(book, number, section.title),
+                        style = RoomType.Heading,
+                        color = roomColors().ink,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                }
+            }
         }
-        items(state.sectionEntries, key = { it.id }) { entry ->
-            HadithEntryCard(entry, emptyList(), onClick = { viewModel.openDetail(entry) })
+        itemsIndexed(state.sectionEntries, key = { _, it -> it.id }) { index, entry ->
+            HadithEntryCard(
+                entry,
+                emptyList(),
+                onClick = { viewModel.openDetail(entry) },
+                place = groupPlace(index, state.sectionEntries.size)
+            )
         }
     }
 }
@@ -436,7 +469,11 @@ internal fun SixBooksDetailActions(entry: HadithEntry, viewModel: HadithBooksVie
 @Composable
 internal fun SixBooksDetailBar(entry: HadithEntry, state: HadithBooksUiState, viewModel: HadithBooksViewModel) {
     val count = (state.states?.get(entry.bookKey) as? HadithBookState.Ready)?.count ?: 0
-    RoomButtonRow(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+    GlassCard(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+        padding = PaddingValues(10.dp)
+    ) {
+      RoomButtonRow {
         RoomButton(
             lString(R.string.hadithbooks_previous),
             { viewModel.step(-1) },
@@ -451,108 +488,129 @@ internal fun SixBooksDetailBar(entry: HadithEntry, state: HadithBooksUiState, vi
             style = RoomButtonStyle.SECONDARY,
             enabled = entry.id < count
         )
+      }
     }
 }
 
-/** One hadith on flat paper: citation, Arabic, one quiet line, then the translation. */
+/** One hadith: citation, Arabic and grade on one card, the translation on the next. */
 @Composable
 internal fun SixBooksDetail(entry: HadithEntry, viewModel: HadithBooksViewModel, preferences: ReaderPreferences) {
-    val colors = roomColors()
     val text = detailText(entry, viewModel)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .testTag("hadithbooks_detail")
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 20.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = RoomContentTop, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column {
-            Text(
-                text = text.citation,
-                style = RoomType.Heading,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = chapterTitle(entry.bookKey, entry.section, entry.sectionTitle),
-                style = RoomType.Small,
-                color = colors.muted
-            )
-        }
-
-        val arabic = entry.arabic
-        if (arabic != null) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                SelectionContainer {
+        GlassCard(Modifier.fillMaxWidth()) {
+            val colors = roomColors()
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column {
                     Text(
-                        text = withPlainArabicPunctuation(arabic),
-                        fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
-                        fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(20f, 34f).sp,
-                        lineHeight = (preferences.arabicFontSizeSp * 1.65f).coerceIn(34f, 58f).sp,
+                        text = text.citation,
+                        style = RoomType.Heading,
                         color = colors.ink,
-                        style = RoomType.Body.copy(
-                            fontWeight = FontWeight.Normal,
-                            letterSpacing = 0.sp,
-                            localeList = LocaleList("ar")
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = chapterTitle(entry.bookKey, entry.section, entry.sectionTitle),
+                        style = RoomType.Small,
+                        color = colors.muted
                     )
                 }
-            }
-        } else {
-            Text(text = lString(R.string.hadithbooks_missing_arabic), style = RoomType.Body, color = colors.muted)
-        }
 
-        // Grade and source as one quiet line in words.
-        val shown = entry.grades.shownGrade()
-        val grade = shown?.let { lString(R.string.hadithbooks_grade_by, it.grader, it.grade) } ?: text.gradeNote
-        val source = lString(R.string.hadithroom_source_short)
-        GradeLine(
-            listOfNotNull(grade?.trimEnd('.'), source).joinToString(" · "),
-            weak = shown?.isWeak == true,
-            modifier = Modifier.testTag("hadithbooks_grade_line")
-        )
+                val arabic = entry.arabic
+                if (arabic != null) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        SelectionContainer {
+                            Text(
+                                text = withPlainArabicPunctuation(arabic),
+                                fontFamily = resolveArabicFontFamily(preferences.arabicFontOption),
+                                fontSize = (preferences.arabicFontSizeSp * 0.85f).coerceIn(20f, 34f).sp,
+                                lineHeight = (preferences.arabicFontSizeSp * 1.65f).coerceIn(34f, 58f).sp,
+                                color = colors.ink,
+                                style = RoomType.Body.copy(
+                                    fontWeight = FontWeight.Normal,
+                                    letterSpacing = 0.sp,
+                                    localeList = LocaleList("ar")
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                } else {
+                    Text(text = lString(R.string.hadithbooks_missing_arabic), style = RoomType.Body, color = colors.muted)
+                }
 
-        text.missingNotice?.let {
-            Text(
-                text = it,
-                style = RoomType.Body.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.ink,
-                modifier = Modifier.testTag("hadithbooks_missing_translation")
-            )
-        }
-        text.translation?.let { translation ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = text.translationLabel,
-                    style = RoomType.Small.copy(fontWeight = FontWeight.Bold),
-                    color = colors.muted,
-                    modifier = Modifier.semantics { heading() }
+                // Grade and source as one quiet line in words.
+                val shown = entry.grades.shownGrade()
+                val grade = shown?.let { lString(R.string.hadithbooks_grade_by, it.grader, it.grade) } ?: text.gradeNote
+                val source = lString(R.string.hadithroom_source_short)
+                GradeLine(
+                    listOfNotNull(grade?.trimEnd('.'), source).joinToString(" · "),
+                    weak = shown?.isWeak == true,
+                    modifier = Modifier.testTag("hadithbooks_grade_line")
                 )
-                SelectionContainer {
-                    Text(
-                        text = translation,
-                        style = RoomType.Body.copy(
-                            fontSize = preferences.translationFontSizeSp.sp,
-                            lineHeight = (preferences.translationFontSizeSp * 1.55f).sp,
-                            localeList = LocaleList(if (text.translationColumn == TextColumn.ENGLISH) "en" else "id")
-                        ),
-                        color = colors.ink,
-                        modifier = Modifier.fillMaxWidth().testTag("hadithbooks_translation")
-                    )
+            }
+        }
+
+        if (text.missingNotice != null || text.translation != null) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                val colors = roomColors()
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    text.missingNotice?.let {
+                        Text(
+                            text = it,
+                            style = RoomType.Body.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.ink,
+                            modifier = Modifier.testTag("hadithbooks_missing_translation")
+                        )
+                    }
+                    text.translation?.let { translation ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = text.translationLabel,
+                                style = RoomType.Small.copy(fontWeight = FontWeight.Bold),
+                                color = colors.muted,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            SelectionContainer {
+                                Text(
+                                    text = translation,
+                                    style = RoomType.Body.copy(
+                                        fontSize = preferences.translationFontSizeSp.sp,
+                                        lineHeight = (preferences.translationFontSizeSp * 1.55f).sp,
+                                        localeList = LocaleList(
+                                            if (text.translationColumn == TextColumn.ENGLISH) "en" else "id"
+                                        )
+                                    ),
+                                    color = colors.ink,
+                                    modifier = Modifier.fillMaxWidth().testTag("hadithbooks_translation")
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        if (entry.grades.size > 1) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            val colors = roomColors()
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                RoomHeading(lString(R.string.hadithbooks_grades_heading))
-                entry.grades.forEachIndexed { i, it -> GradeLine(text.gradeLines[i], it.isWeak) }
+                if (entry.grades.size > 1) {
+                    Text(
+                        lString(R.string.hadithbooks_grades_heading),
+                        style = RoomType.Heading,
+                        color = colors.ink,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    entry.grades.forEachIndexed { i, it -> GradeLine(text.gradeLines[i], it.isWeak) }
+                }
+                Text(text = text.source, style = RoomType.Action, color = colors.muted)
             }
         }
-        Text(text = text.source, style = RoomType.Action, color = colors.muted)
     }
 }
 

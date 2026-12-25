@@ -873,8 +873,9 @@
     <string name="search_filter_group_memorization">Hafalan</string>
     <string name="search_filters_clear">Hapus semua</string>
     <string name="search_filter_show_results">Tampilkan hasil</string>
-    <string name="search_filter_show_one_result">Tampilkan 1 hasil</string>
-    <string name="search_filter_show_count">Tampilkan %1$d hasil</string>
+    <plurals name="search_filter_show_count">
+        <item quantity="other">Tampilkan %1$d hasil</item>
+    </plurals>
     <string name="search_facet_browse_hint">Menampilkan hasil yang cocok dengan filter aktif.</string>
     <string name="search_hadith_open_detail_hint">Buka detail Hadis</string>
     <string name="hadith_topics_tab_heading">Jelajahi menurut topik</string>
@@ -918,11 +919,9 @@
     <string name="hadithbooks_download_book_cd">Unduh %1$s, sekitar %2$d MB</string>
     <string name="hadithbooks_count_size">%1$,d hadis · unduhan sekitar %2$d MB</string>
     <string name="hadithbooks_count">%1$,d hadis</string>
-    <string name="hadithbooks_state_missing">Belum diunduh</string>
     <string name="hadithbooks_state_queued">Menunggu diunduh</string>
     <string name="hadithbooks_state_downloading">Mengunduh %1$d%%</string>
     <string name="hadithbooks_state_preparing">Menyiapkan pencarian…</string>
-    <string name="hadithbooks_state_ready">Siap dipakai offline</string>
     <string name="hadithbooks_failed_network">Unduhan gagal. Periksa koneksi Anda.</string>
     <string name="hadithbooks_failed_checksum">Berkas unduhan tidak cocok dengan salinan yang diharapkan, jadi tidak ada yang ditambahkan.</string>
     <string name="hadithbooks_failed_storage">Kitab tidak dapat disimpan. Periksa ruang penyimpanan.</string>
@@ -1124,14 +1123,9 @@
     <string name="hadithroom_error_title">Hadis tidak dapat dimuat</string>
     <string name="hadithroom_memorize">Hafalkan hadis ini</string>
     <string name="hadithroom_source_short">fawazahmed0/hadith-api</string>
-    <string name="hadithbooks_count_languages">%1$,d hadis dalam bahasa Arab, Inggris, dan Indonesia</string>
-    <string name="hadithbooks_open">Buka</string>
-    <string name="hadithbooks_download_size">Unduh, %1$d MB</string>
     <string name="hadithbooks_spoken">%1$s, %2$,d hadis, %3$s</string>
     <string name="hadithbooks_spoken_downloaded">sudah diunduh</string>
     <string name="hadithbooks_spoken_missing">belum diunduh</string>
-    <string name="hadithbooks_spoken_failed">unduhan gagal</string>
-    <string name="hadithbooks_percent">%1$d%%</string>
 
 
     <!-- Rooms: Settings, About, update banner (task 6) -->

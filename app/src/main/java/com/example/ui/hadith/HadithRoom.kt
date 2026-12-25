@@ -22,6 +22,7 @@ import com.example.data.HadithDetail
 import com.example.data.ReaderPreferences
 import com.example.data.hadithbooks.HadithBookState
 import com.example.recognition.RecognitionEngine
+import com.example.ui.art.DrawingState
 import com.example.ui.components.FilterAction
 import com.example.ui.components.HadithHubTab
 import com.example.ui.hadithbooks.HadithBooksViewModel
@@ -36,7 +37,6 @@ import com.example.ui.hadithbooks.bookName
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.lString
 import com.example.ui.room.Room
-import com.example.ui.room.RoomArt
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomLoading
@@ -100,7 +100,6 @@ fun HadithRoom(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    var selectedBook by rememberSaveable { mutableStateOf("") }
     var hifz by remember { mutableStateOf<HadithDetail?>(null) }
 
     val query = if (onBooks) books.query else essentials?.searchQuery.orEmpty()
@@ -187,7 +186,12 @@ fun HadithRoom(
         status = if (inside) null else status,
         largeTitle = !inside,
         headerState = headerState,
-        art = { RoomArt(Room.HADITH) },
+        // The six spines of the drawing light up for the books on this device.
+        drawingState = DrawingState(
+            books = booksViewModel.catalog.indices
+                .filter { books.states?.get(booksViewModel.catalog[it].key) is HadithBookState.Ready }
+                .toSet()
+        ),
         titleContent = if (!fieldOpen) null else {
             {
                 RoomTextField(
@@ -264,7 +268,7 @@ fun HadithRoom(
                 SixBooksChapters(books, booksViewModel, book)
             }
             else -> when (val tab = HadithTabs[page]) {
-                HadithHubTab.BOOKS -> SixBooksShelf(books, booksViewModel, selectedBook) { selectedBook = it }
+                HadithHubTab.BOOKS -> SixBooksShelf(books, booksViewModel)
                 HadithHubTab.TOPICS -> if (essentials == null || hadithViewModel == null) RoomLoading() else {
                     TopicsList(essentials, hadithViewModel) { onSelectTab(HadithHubTab.LIBRARY) }
                 }

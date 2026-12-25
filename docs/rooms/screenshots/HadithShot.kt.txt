@@ -17,7 +17,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -26,6 +29,10 @@ import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
 import com.example.data.HadithRepository
 import com.example.data.ReaderPreferences
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.art.LocalDrawInline
+import com.example.ui.glass.GlassTier
+import com.example.ui.glass.LocalGlassTier
 import com.example.data.hadithbooks.*
 import com.example.recognition.RecognitionEngine
 import com.example.recognition.RecognizedWord
@@ -85,7 +92,8 @@ abstract class HadithShotBase(
     private val palette: AppColorPalette,
     private val lang: AppLanguage = AppLanguage.ENGLISH,
     private val scale: Float = 1f,
-    private val full: Boolean = false
+    private val full: Boolean = false,
+    private val tier: GlassTier? = null
 ) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
 
@@ -136,6 +144,12 @@ abstract class HadithShotBase(
         settle(8)
     }
 
+    /** Clicks by meaning, so a button that has scrolled out of sight still answers. */
+    private fun press(tag: String) {
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        settle(8)
+    }
+
     @Test
     fun render() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
@@ -149,7 +163,9 @@ abstract class HadithShotBase(
             IkhfaTheme(mode, palette) {
                 ProvideLocalizedStrings(lang) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        key(screen.first) { screen.second() }
+                        CompositionLocalProvider(LocalDrawInline provides true, LocalGlassTier provides tier) {
+                            key(screen.first) { screen.second() }
+                        }
                     }
                 }
             }
@@ -169,21 +185,37 @@ abstract class HadithShotBase(
         room(books(), essentials, HadithHubTab.TOPICS)
         capture("05-topics")
 
+        // Every row state at once: ready, downloading, failed, queued, preparing, not downloaded.
+        room(
+            books(
+                ready,
+                "muslim" to HadithBookState.Downloading(42),
+                "abudawud" to HadithBookState.Failed(HadithFailure.NETWORK),
+                "tirmidhi" to HadithBookState.Queued,
+                "nasai" to HadithBookState.Preparing
+            ),
+            essentials, HadithHubTab.BOOKS
+        )
+        capture("08-states")
+        // performScrollTo would wait for frames that never come with the clock held.
+        repeat(3) {
+            rule.onNodeWithTag("hadithbooks_shelf").performTouchInput { swipeUp() }
+            settle(6)
+        }
+        capture("09-states-end")
+
         val detail = books(ready)
         room(detail, essentials, HadithHubTab.BOOKS)
         rule.runOnUiThread { detail.openFromOutside("bukhari:2", null) }
         capture("06-hadith")
         rule.runOnUiThread { detail.openDetail(entry(3, false)) }
         capture("07-hadith-missing-translation")
+        // A copy of the books: emptied, so Saved shows its empty card.
+        runBlocking { ids.forEach { repository.toggleBookmark(it) } }
+        room(books(), essentials, HadithHubTab.SAVED)
+        capture("23-saved-empty")
+        runBlocking { ids.forEach { repository.toggleBookmark(it) } }
         if (!full) return
-
-        room(books(ready, "muslim" to HadithBookState.Downloading(42)), essentials, HadithHubTab.BOOKS)
-        capture("08-downloading-other")
-        click("hadithbook_row_muslim")
-        capture("09-downloading-selected")
-        room(books(ready, "abudawud" to HadithBookState.Failed(HadithFailure.NETWORK)), essentials, HadithHubTab.BOOKS)
-        click("hadithbook_row_abudawud")
-        capture("10-failed")
 
         val browse = books(ready)
         room(browse, essentials, HadithHubTab.BOOKS)
@@ -232,10 +264,12 @@ abstract class HadithShotBase(
         rule.runOnUiThread { essentials.resetFilters() }
 
         room(books(), essentials, HadithHubTab.BOOKS)
-        rule.onNodeWithTag("hadithbook_download_bukhari").performClick()
+        press("hadithbook_download_bukhari")
         capture("24-metered-dialog")
         room(books(ready), essentials, HadithHubTab.BOOKS)
-        rule.onNodeWithTag("hadithbook_remove_bukhari").performScrollTo().performClick()
+        press("hadithbook_more_bukhari")
+        settle(8)
+        rule.onNodeWithTag("hadithbook_remove_bukhari").performClick()
         capture("25-remove-dialog")
         show {}
 
@@ -260,9 +294,6 @@ abstract class HadithShotBase(
         rule.runOnUiThread { essentials.closeHadithDetail() }
         settle()
 
-        runBlocking { ids.forEach { repository.toggleBookmark(it) } }
-        room(books(), essentials, HadithHubTab.SAVED)
-        capture("23-saved-empty")
     }
 }
 
@@ -274,7 +305,12 @@ class HadithShotHarnessLight : HadithShotBase("light", AppThemeMode.LIGHT, AppCo
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class HadithShotHarnessDark : HadithShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO)
+class HadithShotHarnessDark : HadithShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO, full = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class HadithShotHarnessRose : HadithShotBase("rose", AppThemeMode.LIGHT, AppColorPalette.ROSE_QUARTZ)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -284,8 +320,22 @@ class HadithShotHarnessGold : HadithShotBase("gold", AppThemeMode.DARK, AppColor
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
-class HadithShotHarnessLargeId :
-    HadithShotBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+class HadithShotHarnessId200 : HadithShotBase("id200", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 2f, full = true)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-xhdpi")
+class HadithShotHarnessLand : HadithShotBase("land", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class HadithShotHarnessNarrow : HadithShotBase("narrow", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class HadithShotHarnessSolid : HadithShotBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, tier = GlassTier.SOLID)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

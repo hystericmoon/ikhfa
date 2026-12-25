@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -43,7 +43,12 @@ import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonStyle
 import com.example.ui.room.RoomChip
-import com.example.ui.room.RoomHeading
+import com.example.ui.room.RoomContentTop
+import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.GroupPlace
+import com.example.ui.glass.glass
+import com.example.ui.glass.groupPlace
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomLoading
@@ -52,7 +57,7 @@ import com.example.ui.room.RoomRow
 import com.example.ui.room.RoomType
 import com.example.ui.room.roomColors
 
-private val ListPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp)
+private val ListPadding = PaddingValues(start = 16.dp, end = 16.dp, top = RoomContentTop, bottom = 28.dp)
 
 /** Essentials, or with [saved] the bookmarked hadith of every topic. */
 @Composable
@@ -63,7 +68,6 @@ internal fun HadithList(
     onSelectTab: (HadithHubTab) -> Unit
 ) {
     val language = LocalAppLanguage.current
-    val colors = roomColors()
     // Filtered here for this tab: a swipe shows Essentials and Saved side by side.
     val items = remember(state, saved) { state.copy(showBookmarkedOnly = saved).filteredHadiths }
     val starter = state.selectedCategoryId == HadithRepository.CATEGORY_STARTER
@@ -76,18 +80,23 @@ internal fun HadithList(
         modifier = Modifier.fillMaxSize().testTag(if (saved) "hadith_saved_list" else "hadith_list"),
         contentPadding = ListPadding
     ) {
-        if (!saved) {
+        // Essentials always opens with its topic; Saved only has a card while filters are on.
+        val shownCategory = category.takeIf { !starter }
+        if (!saved || state.sheetFilterCount > 0) {
             item(key = "topic") {
-                // The chip below names the picked topic.
-                val picked = state.selectedSubcategory != null || (category != null && !starter)
-                RoomHeading(
-                    lString(if (picked) R.string.hadith_topic_picker_label else R.string.hadith_category_starter),
-                    actionLabel = lString(R.string.hadithroom_change_topic),
-                    onAction = { onSelectTab(HadithHubTab.TOPICS) }
-                )
+                GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp), padding = PaddingValues(20.dp, 12.dp)) {
+                    if (!saved) {
+                        // The chip below names the picked topic.
+                        val picked = state.selectedSubcategory != null || shownCategory != null
+                        TopicHeading(
+                            lString(if (picked) R.string.hadith_topic_picker_label else R.string.hadith_category_starter),
+                            lString(R.string.hadithroom_change_topic)
+                        ) { onSelectTab(HadithHubTab.TOPICS) }
+                    }
+                    ActiveChips(state, viewModel, saved, shownCategory)
+                }
             }
         }
-        item(key = "chips") { ActiveChips(state, viewModel, saved, category.takeIf { !starter }) }
 
         when {
             state.isLoadingList && !saved -> item(key = "loading") {
@@ -130,28 +139,43 @@ internal fun HadithList(
                 }
             }
             else -> {
-                items(items, key = { it.id }) { summary ->
+                itemsIndexed(items, key = { _, it -> it.id }) { index, summary ->
                     HadithRow(
+                        place = groupPlace(index, items.size),
                         summary = summary,
                         bookmarked = summary.id in state.bookmarkedIds,
                         onOpen = { viewModel.openHadith(summary.id) },
                         onToggleBookmark = { viewModel.toggleBookmark(summary.id) }
                     )
                 }
-                if (canLoadMore) {
-                    item(key = "more") { Column(Modifier.padding(top = 16.dp)) { LoadMoreButton(state, viewModel) } }
-                }
                 item(key = "attribution") {
-                    Text(
-                        lString(R.string.hadith_attribution_footer),
-                        style = RoomType.Action,
-                        color = colors.muted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
-                    )
+                    GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp), padding = PaddingValues(20.dp, 14.dp)) {
+                        if (canLoadMore) LoadMoreButton(state, viewModel)
+                        Text(
+                            lString(R.string.hadith_attribution_footer),
+                            style = RoomType.Action,
+                            color = roomColors().muted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = if (canLoadMore) 8.dp else 0.dp)
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** RoomHeading without its space above, for the first line of a card. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TopicHeading(text: String, actionLabel: String, onAction: () -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, style = RoomType.Heading, color = roomColors().ink, modifier = Modifier.semantics { heading() })
+        RoomButton(actionLabel, onAction, style = RoomButtonStyle.TEXT)
     }
 }
 
@@ -225,21 +249,23 @@ private fun ActiveChips(state: HadithUiState, viewModel: HadithViewModel, saved:
 /** Like RoomEmpty, but it sits in a list and its buttons keep their tags. */
 @Composable
 private fun EmptyBlock(title: String, message: String, actions: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        RoomMark(size = 112.dp)
-        Text(
-            title,
-            style = RoomType.Heading,
-            color = roomColors().ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() }
-        )
-        Text(message, style = RoomType.Body, color = roomColors().muted, textAlign = TextAlign.Center)
-        actions()
+    GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp), padding = PaddingValues(24.dp)) {
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            RoomMark(size = 112.dp)
+            Text(
+                title,
+                style = RoomType.Heading,
+                color = roomColors().ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(message, style = RoomType.Body, color = roomColors().muted, textAlign = TextAlign.Center)
+            actions()
+        }
     }
 }
 
@@ -247,6 +273,7 @@ private fun EmptyBlock(title: String, message: String, actions: @Composable Colu
 private fun HadithRow(
     summary: HadithSummary,
     bookmarked: Boolean,
+    place: GroupPlace,
     onOpen: () -> Unit,
     onToggleBookmark: () -> Unit
 ) {
@@ -265,6 +292,7 @@ private fun HadithRow(
             meta.ifEmpty { "HadeethEnc.com" }
         },
         onClick = onOpen,
+        place = place,
         modifier = Modifier.testTag("hadith_card_${summary.id}"),
         trailing = {
             RoomIconButton(
@@ -282,12 +310,17 @@ private fun HadithRow(
 @Composable
 internal fun TopicsList(state: HadithUiState, viewModel: HadithViewModel, onPicked: () -> Unit) {
     val language = LocalAppLanguage.current
-    val colors = roomColors()
+    val rows = state.categories.size + 1
     LazyColumn(modifier = Modifier.fillMaxSize().testTag("hadith_topics_list"), contentPadding = ListPadding) {
         item(key = "header") {
-            Column {
-                RoomHeading(lString(R.string.hadith_topics_tab_heading))
-                Text(lString(R.string.hadith_topics_tab_subtitle), style = RoomType.Small, color = colors.muted)
+            GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Text(
+                    lString(R.string.hadith_topics_tab_heading),
+                    style = RoomType.Heading,
+                    color = roomColors().ink,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(lString(R.string.hadith_topics_tab_subtitle), style = RoomType.Small, color = roomColors().muted)
             }
         }
         item(key = "starter") {
@@ -295,19 +328,21 @@ internal fun TopicsList(state: HadithUiState, viewModel: HadithViewModel, onPick
                 title = lString(R.string.hadith_category_starter),
                 supporting = lString(R.string.hadithroom_on_device),
                 selected = state.selectedCategoryId == HadithRepository.CATEGORY_STARTER,
-                tag = "hadith_topic_starter"
+                tag = "hadith_topic_starter",
+                place = groupPlace(0, rows)
             ) {
                 viewModel.selectCategory(HadithRepository.CATEGORY_STARTER)
                 onPicked()
             }
         }
-        items(state.categories, key = { "topic_${it.id}" }) { category ->
+        itemsIndexed(state.categories, key = { _, it -> "topic_${it.id}" }) { index, category ->
             val subs = state.allCategories.filter { it.parentId == category.id }
             TopicRow(
                 title = category.localizedTitle(language),
                 supporting = lString(R.string.hadithroom_topic_count, category.hadeethsCount),
                 selected = state.selectedCategoryId == category.id && state.selectedSubcategoryId == null,
                 tag = "hadith_topic_${category.id}",
+                place = groupPlace(index + 1, rows),
                 below = if (subs.isEmpty()) null else {
                     {
                         FlowRow(
@@ -338,16 +373,17 @@ private fun TopicRow(
     supporting: String,
     selected: Boolean,
     tag: String,
+    place: GroupPlace,
     below: (@Composable ColumnScope.() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val colors = roomColors()
     // With large text the trailing part gets its own line, too much for a mere arrow.
     val arrow = LocalDensity.current.fontScale < 1.3f
     RoomRow(
         title = title,
         supporting = supporting,
         onClick = onClick,
+        place = place,
         modifier = Modifier.testTag(tag).semantics { this.selected = selected },
         trailing = if (!selected && !arrow) null else {
             {
@@ -355,7 +391,7 @@ private fun TopicRow(
                 if (selected) RoomIcons.Check else RoomIcons.ChevronEnd,
                 null,
                 Modifier.size(22.dp),
-                tint = if (selected) colors.accent else colors.muted
+                tint = if (selected) roomColors().accent else roomColors().muted
             )
             }
         },
@@ -371,8 +407,11 @@ private fun SubTopic(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(if (selected) colors.accent else colors.button)
+            .then(
+                if (selected) Modifier.background(colors.accent, RoundedCornerShape(24.dp))
+                else Modifier.glass(GlassRole.BUTTON, 24.dp)
+            )
+            .clip(RoundedCornerShape(24.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 14.dp, vertical = 8.dp),

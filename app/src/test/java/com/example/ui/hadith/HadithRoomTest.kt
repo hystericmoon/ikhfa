@@ -5,11 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -27,6 +27,12 @@ import com.example.data.HadithDetail
 import com.example.data.HadithRepository
 import com.example.data.ReaderPreferences
 import com.example.data.hadithbooks.HadithBookState
+import com.example.data.hadithbooks.HadithBooksCatalog
+import com.example.data.hadithbooks.HadithBooksSource
+import com.example.data.hadithbooks.HadithFailure
+import com.example.data.hadithbooks.HadithSearchPage
+import com.example.data.hadithbooks.HadithSearchRequest
+import com.example.data.hadithbooks.HadithSection
 import com.example.data.hadithbooks.HadithBooksFixtures
 import com.example.data.hadithbooks.HadithBooksFixtures.Row
 import com.example.data.hadithbooks.HadithBooksRepository
@@ -44,6 +50,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -143,16 +150,64 @@ class HadithRoomTest {
     }
 
     @Test
-    fun `picking a spine changes the book below`() {
-        show(books())
+    fun `every book is a row that downloads itself or by its button`() {
+        val viewModel = books()
+        show(viewModel)
         waitForTag("hadithbook_download_bukhari")
-        rule.onNodeWithTag("hadithbook_row_bukhari").assertIsSelected()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        rule.onNodeWithTag("hadithbook_row_bukhari")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assertContentDescriptionEquals("Sahih al-Bukhari, 2 hadith, not downloaded")
-        rule.onNodeWithTag("hadithbook_row_muslim").assertIsNotSelected().performClick()
-        waitForTag("hadithbook_download_muslim")
-        rule.onNodeWithTag("hadithbook_row_muslim").assertIsSelected()
-        waitForNoTag("hadithbook_download_bukhari")
+        rule.onNodeWithTag("hadithbook_download_muslim").assertExists()
+        assertEquals(false, exists("hadithbook_more_bukhari"))
+        rule.onNodeWithTag("hadithbook_row_muslim").performScrollTo().performClick()
+        waitForTag("hadithbooks_confirm")
+        assertEquals(HadithBookState.NotDownloaded, viewModel.uiState.value.states?.get("muslim"))
+    }
+
+    @Test
+    fun `a busy book only cancels and a failed one offers another try`() {
+        val source = FixedBooks(
+            mapOf(
+                "bukhari" to HadithBookState.Queued,
+                "muslim" to HadithBookState.Downloading(42),
+                "abudawud" to HadithBookState.Preparing,
+                "tirmidhi" to HadithBookState.Failed(HadithFailure.NETWORK),
+                "nasai" to HadithBookState.Ready(5)
+            )
+        )
+        show(HadithBooksViewModel(source, SavedStateHandle()))
+        waitForTag("hadithbook_row_bukhari")
+        fun spoken(key: String) = rule.onNodeWithTag("hadithbook_row_$key")
+            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals(true, spoken("bukhari").endsWith("Waiting to download"))
+        // Quarter steps, not every percent.
+        assertEquals(true, spoken("muslim").endsWith("Downloading 25%"))
+        assertEquals(true, spoken("abudawud").endsWith("Preparing search…"))
+        assertEquals(true, spoken("tirmidhi").endsWith("Download failed. Check your connection."))
+        assertEquals("Sunan an-Nasa'i, 5 hadith, downloaded", spoken("nasai"))
+        listOf("bukhari", "muslim", "abudawud").forEach { key ->
+            rule.onNodeWithTag("hadithbook_row_$key").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+            rule.onNodeWithTag("hadithbook_cancel_$key").performScrollTo().performClick()
+        }
+        assertEquals(listOf("bukhari", "muslim", "abudawud"), source.cancelled)
+        rule.onNodeWithTag("hadithbook_download_tirmidhi")
+            .assertContentDescriptionEquals("Retry downloading Jami' at-Tirmidhi")
+    }
+
+    @Test
+    fun `removing a book is in its row menu and asks first`() {
+        val viewModel = books()
+        show(viewModel)
+        waitForTag("hadithbook_download_bukhari")
+        viewModel.download(listOf("bukhari"))
+        waitForTag("hadithbook_more_bukhari")
+        rule.onNodeWithTag("hadithbook_more_bukhari").performScrollTo().performClick()
+        waitForTag("hadithbook_remove_bukhari")
+        rule.onNodeWithTag("hadithbook_remove_bukhari").performClick()
+        waitForTag("hadithbooks_confirm")
+        assertEquals(true, viewModel.uiState.value.states?.get("bukhari") is HadithBookState.Ready)
+        rule.onNodeWithTag("hadithbooks_confirm").performClick()
+        waitForTag("hadithbook_download_bukhari")
     }
 
     @Test
@@ -204,13 +259,13 @@ class HadithRoomTest {
     }
 
     @Test
-    fun `back steps from a hadith to its chapter, the chapters and the stack`() {
+    fun `back steps from a hadith to its chapter, the chapters and the books`() {
         val viewModel = books()
         show(viewModel)
         waitForTag("hadithbook_download_bukhari")
         viewModel.download(listOf("bukhari"))
-        waitForTag("hadithbook_open_bukhari")
-        rule.onNodeWithTag("hadithbook_open_bukhari").performScrollTo().performClick()
+        waitForTag("hadithbook_more_bukhari")
+        rule.onNodeWithTag("hadithbook_row_bukhari").performScrollTo().performClick()
         waitForTag("hadithbooks_chapter_1")
         rule.onNodeWithTag("hadithbooks_chapter_1").performClick()
         waitForTag("hadithbook_hit_bukhari_1")
@@ -261,4 +316,22 @@ class HadithRoomTest {
         rule.onAllNodes(hasContentDescription("كلمة", substring = true), useUnmergedTree = true)
             .fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }
+}
+
+/** Books that stay in the states they are given, and remember what was cancelled. */
+private class FixedBooks(initial: Map<String, HadithBookState>) : HadithBooksSource {
+    val cancelled = mutableListOf<String>()
+    override val catalog = HadithBooksCatalog.books
+    override val states = MutableStateFlow<Map<String, HadithBookState>?>(
+        catalog.associate { it.key to (initial[it.key] ?: HadithBookState.NotDownloaded) }
+    )
+    override fun download(bookKeys: Collection<String>) {}
+    override fun cancel(bookKey: String) { cancelled += bookKey }
+    override fun remove(bookKey: String) {}
+    override suspend fun search(request: HadithSearchRequest, offset: Int, limit: Int) =
+        HadithSearchPage(0, emptyList(), emptyList())
+    override suspend fun sections(bookKey: String): List<HadithSection> = emptyList()
+    override suspend fun sectionPage(bookKey: String, section: Int, offset: Int, limit: Int): List<HadithEntry> = emptyList()
+    override suspend fun entry(bookKey: String, id: Int): HadithEntry? = null
+    override suspend fun findByNumber(bookKey: String, number: String): HadithEntry? = null
 }

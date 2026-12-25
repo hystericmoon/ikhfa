@@ -22,6 +22,10 @@ import com.example.data.AppColorPalette
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
 import com.example.data.ReaderPreferences
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.art.LocalDrawInline
+import com.example.ui.glass.GlassTier
+import com.example.ui.glass.LocalGlassTier
 import com.example.data.hadithbooks.HadithBook
 import com.example.data.hadithbooks.HadithBookState
 import com.example.data.hadithbooks.HadithBooksSource
@@ -72,7 +76,8 @@ abstract class SearchShotBase(
     private val palette: AppColorPalette,
     private val lang: AppLanguage = AppLanguage.ENGLISH,
     private val scale: Float = 1f,
-    private val only: Set<String>? = null
+    private val only: Set<String>? = null,
+    private val tier: GlassTier? = null
 ) {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
 
@@ -165,7 +170,9 @@ abstract class SearchShotBase(
                 ProvideLocalizedStrings(lang) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         val content = screen.value
-                        key(content) { content() }
+                        CompositionLocalProvider(LocalDrawInline provides true, LocalGlassTier provides tier) {
+                            key(content) { content() }
+                        }
                     }
                 }
             }
@@ -234,19 +241,39 @@ class SearchShotHarnessLight : SearchShotBase("light", AppThemeMode.LIGHT, AppCo
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class SearchShotHarnessDark : SearchShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO, only = setOf("all", "quran-arabic", "sheet", "all-nobooks"))
+class SearchShotHarnessDark : SearchShotBase("dark", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class SearchShotHarnessGold : SearchShotBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD, only = setOf("all", "quran-arabic", "sheet", "topics-open", "filters"))
+class SearchShotHarnessRose : SearchShotBase("rose", AppThemeMode.LIGHT, AppColorPalette.ROSE_QUARTZ, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class SearchShotHarnessGold : SearchShotBase("gold", AppThemeMode.DARK, AppColorPalette.OBSIDIAN_GOLD, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
-class SearchShotHarnessId160 : SearchShotBase("id160", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 1.6f)
+class SearchShotHarnessId200 : SearchShotBase("id200", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 2f)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w840dp-h1180dp-xhdpi")
-class SearchShotHarnessTablet : SearchShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "quran-arabic", "sheet"))
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-xhdpi")
+class SearchShotHarnessLand : SearchShotBase("land", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class SearchShotHarnessNarrow : SearchShotBase("narrow", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class SearchShotHarnessSolid : SearchShotBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, tier = GlassTier.SOLID, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w840dp-h1180dp-mdpi")
+class SearchShotHarnessTablet : SearchShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, only = setOf("start", "all", "all-nobooks", "quran-arabic", "noresults", "browse", "topics-open", "hadith-books", "sheet"))

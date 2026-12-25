@@ -656,6 +656,7 @@ private fun RoomHeader(
                 Capped {
                     BarRow(
                         ownWidth = titleContent == null,
+                        oneWord = ' ' !in title && (largeTitle || status == null),
                         back = { if (onBack != null) RoomIconButton(RoomIcons.Back, lString(R.string.room_back), onBack) },
                         actions = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions) },
                         title = {
@@ -776,6 +777,7 @@ private class BlockWindow(val top: Float, val height: Float) : androidx.compose.
 @Composable
 private fun BarRow(
     ownWidth: Boolean,
+    oneWord: Boolean,
     back: @Composable () -> Unit,
     title: @Composable () -> Unit,
     actions: @Composable () -> Unit
@@ -791,7 +793,13 @@ private fun BarRow(
         val from = if (start == null) 0 else start.width + gap
         val between = (width - from - (end?.width?.let { if (it > 0) it + gap else 0 } ?: 0)).coerceAtLeast(0)
         val words = titleM.firstOrNull()
-        val below = ownWidth && words != null && words.minIntrinsicWidth(Constraints.Infinity) > between
+        // A title of one word, such as Al-Qur'an, is never cut in two.
+        val need = when {
+            !ownWidth || words == null -> 0
+            oneWord -> words.maxIntrinsicWidth(Constraints.Infinity)
+            else -> words.minIntrinsicWidth(Constraints.Infinity)
+        }
+        val below = need > between
         val room = if (below) width else between
         val text = words?.measure(Constraints(minWidth = room, maxWidth = room))
         val top = maxOf(48.dp.roundToPx(), start?.height ?: 0, end?.height ?: 0, if (below) 0 else text?.height ?: 0)

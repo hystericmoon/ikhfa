@@ -39,6 +39,9 @@ import com.example.R
 import com.example.data.RevelationType
 import com.example.ui.hadith.HadithCollectionFilter
 import com.example.ui.hadith.HadithGradeFilter
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
+import com.example.ui.localization.lPlural
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
@@ -155,11 +158,8 @@ internal fun SearchFilterSheet(
                 )
                 val count = state.resultCount
                 RoomButton(
-                    when (count) {
-                        null -> lString(R.string.search_filter_show_results)
-                        1 -> lString(R.string.search_filter_show_one_result)
-                        else -> lString(R.string.search_filter_show_count, count)
-                    },
+                    if (count == null) lString(R.string.search_filter_show_results)
+                    else lPlural(R.plurals.search_filter_show_count, count),
                     onDismiss,
                     Modifier.testTag("search_filter_show")
                 )
@@ -268,8 +268,11 @@ private fun SearchChoice(options: List<String>, selected: Int, onSelect: (Int) -
                 Modifier
                     .heightIn(min = 52.dp)
                     .widthIn(min = 72.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (on) colors.accent else colors.button)
+                    .then(
+                        if (on) Modifier.background(colors.accent, RoundedCornerShape(26.dp))
+                        else Modifier.glass(GlassRole.BUTTON, 26.dp)
+                    )
+                    .clip(RoundedCornerShape(26.dp))
                     .testTag(testTags[index])
                     .selectable(on, role = Role.RadioButton) { onSelect(index) }
                     .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -329,9 +332,11 @@ private fun JuzCell(label: String, on: Boolean, onClick: () -> Unit, modifier: M
     Box(
         modifier
             .heightIn(min = 48.dp)
+            .then(
+                if (on) Modifier.background(colors.accent, shape).border(3.dp, colors.ink, shape)
+                else Modifier.glass(GlassRole.BUTTON, 16.dp)
+            )
             .clip(shape)
-            .background(if (on) colors.accent else colors.button)
-            .then(if (on) Modifier.border(3.dp, colors.ink, shape) else Modifier)
             .selectable(on, role = Role.RadioButton, onClick = onClick)
             .semantics { if (spoken != null) contentDescription = spoken }
             .padding(vertical = 8.dp),

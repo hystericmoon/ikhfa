@@ -85,7 +85,7 @@ class HadithBooksScreenTest {
         // Robolectric's default network is metered mobile data, so a confirmation comes first.
         waitForTag("hadithbooks_confirm")
         rule.onNodeWithTag("hadithbooks_confirm").performClick()
-        waitForTag("hadithbook_remove_bukhari")
+        waitForTag("hadithbook_more_bukhari")
         waitForTag("hadith_search_btn")
         rule.onNodeWithTag("hadith_search_btn").performClick()
         waitForTag("hadithbooks_search_input")

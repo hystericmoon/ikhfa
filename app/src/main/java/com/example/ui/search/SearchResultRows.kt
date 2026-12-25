@@ -3,6 +3,7 @@ package com.example.ui.search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +56,8 @@ import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.ui.components.rememberQuranDrawText
 import com.example.ui.components.resolveArabicFontFamily
+import com.example.ui.glass.GroupPlace
+import com.example.ui.hadithbooks.GlassSlice
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonStyle
@@ -61,10 +66,9 @@ import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomType
 import com.example.ui.room.atLeast
-import com.example.ui.room.hairlineBelow
 import com.example.ui.room.roomColors
 
-// Flat results on paper. Each starts with where it is from, and ends with a hairline.
+// Results of one section are slices of one sheet of glass. Each starts with where it is from.
 
 /** A section heading. RoomHeading cannot tag its action, so this one is our own. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -77,7 +81,7 @@ internal fun SearchHeading(
 ) {
     val colors = roomColors()
     FlowRow(
-        Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
@@ -90,7 +94,7 @@ internal fun SearchHeading(
 
 @Composable
 internal fun QuietLine(text: String) {
-    Text(text, style = RoomType.Body, color = roomColors().muted, modifier = Modifier.padding(top = 16.dp))
+    Text(text, style = RoomType.Body, color = roomColors().muted)
 }
 
 /** [text] with the gold mark, bold as well so it does not rest on colour. */
@@ -162,37 +166,38 @@ private fun QuranText(hit: QuranSearchHit, query: String, preferences: ReaderPre
     }
 }
 
-/** One ayah. The row reads it; the mic at the end recites it. */
+/** One ayah. The row reads it; the mic at the end recites it. No [place]: it lies inside a topic. */
 @Composable
-internal fun QuranResult(hit: QuranSearchHit, query: String, preferences: ReaderPreferences, actions: SearchActions) {
-    val colors = roomColors()
+internal fun QuranResult(
+    hit: QuranSearchHit,
+    query: String,
+    preferences: ReaderPreferences,
+    actions: SearchActions,
+    place: GroupPlace?
+) {
     val reference = "${hit.surahName} ${hit.surah}:${hit.ayah}"
     val recite = lString(R.string.search_recite_result_cd, reference)
     val read = lString(R.string.nav_read)
     val juz = lString(R.string.search_juz_suffix, hit.juz)
-    val source = remember(reference, juz, colors.muted) {
-        buildAnnotatedString {
-            append(reference)
-            withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = colors.muted)) { append(juz) }
-        }
-    }
     val onRead = { actions.onOpenReader(hit.surah, hit.ayah) }
     val onRecite = { actions.onOpenRecite(hit.surah, hit.ayah, hit.ayah) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .testTag("search_quran_hit_${hit.surah}_${hit.ayah}")
-            .clickable(onClickLabel = read, role = Role.Button, onClick = onRead)
-            .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(read) { onRead(); true },
-                    CustomAccessibilityAction(recite) { onRecite(); true }
-                )
+    val row = Modifier
+        .testTag("search_quran_hit_${hit.surah}_${hit.ayah}")
+        .clickable(onClickLabel = read, role = Role.Button, onClick = onRead)
+        .semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(read) { onRead(); true },
+                CustomAccessibilityAction(recite) { onRecite(); true }
+            )
+        }
+    val body: @Composable ColumnScope.() -> Unit = {
+        val colors = roomColors()
+        val source = remember(reference, juz, colors.muted) {
+            buildAnnotatedString {
+                append(reference)
+                withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = colors.muted)) { append(juz) }
             }
-            .hairlineBelow(colors.hairline)
-            .padding(top = 8.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(source, style = RoomType.Body.copy(fontWeight = FontWeight.Bold), color = colors.ink, modifier = Modifier.weight(1f))
             RoomIconButton(RoomIcons.Mic, recite, onRecite, Modifier.testTag("search_recite_${hit.surah}_${hit.ayah}"))
@@ -208,26 +213,30 @@ internal fun QuranResult(hit: QuranSearchHit, query: String, preferences: Reader
             )
         }
     }
+    if (place != null) {
+        GlassSlice(place, row, content = body)
+    } else {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(row).padding(vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = body
+        )
+    }
 }
 
 /** A hadith from the essential collection: one node, the whole row opens it. */
 @Composable
-internal fun HadithResult(hit: HadithSearchHit, query: String, onClick: () -> Unit) {
-    val colors = roomColors()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .testTag("search_hadith_hit_${hit.id}")
-            .clickable(
-                onClickLabel = lString(R.string.search_hadith_open_detail_hint),
-                role = Role.Button,
-                onClick = onClick
-            )
-            .semantics(mergeDescendants = true) {}
-            .hairlineBelow(colors.hairline)
-            .padding(vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
+internal fun HadithResult(hit: HadithSearchHit, query: String, place: GroupPlace, onClick: () -> Unit) {
+    val row = Modifier
+        .testTag("search_hadith_hit_${hit.id}")
+        .clickable(
+            onClickLabel = lString(R.string.search_hadith_open_detail_hint),
+            role = Role.Button,
+            onClick = onClick
+        )
+        .semantics(mergeDescendants = true) {}
+    GlassSlice(place, row, spacing = 4.dp) {
+        val colors = roomColors()
         Text(marked(hit.title, query, colors), style = RoomType.Body.copy(fontWeight = FontWeight.Bold), color = colors.ink)
         val source = listOf(hit.attribution, hit.grade).filter { it.isNotBlank() }.joinToString(", ")
         if (source.isNotBlank()) Text(source, style = RoomType.Small, color = colors.muted)
@@ -244,18 +253,13 @@ internal fun HadithResult(hit: HadithSearchHit, query: String, onClick: () -> Un
 }
 
 @Composable
-internal fun NoteResult(note: NoteSearchHit, query: String, onClick: () -> Unit) {
-    val colors = roomColors()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .testTag("search_note_hit_${note.surah}_${note.ayah}")
-            .clickable(onClickLabel = lString(R.string.nav_read), role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}
-            .hairlineBelow(colors.hairline)
-            .padding(vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
+internal fun NoteResult(note: NoteSearchHit, query: String, place: GroupPlace, onClick: () -> Unit) {
+    val row = Modifier
+        .testTag("search_note_hit_${note.surah}_${note.ayah}")
+        .clickable(onClickLabel = lString(R.string.nav_read), role = Role.Button, onClick = onClick)
+        .semantics(mergeDescendants = true) {}
+    GlassSlice(place, row, spacing = 4.dp) {
+        val colors = roomColors()
         Text(
             lString(R.string.search_note_on, "${note.surahName} ${note.surah}:${note.ayah}"),
             style = RoomType.Body.copy(fontWeight = FontWeight.Bold),
@@ -274,22 +278,23 @@ internal fun TopicRow(
     previews: List<QuranSearchHit>,
     preferences: ReaderPreferences,
     onToggle: () -> Unit,
-    actions: SearchActions
+    actions: SearchActions,
+    place: GroupPlace
 ) {
-    val colors = roomColors()
     val state = lString(if (expanded) R.string.search_topic_expanded else R.string.search_topic_collapsed)
-    Column(Modifier.fillMaxWidth().hairlineBelow(colors.hairline)) {
+    GlassSlice(place, spacing = 0.dp) {
+        val colors = roomColors()
         Row(
             Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
                 .testTag("topic_card_${topic.id}")
                 .clickable(role = Role.Button, onClick = onToggle)
                 .semantics(mergeDescendants = true) {
                     stateDescription = state
                     if (expanded) collapse { onToggle(); true } else expand { onToggle(); true }
                 }
-                .heightIn(min = 76.dp)
-                .padding(vertical = 12.dp),
+                .heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -311,7 +316,7 @@ internal fun TopicRow(
         }
         if (expanded) {
             Column(Modifier.padding(start = 12.dp)) {
-                previews.forEach { hit -> QuranResult(hit, "", preferences, actions) }
+                previews.forEach { hit -> QuranResult(hit, "", preferences, actions, place = null) }
             }
         }
     }
