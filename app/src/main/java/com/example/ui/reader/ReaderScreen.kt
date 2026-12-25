@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -81,6 +83,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -201,6 +204,9 @@ import kotlinx.coroutines.withContext
 
 private const val READING_POSITION_SETTLE_MS = 800L
 private val ReaderMaxContentWidth = 720.dp
+
+/** Windows shorter than this (a phone held sideways) show the Mushaf page alone until it is tapped. */
+private const val ReaderShortWindowDp = 480
 
 private data class ReaderAudio(
     val surah: Int?,
@@ -472,10 +478,13 @@ fun ReaderScreen(
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 64
         }
     }
-    var isHeaderExpanded by rememberSaveable { mutableStateOf(true) }
+    // On a phone held sideways the bars leave only a few Quran lines, so they wait for a tap instead.
+    val isShortWindow = LocalConfiguration.current.screenHeightDp < ReaderShortWindowDp
+    val barsWaitForTap = isMushafMode && isShortWindow
+    var isHeaderExpanded by rememberSaveable { mutableStateOf(!barsWaitForTap) }
 
-    LaunchedEffect(isMushafMode) {
-        isHeaderExpanded = true
+    LaunchedEffect(isMushafMode, isShortWindow) {
+        isHeaderExpanded = !barsWaitForTap
     }
 
     LaunchedEffect(isAtTopOfSurah, isMushafMode) {
@@ -511,6 +520,13 @@ fun ReaderScreen(
     val glass = rememberReaderGlassSource()
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Sideways, the camera and the navigation buttons sit beside the page or under it.
+    val pageInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    val pageSides = pageInsets.asPaddingValues()
+    val isSpread = LocalConfiguration.current.screenWidthDp.dp -
+        pageSides.calculateLeftPadding(LayoutDirection.Ltr) -
+        pageSides.calculateRightPadding(LayoutDirection.Ltr) >= MushafSpreadMinWidth
     var bottomBarPx by remember { mutableIntStateOf(0) }
     var restingBarPx by remember(isAudioActive, LocalConfiguration.current) { mutableIntStateOf(0) }
     var headerPx by remember { mutableIntStateOf(0) }
@@ -524,6 +540,10 @@ fun ReaderScreen(
             override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
         }
     }
+
+    val mushafPageReady = successState?.activeMushafPage != null
+    // Without a page to tap (loading, error) the way back must stay on screen.
+    val areBarsShown = isHeaderExpanded || (barsWaitForTap && !mushafPageReady)
 
     val copyAyahToClipboard: (Ayah) -> Unit = { ayah ->
         val surahName = successState?.surahMap?.get(ayah.surah)?.transliteration
@@ -638,27 +658,29 @@ fun ReaderScreen(
                             val range = mushafPageShown?.let { resolveMushafPagePrimaryRange(it) }
                                 ?: Triple(surahNumber, 1, successState.surah.ayahCount)
                             val (targetSurah, targetStart, targetEnd) = range
-                            ReaderActionBar(
-                                mushafPage = mushafPageShown?.pageNumber,
-                                surfaceColors = surfaceColors,
-                                glass = glass,
-                                onGoToPage = turnMushafPage,
-                                onListen = {
-                                    audioPlayer.playRange(
-                                        surah = targetSurah,
-                                        startAyah = targetStart,
-                                        endAyah = targetEnd
-                                    )
-                                },
-                                onRecite = {
-                                    audioPlayer.stop()
-                                    onOpenRecite(targetSurah, targetStart, targetEnd)
-                                },
-                                onCommute = {
-                                    audioPlayer.stop()
-                                    onOpenCommuteMode(targetSurah, targetStart, targetEnd)
-                                }
-                            )
+                            ReaderBarVisibility(visible = !barsWaitForTap || areBarsShown) {
+                                ReaderActionBar(
+                                    mushafPage = mushafPageShown?.pageNumber,
+                                    surfaceColors = surfaceColors,
+                                    glass = glass,
+                                    onGoToPage = turnMushafPage,
+                                    onListen = {
+                                        audioPlayer.playRange(
+                                            surah = targetSurah,
+                                            startAyah = targetStart,
+                                            endAyah = targetEnd
+                                        )
+                                    },
+                                    onRecite = {
+                                        audioPlayer.stop()
+                                        onOpenRecite(targetSurah, targetStart, targetEnd)
+                                    },
+                                    onCommute = {
+                                        audioPlayer.stop()
+                                        onOpenCommuteMode(targetSurah, targetStart, targetEnd)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -725,13 +747,21 @@ fun ReaderScreen(
                         ) {
                             if (isMushafMode && state.activeMushafPage != null) {
                                 MushafPageView(
-                                    modifier = Modifier.layout { measurable, constraints ->
-                                        val height = (constraints.maxHeight - (restingBarPx.takeIf { it > 0 } ?: bottomBarPx))
-                                            .coerceAtLeast(0)
-                                        val placeable = measurable.measure(
-                                            constraints.copy(minHeight = height, maxHeight = height)
+                                    modifier = if (barsWaitForTap && !isAudioActive) {
+                                        Modifier.windowInsetsPadding(pageInsets)
+                                    } else {
+                                        Modifier.layout { measurable, constraints ->
+                                            val height = (constraints.maxHeight - (restingBarPx.takeIf { it > 0 } ?: bottomBarPx))
+                                                .coerceAtLeast(0)
+                                            val placeable = measurable.measure(
+                                                constraints.copy(minHeight = height, maxHeight = height)
+                                            )
+                                            layout(placeable.width, height) { placeable.place(0, 0) }
+                                        }.then(
+                                            if (barsWaitForTap) {
+                                                Modifier.windowInsetsPadding(pageInsets.only(WindowInsetsSides.Horizontal))
+                                            } else Modifier
                                         )
-                                        layout(placeable.width, height) { placeable.place(0, 0) }
                                     },
                                     page = state.activeMushafPage,
                                     surahMap = state.surahMap,
@@ -746,6 +776,8 @@ fun ReaderScreen(
                                     bottomPaddingDp = 4.dp,
                                     isHeaderExpanded = isHeaderExpanded,
                                     onToggleHeader = { isHeaderExpanded = !isHeaderExpanded },
+                                    controlsCoverPage = barsWaitForTap,
+                                    onPageDragged = { if (barsWaitForTap) isHeaderExpanded = false },
                                     jumpSheetRequestId = jumpSheetRequestId,
                                     loadPage = viewModel::loadMushafPage,
                                     peekPage = viewModel::peekMushafPage,
@@ -945,7 +977,7 @@ fun ReaderScreen(
                 ReaderRoomHeader(
                     surfaceColors = surfaceColors,
                     glass = glass,
-                    expanded = isHeaderExpanded,
+                    expanded = areBarsShown,
                     title = headerTitle,
                     status = headerStatus,
                     isMushafMode = isMushafMode,
@@ -953,7 +985,6 @@ fun ReaderScreen(
                     onStatusClick = if (isMushafMode) {
                         { jumpSheetRequestId += 1 }
                     } else null,
-                    onExpand = { isHeaderExpanded = true },
                     onNavigateBack = onNavigateBack,
                     onToggleMushaf = {
                         onToggleLayoutMode(
@@ -967,6 +998,36 @@ fun ReaderScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                )
+
+                ReaderShowBarsButton(
+                    visible = !areBarsShown,
+                    inGutter = barsWaitForTap && isSpread,
+                    onClick = { isHeaderExpanded = true },
+                    surfaceColors = surfaceColors,
+                    glass = glass,
+                    modifier = if (barsWaitForTap && isSpread) {
+                        // Between the two pages, where it covers no word.
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .then(
+                                if (isAudioActive) {
+                                    Modifier
+                                        .windowInsetsPadding(pageInsets.only(WindowInsetsSides.Horizontal))
+                                        .padding(bottom = with(density) { restingBarPx.toDp() })
+                                } else {
+                                    Modifier.windowInsetsPadding(pageInsets)
+                                }
+                            )
+                            .padding(8.dp)
+                    } else {
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    }
                 )
             }
         }
@@ -1202,6 +1263,17 @@ fun ReaderScreen(
     }
 }
 
+/** A bar at the bottom that fades with the header, or at once when motion is reduced. */
+@Composable
+private fun ReaderBarVisibility(visible: Boolean, content: @Composable () -> Unit) {
+    val reduced = rememberReducedMotion()
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reduced) fadeIn(snap()) else fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 3 },
+        exit = if (reduced) fadeOut(snap()) else fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 3 }
+    ) { content() }
+}
+
 @Composable
 private fun ReaderRoomHeader(
     expanded: Boolean,
@@ -1210,7 +1282,6 @@ private fun ReaderRoomHeader(
     isMushafMode: Boolean,
     hasSavedBookmarks: Boolean,
     onStatusClick: (() -> Unit)?,
-    onExpand: () -> Unit,
     onNavigateBack: () -> Unit,
     onToggleMushaf: () -> Unit,
     onOpenBookmarks: () -> Unit,
@@ -1341,42 +1412,59 @@ private fun ReaderRoomHeader(
                 }
             }
         }
+    }
+    }
+}
 
-        AnimatedVisibility(
-            visible = !expanded,
-            enter = if (reduced) fadeIn(snap()) else fadeIn(tween(180)) + slideInVertically(tween(180)) { -it / 2 },
-            exit = if (reduced) fadeOut(snap()) else fadeOut(tween(140)) + slideOutVertically(tween(140)) { -it / 2 },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                )
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
+/** The way back to the bars while they are hidden. */
+@Composable
+private fun ReaderShowBarsButton(
+    visible: Boolean,
+    inGutter: Boolean,
+    onClick: () -> Unit,
+    surfaceColors: ReadingSurfaceColors,
+    glass: ReaderGlassSource,
+    modifier: Modifier = Modifier
+) {
+    val reduced = rememberReducedMotion()
+    val from = if (inGutter) 1 else -1
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reduced) fadeIn(snap()) else fadeIn(tween(180)) + slideInVertically(tween(180)) { from * it / 2 },
+        exit = if (reduced) fadeOut(snap()) else fadeOut(tween(140)) + slideOutVertically(tween(140)) { from * it / 2 },
+        modifier = modifier
+    ) {
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            // The gutter is 42dp wide: a 40dp circle fits it, the touch target stays 48dp.
+            val circle = if (inGutter) 40.dp else 48.dp
             ReaderGlassBar(
                 surfaceColors = surfaceColors,
-                radius = 24.dp,
+                radius = circle / 2,
                 backdrop = glass.backdrop,
                 hazeState = glass.hazeState,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(circle)
             ) {
-                Box(
+                Spacer(modifier = Modifier.size(circle))
+            }
+            // Over the glass, which keeps taps to itself.
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .testTag("reader_collapsed_header_pill"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = RoomIcons.ChevronDown,
+                    contentDescription = lString(R.string.cd_expand_reader_header),
+                    tint = readerBarRoomColors(surfaceColors).ink,
                     modifier = Modifier
-                        .size(48.dp)
-                        .clickable(role = Role.Button, onClick = onExpand)
-                        .testTag("reader_collapsed_header_pill"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = RoomIcons.ChevronDown,
-                        contentDescription = lString(R.string.cd_expand_reader_header),
-                        tint = colors.ink,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                        .size(24.dp)
+                        .rotate(if (inGutter) 180f else 0f)
+                )
             }
         }
-    }
     }
 }
 

@@ -2,6 +2,8 @@ package com.example.ui.reader
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,8 +13,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +40,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -61,10 +66,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -105,11 +118,15 @@ import com.example.ui.room.RoomLoading
 import com.example.ui.room.RoomSheet
 import com.example.ui.room.RoomTextField
 import com.example.ui.room.RoomType
+import com.example.ui.room.rememberReducedMotion
 import com.example.ui.theme.ReadingSurfaceColors
 import com.example.ui.theme.resolveReadingSurfaceColors
 import com.example.ui.theme.tajweedColors
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+
+/** From this width two pages sit side by side. */
+internal val MushafSpreadMinWidth = 600.dp
 
 private enum class PageAnchorViewMode {
     READ,
@@ -154,6 +171,10 @@ fun MushafPageView(
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean = true,
     onToggleHeader: () -> Unit = {},
+    /** The controls lie over the page when shown, so showing them never moves a word. */
+    controlsCoverPage: Boolean = false,
+    /** The reader swiped to another page or scrolled this one. */
+    onPageDragged: () -> Unit = {},
     jumpSheetRequestId: Int = 0,
     loadPage: suspend (Int) -> MushafPageContent,
     peekPage: (Int) -> MushafPageContent? = { null },
@@ -181,7 +202,7 @@ fun MushafPageView(
             .fillMaxSize()
             .background(surfaceColors.canvasBackground)
     ) {
-        val isTwoPageSpread = maxWidth >= 600.dp
+        val isTwoPageSpread = maxWidth >= MushafSpreadMinWidth
 
         if (isTwoPageSpread) {
             MushafTwoPageSpreadPager(
@@ -196,6 +217,8 @@ fun MushafPageView(
                 bottomPaddingDp = bottomPaddingDp,
                 isHeaderExpanded = isHeaderExpanded,
                 onToggleHeader = onToggleHeader,
+                controlsCoverPage = controlsCoverPage,
+                onPageDragged = onPageDragged,
                 jumpSheetRequestId = jumpSheetRequestId,
                 loadPage = loadPage,
                 peekPage = peekPage,
@@ -225,6 +248,8 @@ fun MushafPageView(
                 bottomPaddingDp = bottomPaddingDp,
                 isHeaderExpanded = isHeaderExpanded,
                 onToggleHeader = onToggleHeader,
+                controlsCoverPage = controlsCoverPage,
+                onPageDragged = onPageDragged,
                 jumpSheetRequestId = jumpSheetRequestId,
                 loadPage = loadPage,
                 peekPage = peekPage,
@@ -258,6 +283,8 @@ private fun MushafSinglePagePager(
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean,
     onToggleHeader: () -> Unit,
+    controlsCoverPage: Boolean,
+    onPageDragged: () -> Unit,
     jumpSheetRequestId: Int,
     loadPage: suspend (Int) -> MushafPageContent,
     peekPage: (Int) -> MushafPageContent?,
@@ -320,9 +347,26 @@ private fun MushafSinglePagePager(
         page.ayat.any { QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah) }
     }
     val animatedTopClearance by animateDpAsState(
-        targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
+        targetValue = if (isHeaderExpanded && !controlsCoverPage) topHeaderClearanceDp else 4.dp,
         label = "mushafSingleTopClearance"
     )
+
+    val controls = @Composable {
+        MushafTopEditorialRibbon(
+            pageBadgeLabel = lString(R.string.mushaf_page_title, activePageNum),
+            hasSajdah = hasSajdah,
+            isFixed15Line = isFixed15Line,
+            recall15LineEnabled = recall15LineEnabled,
+            anchorMode = anchorMode,
+            surfaceColors = surfaceColors,
+            editionPalette = editionPalette,
+            onOpenJumpDialog = { showJumpDialog = true },
+            onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
+            onSelectAnchorMode = { anchorMode = it },
+            onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
+            modifier = Modifier.widthIn(max = 720.dp)
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -339,24 +383,11 @@ private fun MushafSinglePagePager(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         AnimatedVisibility(
-            visible = isHeaderExpanded,
+            visible = isHeaderExpanded && !controlsCoverPage,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
-            MushafTopEditorialRibbon(
-                pageBadgeLabel = lString(R.string.mushaf_page_title, activePageNum),
-                hasSajdah = hasSajdah,
-                isFixed15Line = isFixed15Line,
-                recall15LineEnabled = recall15LineEnabled,
-                anchorMode = anchorMode,
-                surfaceColors = surfaceColors,
-                editionPalette = editionPalette,
-                onOpenJumpDialog = { showJumpDialog = true },
-                onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
-                onSelectAnchorMode = { anchorMode = it },
-                onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
-                modifier = Modifier.widthIn(max = 720.dp)
-            )
+            controls()
         }
 
         if (isFixed15Line && recall15LineEnabled) {
@@ -371,7 +402,7 @@ private fun MushafSinglePagePager(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
             )
-        } else if (!isFixed15Line && isHeaderExpanded) {
+        } else if (!isFixed15Line && isHeaderExpanded && !controlsCoverPage) {
             Text(
                 text = when (anchorMode) {
                     PageAnchorViewMode.READ -> lString(R.string.mushaf_anchor_hint_read)
@@ -399,6 +430,7 @@ private fun MushafSinglePagePager(
                     .widthIn(max = 720.dp)
                     .weight(1f)
                     .background(surfaceColors.canvasBackground)
+                    .onDragInside(onPageDragged)
                     .testTag("mushaf_horizontal_pager")
             ) { pagerIdx ->
                 val targetPageNum = pagerIdx + 1
@@ -455,6 +487,16 @@ private fun MushafSinglePagePager(
         }
     }
 
+    if (controlsCoverPage) {
+        MushafControlsOverPage(
+            visible = isHeaderExpanded,
+            topClearance = topHeaderClearanceDp,
+            surfaceColors = surfaceColors,
+            onDismiss = onToggleHeader,
+            controls = controls
+        )
+    }
+
     if (showJumpDialog) {
         MushafJumpPageDialog(
             currentPage = activePageNum,
@@ -484,6 +526,8 @@ private fun MushafTwoPageSpreadPager(
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean,
     onToggleHeader: () -> Unit,
+    controlsCoverPage: Boolean,
+    onPageDragged: () -> Unit,
     jumpSheetRequestId: Int,
     loadPage: suspend (Int) -> MushafPageContent,
     peekPage: (Int) -> MushafPageContent?,
@@ -549,9 +593,25 @@ private fun MushafTwoPageSpreadPager(
         page.ayat.any { QuranScriptFormatter.isSajdahAyah(it.surah, it.ayah) }
     }
     val animatedTopClearance by animateDpAsState(
-        targetValue = if (isHeaderExpanded) topHeaderClearanceDp else 4.dp,
+        targetValue = if (isHeaderExpanded && !controlsCoverPage) topHeaderClearanceDp else 4.dp,
         label = "mushafSpreadTopClearance"
     )
+
+    val controls = @Composable {
+        MushafTopEditorialRibbon(
+            pageBadgeLabel = lString(R.string.mushaf_two_page_spread_label, activeOddPage, activeEvenPage),
+            hasSajdah = spreadHasSajdah,
+            isFixed15Line = isFixed15Line,
+            recall15LineEnabled = recall15LineEnabled,
+            anchorMode = anchorMode,
+            surfaceColors = surfaceColors,
+            editionPalette = editionPalette,
+            onOpenJumpDialog = { showJumpDialog = true },
+            onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
+            onSelectAnchorMode = { anchorMode = it },
+            onToggleMushafDisplayStyle = onToggleMushafDisplayStyle
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -563,23 +623,11 @@ private fun MushafTwoPageSpreadPager(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         AnimatedVisibility(
-            visible = isHeaderExpanded,
+            visible = isHeaderExpanded && !controlsCoverPage,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
-            MushafTopEditorialRibbon(
-                pageBadgeLabel = lString(R.string.mushaf_two_page_spread_label, activeOddPage, activeEvenPage),
-                hasSajdah = spreadHasSajdah,
-                isFixed15Line = isFixed15Line,
-                recall15LineEnabled = recall15LineEnabled,
-                anchorMode = anchorMode,
-                surfaceColors = surfaceColors,
-                editionPalette = editionPalette,
-                onOpenJumpDialog = { showJumpDialog = true },
-                onToggleRecall = { recall15LineEnabled = !recall15LineEnabled },
-                onSelectAnchorMode = { anchorMode = it },
-                onToggleMushafDisplayStyle = onToggleMushafDisplayStyle
-            )
+            controls()
         }
 
         // RTL pager for 302 two-page spreads (Spread 0 = Pages 1 & 2, ..., Spread 301 = Pages 603 & 604)
@@ -591,6 +639,7 @@ private fun MushafTwoPageSpreadPager(
                     .fillMaxWidth()
                     .weight(1f)
                     .background(surfaceColors.canvasBackground)
+                    .onDragInside(onPageDragged)
                     .testTag("mushaf_horizontal_pager")
             ) { spreadIdx ->
                 val oddPageNum = spreadIdx * 2 + 1
@@ -725,6 +774,16 @@ private fun MushafTwoPageSpreadPager(
                 }
             }
         }
+    }
+
+    if (controlsCoverPage) {
+        MushafControlsOverPage(
+            visible = isHeaderExpanded,
+            topClearance = topHeaderClearanceDp,
+            surfaceColors = surfaceColors,
+            onDismiss = onToggleHeader,
+            controls = controls
+        )
     }
 
     if (showJumpDialog) {
@@ -957,7 +1016,7 @@ private fun MushafPrintedPagePanel(
                     )
             ) {
                 if (isFixed15Line) {
-                    // Viewport-fitted 15-Line Justified Madinah Layout (zero vertical scrolling, zero bottom clipping)
+                    // 15-line justified Madinah layout, fitted to the page. It scrolls only when the page is too short.
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1008,16 +1067,31 @@ private fun MushafPrintedPagePanel(
                         } else {
                             (preferences.arabicFontSizeSp * 0.86f).coerceIn(15f, 28f)
                         }
-                        val heightFittedSp = (usableForTextDp / (textLineSlots * perLineFactor * fontScale))
-                            .coerceIn(11.5f, 32f)
-                        val baseLineFontSizeSp = minOf(userPreferredSp, heightFittedSp)
+                        val heightFittedSp = usableForTextDp / (textLineSlots * perLineFactor * fontScale)
+                        // Too short for the whole page at a readable size (landscape, very large text): the
+                        // page scrolls. Squeezed in, its last lines got no height and went missing.
+                        val scrolls = heightFittedSp < smallestMushafTextSp(density)
+                        val baseLineFontSizeSp = when {
+                            !scrolls -> minOf(userPreferredSp, heightFittedSp.coerceAtMost(32f))
+                            isCeremonialOpeningPage -> userPreferredSp
+                            // The width already limits the full lines, so the basmala must not outgrow them.
+                            else -> minOf(userPreferredSp, with(density) { userPreferredSp.dp.toSp().value })
+                        }
 
+                        val scrollState = rememberScrollState()
                         Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = if (isCeremonialOpeningPage) {
-                                Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                            modifier = if (scrolls) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .scrollMark(scrollState, color = surfaceColors.secondaryInk, atEnd = isOddPage)
+                                    .verticalScroll(scrollState)
                             } else {
-                                Arrangement.SpaceBetween
+                                Modifier.fillMaxSize()
+                            },
+                            verticalArrangement = when {
+                                scrolls -> Arrangement.spacedBy(gapDp.dp)
+                                isCeremonialOpeningPage -> Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                                else -> Arrangement.SpaceBetween
                             },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -1329,6 +1403,62 @@ private fun MushafPrintedPagePanel(
             )
         }
     }
+}
+
+/** The control row on a plain strip under the header: the words behind it stay where they are. */
+@Composable
+private fun MushafControlsOverPage(
+    visible: Boolean,
+    topClearance: Dp,
+    surfaceColors: ReadingSurfaceColors,
+    onDismiss: () -> Unit,
+    controls: @Composable () -> Unit
+) {
+    val reduced = rememberReducedMotion()
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reduced) fadeIn(snap()) else fadeIn(tween(180)),
+        exit = if (reduced) fadeOut(snap()) else fadeOut(tween(140))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                // A tap between the buttons must not pick a word nobody can see.
+                .pointerInput(Unit) { detectTapGestures { currentOnDismiss() } }
+                .background(surfaceColors.canvasBackground)
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = topClearance, bottom = 8.dp)
+                .testTag("mushaf_controls_over_page")
+        ) {
+            controls()
+        }
+    }
+}
+
+/** Shows how far a page is scrolled, on the frame line at its outer edge, so a cut page never looks finished. */
+private fun Modifier.scrollMark(state: ScrollState, color: Color, atEnd: Boolean): Modifier = drawBehind {
+    if (state.maxValue <= 0 || state.maxValue == Int.MAX_VALUE) return@drawBehind
+    val height = size.height * size.height / (size.height + state.maxValue)
+    val top = (size.height - height) * state.value / state.maxValue
+    val width = 4.dp.toPx()
+    // The frame line runs 9dp outside the text.
+    val x = if (atEnd) size.width + 9.dp.toPx() - width / 2 else -9.dp.toPx() - width / 2
+    drawRoundRect(color, Offset(x, top), Size(width, height), CornerRadius(width / 2))
+}
+
+/** Calls [onDrag] when a finger moves something inside, not when the app scrolls by itself. */
+private fun Modifier.onDragInside(onDrag: () -> Unit): Modifier = composed {
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available != Offset.Zero) currentOnDrag()
+                return Offset.Zero
+            }
+        }
+    }
+    nestedScroll(connection)
 }
 
 @Composable

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Density
 import com.example.R
 import com.example.align.TajweedRule
 import com.example.data.Ayah
@@ -183,6 +184,15 @@ internal fun JustifiedMushafLineLayout(
 }
 
 /**
+ * The smallest size a 15-line page may shrink its text to. The page has a fixed width, so the limit is
+ * a drawn size: as plain sp it grew with the phone's text size until the words printed over each other.
+ */
+internal fun smallestMushafTextSp(density: Density): Float =
+    minOf(SMALLEST_MUSHAF_TEXT, with(density) { SMALLEST_MUSHAF_TEXT.dp.toSp().value })
+
+private const val SMALLEST_MUSHAF_TEXT = 11.5f
+
+/**
  * Renders one justified 15-line Mushaf text line with:
  * - Dynamic per-line horizontal fit so dense lines never wrap raggedly
  * - Full-ayah translucent selection highlight spanning words & markers
@@ -233,7 +243,7 @@ internal fun MushafJustifiedTextLine(
         }
     }
 
-    val effectiveFontSizeSp = remember(lineConcatText, baseFontSizeSp, availableWidthPx, fontFamily, tokenClusters.size) {
+    val effectiveFontSizeSp = remember(lineConcatText, baseFontSizeSp, availableWidthPx, fontFamily, tokenClusters.size, density) {
         if (availableWidthPx <= 0 || lineConcatText.isBlank()) {
             baseFontSizeSp
         } else {
@@ -255,7 +265,13 @@ internal fun MushafJustifiedTextLine(
             val requiredPx = measured + minPaddingPx
             if (requiredPx > availableWidthPx && requiredPx > 0) {
                 val ratio = (availableWidthPx.toFloat() / requiredPx.toFloat()) * 0.96f
-                (baseFontSizeSp * ratio).coerceIn(11.5f, baseFontSizeSp)
+                // Shrink the drawn size: above 100% the phone does not scale every sp by the same amount.
+                val fitted = if (density.fontScale > 1f) {
+                    with(density) { (baseFontSizeSp.sp.toPx() * ratio).toSp().value }
+                } else {
+                    baseFontSizeSp * ratio
+                }
+                fitted.coerceIn(smallestMushafTextSp(density), baseFontSizeSp)
             } else {
                 baseFontSizeSp
             }

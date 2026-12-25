@@ -68,7 +68,10 @@ class ReaderScreenTest {
     private lateinit var player: EveryAyahAudioPlayer
 
     @After
-    fun tearDown() = database.close()
+    fun tearDown() {
+        closeReader(if (::viewModel.isInitialized) viewModel else null, if (::player.isInitialized) player else null)
+        database.close()
+    }
 
     private fun open(
         surah: Int = 67,

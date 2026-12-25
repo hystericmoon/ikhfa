@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
@@ -120,6 +121,11 @@ abstract class MemorizePracticeShotBase(
         settle(12)
     }
 
+    private fun jump(tag: String, key: String) {
+        rule.onNodeWithTag(tag, useUnmergedTree = true).performScrollToKey(key)
+        settle(12)
+    }
+
     private fun tap(tag: String) {
         rule.onNodeWithTag(tag, useUnmergedTree = true).performClick()
         settle(12)
@@ -147,6 +153,19 @@ abstract class MemorizePracticeShotBase(
                 }
                 for (a in 6..15) {
                     add(AyahMemorizationEntity(67, a, 29, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = today + 3, lastAccuracy = 95))
+                }
+                // Two more due passages, and pages in every state for the map
+                for (a in 1..12) {
+                    add(AyahMemorizationEntity(36, a, 22, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = today - 2, lastAccuracy = 90))
+                }
+                for (a in 1..16) {
+                    add(AyahMemorizationEntity(2, a, 1, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = today + 9, lastAccuracy = 97))
+                }
+                for (a in 17..29) {
+                    add(AyahMemorizationEntity(2, a, 1, MemorizationStatus.MEMORIZING.name, nextReviewEpochDay = today + 2, lastAccuracy = 80))
+                }
+                for (a in 30..37) {
+                    add(AyahMemorizationEntity(2, a, 1, MemorizationStatus.MEMORIZED.name, nextReviewEpochDay = today - 1, lastAccuracy = 85))
                 }
             }
             dao.upsertAll(rows)
@@ -268,6 +287,8 @@ abstract class MemorizePracticeShotBase(
         memorize(MemorizationHubTab.MASTERY_MAP); capture("memorize-map")
         swipe("mastery_map_list"); capture("memorize-map-2")
         swipe("mastery_map_list"); capture("memorize-map-3")
+        jump("mastery_map_list", "mosaic_header"); capture("memorize-map-pages")
+        jump("mastery_map_list", "juz_progress_header"); capture("memorize-map-juz")
         practice(PracticeHubTab.RECITE_STUDIO); capture("practice-recite")
         swipe("practice_hub_list"); capture("practice-recite-2")
         practice(PracticeHubTab.COMMUTE_MODE); capture("practice-commute")
