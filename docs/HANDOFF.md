@@ -5,15 +5,14 @@ State on 25 December 2026.
 ## Read this first
 The redesign (pull request 2) and the fixes after it (pull request 3) are on `main` and released as v1.0.24. The owner chose liquid glass with Ikhfa's own drawings, and tall swipe cards on Home. It is on every screen.
 
-Branch `claude/dazzling-planck-to0jd3` (pull request 4, open) now holds one fix: with tajweed colours on, each Quran word gets the width it is drawn at, so no word is cut off or touches the next one. The owner approved it on 25 December 2026. Do not merge it to `main` until the owner asks: that starts the release build.
+Branch `claude/dazzling-planck-to0jd3` (pull request 4, open) now holds two fixes approved by the owner on 25 December 2026: (1) with tajweed colours on, each Quran word gets the width it is drawn at, so no word is cut off or touches the next one; (2) when the IndoPak Nastaliq font draws the small waw and small ya (U+06E5, U+06E6), `quranDrawChars` swaps them at draw time to U+0657 and U+0656. Do not merge it to `main` until the owner asks: that starts the release build.
 
 Read next: `rooms/DESIGN.md` (the design), `rooms/glass/BUILD.md` (how the glass is built), `rooms/PARTS.md` (parts). `rooms/glass/GLASS.md` and the four pictures beside it keep the reasons and the mock-ups.
 
 ### Order from here
 1. Try v1.0.24 on a real phone (list below).
 2. The owner decides on the hadith translators and licence (see Good to know).
-3. Merge pull request 4 (tajweed width) when the owner asks.
-4. The IndoPak font bug under Look into. The owner has not decided yet. Suggested fix: when that font draws Uthmani text, swap U+06E5 for U+0657 and U+06E6 for U+0656 in `quranDrawChars` (`ArabicFormatters.kt`), as `toIndoPakDisplay` already does. Check the other Madinah-only signs in that font too. It affects up to 2,214 words. Pictures: `bash docs/rooms/screenshots/shoot.sh QuranTextShot`.
+3. Merge pull request 4 (tajweed width and IndoPak small waw/ya) when the owner asks.
 
 ### Look into
 - The Mushaf page now scrolls when it is too short for 15 readable lines (landscape, very large text). Before, words overlapped at 200% text and the last lines went missing in landscape. The owner approved this change on 25 December 2026. A page that fits is drawn exactly as before.
@@ -21,7 +20,7 @@ Read next: `rooms/DESIGN.md` (the design), `rooms/glass/BUILD.md` (how the glass
 - The unit tests share one 512 MB process. A test that opens the reader must call `closeReader` in `tearDown`, or each one keeps a copy of the Quran and the run ends in OutOfMemoryError.
 - `settings_back_button`: `RoomScaffold` has no parameter for a tag on its back button.
 - Tajweed colours split joined letters, so Android draws some words wider than it measures them. `DrawnWidth.kt` gives the word the width it is drawn at. Any new place that shows coloured Quran words must use `rememberDrawnWidthRoom()`. `DrawnWidthTest` checks every coloured word in all six fonts.
-- Not fixed: the IndoPak Nastaliq font picked by hand for the Uthmani text (Change font). That font draws other signs for the small waw and small ya (U+06E5, U+06E6), a small pause sign for example, so `إِنَّهُۥ` in 2:37 is wrong in the verse list, and on the 15-line page the letter is missing because the page clips it. The IndoPak edition is fine: it swaps those letters first. It touches Quran text: show the owner before and after first.
+- Fixed on pull request 4: in the IndoPak Nastaliq font, `quranDrawChars` (`ArabicFormatters.kt`) now swaps U+06E5 (small waw) to U+0657 and U+06E6 (small ya) to U+0656 at draw time (approved by the owner on 25 December 2026). Stored Quran text is untouched. The 5 words holding U+06E6 in `quran_indopak.json` (`7:196`, `25:49`, `27:36`, `46:33`, `75:40`) also benefit. Other Madinah-only signs in `indopak_nastaliq.ttf` were audited and left untouched: `U+06DF` (blank, 3,988x), `U+06E0` (66x), `U+06E3` (1x, 52:37), `U+06EA` (1x, 11:41), `U+06EB` (1x, 12:11), `U+06EC` (1x, 41:44).
 - With tajweed on in that font, the tip of the kaf in four words (`كَلَٰمَ` and similar) still reaches about a tenth of the text size past its box.
 - Android backup is on (`allowBackup="true"`), so progress may be copied to the user's Google account. The owner keeps it on; onboarding and About say so.
 
@@ -30,7 +29,7 @@ Read next: `rooms/DESIGN.md` (the design), `rooms/glass/BUILD.md` (how the glass
 |---|---|
 | `main` | Released, and used by AI Studio. Everything up to pull request 3. |
 | `claude/rooms-wip` | Same state as `main` at the Tasks 1–4 handoff. |
-| `claude/dazzling-planck-to0jd3` | **Current work.** `main` plus the fix above. |
+| `claude/dazzling-planck-to0jd3` | **Current work.** `main` plus the two fixes above. |
 
 ## Done
 - New brand: the nūn circle logo, Indigo palette, Plus Jakarta Sans.

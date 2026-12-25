@@ -100,6 +100,62 @@ class QuranDrawTextTest {
     }
 
     @Test
+    fun `IndoPak Nastaliq swaps small waw and small yeh without changing length`() {
+        val indopak = ArabicFontOption.INDOPAK_NASTALIQ
+        val rabbi = "\u0631\u0651\u064E\u0628\u0651\u0650\u0647\u0650\u06E6" // رَّبِّهِۦ (2:37)
+        val innahu = "\u0625\u0650\u0646\u0651\u064E\u0647\u064F\u06E5" // إِنَّهُۥ (2:37)
+
+        val drawnRabbi = quranDrawText(rabbi, indopak).text
+        val drawnInnahu = quranDrawText(innahu, indopak).text
+
+        assertEquals("\u0631\u0651\u064E\u0628\u0651\u0650\u0647\u0650\u0656", drawnRabbi)
+        assertEquals("\u0625\u0650\u0646\u0651\u064E\u0647\u064F\u0657", drawnInnahu)
+        assertEquals(rabbi.length, drawnRabbi.length)
+        assertEquals(innahu.length, drawnInnahu.length)
+
+        val colors = TajweedColors(Color.Red, Color.Green, Color.Blue, Color.Cyan, Color.Magenta)
+        val originalSpans = buildTajweedAnnotatedString(innahu, enabled = true, colors = colors)
+        val drawnSpans = buildTajweedAnnotatedString(innahu, enabled = true, colors = colors, font = indopak)
+        assertEquals(originalSpans.spanStyles, drawnSpans.spanStyles)
+        assertEquals(drawnInnahu, drawnSpans.text)
+
+        ArabicFontOption.entries.filter { it != indopak }.forEach { font ->
+            assertEquals("$font", rabbi, quranDrawText(rabbi, font).text)
+            assertEquals("$font", innahu, quranDrawText(innahu, font).text)
+        }
+    }
+
+    @Test
+    fun `whole bundled Uthmani text leaves no small waw or small yeh in IndoPak Nastaliq`() {
+        val indopak = ArabicFontOption.INDOPAK_NASTALIQ
+        val json = RuntimeEnvironment.getApplication().assets.open("quran_ayat.json")
+            .bufferedReader().use { it.readText() }
+        val ayat = JSONArray(json)
+        assertEquals(6236, ayat.length())
+
+        var smallWaw = 0
+        var smallYeh = 0
+        val leftovers = mutableListOf<String>()
+        for (i in 0 until ayat.length()) {
+            val ayah = ayat.getJSONObject(i)
+            val words = ayah.getJSONArray("displayWords")
+            for (w in 0 until words.length()) {
+                val word = words.getString(w)
+                val drawn = quranDrawText(word, indopak).text
+                assertEquals(word.length, drawn.length)
+                smallWaw += word.count { it == '\u06E5' }
+                smallYeh += word.count { it == '\u06E6' }
+                if ('\u06E5' in drawn || '\u06E6' in drawn) {
+                    leftovers += "${ayah.getInt("surah")}:${ayah.getInt("ayah")} $word"
+                }
+            }
+        }
+        assertTrue(smallWaw > 0)
+        assertTrue(smallYeh > 0)
+        assertEquals(emptyList<String>(), leftovers)
+    }
+
+    @Test
     fun `whole bundled Uthmani text leaves no placeholder code point`() {
         val json = RuntimeEnvironment.getApplication().assets.open("quran_ayat.json")
             .bufferedReader().use { it.readText() }
