@@ -5,14 +5,15 @@ State on 25 December 2026.
 ## Read this first
 The redesign (pull request 2) and the fixes after it (pull request 3) are on `main` and released as v1.0.24. The owner chose liquid glass with Ikhfa's own drawings, and tall swipe cards on Home. It is on every screen.
 
-Branch `claude/dazzling-planck-to0jd3` now holds one fix: with tajweed colours on, each Quran word gets the width it is drawn at, so no word is cut off or touches the next one. The owner approved it on 25 December 2026. Do not merge it to `main` until the owner asks: that starts the release build.
+Branch `claude/dazzling-planck-to0jd3` (pull request 4, open) now holds one fix: with tajweed colours on, each Quran word gets the width it is drawn at, so no word is cut off or touches the next one. The owner approved it on 25 December 2026. Do not merge it to `main` until the owner asks: that starts the release build.
 
 Read next: `rooms/DESIGN.md` (the design), `rooms/glass/BUILD.md` (how the glass is built), `rooms/PARTS.md` (parts). `rooms/glass/GLASS.md` and the four pictures beside it keep the reasons and the mock-ups.
 
 ### Order from here
 1. Try v1.0.24 on a real phone (list below).
 2. The owner decides on the hadith translators and licence (see Good to know).
-3. Merge the tajweed width fix when the owner asks.
+3. Merge pull request 4 (tajweed width) when the owner asks.
+4. The IndoPak font bug under Look into. The owner has not decided yet. Suggested fix: when that font draws Uthmani text, swap U+06E5 for U+0657 and U+06E6 for U+0656 in `quranDrawChars` (`ArabicFormatters.kt`), as `toIndoPakDisplay` already does. Check the other Madinah-only signs in that font too. It affects up to 2,214 words. Pictures: `bash docs/rooms/screenshots/shoot.sh QuranTextShot`.
 
 ### Look into
 - The Mushaf page now scrolls when it is too short for 15 readable lines (landscape, very large text). Before, words overlapped at 200% text and the last lines went missing in landscape. The owner approved this change on 25 December 2026. A page that fits is drawn exactly as before.
