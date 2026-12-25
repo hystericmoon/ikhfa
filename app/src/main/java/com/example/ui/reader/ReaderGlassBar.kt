@@ -28,7 +28,11 @@ import com.example.ui.components.opticalGlassBackdropSource
 import com.example.ui.glass.GlassTier
 import com.example.ui.glass.rememberGlassTier
 import com.example.ui.room.RoomColors
+import com.example.ui.room.atLeast
+import com.example.ui.room.atLeastAll
+import com.example.ui.room.poleFor
 import com.example.ui.room.roomPaper
+import com.example.ui.theme.BrandGold
 import com.example.ui.theme.ReadingSurfaceColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -64,6 +68,30 @@ internal fun rememberReaderGlassSource(): ReaderGlassSource {
             }
         )
     }
+}
+
+/** Colours for the parts and translations on a reading paper that is not the theme's own page. */
+internal fun readerPageRoomColors(surface: ReadingSurfaceColors): RoomColors {
+    val ground = surface.canvasBackground
+    val lifted = surface.chromeBackground
+    val grounds = listOf(ground, lifted)
+    val ink = surface.primaryInk
+    val accent = atLeastAll(surface.ornamentAccent, grounds, ink, 3f)
+    return RoomColors(
+        ground = ground,
+        ink = ink,
+        muted = atLeastAll(surface.secondaryInk, grounds, ink, 4.5f),
+        hairline = surface.hairlineBorder,
+        lifted = lifted,
+        button = lifted,
+        accent = accent,
+        onAccent = atLeast(lifted, accent, poleFor(accent), 4.5f),
+        outline = atLeastAll(lerp(ground, accent, 0.78f), grounds, ink, 3f),
+        half = atLeast(lerp(ground, accent, 0.34f), ink, ground, 4.5f),
+        gold = BrandGold,
+        error = atLeastAll(playerErrorColor(surface.isDark), grounds, ink, 4.5f),
+        onError = ground
+    )
 }
 
 /** Room parts placed on a bar take the reading surface's inks; [wash] fills their resting buttons. */

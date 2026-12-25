@@ -502,9 +502,10 @@ fun ReaderScreen(
 
     val quranTone = rememberRoomTone(Room.QURAN)
     val scheme = MaterialTheme.colorScheme
-    val paperColors = roomPaper()
     val surfaceColors = resolveReadingSurfaceColors(preferences.readingSurface)
     val useAppThemePaper = preferences.readingSurface == ReadingSurfacePreset.APP_THEME
+    // A paper of its own needs its own inks: it can be black in a light theme.
+    val paperColors = if (useAppThemePaper) roomPaper() else remember(surfaceColors) { readerPageRoomColors(surfaceColors) }
 
     ReaderStatusBarIcons(dark = surfaceColors.canvasBackground.luminance() > 0.35f)
     val glass = rememberReaderGlassSource()

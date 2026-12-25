@@ -210,11 +210,11 @@ internal fun heroColors(scheme: ColorScheme, glass: GlassColors): RoomColors {
 }
 
 /** Black or white, whichever stands further from [color]. */
-private fun poleFor(color: Color): Color =
+internal fun poleFor(color: Color): Color =
     if (contrastOf(Color.Black, color) > contrastOf(Color.White, color)) Color.Black else Color.White
 
 /** [atLeast] against every one of [grounds] at once. */
-private fun atLeastAll(preferred: Color, grounds: List<Color>, toward: Color, min: Float): Color =
+internal fun atLeastAll(preferred: Color, grounds: List<Color>, toward: Color, min: Float): Color =
     grounds.fold(preferred) { color, ground -> atLeast(color, ground, toward, min) }
 
 @Composable

@@ -270,9 +270,14 @@ class ReaderShotNarrowId : ReaderShotBase("narrow-id", AppThemeMode.LIGHT, AppCo
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
-class ReaderShotBlackPaper : ReaderShotBase("black-paper", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true, paper = ReadingSurfacePreset.TRUE_BLACK_OLED)
+class ReaderShotBlackPaper : ReaderShotBase("black-paper", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeExtras = true, includeMushaf = true, paper = ReadingSurfacePreset.TRUE_BLACK_OLED)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
 class ReaderShotSolid : ReaderShotBase("solid", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, includeMushaf = true, glass = false)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ReaderShotParchment : ReaderShotBase("parchment", AppThemeMode.DARK, AppColorPalette.IKHFA_INDIGO, paper = ReadingSurfacePreset.AGED_PARCHMENT)

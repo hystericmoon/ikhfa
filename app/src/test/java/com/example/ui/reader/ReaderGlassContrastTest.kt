@@ -139,4 +139,20 @@ class ReaderGlassContrastTest {
         assertEquals(0f, spec.dispersion, 0f)
         assertEquals(0f, spec.sheen, 0f)
     }
+
+    /** Translations, gems and buttons on a paper of its own, whatever the app theme. */
+    @Test
+    fun partsOnEveryReadingPaperAreLegible() =
+        surfaces.filter { (name, _) -> ReadingSurfacePreset.values().any { it.name == name } }.forEach { (name, s) ->
+            val c = readerPageRoomColors(s)
+            listOf(s.canvasBackground, s.chromeBackground).forEach { ground ->
+                assertTrue("$name ink", ratio(c.ink, ground) >= 4.5f)
+                assertTrue("$name muted", ratio(c.muted, ground) >= 4.5f)
+                assertTrue("$name error", ratio(c.error, ground) >= 4.5f)
+                assertTrue("$name accent", ratio(c.accent, ground) >= 3f)
+                assertTrue("$name outline", ratio(c.outline, ground) >= 3f)
+            }
+            assertTrue("$name onAccent", ratio(c.onAccent, c.accent) >= 4.5f)
+            assertTrue("$name half", ratio(c.ink, c.half) >= 4.5f)
+        }
 }
