@@ -48,14 +48,21 @@ internal fun renderSharp(key: PictureKey): Bitmap {
     return bitmap
 }
 
+internal fun renderLayers(key: PictureKey): ArtLayers {
+    val layerSide = min(key.side, 440)
+    val painter = Painter(layerSide, Tones(key.primary, key.dark, key.onHero))
+    return painter.paintLayers(key.drawing, key.state)
+}
+
 private fun render(key: PictureKey): RoomPicture {
     val sharp = renderSharp(key)
     val soft = soften(sharp)
+    val layers = renderLayers(key)
     for (b in listOf(sharp, soft)) {
         b.density = Bitmap.DENSITY_NONE
         b.prepareToDraw()
     }
-    return RoomPicture(sharp.asImageBitmap(), soft.asImageBitmap())
+    return RoomPicture(sharp.asImageBitmap(), soft.asImageBitmap(), layers)
 }
 
 /**

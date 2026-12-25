@@ -3,7 +3,6 @@ package com.example.ui.home
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -61,16 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -93,8 +83,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -105,6 +93,8 @@ import com.example.ui.art.DrawingState
 import com.example.ui.art.LocalDrawInline
 import com.example.ui.art.RoomDrawing
 import com.example.ui.art.RoomPicture
+import com.example.ui.art.drawMotionArt
+import com.example.ui.art.rememberMotionArtClock
 import com.example.ui.glass.GlassOn
 import com.example.ui.glass.GlassPaint
 import com.example.ui.glass.GlassRole
@@ -118,7 +108,6 @@ import com.example.ui.glass.rememberGlassColors
 import com.example.ui.glass.rememberPageGlow
 import com.example.ui.localization.lString
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -280,12 +269,14 @@ internal fun HomeCardsRow(
         }
 
         // Read while drawing only, so scrolling moves the drawing without recomposing.
-        fun slide(index: Int): Float {
+        fun parallaxFraction(index: Int): Float {
             if (!parallax || isShort) return 0f
             val g = currentGeometry
             val away = ((g.rest(index) - scroll()).toFloat() / g.card).coerceIn(-1f, 1f)
-            return (if (rtl) -away else away) * ParallaxDp * density.density
+            return if (rtl) -away else away
         }
+
+        fun slide(index: Int): Float = parallaxFraction(index) * ParallaxDp * density.density
 
         // The markers stay under the cards, also where a tall window leaves room to spare.
         Column(
@@ -319,6 +310,7 @@ internal fun HomeCardsRow(
                             isActive = current.intValue == index,
                             fade = parallax,
                             slide = { slide(index) },
+                            parallaxFraction = { parallaxFraction(index) },
                             cardHeight = cardHeight,
                             short = isShort,
                             cardWidth = cardWidth,
@@ -386,6 +378,7 @@ internal fun HomeCardsRow(
                             isActive = current.intValue == index,
                             fade = parallax,
                             slide = { slide(index) },
+                            parallaxFraction = { parallaxFraction(index) },
                             cardHeight = cardHeight,
                             short = isShort,
                             modifier = place
@@ -481,6 +474,7 @@ private fun GlassArtCard(
     isActive: Boolean,
     fade: Boolean,
     slide: () -> Float,
+    parallaxFraction: () -> Float,
     cardHeight: Dp,
     short: Boolean,
     modifier: Modifier = Modifier,
@@ -495,18 +489,11 @@ private fun GlassArtCard(
     LaunchedEffect(picture != null) {
         if (picture != null) arrival.animateTo(1f, tween(300))
     }
-    // Each card's parts animate individually whenever it becomes active.
-    val reveal = remember { Animatable(if (!fade || inline) 1f else 0f) }
-    LaunchedEffect(isActive, picture != null, fade, inline) {
-        if (!fade || inline) {
-            reveal.snapTo(1f)
-        } else if (picture != null && isActive) {
-            reveal.snapTo(0f)
-            reveal.animateTo(1f, tween(760, easing = FastOutSlowInEasing))
-        } else {
-            reveal.snapTo(1f)
-        }
-    }
+    val clock = rememberMotionArtClock(
+        isActive = isActive,
+        animate = fade && !inline,
+        hasLayers = picture?.layers != null
+    )
     val hero = card == HomeCard.TODAY
     val currentSlide by rememberUpdatedState(slide)
     val currentFade by rememberUpdatedState(fade)
@@ -540,18 +527,14 @@ private fun GlassArtCard(
             ) {
                 val rect = artRect(place, size, density, short, rtl)
                 val baseAlpha = scene.fade()
-                val progress = reveal.value
-                if (progress >= 0.999f) {
-                    drawImage(
-                        image = picture.sharp,
-                        dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
-                        dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt()),
-                        alpha = baseAlpha,
-                        filterQuality = FilterQuality.Medium
-                    )
-                } else {
-                    drawAnimatedDrawing(place.drawing, picture.sharp, rect, progress, baseAlpha)
-                }
+                drawMotionArt(
+                    picture = picture,
+                    rect = rect,
+                    entranceSec = clock.entranceSec.value,
+                    ambientPhase = clock.ambientPhase.value,
+                    parallaxFraction = parallaxFraction(),
+                    baseAlpha = baseAlpha
+                )
             }
         }
         CompositionLocalProvider(
@@ -600,183 +583,6 @@ private fun GlassArtCard(
     }
 }
 
-private fun seg(p: Float, start: Float, end: Float): Float {
-    val t = ((p - start) / (end - start)).coerceIn(0f, 1f)
-    return 1f - (1f - t) * (1f - t) * (1f - t)
-}
-
-private fun DrawScope.blit(image: ImageBitmap, rect: Rect, alpha: Float) {
-    if (alpha <= 0.005f) return
-    drawImage(
-        image = image,
-        dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
-        dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt()),
-        alpha = alpha,
-        filterQuality = FilterQuality.Medium
-    )
-}
-
-private fun DrawScope.drawAnimatedDrawing(
-    drawing: RoomDrawing,
-    image: ImageBitmap,
-    rect: Rect,
-    progress: Float,
-    baseAlpha: Float
-) {
-    val side = rect.width
-    val cx = rect.left + side * 0.5f
-    val cy = rect.top + side * (254f / 508f)
-
-    when (drawing) {
-        RoomDrawing.NUN -> {
-            val arcT = seg(progress, 0f, 0.78f)
-            if (arcT > 0.01f) {
-                val r = side * 0.72f
-                val wedge = Path().apply {
-                    moveTo(cx, cy)
-                    arcTo(Rect(cx - r, cy - r, cx + r, cy + r), -90f, 360f * arcT, false)
-                    close()
-                }
-                clipPath(wedge) {
-                    blit(image, rect, baseAlpha)
-                }
-            }
-            val gemT = seg(progress, 0.50f, 1f)
-            if (gemT > 0.01f) {
-                val gx = rect.left + side * (248f / 508f)
-                val gy = rect.top + side * (230f / 508f)
-                val gr = side * 0.14f
-                val s = 0.45f + 0.55f * gemT
-                val gemClip = Path().apply { addOval(Rect(gx - gr, gy - gr, gx + gr, gy + gr)) }
-                clipPath(gemClip) {
-                    scale(s, s, Offset(gx, gy)) {
-                        blit(image, rect, baseAlpha * gemT)
-                    }
-                }
-            }
-        }
-
-        RoomDrawing.MUSHAF -> {
-            val splitY = rect.top + side * 0.31f
-            val rightT = seg(progress, 0f, 0.68f)
-            val leftT = seg(progress, 0.06f, 0.74f)
-            if (rightT > 0.01f) {
-                clipRect(left = cx, top = splitY, right = rect.right, bottom = rect.bottom) {
-                    scale(0.25f + 0.75f * rightT, 1f, Offset(cx, cy)) {
-                        blit(image, rect, baseAlpha * rightT)
-                    }
-                }
-            }
-            if (leftT > 0.01f) {
-                clipRect(left = rect.left, top = splitY, right = cx, bottom = rect.bottom) {
-                    scale(0.25f + 0.75f * leftT, 1f, Offset(cx, cy)) {
-                        blit(image, rect, baseAlpha * leftT)
-                    }
-                }
-            }
-            val gemT = seg(progress, 0.42f, 1f)
-            if (gemT > 0.01f) {
-                val rise = (1f - gemT) * 18.dp.toPx()
-                clipRect(left = rect.left, top = rect.top, right = rect.right, bottom = splitY + side * 0.04f) {
-                    translate(top = rise) {
-                        scale(0.55f + 0.45f * gemT, 0.55f + 0.45f * gemT, Offset(cx, rect.top + side * 0.19f)) {
-                            blit(image, rect, baseAlpha * gemT)
-                        }
-                    }
-                }
-            }
-        }
-
-        RoomDrawing.ROSETTE -> {
-            val innerR = side * 0.24f
-            val midR = side * 0.36f
-            val innerT = seg(progress, 0f, 0.32f)
-            if (innerT > 0.01f) {
-                val innerCircle = Path().apply { addOval(Rect(cx - innerR, cy - innerR, cx + innerR, cy + innerR)) }
-                clipPath(innerCircle) {
-                    scale(0.60f + 0.40f * innerT, 0.60f + 0.40f * innerT, Offset(cx, cy)) {
-                        blit(image, rect, baseAlpha * innerT)
-                    }
-                }
-            }
-            val midT = seg(progress, 0.12f, 0.50f)
-            if (midT > 0.01f) {
-                val outerMid = Path().apply { addOval(Rect(cx - midR, cy - midR, cx + midR, cy + midR)) }
-                val hole = Path().apply { addOval(Rect(cx - innerR * 0.96f, cy - innerR * 0.96f, cx + innerR * 0.96f, cy + innerR * 0.96f)) }
-                val ring = Path.combine(PathOperation.Difference, outerMid, hole)
-                clipPath(ring) {
-                    scale(0.80f + 0.20f * midT, 0.80f + 0.20f * midT, Offset(cx, cy)) {
-                        blit(image, rect, baseAlpha * midT)
-                    }
-                }
-            }
-            val outerR = side * 0.62f
-            val innerCut = Path().apply { addOval(Rect(cx - midR * 0.97f, cy - midR * 0.97f, cx + midR * 0.97f, cy + midR * 0.97f)) }
-            for (i in 0 until 30) {
-                val start = 0.18f + i * 0.020f
-                val pt = seg(progress, start, (start + 0.22f).coerceAtMost(1f))
-                if (pt <= 0.01f) continue
-                val wedge = Path().apply {
-                    moveTo(cx, cy)
-                    arcTo(Rect(cx - outerR, cy - outerR, cx + outerR, cy + outerR), -96f + i * 12f, 12.6f, false)
-                    close()
-                }
-                val petalClip = Path.combine(PathOperation.Difference, wedge, innerCut)
-                val s = 0.82f + 0.18f * pt
-                clipPath(petalClip) {
-                    scale(s, s, Offset(cx, cy)) {
-                        blit(image, rect, baseAlpha * pt)
-                    }
-                }
-            }
-        }
-
-        RoomDrawing.VOICE -> {
-            val delays = floatArrayOf(0.30f, 0.14f, 0f, 0.18f, 0.34f)
-            val colSpan = 90f / 508f * side
-            for (i in 0 until 5) {
-                val t = seg(progress, delays[i], (delays[i] + 0.56f).coerceAtMost(1f))
-                if (t <= 0.01f) continue
-                val barCenterX = cx + (i - 2) * colSpan
-                val left = if (i == 0) rect.left else barCenterX - colSpan / 2f
-                val right = if (i == 4) rect.right else barCenterX + colSpan / 2f
-                clipRect(left = left, top = rect.top, right = right, bottom = rect.bottom) {
-                    scale(1f, 0.15f + 0.85f * t, Offset(barCenterX, cy)) {
-                        blit(image, rect, baseAlpha * t)
-                    }
-                }
-            }
-        }
-
-        RoomDrawing.BOOKS -> {
-            val gemBottom = rect.top + side * 0.16f
-            val colStep = 78f / 508f * side
-            val firstLeft = cx - (229f + 5f) / 508f * side
-            for (i in 0 until 6) {
-                val start = i * 0.09f
-                val t = seg(progress, start, (start + 0.42f).coerceAtMost(1f))
-                if (t <= 0.01f) continue
-                val left = if (i == 0) rect.left else firstLeft + i * colStep
-                val right = if (i == 5) rect.right else firstLeft + (i + 1) * colStep
-                val lift = (1f - t) * 26.dp.toPx()
-                clipRect(left = left, top = gemBottom, right = right, bottom = rect.bottom) {
-                    translate(top = lift) {
-                        blit(image, rect, baseAlpha * t)
-                    }
-                }
-            }
-            val gemT = seg(progress, 0.62f, 1f)
-            if (gemT > 0.01f) {
-                clipRect(left = rect.left, top = rect.top, right = rect.right, bottom = gemBottom + 2f) {
-                    translate(top = -(1f - gemT) * 10.dp.toPx()) {
-                        blit(image, rect, baseAlpha * gemT)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** "3 due · 4-day streak"; the streak is left out at zero. */
 @Composable
 private fun dueLine(dueCount: Int, streakDays: Int): String {
@@ -795,6 +601,7 @@ private fun TodayCard(
     isActive: Boolean,
     fade: Boolean,
     slide: () -> Float,
+    parallaxFraction: () -> Float,
     cardHeight: Dp,
     short: Boolean,
     cardWidth: Dp,
@@ -839,6 +646,7 @@ private fun TodayCard(
         isActive = isActive,
         fade = fade,
         slide = slide,
+        parallaxFraction = parallaxFraction,
         cardHeight = cardHeight,
         short = short,
         modifier = modifier.glass(GlassRole.HERO, CardRadius).clip(RoundedCornerShape(CardRadius))
