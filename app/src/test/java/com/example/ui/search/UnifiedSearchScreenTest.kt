@@ -2,17 +2,6 @@ package com.example.ui.search
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -20,18 +9,32 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.assertIsNotFocused
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.IkhfaAppGraph
 import com.example.data.AppLanguage
@@ -198,6 +201,9 @@ class UnifiedSearchScreenTest {
         search(viewModel, "2:255")
         waitForTag("search_quran_hit_2_255")
         rule.onNode(hasText("Quran (1)")).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        // 20dp a side on this 411dp window, so an ayah breaks into the lines it always did.
+        rule.onNodeWithTag("search_quran_text", useUnmergedTree = true)
+            .assertWidthIsEqualTo(371.dp)
         rule.onNodeWithTag("search_quran_hit_2_255").performClick()
         assertEquals(listOf(2 to 255), read)
         rule.onNodeWithContentDescription("Recite Al-Baqara 2:255").performClick()
@@ -214,6 +220,8 @@ class UnifiedSearchScreenTest {
         card.performClick()
         waitForTag("search_quran_hit_2_153")
         card.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        // Inside a topic an ayah starts 12dp further in.
+        rule.onAllNodesWithTag("search_quran_text", useUnmergedTree = true)[0].assertWidthIsEqualTo(359.dp)
     }
 
     @Test

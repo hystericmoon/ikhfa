@@ -1,48 +1,95 @@
-# Rooms: design spec for every inside screen (approved by the user)
-Mock-up: mockup/mockup.html (open in a browser, press the controls), screenshots in shots/ (lt-a light, dk-a dark, k controls, parts.png the built parts). Every feature of the app today: FEATURES.md. NOTHING in that list may be lost: every feature, state and testTag used by tests stays reachable.
+# Rooms on glass: design spec for every screen (approved by the owner)
+Pictures: `glass/1-home.jpg` to `4-reader-settings-solid.jpg`. Engineering: `glass/BUILD.md`. Parts and how to call them: `PARTS.md`. Everything the app does: `FEATURES.md`. NOTHING in that list may be lost: every feature, state and testTag used by tests stays reachable.
+The flat mock-up (`mockup/`, `shots/`) came first. Use it for layout only; its surfaces are out of date.
 
 ## Idea
-A Home card opens into its room: same colour, same drawing, one signature object. Clean paper below. No glass cards, no paper-grain canvas, no dock, no Material icons on redesigned screens. Places are tabs, actions are buttons.
+A Home card opens into its room: same drawing, one signature object. The page is a soft glow, the drawing hangs at the top, and glass cards lie over it. Places are tabs, actions are buttons. No dock, no navigation rail, no Material icons.
+Ikhfa's own touch: the five drawings, the gem as marker, and gold as light only.
 
-## Tones
-Reuse homeCardTone() in ui/home/HomeCardTones.kt: Quran+Reader = QURAN, Memorize = MEMORIZE, Practice tabs Recite and Salah = PRACTICE, Commute = MEMORIZE (calm, dark), Hadith = HADITH. Neutral room (Recite session, Search, Settings, Onboarding) = surfaceContainer card / onBackground ink / primary main, shade and disc by the same formulas.
-Content paper = colorScheme.background, ink onBackground, muted onSurfaceVariant, hairline = lerp(background, onBackground, .14).
-Header button fill = lerp(card, ink, .09). "Lifted" surface (selected ayah, secondary button) = surfaceContainer. Never raw hex. Never alpha below .86 on text.
+## Page and drawings
+Page = theme background with two soft glows of the primary colour.
+
+| Drawing | Rooms | Data it shows |
+|---|---|---|
+| Nun | Home's Today card, last onboarding page | none |
+| Mushaf | Quran list, Settings, neutral rooms | none |
+| Rosette | Memorize | 30 petals are the 30 juz, lit when memorized |
+| Voice | Practice, Commute | none |
+| Books | Hadith | six spines are the Six Books, lit when on the phone |
+
+No drawing: Search, the Recite session, reading display. The reader has its own chrome.
+A drawing scrolls with the page, fades out at the bottom, and is decoration to a screen reader. **Bare text never lies on a drawing.** Whatever a tab shows first goes in a card.
+
+## Glass
+| Role | For |
+|---|---|
+| CARD | Groups, rows, the title panel |
+| HERO | One main card per screen at most, in the main colour |
+| BUTTON | Round buttons, chips, choices not chosen |
+| TRACK, THUMB | Tabs and radio rows: the bed and the chosen one |
+| MAIN | The main action on a HERO card or a floating bar |
+| FLOAT, FLOAT_HERO | Bars over moving content |
+| CLEAR | Drawings only, never text |
+
+- Glass over a picture shows a ready-made blurred copy. Only floating bars blur live.
+- Android 13 and later bend the edge, older versions only frost. With the Glass switch off or Battery Saver on, every surface is solid and the layout is the same. Floating bars are also solid on Android 11 and older.
+- Never put glass, tint or blur over Quran text.
+- Do not nest a CARD in a CARD. Inside a card use BUTTON, TRACK or bare rows.
+
+## Colour
+Theme colours only, never raw hex, in all 11 palettes, light and dark. Read ink with `roomColors()`; it follows the glass it stands on. Tint strength is solved so text reaches 4.5:1 over the darkest and lightest thing a drawing can put behind it. Text on glass uses ink or muted; the accent is for text buttons and marks. Gold is decoration: never text, never the only sign of a state.
 
 ## Shapes, sizes, type
-Header bottom corners 32. Primary button 56 high, radius 20. Icon button 48 square, radius 17. Large play 64, radius 24. Sheets radius 32 on top. Screen gutter 20. Title headlineLarge/displaySmall bold (38sp in the mock-up; use a RoomTitle style: 36sp/40sp, Bold, -0.8sp). Section heading 20sp Bold. Minimum text 13sp, normally 14 or more. Shapes RoundedCornerShape.
-The GEM: a square rotated 33 degrees with 16% corner radius (the logo's dot). It marks: selected tab (9dp under the label), ayah/surah number (28dp, outline = not started, lower half filled at 34% primary = learning, solid primary = known; number upright inside; grows with font scale), progress dots, switch thumb, slip marker. State is always shape + spoken text, never colour alone.
-Outline gem stroke 1.8dp, lerp(background, primary, .78).
+| Thing | Size |
+|---|---|
+| Card, group of rows, title panel | radius 28 |
+| Home card | radius 38, at most 326 wide |
+| Tab bed / chosen tab | radius 24 / 20, 48 high or more |
+| Button | 52 high, radius 26 |
+| Icon button | 40 round in a 48 target |
+| Play | 64 round |
+| Floating bar | 72 high, radius 36 |
+| Row in a card | 72 high or more |
+| Sheet | radius 32 on top |
+| Page sides / inside a card | 16 / 20 |
+| Content on a tablet | 720 wide, centred |
 
-## Header behaviour
-Expanded: icon row (back at start, at most two actions at end), title, one status line, optional art (about 172dp, end side, below the icon row, never under text), optional signature strip, tabs. On scroll it collapses to one 64dp row: back, title at 18sp, actions, with tabs still visible. Read scroll offset only in layout/graphicsLayer lambdas. Animations respect Settings.Global.ANIMATOR_DURATION_SCALE = 0. Edge to edge: header paints behind the status bar.
-Tabs: text only, min 48x52dp, scroll sideways when they do not fit, role Tab with selected state. Tab contents sit in a HorizontalPager so you can also swipe between them (except where a tab contains its own horizontal gesture).
-Tablet (>= 600dp): same rooms; header art larger, content max width 720dp centred, no NavigationRail.
+All heights are minimums. Nothing around text has a fixed height.
+Type (`RoomType`, size/line): Title 36/40, Heading 20/26, RowTitle 18/23, Button 16/21, Body 15/22, Tab 15/20, Small 14/20, Action 13/18. Nothing smaller than 13.
+**The gem** is a square rotated 33 degrees with 16% corners. It marks the chosen tab, the ayah or surah number (outline = not started, half filled = learning, solid = known), progress, the switch thumb and a slip. State is always shape plus spoken text.
+
+## Header and scrolling
+Icon row (back at the start, at most two or three actions at the end), then one glass panel: title, one status line, optional signature, tabs. On scroll it shrinks to one row with the title, and the tabs stay. Content fades out under it.
+Tabs are text on a glass bed, scroll sideways when they do not fit, and pages can be swiped except where a tab has its own sideways gesture.
+Motion stops when the system's animations are off. Drawing is edge to edge; the scaffold handles all insets.
+
+## Large text and short windows
+From 1.3x text, choices take their own width, side-by-side buttons stack and bars may become two lines. No word is split. In a window shorter than 480dp, give the height to the content: bars go to one row and controls step aside.
 
 ## Rooms
-QURAN LIST. Status "Last read Al-Baqara 2:255" (tapping it resumes). Actions: search surahs (header field appears in place of the title), saved ayat. Overflow of the old dock: Queue = third action "Listen queue" in a small "More" menu with Reading display. Signature: juz strip = 30 bars in one row acting as ONE slider (drag or tap; TalkBack setProgress and "Juz 18" state): tall solid = all memorized, mid = started, short = untouched, current = gold with ink outline and label below. Dragging scrolls the list to that juz; scrolling the list moves the marker. Rows: gem number, name 18sp bold, "The Cow, 286 ayat" (Meccan/Medinan stays in the spoken label and on long rows' second line), Arabic name at end; the hairline under a row fills 3dp in primary to the memorized share. No cards. Queue-select mode and mini player restyled, same features.
-READER. Slim QURAN header: name + "The Sovereignty, juz 29", actions mushaf/list toggle, Aa (display). Saved ayat and settings go in the More menu. Ayah = Arabic, translation, nothing else. Tapping an ayah lifts it (surfaceContainer, radius 28) and shows five labelled actions: Play, Mark, Save, Tafsir, More. More sheet: Note, Compare voice, Word details, Similar ayat (with count, only if any), Copy, Share. An ayah with a note, bookmark or similar ayat shows a small quiet marker line under the translation ("Saved", "Note", "3 similar") that opens it. On opening the reader the target ayah is lifted. TalkBack: an ayah is one item; all actions are also customActions. Bottom bar: Play (64), Recite, Commute. Expanded listen player restyled. Mark surah and download audio live in a compact row under the surah opening.
-MUSHAF PAGE. Same header. Frame and ornaments take the palette (they do today; keep). Page, Recall, 15-line/Flow controls restyled as one quiet row that hides with the header on tap.
-MEMORIZE. Header centre: the 30-petal flower from the Home art (272dp), "7 / of 30 juz" inside; it is a button to the Map tab. Tabs Today, Plans, Weak spots, Map. Today: next due passage in large type with a 64dp play; further due passages below as rows; goal line "6 of 10 ayat today" as gems (max 10 gems, else a bar) with Edit; "This week" 7 gems with streak count and the rest-day shield as an outlined gem plus "Use rest day"; "How it settles": New (sabaq), Recent (sabqi), Settled (manzil) rows with a growing gem in a dotted circle and count. Map: 604 page dots and the 16-week activity chart, restyled.
-PRACTICE. Full PRACTICE colour screen. The setup is a sentence at 30-33sp: "Recite [Al-Mulk] from ayah [1] to [5] and hide [the next words]". Each blank is a 48dp button (disc fill, 3dp underline) opening a sheet picker. Indonesian sentence is written naturally, not word for word, and the string is ONE resource with placeholders so order can differ. Under it "Or repeat Yaseen 1–12" (last real session, if any). 104dp mic button, radius 38, "Start reciting".
-RECITE SESSION. Neutral header with the range as a title button (opens the range sheet) and close. Words not said yet are covered: rounded ink bars (disc colour), the next word in primary, revealed right to left as recognised. NEVER draw over or restyle visible Quran text; the slip gem sits in the clear space below the word. All existing hide modes, feedback styles, tajweed, and permission/error states stay. Covered words are announced as "hidden word", never read out. Bottom: status line, live level, "Show a word", "Finish".
-SUMMARY. The passage with slip gems in place, accuracy in large type, one main button "Repeat the weak ayat", then details.
-COMMUTE (the mock-up is WRONG here: this is not an audio player). The feature listens while the user recites and whispers the next word. Full dark MEMORIZE-tone room. Upper area, at least half the height, is ONE big peek zone: "Tap or shake for the next word", the last whispered word in very large Arabic type. Under it one 132dp-high start/stop button (mic, "Start" / "Listening"), a live level around it while listening, then "Ayah 3, 12 of 48 words". Shake, whisper and reset are header/More actions. Error, permission and "Passage complete" states stay. No previous/next.
-HADITH. Signature: the six books as a stack of spines (54dp high, width varies slightly, gold bands), tapping one slides it out 18dp with an outline and shows name, Arabic name, count and Download / Open under the stack. Tabs Six Books, Essentials, Saved, Topics. Books already downloaded say so.
-SEARCH. The query is the headline (26sp, 3dp underline). Tabs All, Quran, Hadith, Notes, Topics. Results are flat, source line first, match marked with gold at 34% over paper plus bold.
-SETTINGS. Tabs Look, Reciting, Audio, App. Theme = three drawn scenes; palettes = 11 two-tone gems, 48dp targets, selected name written above; gem switch; sliders restyled. READING DISPLAY: see tasks/6-settings.md.
-ONBOARDING. The five drawings, one line each, then the goal question.
-SHEETS AND DIALOGS. One RoomSheet: paper, 32 top radius, title at start, close at end, main action pinned at the bottom. Form dialogs become sheets; only destructive or metered confirmations stay dialogs (RoomDialog, radius 32).
-EMPTY / LOADING / ERROR. Mark or room drawing, one plain line, one action. Loading keeps the header and shows the mark, no spinner under 300 ms.
+HOME. Five tall cards you swipe: Today, Quran, Memorize, Practice, Hadith. The drawing fills the card, the words lie on a glass sheet over its lower edge. Neighbours peek in. Gems below show the place. Today is the main-colour card.
+QURAN LIST. Status "Last read Al-Baqara 2:255". Actions: search, saved ayat, More (Listen queue, Reading display). Signature: the juz strip, 30 bars that act as ONE slider (TalkBack setProgress and "Juz 18"): tall solid = memorized, mid = started, short = untouched, current = gold with an ink outline and a label. Rows in one card: gem number, name, "The Cow, 286 ayat", Arabic name; the line under a row fills to the memorized share. A floating Continue bar goes back to the last ayah read. While something plays, the player takes its place. In a short window or from 1.3x text the player is one row with a thin progress line; a chevron opens the rest when the width is small.
+READER. Glass on the controls only, calm. Actions: mushaf or list, Aa, More (saved ayat, settings). An ayah is Arabic and translation, nothing else. Tapping it lifts it and shows Play, Mark, Save, Tafsir, More. A quiet line under the translation shows "Saved", "Note", "3 similar". TalkBack: an ayah is one item with custom actions. Bottom bar: Play, Recite, Commute.
+MUSHAF PAGE. The page is drawn exactly as printed. Controls are one quiet row that hides on tap. A page too short for 15 readable lines scrolls and shows a mark on its frame. In a window shorter than 480dp the page opens alone; a tap on the margin or on the round button brings the controls, which lie over the page and move no word.
+MEMORIZE. Tabs Today, Plans, Weak spots, Map. The rosette shows the 30 juz, the status says how many. Today: next passage due, goal as gems (a bar past 10), the week with its rest day, and how things settle (New, Recent, Settled). Map: 604 pages and 16 weeks of activity.
+PRACTICE. Tabs Recite, Salah, Commute. The setup is a sentence on the main-colour card: "Recite [Al-Mulk] from ayah [1] to [5] and hide [the next words]". Each blank is a 48dp button that opens a sheet. The Indonesian sentence is written naturally, as one string with placeholders.
+RECITE SESSION. No drawing. The range is the title and opens a sheet. Words not said yet are covered with ink bars and announced as "hidden word". Never draw over visible Quran text; a slip gem sits in the clear space below the word. Bottom: status, live level, "Show a word", "Finish".
+SUMMARY. The passage with its slips, accuracy in large type, one main button "Repeat the weak ayat", then details.
+COMMUTE. It is not an audio player: it listens while you recite and whispers the next word. Full main colour. Half the height is one tap zone, "Tap or shake for the next word". Below it one large start and stop button with a live level.
+HADITH. Tabs Six Books, Essentials, Saved, Topics. Each of the Six Books is one row that opens, downloads or cancels. Removing a book is in its menu and asks first.
+SEARCH. The query is the title. Tabs All, Quran, Hadith, Notes, Topics. Each result is a card, source line first, the match bold on gold. Cards sit 8 from the edge with 12 inside, so Quran lines keep the width they had before the glass.
+SETTINGS. Tabs Look, Reciting, Audio, App. Every group is one card with its heading inside. Look: theme as three drawn scenes, the Glass switch, 11 palettes as two-tone gems with their names, language, reading display.
+READING DISPLAY. Full screen, no drawing. The preview shows the real reading surface in a plain frame, pinned while the options scroll; in a short window or at 200% text it scrolls away. Changes apply at once. Tabs Text, Page, Tajweed, Translation.
+ONBOARDING. Five pages: a drawing, a card with one line over its lower edge, gems as page marks, Skip always visible. The last page asks for the microphone and the daily goal; both can be skipped. Words scroll above the buttons, never under them. In a wide window the drawing stands beside the words.
+UPDATE BAR. One slim bar below the screen, not over it. The screen gives up that height and gets it back when the bar is closed.
+SHEETS AND DIALOGS. One `RoomSheet`: title, close, main action pinned at the bottom. Only destructive or metered steps are a dialog.
+EMPTY, LOADING, ERROR. One drawing or mark, one plain line, one action. Loading keeps the header, and shows nothing under 300 ms.
 
 ## Copy
-Plain, short, sentence case, no em dash, no "studio", "smart", "adaptive", "no-guilt". EN and ID for every string. Keep the Islamic terms in brackets after the plain word.
+Plain, short, sentence case. No em dashes, no hype, no "studio", "smart", "adaptive". English and Indonesian for every string. Islamic terms in brackets after the plain word.
 
 ## Accessibility floor
-4.5:1 text, 3:1 shapes and state, 48dp targets, headings marked, tabs and switches with correct roles, everything usable at 200% font and in landscape, no truncation of names, RTL Arabic text with locale ar.
+Text 4.5:1, shapes and state 3:1, targets 48dp, headings marked, tabs and switches with their roles, one spoken label per control, counts with plurals. Usable at 200% text and in landscape, no names cut off, Arabic right to left with locale ar.
 
 ## Shell contract
-Applies after tasks/1-shell.md. The dock and rail are gone. Each hub screen takes selectedTab and onSelectTab and draws its own tabs through RoomScaffold. Routes live in ui/shell/, one file per area: edit only your own. Add strings only next to your own feature's block. Do not edit ui/room or ui/home: if a part is missing or wrong, write a private one in your package and note it, so it can be lifted into ui/room later.
-Glass, paper-grain and dock code: just stop using it in your files. Do not delete shared files; the final clean-up does that.
-Keep every testTag that a test uses (FEATURES.md Part F) and carry the other tags over to the equivalent new control. Tests that assert the old look may be updated; tests that assert behaviour may not.
-Keep ViewModels as they are unless the brief needs new data; new data derives from existing flows, off the main thread.
+Routes live in `ui/shell`, one file per area. A hub takes `selectedTab` and `onSelectTab` and draws its tabs through `RoomScaffold`. Keep every testTag a test uses (`FEATURES.md` Part F). A test may change only when the specified behaviour changed.

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,12 +38,22 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
@@ -62,6 +75,7 @@ import com.example.ui.glass.GlassCard
 import com.example.ui.glass.GlassRole
 import com.example.ui.glass.GroupPlace
 import com.example.ui.glass.glass
+import com.example.ui.glass.glassPaint
 import com.example.ui.glass.groupPlace
 import com.example.ui.glass.rememberGlassColors
 import com.example.ui.home.JuzStrength
@@ -71,13 +85,13 @@ import com.example.ui.room.GemNumber
 import com.example.ui.room.GemState
 import com.example.ui.room.JuzStrip
 import com.example.ui.room.LocalRoomBottomSpace
-import com.example.ui.room.RoomContentTop
-import com.example.ui.room.RoomFloatBar
 import com.example.ui.room.Room
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
 import com.example.ui.room.RoomButtonStyle
+import com.example.ui.room.RoomContentTop
 import com.example.ui.room.RoomEmpty
+import com.example.ui.room.RoomFloatBar
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomLoading
@@ -88,8 +102,8 @@ import com.example.ui.room.RoomPlayButton
 import com.example.ui.room.RoomProgress
 import com.example.ui.room.RoomRow
 import com.example.ui.room.RoomScaffold
-import com.example.ui.room.RoomType
 import com.example.ui.room.RoomTextField
+import com.example.ui.room.RoomType
 import com.example.ui.room.gemStateLabel
 import com.example.ui.room.rememberRoomHeaderState
 import com.example.ui.room.roomColors
@@ -661,110 +675,129 @@ private fun SurahListMiniPlayerBar(
     }
     val loopActive = audioState.loopMode != AudioLoopMode.OFF
 
+    // A short window or large text leaves the list too little room, so the bar becomes one row.
+    val fontScale = LocalDensity.current.fontScale
+    val slim = LocalConfiguration.current.screenHeightDp < 480 || fontScale >= 1.3f
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
     // The list runs under this card and nothing blurs it, so it needs a solid bed to stay readable.
     val bed = rememberGlassColors().paint(GlassRole.FLOAT).solid
-    GlassCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(bed, RoundedCornerShape(28.dp))
-            .testTag("surah_list_mini_player"),
-        role = GlassRole.FLOAT,
-        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-    ) {
-        val colors = roomColors()
-        RoomProgress(
-            progress = ayahProgress,
-            label = lString(R.string.room_of, currentAyah, audioState.rangeEndAyah.coerceAtLeast(1))
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = onOpenPlayingSurah)
-                    .heightIn(min = 48.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                val queuePrefix = if (audioState.isMultiSurahQueue) {
-                    " · ${audioState.surahQueueIndex + 1}/${audioState.surahQueue.size}"
-                } else {
-                    ""
-                }
-                Text(
-                    text = "$surahName$queuePrefix",
-                    style = RoomType.RowTitle,
-                    color = colors.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${lString(R.string.reader_ayah_label, currentAyah)}/${audioState.rangeEndAyah} · ${audioState.reciter.displayName}",
-                    style = RoomType.Small,
-                    color = colors.muted
-                )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 560.dp
+        val oneRow = slim && (wide || !expanded)
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(bed, RoundedCornerShape(28.dp))
+                .testTag("surah_list_mini_player"),
+            role = GlassRole.FLOAT,
+            padding = if (oneRow) {
+                PaddingValues(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+            } else {
+                PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             }
-            RoomIconButton(
-                icon = RoomIcons.Close,
-                contentDescription = lString(R.string.cd_stop_audio),
-                onClick = onStop,
-                modifier = Modifier.testTag("mini_player_stop")
-            )
-        }
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            val loopInk = if (loopActive) colors.onAccent else colors.ink
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .then(
-                        if (loopActive) Modifier.background(colors.accent, RoundedCornerShape(24.dp))
-                        else Modifier.glass(GlassRole.BUTTON, 24.dp)
+            val colors = roomColors()
+            val progressLabel = lString(R.string.room_of, currentAyah, audioState.rangeEndAyah.coerceAtLeast(1))
+            val queuePrefix = if (audioState.isMultiSurahQueue) {
+                " · ${audioState.surahQueueIndex + 1}/${audioState.surahQueue.size}"
+            } else {
+                ""
+            }
+            val title = "$surahName$queuePrefix"
+            val detail = "${lString(R.string.reader_ayah_label, currentAyah)}/${audioState.rangeEndAyah} · ${audioState.reciter.displayName}"
+
+            val nameBlock: @Composable (Modifier) -> Unit = { modifier ->
+                // In one row a line may be cut or left out, so the block says both in full.
+                val unheard = if (oneRow) Modifier.clearAndSetSemantics {} else Modifier
+                Column(
+                    modifier = modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onOpenPlayingSurah)
+                        .then(if (oneRow) Modifier.semantics { contentDescription = "$title, $detail" } else Modifier)
+                        .testTag("mini_player_open")
+                        .heightIn(min = 48.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        // The queue count would be cut first at large text, so it is only spoken.
+                        text = if (oneRow && fontScale >= 1.3f && !wide) surahName else title,
+                        style = RoomType.RowTitle,
+                        color = colors.ink,
+                        maxLines = if (oneRow) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = unheard
                     )
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(role = Role.Button, onClick = onCycleLoopMode)
-                    .semantics { contentDescription = loopLabel }
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .testTag("mini_player_loop"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(RoomIcons.Repeat, contentDescription = null, modifier = Modifier.size(20.dp), tint = loopInk)
-                Text(
-                    text = loopLabel,
-                    style = RoomType.Action,
-                    color = loopInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    if (!oneRow || fontScale < 1.3f) {
+                        Text(
+                            text = detail,
+                            style = RoomType.Small,
+                            color = colors.muted,
+                            maxLines = if (oneRow) 1 else Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = unheard
+                        )
+                    }
+                }
+            }
+
+            val stopButton: @Composable () -> Unit = {
+                RoomIconButton(
+                    icon = RoomIcons.Close,
+                    contentDescription = lString(R.string.cd_stop_audio),
+                    onClick = onStop,
+                    modifier = Modifier.testTag("mini_player_stop")
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            val loopButton: @Composable () -> Unit = {
+                val loopInk = if (loopActive) colors.onAccent else colors.ink
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .then(
+                            if (loopActive) Modifier.background(colors.accent, RoundedCornerShape(24.dp))
+                            else Modifier.glass(GlassRole.BUTTON, 24.dp)
+                        )
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(role = Role.Button, onClick = onCycleLoopMode)
+                        .semantics { contentDescription = loopLabel }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("mini_player_loop"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(RoomIcons.Repeat, contentDescription = null, modifier = Modifier.size(20.dp), tint = loopInk)
+                    Text(
+                        text = loopLabel,
+                        style = RoomType.Action,
+                        color = loopInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            val previousButton: @Composable () -> Unit = {
                 RoomIconButton(
                     icon = RoomIcons.Previous,
                     contentDescription = lString(R.string.cd_prev_surah),
                     onClick = onPreviousSurah,
                     modifier = Modifier.testTag("mini_player_prev_surah")
                 )
+            }
+
+            val playButton: @Composable (Modifier) -> Unit = { modifier ->
                 RoomPlayButton(
                     playing = showPause,
                     onClick = onTogglePlayPause,
                     contentDescription = lString(if (showPause) R.string.cd_pause_audio else R.string.cd_play_audio),
                     loading = audioState.isLoading,
-                    modifier = Modifier.testTag("mini_player_play_pause")
+                    modifier = modifier.testTag("mini_player_play_pause")
                 )
+            }
+
+            val nextButton: @Composable () -> Unit = {
                 RoomIconButton(
                     icon = RoomIcons.Next,
                     contentDescription = lString(R.string.cd_next_surah),
@@ -772,8 +805,108 @@ private fun SurahListMiniPlayerBar(
                     modifier = Modifier.testTag("mini_player_next_surah")
                 )
             }
+
+            // Only a narrow slim bar hides controls, so only it has the chevron.
+            val chevron: @Composable () -> Unit = {
+                val description = lString(
+                    if (expanded) R.string.cd_hide_player_controls else R.string.cd_show_player_controls
+                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) { expanded = !expanded }
+                        .semantics { contentDescription = description }
+                        .testTag("mini_player_expand"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(40.dp).glass(GlassRole.BUTTON, 20.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            RoomIcons.ChevronDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = if (expanded) 0f else 180f },
+                            tint = colors.ink
+                        )
+                    }
+                }
+            }
+
+            if (oneRow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    nameBlock(Modifier.weight(1f))
+                    if (wide) {
+                        loopButton()
+                        previousButton()
+                        playButton(Modifier.size(48.dp))
+                        nextButton()
+                        stopButton()
+                    } else {
+                        playButton(Modifier.size(48.dp))
+                        chevron()
+                    }
+                }
+                MiniPlayerProgressLine(ayahProgress, progressLabel, Modifier.padding(top = 3.dp, end = 8.dp))
+            } else {
+                RoomProgress(progress = ayahProgress, label = progressLabel)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    nameBlock(Modifier.weight(1f))
+                    stopButton()
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    loopButton()
+                    // Beside the loop pill, so the name keeps the width it always had.
+                    if (slim) chevron()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        previousButton()
+                        playButton(Modifier)
+                        nextButton()
+                    }
+                }
+            }
         }
     }
+}
+
+/** The one-row player's thin progress line. It fills from the start side. */
+@Composable
+private fun MiniPlayerProgressLine(progress: Float, label: String, modifier: Modifier = Modifier) {
+    val accent = roomColors().accent
+    val track = glassPaint(GlassRole.TRACK).tint
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .testTag("mini_player_progress")
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                contentDescription = label
+            }
+            .drawBehind {
+                val radius = CornerRadius(size.height / 2)
+                drawRoundRect(track, cornerRadius = radius)
+                val width = size.width * progress
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                drawRoundRect(accent, Offset(left, 0f), Size(width, size.height), radius)
+            }
+    )
 }
 
 @Composable

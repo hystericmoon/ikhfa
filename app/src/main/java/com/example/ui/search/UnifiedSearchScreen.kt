@@ -293,14 +293,17 @@ private fun SearchResults(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Gutter, end = Gutter, top = RoomContentTop, bottom = 24.dp)
+                contentPadding = PaddingValues(start = SearchGutter, end = SearchGutter, top = RoomContentTop, bottom = 24.dp)
             ) {
                 if (hasChips) {
-                    item(key = "chips") { SearchActiveFilters(filters, viewModel) }
+                    item(key = "chips") { SearchActiveFilters(filters, viewModel, Modifier.padding(horizontal = SearchInset)) }
                 }
                 if (needsBooks) {
                     item(key = "no_books") {
-                        NoBooksLine(actions.onOpenSixBooks, Modifier.padding(top = if (hasChips) 12.dp else 0.dp))
+                        NoBooksLine(
+                            actions.onOpenSixBooks,
+                            Modifier.padding(start = SearchInset, end = SearchInset, top = if (hasChips) 12.dp else 0.dp)
+                        )
                     }
                 }
                 if (topics) {
@@ -322,7 +325,7 @@ private fun SearchResults(
 
                 if (state.query.isBlank() && hasChips) {
                     item(key = "facet_browse_banner") {
-                        GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        GlassCard(Modifier.fillMaxWidth().padding(start = SearchInset, end = SearchInset, top = 12.dp)) {
                             QuietLine(lString(R.string.search_facet_browse_hint))
                         }
                     }
@@ -362,6 +365,7 @@ private fun SearchResults(
                             place = groupPlace(index, books.entries.size),
                             entry = entry,
                             words = books.words,
+                            side = SearchCardSide,
                             onClick = { actions.onOpenBookHadith(entry.ref) }
                         )
                     }
@@ -382,7 +386,9 @@ private fun SearchResults(
                     if (state.hadithHits.isEmpty()) {
                         item(key = "hdr_no_books") { SearchHeading(lString(R.string.search_scope_hadith)) }
                     }
-                    item(key = "no_books_all") { NoBooksLine(actions.onOpenSixBooks) }
+                    item(key = "no_books_all") {
+                        NoBooksLine(actions.onOpenSixBooks, Modifier.padding(horizontal = SearchInset))
+                    }
                 }
             }
         }

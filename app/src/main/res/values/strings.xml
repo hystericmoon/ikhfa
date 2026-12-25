@@ -25,6 +25,8 @@
     <string name="cd_next_ayah">Next ayah</string>
     <string name="cd_expand_player_settings">Show playback settings</string>
     <string name="cd_collapse_player_settings">Hide playback settings</string>
+    <string name="cd_show_player_controls">Show player controls</string>
+    <string name="cd_hide_player_controls">Hide player controls</string>
     <string name="cd_recite_surah">Start recite-along for this surah</string>
     <string name="cd_open_footnote">Open footnote %1$s</string>
     <string name="cd_memorization_status">Change memorization status for ayah %1$d</string>

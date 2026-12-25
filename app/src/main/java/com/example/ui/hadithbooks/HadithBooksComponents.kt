@@ -148,6 +148,7 @@ internal fun GlassSlice(
     place: GroupPlace,
     modifier: Modifier = Modifier,
     spacing: Dp = 6.dp,
+    side: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(Modifier.fillMaxWidth().glass(GlassRole.CARD, 28.dp, place.joinsTop, place.joinsBottom)) {
@@ -158,7 +159,7 @@ internal fun GlassSlice(
                     .clip(sliceShape(place))
                     .then(modifier)
                     .padding(sliceEnds(place))
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = side, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(spacing),
                 content = content
             )
@@ -173,7 +174,8 @@ fun HadithEntryCard(
     words: List<String>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    place: GroupPlace? = null
+    place: GroupPlace? = null,
+    side: Dp = 20.dp
 ) {
     val indonesian = LocalAppLanguage.current == AppLanguage.INDONESIAN
     val snippet = HadithSnippets.of(entry, words, indonesian)
@@ -181,7 +183,7 @@ fun HadithEntryCard(
         .testTag("hadithbook_hit_${entry.bookKey}_${entry.id}")
         .clickable(role = Role.Button, onClick = onClick)
         .semantics(mergeDescendants = true) {}
-    GlassSlice(place ?: GroupPlace.ONLY, row) {
+    GlassSlice(place ?: GroupPlace.ONLY, row, side = side) {
         val colors = roomColors()
         Text(
             text = citationLabel(entry),

@@ -1,8 +1,8 @@
 # Liquid glass direction
 
-State on 24 December 2026: mock-ups made, waiting for the owner's pick. No app code uses this yet.
+Built into every screen on 25 December 2026. `../DESIGN.md` is the full spec; this file keeps the reasons and the mock-up values. How it is built: `BUILD.md`.
 
-The owner asked for Adwam's design system with Ikhfa's own touch, and liquid glass everywhere, like Adwam. This replaces the flat look in `../DESIGN.md`. The layouts, copy and behaviour of the rooms stay.
+The owner asked for Adwam's design system with Ikhfa's own touch, and liquid glass everywhere, like Adwam.
 
 Pictures: `1-home.jpg`, `2-rooms.jpg`, `3-dark.jpg`, `4-reader-settings-solid.jpg`. Canvas: "Ikhfa on Adwam's design" (the owner's private artifact). Sources: `source/`.
 
@@ -26,15 +26,10 @@ Tint alpha, blur (dp), lens height, lens amount.
 | Reader bars | #FAFBFF .80, 12, 10, 8 | #20243C .80, 12, 10, 8 |
 | Reader menu | #FAFBFF .84, 14, 14, 12 | #1E2238 .84, 14, 14, 12 |
 
-In the app these colours must come from the theme, in all 11 palettes.
+In the app these colours come from the theme, in all 11 palettes, and the tint is raised where text needs it (`glassColors()`).
 
 ## Accessibility and speed
-- Lowest text contrast measured against the pixels behind it is 4.6:1 in the Indigo mock-ups. The app needs a contrast test for every palette, as Adwam has.
-- Text and icons on glass use `onSurface` and `onSurfaceVariant`, never the primary colour.
+- Lowest text contrast measured against the pixels behind it is 4.6:1 in the Indigo mock-ups. The app has a contrast test for every palette, as Adwam has.
+- Text and icons on glass use `onSurface` and `onSurfaceVariant`. The accent is for text buttons and marks.
 - Glass is solid on Android 11 and older, with Battery Saver, and when the owner's Glass switch is off. Android 12 gets blur without the lens.
 - Blur and lens only on floating controls and on cards over art. Rows further down paint a tint and an edge. Adwam measured dropped frames when every card blurred while scrolling.
-
-## Building it
-- No new dependency. Start from `ui/components/OpticalGlassSurface.kt`, `IkhfaGlassChrome.kt`, `ReaderGlassBar.kt` and Haze, which are already here. So Task 7 must not delete them.
-- Put the glass inside the `ui/room` parts, so every screen gets it without its own code.
-- Draw the art off the main thread and cache it. It replaces `HomeCardArt.kt` and `RoomArt()`.

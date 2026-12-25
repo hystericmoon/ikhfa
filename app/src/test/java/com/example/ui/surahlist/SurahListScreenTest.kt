@@ -1,9 +1,11 @@
 package com.example.ui.surahlist
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,7 +23,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import com.example.IkhfaAppGraph
 import com.example.data.AppLanguage
@@ -355,5 +360,82 @@ class SurahListScreenTest {
         waitForTag("surah_list_mini_player")
         rule.onNodeWithTag("surah_list_continue_bar").assertDoesNotExist()
         rule.onNodeWithTag("room_status").assertExists()
+    }
+
+    private val miniPlayerControls = listOf(
+        "mini_player_loop",
+        "mini_player_prev_surah",
+        "mini_player_play_pause",
+        "mini_player_next_surah",
+        "mini_player_stop"
+    )
+
+    private fun showPlaying(fontScale: Float, onToggle: () -> Unit = {}) {
+        val graph = IkhfaAppGraph.get(ctx)
+        val vm = SurahListViewModel(graph.quranRepository, graph.memorizationRepository)
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                IkhfaTheme {
+                    ProvideLocalizedStrings(AppLanguage.ENGLISH) {
+                        SurahListScreen(
+                            viewModel = vm,
+                            audioState = AudioPlaybackState(
+                                isPlaying = true,
+                                surah = 2,
+                                currentAyah = 255,
+                                rangeStartAyah = 1,
+                                rangeEndAyah = 286
+                            ),
+                            onOpenSurah = { _, _ -> },
+                            onToggleAudioPlayPause = onToggle
+                        )
+                    }
+                }
+            }
+        }
+        waitForTag("surah_list_mini_player")
+    }
+
+    private fun barHeight() = rule.onNodeWithTag("surah_list_mini_player").getUnclippedBoundsInRoot().height
+
+    private fun assertTargets(tags: List<String>) = tags.forEach {
+        rule.onNodeWithTag(it).assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w891dp-h411dp-xhdpi")
+    fun miniPlayerIsOneRowInLandscape() {
+        showPlaying(fontScale = 1f)
+
+        assertTrue("Bar is ${barHeight()}", barHeight() <= 72.dp)
+        assertTargets(miniPlayerControls + "mini_player_open")
+        rule.onNodeWithTag("mini_player_expand").assertDoesNotExist()
+        rule.onNodeWithTag("mini_player_open").assert(
+            SemanticsMatcher("says surah, ayah and reciter") { node ->
+                val said = node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.joinToString()
+                said.startsWith("Al-Baqara, ") && "255/286" in said &&
+                    AudioPlaybackState().reciter.displayName in said
+            }
+        )
+    }
+
+    @Test
+    fun miniPlayerIsOneRowWithLargeTextAndOpensForTheRest() {
+        var toggled = 0
+        showPlaying(fontScale = 2f, onToggle = { toggled++ })
+        val hidden = listOf("mini_player_loop", "mini_player_prev_surah", "mini_player_next_surah", "mini_player_stop")
+
+        assertTrue("Bar is ${barHeight()}", barHeight() <= 88.dp)
+        assertTargets(listOf("mini_player_open", "mini_player_play_pause", "mini_player_expand"))
+        hidden.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+        rule.onNodeWithTag("mini_player_play_pause").performClick()
+        assertEquals(1, toggled)
+
+        rule.onNodeWithContentDescription("Show player controls").performClick()
+        assertTargets(miniPlayerControls + "mini_player_expand")
+
+        rule.onNodeWithContentDescription("Hide player controls").performClick()
+        hidden.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
     }
 }

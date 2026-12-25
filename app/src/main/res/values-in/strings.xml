@@ -25,6 +25,8 @@
     <string name="cd_next_ayah">Ayat berikutnya</string>
     <string name="cd_expand_player_settings">Tampilkan pengaturan pemutar</string>
     <string name="cd_collapse_player_settings">Sembunyikan pengaturan pemutar</string>
+    <string name="cd_show_player_controls">Tampilkan kontrol pemutar</string>
+    <string name="cd_hide_player_controls">Sembunyikan kontrol pemutar</string>
     <string name="cd_recite_surah">Mulai simak hafalan surah ini</string>
     <string name="cd_open_footnote">Buka catatan kaki %1$s</string>
     <string name="cd_memorization_status">Ubah status hafalan ayat %1$d</string>

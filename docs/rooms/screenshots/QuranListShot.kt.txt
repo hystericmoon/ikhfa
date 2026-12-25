@@ -211,6 +211,11 @@ abstract class QuranListShotBase(
             }
         }
         capture("miniplayer")
+        // Large text on a narrow window folds the controls away: show them opened too.
+        if (rule.onAllNodesWithTag("mini_player_expand").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithTag("mini_player_expand").performClick()
+            capture("miniplayer-open")
+        }
 
         if (!includeExtras) return
 
@@ -324,3 +329,8 @@ class QuranListShotSolid : QuranListShotBase("solid", AppThemeMode.LIGHT, AppCol
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w840dp-h1180dp-mdpi")
 class QuranListShotTablet : QuranListShotBase("tablet", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-xhdpi")
+class QuranListShotLandId200 : QuranListShotBase("landid200", AppThemeMode.LIGHT, AppColorPalette.IKHFA_INDIGO, AppLanguage.INDONESIAN, 2f)

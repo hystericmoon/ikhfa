@@ -43,8 +43,8 @@ Line-by-line check against `docs/rooms/FEATURES.md` sections 14 and 17.
 | Feature / State in FEATURES.md | Where it lives now |
 |---|---|
 | About dialog, all attribution text | `RoomSheet` with the mark on top (`about_content`); same texts, links open, version is the real version name; `about_close_button` |
-| Update banner: available, downloading, ready, installing | Flat bar at the bottom, same tags, progress bar while downloading, announced politely. Sits above the Home search button, higher at large text. Close is now offered in all four states (before: only "available") |
-| Glass tuner panel | Not part of this task, unchanged |
+| Update banner: available, downloading, ready, installing | One slim glass bar below the screen (`UpdateBannerLayout`), same tags. The screen gives up its height, so nothing is covered. Thin progress line while downloading, announced politely in the other states. Close in all four states (before: only "available") |
+| Glass tuner panel | Removed: a developer panel nothing opened. New: the Glass switch in Look (`settings_glass_switch`), on by default |
 
 ## Section 15, Reading display
 
@@ -100,5 +100,5 @@ Unreachable combinations: none found. The preview no longer caps the Arabic size
 
 - Nothing was run on a device or emulator: TalkBack, real swiping, real links, real downloads, notification permission and file pickers.
 - Contrast was judged by eye on the pictures, not measured.
-- Only Ikhfa Indigo and Obsidian Gold were pictured, out of 11 palettes.
+- Only Ikhfa Indigo, Rose Quartz and Obsidian Gold were pictured, out of 11 palettes.
 - "Gradual hiding" was not pictured on the Recite and Practice screens.

@@ -70,6 +70,12 @@ import com.example.ui.room.roomColors
 
 // Results of one section are slices of one sheet of glass. Each starts with where it is from.
 
+// The list's sides and a card's own padding add up to 20dp, so an ayah breaks into the same lines as
+// it did before the glass. Cards use less of each than elsewhere; headings stay 16dp in.
+internal val SearchGutter = 8.dp
+internal val SearchCardSide = 12.dp
+internal val SearchInset = 8.dp
+
 /** A section heading. RoomHeading cannot tag its action, so this one is our own. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,7 +87,7 @@ internal fun SearchHeading(
 ) {
     val colors = roomColors()
     FlowRow(
-        Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = SearchInset, end = SearchInset, top = 20.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
@@ -142,7 +148,7 @@ private fun QuranText(hit: QuranSearchHit, query: String, preferences: ReaderPre
             ),
             color = colors.ink,
             onTextLayout = { layout = it },
-            modifier = Modifier.fillMaxWidth().drawBehind {
+            modifier = Modifier.fillMaxWidth().testTag("search_quran_text").drawBehind {
                 val result = layout ?: return@drawBehind
                 val radius = CornerRadius(6.dp.toPx())
                 val underline = 2.dp.toPx()
@@ -214,7 +220,7 @@ internal fun QuranResult(
         }
     }
     if (place != null) {
-        GlassSlice(place, row, content = body)
+        GlassSlice(place, row, side = SearchCardSide, content = body)
     } else {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(row).padding(vertical = 10.dp),
@@ -235,7 +241,7 @@ internal fun HadithResult(hit: HadithSearchHit, query: String, place: GroupPlace
             onClick = onClick
         )
         .semantics(mergeDescendants = true) {}
-    GlassSlice(place, row, spacing = 4.dp) {
+    GlassSlice(place, row, spacing = 4.dp, side = SearchCardSide) {
         val colors = roomColors()
         Text(marked(hit.title, query, colors), style = RoomType.Body.copy(fontWeight = FontWeight.Bold), color = colors.ink)
         val source = listOf(hit.attribution, hit.grade).filter { it.isNotBlank() }.joinToString(", ")
@@ -258,7 +264,7 @@ internal fun NoteResult(note: NoteSearchHit, query: String, place: GroupPlace, o
         .testTag("search_note_hit_${note.surah}_${note.ayah}")
         .clickable(onClickLabel = lString(R.string.nav_read), role = Role.Button, onClick = onClick)
         .semantics(mergeDescendants = true) {}
-    GlassSlice(place, row, spacing = 4.dp) {
+    GlassSlice(place, row, spacing = 4.dp, side = SearchCardSide) {
         val colors = roomColors()
         Text(
             lString(R.string.search_note_on, "${note.surahName} ${note.surah}:${note.ayah}"),
@@ -282,19 +288,21 @@ internal fun TopicRow(
     place: GroupPlace
 ) {
     val state = lString(if (expanded) R.string.search_topic_expanded else R.string.search_topic_collapsed)
-    GlassSlice(place, spacing = 0.dp) {
+    GlassSlice(place, spacing = 0.dp, side = SearchCardSide) {
         val colors = roomColors()
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .testTag("topic_card_${topic.id}")
                 .clickable(role = Role.Button, onClick = onToggle)
                 .semantics(mergeDescendants = true) {
                     stateDescription = state
                     if (expanded) collapse { onToggle(); true } else expand { onToggle(); true }
                 }
-                .heightIn(min = 56.dp),
+                .heightIn(min = 56.dp)
+                // Keeps the first and last line clear of the round corners.
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
