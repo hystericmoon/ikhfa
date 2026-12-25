@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -507,6 +508,9 @@ private fun MapFilterChip(
     }
 }
 
+/** Line height of the mark under a page number. */
+private val MarkLine = 12.sp
+
 @Composable
 private fun PageTileCell(
     tile: PageMasteryTile,
@@ -520,8 +524,19 @@ private fun PageTileCell(
         PageMasteryStatus.LEARNING -> PageTileColors(colors.lifted, colors.ink, colors.outline, "•")
         PageMasteryStatus.UNSTARTED -> PageTileColors(Color.Transparent, colors.muted, colors.hairline, "")
     }
-    val tileCd = lString(R.string.mushaf_page_title, tile.pageNumber)
+    val pageLabel = lString(R.string.mushaf_page_title, tile.pageNumber)
+    val stateLabel = when (tile.status) {
+        PageMasteryStatus.SOLID -> lString(R.string.mastery_legend_solid)
+        PageMasteryStatus.DUE -> lString(R.string.mastery_legend_due)
+        PageMasteryStatus.LEARNING -> lString(R.string.mastery_legend_learning)
+        PageMasteryStatus.UNSTARTED -> null
+    }
+    val tileCd = if (stateLabel == null) pageLabel else "$pageLabel, $stateLabel"
     val tileShape = RoundedCornerShape(12.dp)
+    // Every tile has room for the number and its mark, so large text never cuts the mark off.
+    val tileHeight = with(LocalDensity.current) {
+        maxOf(48.dp, RoomType.Action.lineHeight.toDp() + MarkLine.toDp() + 6.dp)
+    }
 
     Surface(
         shape = tileShape,
@@ -531,10 +546,10 @@ private fun PageTileCell(
             color = borderColor
         ),
         modifier = modifier
-            .height(48.dp)
+            .height(tileHeight)
             .clip(tileShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "$tileCd, ${tile.status.name.lowercase()}" }
+            .semantics { contentDescription = tileCd }
             .testTag("mastery_page_tile_${tile.pageNumber}")
     ) {
         Column(
@@ -554,7 +569,7 @@ private fun PageTileCell(
             if (symbol.isNotEmpty()) {
                 Text(
                     text = symbol,
-                    style = RoomType.Action.copy(fontSize = 11.sp, lineHeight = 12.sp),
+                    style = RoomType.Action.copy(fontSize = 11.sp, lineHeight = MarkLine),
                     color = fgColor
                 )
             }
