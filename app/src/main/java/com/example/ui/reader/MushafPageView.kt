@@ -170,6 +170,7 @@ fun MushafPageView(
     preferences: ReaderPreferences,
     playingSurah: Int?,
     playingAyah: Int?,
+    playingWordIndex: Int? = null,
     topHeaderClearanceDp: Dp = 0.dp,
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean = true,
@@ -218,6 +219,7 @@ fun MushafPageView(
                 editionPalette = editionPalette,
                 playingSurah = playingSurah,
                 playingAyah = playingAyah,
+                playingWordIndex = playingWordIndex,
                 topHeaderClearanceDp = topHeaderClearanceDp,
                 bottomPaddingDp = bottomPaddingDp,
                 isHeaderExpanded = isHeaderExpanded,
@@ -251,6 +253,7 @@ fun MushafPageView(
                 editionPalette = editionPalette,
                 playingSurah = playingSurah,
                 playingAyah = playingAyah,
+                playingWordIndex = playingWordIndex,
                 topHeaderClearanceDp = topHeaderClearanceDp,
                 bottomPaddingDp = bottomPaddingDp,
                 isHeaderExpanded = isHeaderExpanded,
@@ -288,6 +291,7 @@ private fun MushafSinglePagePager(
     editionPalette: MushafEditionPalette,
     playingSurah: Int?,
     playingAyah: Int?,
+    playingWordIndex: Int? = null,
     topHeaderClearanceDp: Dp,
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean,
@@ -482,6 +486,7 @@ private fun MushafSinglePagePager(
                             anchorMode = anchorMode,
                             playingSurah = playingSurah,
                             playingAyah = playingAyah,
+                            playingWordIndex = playingWordIndex,
                             selectedAyah = selectedAyah,
                             onSelectAyah = onSelectAyah,
                             onOpenJumpDialog = { showJumpDialog = true },
@@ -529,6 +534,7 @@ private fun MushafTwoPageSpreadPager(
     editionPalette: MushafEditionPalette,
     playingSurah: Int?,
     playingAyah: Int?,
+    playingWordIndex: Int? = null,
     topHeaderClearanceDp: Dp,
     bottomPaddingDp: Dp,
     isHeaderExpanded: Boolean,
@@ -714,6 +720,7 @@ private fun MushafTwoPageSpreadPager(
                                     anchorMode = anchorMode,
                                     playingSurah = playingSurah,
                                     playingAyah = playingAyah,
+                                    playingWordIndex = playingWordIndex,
                                     selectedAyah = selectedAyah,
                                     onSelectAyah = onSelectAyah,
                                     onOpenJumpDialog = { showJumpDialog = true },
@@ -763,6 +770,7 @@ private fun MushafTwoPageSpreadPager(
                                     anchorMode = anchorMode,
                                     playingSurah = playingSurah,
                                     playingAyah = playingAyah,
+                                    playingWordIndex = playingWordIndex,
                                     selectedAyah = selectedAyah,
                                     onSelectAyah = onSelectAyah,
                                     onOpenJumpDialog = { showJumpDialog = true },
@@ -819,6 +827,7 @@ private fun MushafPrintedPagePanel(
     anchorMode: PageAnchorViewMode,
     playingSurah: Int?,
     playingAyah: Int?,
+    playingWordIndex: Int? = null,
     selectedAyah: Pair<Ayah, Int>?,
     onSelectAyah: (Ayah?, Int) -> Unit,
     onOpenJumpDialog: () -> Unit,
@@ -1160,6 +1169,7 @@ private fun MushafPrintedPagePanel(
                                             isCeremonialOpeningPage = isCeremonialOpeningPage,
                                             playingSurah = playingSurah,
                                             playingAyah = playingAyah,
+                                            playingWordIndex = playingWordIndex,
                                             selectedAyah = selectedAyahModel,
                                             recallModeEnabled = recall15LineEnabled,
                                             hiddenWordKeys = hidden15LineWordKeys,
@@ -1178,6 +1188,7 @@ private fun MushafPrintedPagePanel(
                 } else {
                     // Continuous Flow Mode with Memory Palace Anchor Drills + Full-Ayah Selection
                     val peekWordCd = lString(R.string.cd_peek_hidden_word)
+                    val wordHighlight = remember(surfaceColors) { activeWordHighlightColors(surfaceColors) }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1296,6 +1307,8 @@ private fun MushafPrintedPagePanel(
                                                                 font = preferences.arabicFontOption
                                                             )
                                                         }
+                                                        val isActiveWord = isPlayingThis && playingWordIndex == wIdx
+                                                        val hasWordTiming = isPlayingThis && playingWordIndex != null
                                                         val wordBg = when {
                                                             isSelectedThis -> editionPalette.selectionTint
                                                             zone == PageAnchorZone.TOP -> MaterialTheme.colorScheme.primaryContainer
@@ -1307,7 +1320,7 @@ private fun MushafPrintedPagePanel(
                                                             zone == PageAnchorZone.TOP -> MaterialTheme.colorScheme.onPrimaryContainer
                                                             zone == PageAnchorZone.MIDDLE -> MaterialTheme.colorScheme.onSecondaryContainer
                                                             zone == PageAnchorZone.BOTTOM -> MaterialTheme.colorScheme.onTertiaryContainer
-                                                            isPlayingThis -> editionPalette.borderPrimary
+                                                            isPlayingThis && !hasWordTiming -> editionPalette.borderPrimary
                                                             else -> surfaceColors.primaryInk
                                                         }
                                                         val room = rememberDrawnWidthRoom()
@@ -1349,6 +1362,14 @@ private fun MushafPrintedPagePanel(
                                                                 color = wordInk,
                                                                 onTextLayout = room.onTextLayout,
                                                                 modifier = Modifier
+                                                                    .activeWordHighlight(isActiveWord, wordHighlight)
+                                                                    .then(
+                                                                        if (isActiveWord) {
+                                                                            Modifier.testTag("active_playing_word_${ayah.surah}_${ayah.ayah}_$wIdx")
+                                                                        } else {
+                                                                            Modifier
+                                                                        }
+                                                                    )
                                                                     .padding(horizontal = if (zone != null) 6.dp else 2.dp)
                                                                     .then(room.modifier)
                                                             )

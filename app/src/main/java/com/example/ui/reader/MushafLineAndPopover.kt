@@ -225,6 +225,7 @@ internal fun MushafJustifiedTextLine(
     isCeremonialOpeningPage: Boolean,
     playingSurah: Int?,
     playingAyah: Int?,
+    playingWordIndex: Int? = null,
     selectedAyah: SelectedMushafAyah?,
     recallModeEnabled: Boolean,
     hiddenWordKeys: Set<Pair<Int, Int>>,
@@ -238,6 +239,7 @@ internal fun MushafJustifiedTextLine(
     val density = LocalDensity.current
     val tokenClusters = remember(lineItem.tokens) { groupMushafLineTokens(lineItem.tokens) }
     val peekWordCd = lString(R.string.cd_peek_hidden_word)
+    val wordHighlight = remember(surfaceColors) { activeWordHighlightColors(surfaceColors) }
 
     // Estimate horizontal width of this line so dense lines smoothly scale down slightly and NEVER wrap raggedly
     // Tajweed colours are measured too, because they change the width some words are drawn in
@@ -331,6 +333,10 @@ internal fun MushafJustifiedTextLine(
                         val isHiddenInRecall = recallModeEnabled &&
                             wordKey in hiddenWordKeys &&
                             wordKey !in revealedWordKeys
+                        val hasWordTiming = isPlayingThis && playingWordIndex != null
+                        val isActiveWord = isPlayingThis &&
+                            playingWordIndex == token.wordIndex &&
+                            !isHiddenInRecall
 
                         val styled = remember(
                             token.displayText,
@@ -382,7 +388,18 @@ internal fun MushafJustifiedTextLine(
                                     .padding(horizontal = 1.5.dp, vertical = 0.5.dp)
                             ) {
                                 // Non-reflowing Recall word box: real Arabic text stays measured at alpha 0f
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .activeWordHighlight(isActiveWord, wordHighlight)
+                                        .then(
+                                            if (isActiveWord) {
+                                                Modifier.testTag("active_playing_word_${ayah.surah}_${ayah.ayah}_${token.wordIndex}")
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                ) {
                                     Text(
                                         text = styled,
                                         fontFamily = fontFamily,
@@ -395,7 +412,7 @@ internal fun MushafJustifiedTextLine(
                                             letterSpacing = 0.sp,
                                             localeList = LocaleList("ar")
                                         ),
-                                        color = if (isPlayingThis) {
+                                        color = if (isPlayingThis && !hasWordTiming) {
                                             editionPalette.borderPrimary
                                         } else {
                                             surfaceColors.primaryInk

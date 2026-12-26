@@ -580,6 +580,30 @@ class EveryAyahAudioPlayer(
         }
     }
 
+    /**
+     * Current playback position in milliseconds within the active ayah.
+     * Reads directly from MediaPlayer when active (adjusted for MP3Quran ayah offset),
+     * falling back to elapsed-time interpolation or exact state positionMs in tests.
+     */
+    fun currentAyahPositionMs(): Long {
+        val s = _state.value
+        val mp = mediaPlayer
+        if (mp != null && s.isPlaying) {
+            val raw = runCatching { mp.currentPosition.toLong() }.getOrNull()
+            if (raw != null && raw >= 0L) {
+                val offset = if (s.reciter.isMp3QuranSource) activeTimingWindow?.startMs ?: 0L else 0L
+                return (raw - offset).coerceAtLeast(0L)
+            }
+        }
+        if (!s.isPlaying) return s.positionMs.coerceAtLeast(0L)
+        val updatedAt = s.positionUpdatedAtMs
+        if (updatedAt <= 0L) return s.positionMs.coerceAtLeast(0L)
+        val elapsed = (SystemClock.elapsedRealtime() - updatedAt).coerceAtLeast(0L)
+        val estimated = s.positionMs + (elapsed * s.playbackSpeed).toLong()
+        val cap = s.durationMs
+        return if (cap > 0L) estimated.coerceIn(0L, cap) else estimated.coerceAtLeast(0L)
+    }
+
     fun nextAyah() {
         shadowPauseJob?.cancel()
         val cur = _state.value

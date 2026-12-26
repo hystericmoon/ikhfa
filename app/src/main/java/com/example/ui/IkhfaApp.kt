@@ -328,6 +328,7 @@ fun IkhfaApp(
                         preferencesRepository = preferencesRepository,
                         preferencesViewModel = preferencesViewModel,
                         audioPlayer = audioPlayer,
+                        wordTimingRepository = IkhfaAppGraph.get(appContext).wordTimingRepository,
                         audioDownloadManager = audioDownloadManager,
                         tajweedCoachEngine = tajweedCoachEngine,
                         appUpdateController = appUpdateController,

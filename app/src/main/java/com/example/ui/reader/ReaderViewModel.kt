@@ -23,6 +23,7 @@ import com.example.data.SurahInfo
 import com.example.data.TranslationMeta
 import com.example.data.TranslationRepository
 import com.example.data.UserPreferencesRepository
+import com.example.data.WordTimingRepository
 import com.example.memorization.AyahNoteEntity
 import com.example.memorization.MemorizationRepository
 import com.example.memorization.MemorizationStatus
@@ -75,6 +76,7 @@ class ReaderViewModel(
     private val mutashabihatRepository: MutashabihatRepository,
     private val preferencesRepository: UserPreferencesRepository,
     private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null,
+    private val wordTimingRepository: WordTimingRepository? = null,
     private val savedState: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
@@ -489,6 +491,19 @@ class ReaderViewModel(
         }
     }
 
+    fun hasWordTimings(reciterId: String): Boolean =
+        wordTimingRepository?.hasTimings(reciterId) ?: false
+
+    suspend fun loadWordTimings(reciterId: String): Boolean =
+        wordTimingRepository?.loadReciter(reciterId) ?: false
+
+    fun resolveActiveWordIndex(
+        reciterId: String,
+        surah: Int,
+        ayah: Int,
+        positionMs: Long
+    ): Int? = wordTimingRepository?.findActiveWordIndex(reciterId, surah, ayah, positionMs)
+
     private companion object {
         const val SIMILAR_COUNTS_DELAY_MS = 600L
         const val KEY_MUSHAF_PAGE = "mushafPage"
@@ -529,7 +544,8 @@ class ReaderViewModel(
         private val memorizationRepository: MemorizationRepository,
         private val mutashabihatRepository: MutashabihatRepository,
         private val preferencesRepository: UserPreferencesRepository,
-        private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null
+        private val madinahLineLayoutRepository: MadinahLineLayoutRepository? = null,
+        private val wordTimingRepository: WordTimingRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
@@ -543,6 +559,7 @@ class ReaderViewModel(
                 mutashabihatRepository = mutashabihatRepository,
                 preferencesRepository = preferencesRepository,
                 madinahLineLayoutRepository = madinahLineLayoutRepository,
+                wordTimingRepository = wordTimingRepository,
                 savedState = extras.createSavedStateHandle()
             ) as T
         }

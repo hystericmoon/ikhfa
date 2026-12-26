@@ -45,7 +45,8 @@ internal fun NavGraphBuilder.readerRoutes(shell: AppShell) {
                     latinTransliterationRepository,
                     memorizationRepository,
                     mutashabihatRepository,
-                    preferencesRepository
+                    preferencesRepository,
+                    wordTimingRepository
                 ) {
                     ReaderViewModel.Factory(
                         surahNumber = surahNumber,
@@ -56,7 +57,8 @@ internal fun NavGraphBuilder.readerRoutes(shell: AppShell) {
                         latinTransliterationRepository = latinTransliterationRepository,
                         memorizationRepository = memorizationRepository,
                         mutashabihatRepository = mutashabihatRepository,
-                        preferencesRepository = preferencesRepository
+                        preferencesRepository = preferencesRepository,
+                        wordTimingRepository = wordTimingRepository
                     )
                 }
             )

@@ -29,6 +29,7 @@ import com.example.data.TranslationMeta
 import com.example.data.TranslationRepository
 import com.example.data.TranslationUpdateResult
 import com.example.data.UserPreferencesRepository
+import com.example.data.WordTimingRepository
 import com.example.data.hadithbooks.HadithBooksSource
 import com.example.memorization.MemorizationRepository
 import com.example.memorization.ReviewQueueItem
@@ -65,6 +66,7 @@ internal class AppShell(
     val preferencesRepository: UserPreferencesRepository,
     val preferencesViewModel: PreferencesViewModel,
     val audioPlayer: EveryAyahAudioPlayer,
+    val wordTimingRepository: WordTimingRepository? = null,
     val audioDownloadManager: AudioDownloadManager,
     val tajweedCoachEngine: TajweedCoachEngine,
     val appUpdateController: AppUpdateController,

@@ -213,10 +213,18 @@ private const val ReaderShortWindowDp = 480
 private data class ReaderAudio(
     val surah: Int?,
     val currentAyah: Int?,
+    val isPlaying: Boolean,
+    val reciterId: String,
     val downloadProgress: Pair<Int, Int>?
 )
 
-private fun AudioPlaybackState.toReaderAudio() = ReaderAudio(surah, currentAyah, downloadProgress)
+private fun AudioPlaybackState.toReaderAudio() = ReaderAudio(
+    surah = surah,
+    currentAyah = currentAyah,
+    isPlaying = isPlaying,
+    reciterId = reciter.id,
+    downloadProgress = downloadProgress
+)
 
 private fun MemorizationStatus.toGemState(): GemState = when (this) {
     MemorizationStatus.NOT_STARTED -> GemState.NOT_STARTED
@@ -312,6 +320,37 @@ fun ReaderScreen(
     val audioState by remember(audioPlayer) {
         audioPlayer.state.map { it.toReaderAudio() }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = audioPlayer.state.value.toReaderAudio())
+
+    val playingWordIndex by produceState<Int?>(
+        initialValue = null,
+        audioPlayer,
+        viewModel,
+        audioState.isPlaying,
+        audioState.surah,
+        audioState.currentAyah,
+        audioState.reciterId
+    ) {
+        val surah = audioState.surah
+        val ayah = audioState.currentAyah
+        val reciterId = audioState.reciterId
+        if (!audioState.isPlaying || surah == null || ayah == null) {
+            value = null
+            return@produceState
+        }
+        val loaded = viewModel.loadWordTimings(reciterId)
+        if (!loaded) {
+            value = null
+            return@produceState
+        }
+        while (true) {
+            val posMs = audioPlayer.currentAyahPositionMs()
+            val nextIdx = viewModel.resolveActiveWordIndex(reciterId, surah, ayah, posMs)
+            if (value != nextIdx) {
+                value = nextIdx
+            }
+            delay(40L)
+        }
+    }
 
     val localizedResources = LocalLocalizedResources.current
     val context = LocalContext.current
@@ -846,6 +885,7 @@ fun ReaderScreen(
                                     preferences = contentPreferences,
                                     playingSurah = audioState.surah,
                                     playingAyah = audioState.currentAyah,
+                                    playingWordIndex = playingWordIndex,
                                     topHeaderClearanceDp = if (headerPx > 0) {
                                         with(density) { headerPx.toDp() } - statusBarTop + 4.dp
                                     } else {
@@ -962,6 +1002,7 @@ fun ReaderScreen(
                                             liftedBackground = liftedBg,
                                             isSelected = isSelectedThisAyah,
                                             isPlayingAudio = isPlayingThisAyah,
+                                            playingWordIndex = if (isPlayingThisAyah) playingWordIndex else null,
                                             isBookmarked = isBookmarked,
                                             memorizationStatus = memStatus,
                                             similarCount = similarCount,
@@ -1874,6 +1915,7 @@ private fun AyahReaderItem(
     liftedBackground: Color,
     isSelected: Boolean,
     isPlayingAudio: Boolean,
+    playingWordIndex: Int? = null,
     isBookmarked: Boolean,
     memorizationStatus: MemorizationStatus,
     similarCount: Int,
@@ -1899,6 +1941,7 @@ private fun AyahReaderItem(
 ) {
     val tColors = tajweedColors
     val fontFamily = resolveArabicFontFamily(preferences.arabicFontOption)
+    val wordHighlight = remember(surfaceColors) { activeWordHighlightColors(surfaceColors) }
     val enabledRules = remember(
         preferences.tajweedMaddEnabled,
         preferences.tajweedGhunnahEnabled,
@@ -2019,6 +2062,7 @@ private fun AyahReaderItem(
                         )
                     }
                     val room = rememberDrawnWidthRoom()
+                    val isActiveWord = isPlayingAudio && playingWordIndex == wIdx
                     Text(
                         text = styled,
                         fontFamily = fontFamily,
@@ -2034,6 +2078,14 @@ private fun AyahReaderItem(
                                     onLongPress = { currentInspectWord(wIdx) }
                                 )
                             }
+                            .activeWordHighlight(isActiveWord, wordHighlight)
+                            .then(
+                                if (isActiveWord) {
+                                    Modifier.testTag("active_playing_word_${ayah.surah}_${ayah.ayah}_$wIdx")
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .padding(horizontal = 2.dp)
                             .then(room.modifier)
                     )

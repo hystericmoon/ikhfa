@@ -3,7 +3,9 @@ package com.example
 import android.content.Context
 import com.example.data.AssetLatinTransliterationRepository
 import com.example.data.AssetQuranRepository
+import com.example.data.AssetWordTimingRepository
 import com.example.data.AudioDownloadManager
+import com.example.data.WordTimingRepository
 import com.example.data.AudioServiceBridge
 import com.example.data.DataStoreUserPreferencesRepository
 import com.example.data.DefaultMadinahLineLayoutRepository
@@ -69,6 +71,9 @@ class IkhfaAppGraph private constructor(private val appContext: Context) {
     val audioPlayer: EveryAyahAudioPlayer by lazy {
         loadSurahNames()
         EveryAyahAudioPlayer(appContext, httpClient)
+    }
+    val wordTimingRepository: WordTimingRepository by lazy {
+        AssetWordTimingRepository(appContext)
     }
     val audioDownloadManager by lazy { AudioDownloadManager(appContext, quranRepository, httpClient) }
     val tajweedCoachEngine: TajweedCoachEngine by lazy { GeminiTajweedCoachEngine(appContext, httpClient) }
