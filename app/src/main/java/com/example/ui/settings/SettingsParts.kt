@@ -1,7 +1,13 @@
 package com.example.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.PathData
@@ -37,12 +44,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.glass.GlassCard
 import com.example.ui.glass.GlassRole
 import com.example.ui.glass.glass
+import com.example.ui.localization.lString
 import com.example.ui.room.LocalRoomBottomSpace
 import com.example.ui.room.RoomContentTop
 import com.example.ui.room.RoomIcons
@@ -89,6 +100,79 @@ internal fun SettingsCard(
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             CardTitle(title)
             content()
+        }
+    }
+}
+
+/** Single-open accordion settings card showing the current value summary when collapsed. */
+@Composable
+internal fun AccordionSettingsCard(
+    title: String,
+    summary: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    headerTestTag: String? = null,
+    spacing: Dp = 0.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = roomColors()
+    val stateText = lString(if (expanded) R.string.settings_section_expanded else R.string.settings_section_collapsed)
+    GlassCard(modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .then(if (headerTestTag != null) Modifier.testTag(headerTestTag) else Modifier)
+                    .semantics {
+                        heading()
+                        stateDescription = stateText
+                    }
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        style = RoomType.Heading,
+                        color = colors.ink
+                    )
+                    if (!expanded && summary.isNotBlank()) {
+                        Text(
+                            text = summary,
+                            style = RoomType.Small,
+                            color = colors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = RoomIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = colors.ink,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = if (expanded) 180f else 0f }
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    content = content
+                )
+            }
         }
     }
 }

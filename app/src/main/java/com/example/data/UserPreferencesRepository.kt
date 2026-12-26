@@ -37,6 +37,7 @@ interface UserPreferencesRepository {
     suspend fun setTajweedColorsEnabled(enabled: Boolean)
     suspend fun setTajweedRuleEnabled(ruleKey: String, enabled: Boolean)
     suspend fun setMutashabihatAlertsEnabled(enabled: Boolean)
+    suspend fun setShowFootnotes(enabled: Boolean)
     suspend fun setKeepScreenOn(enabled: Boolean)
     suspend fun setConcealmentStyle(style: ConcealmentStyle)
     suspend fun setAlignerStrictness(strictness: AlignerStrictness)
@@ -141,6 +142,7 @@ class DataStoreUserPreferencesRepository(
                 tajweedIkhfaEnabled = prefs[KEY_TAJWEED_IKHFA] ?: true,
                 tajweedIdghamEnabled = prefs[KEY_TAJWEED_IDGHAM] ?: true,
                 mutashabihatAlertsEnabled = prefs[KEY_MUTASHABIHAT_ALERTS] ?: true,
+                showFootnotes = prefs[KEY_SHOW_FOOTNOTES] ?: true,
                 keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
                 concealmentStyle = ConcealmentStyle.fromKey(prefs[KEY_CONCEALMENT_STYLE]),
                 alignerStrictness = AlignerStrictness.fromKey(prefs[KEY_ALIGNER_STRICTNESS]),
@@ -300,6 +302,10 @@ class DataStoreUserPreferencesRepository(
 
     override suspend fun setMutashabihatAlertsEnabled(enabled: Boolean) {
         context.ikhfaDataStore.edit { it[KEY_MUTASHABIHAT_ALERTS] = enabled }
+    }
+
+    override suspend fun setShowFootnotes(enabled: Boolean) {
+        context.ikhfaDataStore.edit { it[KEY_SHOW_FOOTNOTES] = enabled }
     }
 
     override suspend fun setKeepScreenOn(enabled: Boolean) {
@@ -543,6 +549,7 @@ class DataStoreUserPreferencesRepository(
         val KEY_TAJWEED_IKHFA = booleanPreferencesKey("tajweed_ikhfa_enabled")
         val KEY_TAJWEED_IDGHAM = booleanPreferencesKey("tajweed_idgham_enabled")
         val KEY_MUTASHABIHAT_ALERTS = booleanPreferencesKey("mutashabihat_alerts_enabled")
+        val KEY_SHOW_FOOTNOTES = booleanPreferencesKey("show_footnotes")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_CONCEALMENT_STYLE = stringPreferencesKey("concealment_style")
         val KEY_ALIGNER_STRICTNESS = stringPreferencesKey("aligner_strictness")

@@ -202,6 +202,16 @@ class AudioDownloadManager(
 
     suspend fun getSurahStorageBytes(reciter: ReciterOption, surah: Int): Pair<Int, Long> =
         withContext(Dispatchers.IO) {
+            if (reciter.isMp3QuranSource) {
+                val file = EveryAyahAudioPlayer.surahCacheFileFor(context, reciter, surah)
+                if (file.exists() && file.length() > 1024L) {
+                    val count = runCatching {
+                        quranRepository.getSurah(surah)?.ayahCount
+                    }.getOrNull() ?: 1
+                    return@withContext count to file.length()
+                }
+                return@withContext (0 to 0L)
+            }
             val dir = EveryAyahAudioPlayer.reciterCacheDir(context, reciter)
             if (!dir.exists() || !dir.isDirectory) return@withContext (0 to 0L)
             val prefix = String.format(Locale.US, "%03d", surah)
@@ -281,7 +291,11 @@ class AudioDownloadManager(
     }
 
     private fun isCached(reciter: ReciterOption, surah: Int, ayah: Int): Boolean {
-        val file = EveryAyahAudioPlayer.cacheFileFor(context, reciter, surah, ayah)
+        val file = if (reciter.isMp3QuranSource) {
+            EveryAyahAudioPlayer.surahCacheFileFor(context, reciter, surah)
+        } else {
+            EveryAyahAudioPlayer.cacheFileFor(context, reciter, surah, ayah)
+        }
         return file.exists() && file.length() > 1024L
     }
 
@@ -293,6 +307,78 @@ class AudioDownloadManager(
         var completed = 0
         var consecutiveErrors = 0
         try {
+            if (reciter.isMp3QuranSource) {
+                val bySurah = ayatPairs.groupBy { it.first }
+                for ((surah, pairs) in bySurah) {
+                    if (!isActive) break
+                    while (pausedFlag && isActive) delay(250L)
+                    if (!isActive) break
+
+                    val target = EveryAyahAudioPlayer.surahCacheFileFor(context, reciter, surah)
+                    val timingTarget = EveryAyahAudioPlayer.surahTimingFileFor(context, reciter, surah)
+                    if (target.exists() && target.length() > 1024L) {
+                        if (!timingTarget.exists() || timingTarget.length() < 10L) {
+                            runCatching {
+                                downloadTextFile(okHttpClient, EveryAyahAudioPlayer.buildMp3QuranTimingUrl(reciter, surah), timingTarget)
+                            }
+                        }
+                        completed += pairs.size
+                        updateBatch(generation) {
+                            it.copy(completedAyat = completed, currentSurah = surah, isWaitingForWifi = false)
+                        }
+                        continue
+                    }
+
+                    while (wifiOnlyFlag && !isOnUnmeteredWifi() && isActive) {
+                        updateBatch(generation) { it.copy(isWaitingForWifi = true) }
+                        delay(1_500L)
+                        while (pausedFlag && isActive) delay(250L)
+                    }
+                    if (!isActive) break
+                    if (_state.value.isWaitingForWifi) {
+                        updateBatch(generation) { it.copy(isWaitingForWifi = false) }
+                    }
+
+                    try {
+                        downloadAudioFile(
+                            okHttpClient,
+                            EveryAyahAudioPlayer.buildMp3QuranSurahUrl(reciter, surah),
+                            target
+                        )
+                        runCatching {
+                            downloadTextFile(
+                                okHttpClient,
+                                EveryAyahAudioPlayer.buildMp3QuranTimingUrl(reciter, surah),
+                                timingTarget
+                            )
+                        }
+                        consecutiveErrors = 0
+                        completed += pairs.size
+                        updateBatch(generation) {
+                            it.copy(completedAyat = completed, currentSurah = surah, errorMessage = null)
+                        }
+                        refreshStorageStats()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        consecutiveErrors++
+                        Log.w(TAG, "Error downloading MP3Quran ${reciter.id} surah $surah (${consecutiveErrors}x)", e)
+                        if (consecutiveErrors >= 5) {
+                            updateBatch(generation) {
+                                it.copy(isPaused = true, errorMessage = e.localizedMessage ?: "Network interrupted")
+                            }
+                            synchronized(batchLock) {
+                                if (generation == batchGeneration) pausedFlag = true
+                            }
+                            while (pausedFlag && isActive) delay(300L)
+                            consecutiveErrors = 0
+                        } else {
+                            delay(600L)
+                        }
+                    }
+                }
+                return@launch
+            }
             for ((surah, ayah) in ayatPairs) {
                 if (!isActive) break
 

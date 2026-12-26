@@ -106,23 +106,38 @@ fun AyahTranslationBlock(
     modifier: Modifier = Modifier,
     showAttribution: Boolean = true,
     showFullFooterActions: Boolean = false,
+    showFootnotes: Boolean = true,
     translationFontSizeSp: Float = 14.5f
 ) {
     val context = LocalContext.current
     val colors = roomColors()
     val primaryColor = colors.accent
-    val footnoteEntries = remember(translation.footnotes) {
-        FootnoteParser.parseFootnotes(translation.footnotes)
+    val footnoteEntries = remember(translation.footnotes, showFootnotes) {
+        if (showFootnotes) FootnoteParser.parseFootnotes(translation.footnotes) else emptyList()
     }
     val markers = remember(translation.text) {
         FootnoteParser.findMarkers(translation.text)
     }
 
-    // Build annotated text preserving EVERY character of translation.text unmodified,
-    // styling [1], [2] markers as tappable superscript links.
-    val annotatedText = remember(translation.text, markers, footnoteEntries, primaryColor) {
+    // Build annotated text preserving EVERY character of translation.text unmodified when footnotes
+    // are shown, styling [1], [2] markers as tappable superscript links. When hidden, strip markers.
+    val annotatedText = remember(translation.text, markers, footnoteEntries, primaryColor, showFootnotes) {
         buildAnnotatedString {
-            if (markers.isEmpty() || footnoteEntries.isEmpty()) {
+            if (!showFootnotes && markers.isNotEmpty()) {
+                val stripped = buildString {
+                    var lastIdx = 0
+                    for (marker in markers) {
+                        if (marker.startIndex > lastIdx) {
+                            append(translation.text.substring(lastIdx, marker.startIndex))
+                        }
+                        lastIdx = marker.endIndex
+                    }
+                    if (lastIdx < translation.text.length) {
+                        append(translation.text.substring(lastIdx))
+                    }
+                }.replace(Regex(" {2,}"), " ").trim()
+                append(stripped)
+            } else if (markers.isEmpty() || footnoteEntries.isEmpty()) {
                 append(translation.text)
             } else {
                 var lastIdx = 0
@@ -182,7 +197,7 @@ fun AyahTranslationBlock(
             )
 
             // Accessible >=48dp touch targets for every footnote marker in this ayah
-            if (footnoteEntries.isNotEmpty()) {
+            if (showFootnotes && footnoteEntries.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)

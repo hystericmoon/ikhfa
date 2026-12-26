@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,19 +30,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.AudioDownloadManager
 import com.example.data.BatchAudioDownloadState
 import com.example.data.ReaderPreferences
+import com.example.data.ReciterGroup
 import com.example.data.ReciterOption
 import com.example.data.SurahInfo
 import com.example.ui.glass.GlassCard
+import com.example.ui.glass.GlassRole
+import com.example.ui.glass.glass
 import com.example.ui.localization.lString
 import com.example.ui.room.RoomButton
 import com.example.ui.room.RoomButtonRow
@@ -136,10 +143,25 @@ internal fun AudioTab(
             SettingsCard(lString(R.string.settings_reciter_heading), spacing = 10.dp) {
                 RoomRow(
                     title = selectedReciter.displayName,
-                    modifier = Modifier.testTag("settings_reciter_row"),
-                    supporting = reciterUsage(selectedReciter, downloadState),
+                    modifier = Modifier
+                        .glass(GlassRole.BUTTON, 18.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .testTag("settings_reciter_row"),
+                    supporting = reciterSubtitle(selectedReciter, downloadState),
                     onClick = { showReciters = true },
-                    trailing = { Icon(RoomIcons.ChevronEnd, null, Modifier.size(22.dp), tint = roomColors().ink) }
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = lString(R.string.settings_reciter_change_count, ReciterOption.entries.size),
+                                style = RoomType.Small.copy(fontWeight = FontWeight.SemiBold),
+                                color = roomColors().accent
+                            )
+                            Icon(RoomIcons.ChevronEnd, null, Modifier.size(20.dp), tint = roomColors().accent)
+                        }
+                    }
                 )
                 CardTitle(lString(R.string.audio_mgr_download_for, selectedReciter.displayName), Modifier.padding(top = 8.dp))
                 RoomButton(
@@ -283,6 +305,14 @@ private fun reciterUsage(reciter: ReciterOption, state: BatchAudioDownloadState)
     }
 }
 
+/** Includes the Imam's tenure line when available. */
+@Composable
+private fun reciterSubtitle(reciter: ReciterOption, state: BatchAudioDownloadState): String {
+    val usage = reciterUsage(reciter, state)
+    val profile = reciter.imamProfileRes?.let { lString(it) }
+    return if (profile != null) "$profile · $usage" else usage
+}
+
 @Composable
 private fun ActiveDownload(
     state: BatchAudioDownloadState,
@@ -332,31 +362,53 @@ private fun ReciterSheet(
     onClear: (ReciterOption) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val groups = remember {
+        listOf(
+            ReciterGroup.MASJIDIL_HARAM to R.string.reciter_group_masjidil_haram,
+            ReciterGroup.MASJID_NABAWI to R.string.reciter_group_masjid_nabawi,
+            ReciterGroup.OTHER to R.string.reciter_group_other
+        ).map { (group, titleRes) ->
+            Triple(group, titleRes, ReciterOption.entries.filter { it.group == group })
+        }.filter { it.third.isNotEmpty() }
+    }
     RoomSheet(
         onDismiss = onDismiss,
         title = lString(R.string.audio_mgr_reciters_heading, ReciterOption.entries.size),
         scrollable = false
     ) {
         LazyColumn(Modifier.fillMaxWidth().testTag("settings_reciter_list")) {
-            items(ReciterOption.entries, key = { it.id }) { reciter ->
-                val hasCache = (downloadState.storageStats[reciter]?.totalBytes ?: 0L) > 0L
-                RadioRow(
-                    title = reciter.displayName,
-                    supporting = reciterUsage(reciter, downloadState),
-                    selected = reciter == selected,
-                    onSelect = { onSelect(reciter) },
-                    testTag = "reciter_opt_${reciter.id}",
-                    trailing = if (hasCache) {
-                        {
-                            RoomIconButton(
-                                RoomIcons.Delete,
-                                lString(R.string.audio_mgr_clear_cache_cd, reciter.displayName),
-                                { onClear(reciter) },
-                                Modifier.testTag("clear_reciter_cache_${reciter.id}")
-                            )
-                        }
-                    } else null
-                )
+            groups.forEach { (group, titleRes, reciters) ->
+                item(key = "group_${group.name}") {
+                    Text(
+                        text = lString(titleRes),
+                        style = RoomType.Small.copy(fontWeight = FontWeight.Bold),
+                        color = roomColors().accent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)
+                            .semantics { heading() }
+                    )
+                }
+                items(reciters, key = { it.id }) { reciter ->
+                    val hasCache = (downloadState.storageStats[reciter]?.totalBytes ?: 0L) > 0L
+                    RadioRow(
+                        title = reciter.displayName,
+                        supporting = reciterSubtitle(reciter, downloadState),
+                        selected = reciter == selected,
+                        onSelect = { onSelect(reciter) },
+                        testTag = "reciter_opt_${reciter.id}",
+                        trailing = if (hasCache) {
+                            {
+                                RoomIconButton(
+                                    RoomIcons.Delete,
+                                    lString(R.string.audio_mgr_clear_cache_cd, reciter.displayName),
+                                    { onClear(reciter) },
+                                    Modifier.testTag("clear_reciter_cache_${reciter.id}")
+                                )
+                            }
+                        } else null
+                    )
+                }
             }
         }
     }

@@ -230,10 +230,14 @@ class SettingsScreenTest {
     fun recitingControlsCallTheirOwnCallbackWithTheSameValue() {
         show(SettingsHubTab.RECITATION)
         HideMode.entries.forEach { assertCall("hide_mode_opt_${it.key}", "hideMode $it") }
+        tap("settings_accordion_concealment")
         ConcealmentStyle.entries.forEach { assertCall("conceal_opt_${it.key}", "conceal $it") }
+        tap("settings_accordion_strictness")
         AlignerStrictness.entries.forEach { assertCall("strictness_opt_${it.key}", "strictness $it") }
+        tap("settings_accordion_feedback")
         MistakeFeedbackStyle.entries.forEach { assertCall("mistake_feedback_${it.key}", "feedback $it") }
         val seconds = ReaderPreferences.DEFAULT_HESITATION_SEC
+        tap("settings_accordion_hint_pause")
         assertCall("settings_hint_plus", "hesitation ${seconds + 1}")
         assertCall("settings_hint_minus", "hesitation ${seconds - 1}")
         calls.clear()
@@ -243,6 +247,7 @@ class SettingsScreenTest {
         assertTrue(calls.contains("hesitation 6"))
         assertCall("settings_recite_autoscroll_switch", "autoscroll ${!prefs.reciteAutoScrollEnabled}")
         assertCall("settings_whisper_switch", "whisper ${!prefs.handsFreeWhisperEnabled}")
+        tap("settings_accordion_engine")
         assertCall("engine_opt_offline", "engine ON_DEVICE_OFFLINE")
         assertCall("engine_opt_gemini", "engine GEMINI_CLOUD")
     }
@@ -275,8 +280,10 @@ class SettingsScreenTest {
 
         // Reciter sheet
         tap("settings_reciter_row")
+        rule.onNodeWithTag("settings_reciter_list").performScrollToNode(hasTestTag("reciter_opt_${reciter.id}"))
         rule.onNodeWithTag("reciter_opt_${reciter.id}").assertIsSelected()
         val other = ReciterOption.entries.first { it != reciter }
+        rule.onNodeWithTag("settings_reciter_list").performScrollToNode(hasTestTag("reciter_opt_${other.id}"))
         calls.clear()
         tapInSheet("reciter_opt_${other.id}")
         assertEquals(listOf("reciter $other"), calls)
@@ -487,12 +494,17 @@ class SettingsScreenTest {
         tab = SettingsHubTab.RECITATION
         rule.waitForIdle()
         tap("hide_mode_opt_smart_fade"); stored("default_hide_mode", "smart_fade")
+        tap("settings_accordion_concealment")
         tap("conceal_opt_ghost"); stored("concealment_style", "ghost")
+        tap("settings_accordion_strictness")
         tap("strictness_opt_strict"); stored("aligner_strictness", "strict")
+        tap("settings_accordion_hint_pause")
         tap("settings_hint_plus"); stored("hesitation_threshold_sec", ReaderPreferences.DEFAULT_HESITATION_SEC + 1)
+        tap("settings_accordion_feedback")
         tap("mistake_feedback_soft_tone"); stored("mistake_feedback_style", MistakeFeedbackStyle.SOFT_TONE.key)
         tap("settings_recite_autoscroll_switch"); stored("recite_auto_scroll_enabled", false)
         tap("settings_whisper_switch"); stored("hands_free_whisper_enabled", true)
+        tap("settings_accordion_engine")
         tap("engine_opt_offline"); stored("recognition_engine_mode", RecognitionEngineMode.ON_DEVICE_OFFLINE.key)
 
         tab = SettingsHubTab.OFFLINE_AUDIO

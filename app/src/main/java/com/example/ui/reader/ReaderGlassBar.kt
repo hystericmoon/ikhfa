@@ -1,14 +1,20 @@
 package com.example.ui.reader
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
@@ -177,10 +183,46 @@ internal fun ReaderGlassBar(
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
         content()
-        Box(
-            Modifier
-                .matchParentSize()
-                .border(1.dp, if (live) readerRimColor(surfaceColors.isDark) else surfaceColors.hairlineBorder, shape)
-        )
+        if (live) {
+            val isDark = surfaceColors.isDark
+            // Top inner liquid-glass catchlight sheen matching GlassPainter.lit().
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(shape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isDark) 0.14f else 0.30f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            // Specular rim: bright top edge, soft sides, subtle bottom bounce.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isDark) 0.42f else 0.95f),
+                                Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+                                Color.White.copy(alpha = if (isDark) 0.24f else 0.60f)
+                            )
+                        ),
+                        shape = shape
+                    )
+            )
+        } else {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .border(1.dp, surfaceColors.hairlineBorder, shape)
+            )
+        }
     }
 }

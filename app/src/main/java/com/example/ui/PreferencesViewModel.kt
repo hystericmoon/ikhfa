@@ -198,6 +198,10 @@ class PreferencesViewModel(
         viewModelScope.launch { preferencesRepository.setMutashabihatAlertsEnabled(enabled) }
     }
 
+    fun setShowFootnotes(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setShowFootnotes(enabled) }
+    }
+
     fun setKeepScreenOn(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setKeepScreenOn(enabled) }
     }

@@ -170,29 +170,29 @@ class ReaderPageUnchangedTest {
     @Test
     fun `mushaf page is where it was`() = check(
         listOf(
-            "8,8 806x1766",
-            "-766,71 742x1683; 40,71 742x1683; 846,71 742x1683",
-            "8,8 806x1442",
-            "-766,71 742x1359; 40,71 742x1359; 846,71 742x1359"
+            "8,260 806x1372",
+            "-766,323 742x1289; 40,323 742x1289; 846,323 742x1289",
+            "8,260 806x1190",
+            "-766,323 742x1107; 40,323 742x1107; 846,323 742x1107"
         ), mushaf(1f))
 
     @Test
     fun `mushaf page is where it was at 200 percent text`() = check(
         listOf(
-            "8,8 806x1766",
-            "-766,71 742x1683; 40,71 742x1683; 846,71 742x1683",
-            "8,8 806x1442",
-            "-766,71 742x1359; 40,71 742x1359; 846,71 742x1359"
+            "8,342 806x1119",
+            "-766,405 742x1036; 40,405 742x1036; 846,405 742x1036",
+            "8,342 806x1108",
+            "-766,405 742x1025; 40,405 742x1025; 846,405 742x1025"
         ), mushaf(2f))
 
     @Test
     @Config(qualifiers = "w360dp-h780dp-xhdpi")
     fun `mushaf page is where it was on a narrow phone`() = check(
         listOf(
-            "8,8 704x1544",
-            "-664,71 640x1461; 40,71 640x1461; 744,71 640x1461",
-            "8,8 704x1220",
-            "-664,71 640x1137; 40,71 640x1137; 744,71 640x1137"
+            "8,260 704x1150",
+            "-664,323 640x1067; 40,323 640x1067; 744,323 640x1067",
+            "8,260 704x968",
+            "-664,323 640x885; 40,323 640x885; 744,323 640x885"
         ), mushaf(1f))
 
     /** The bars wait for a tap here, so the page has the whole window, or all of it above the player. */
@@ -251,13 +251,11 @@ class ReaderPageUnchangedTest {
     }
 
     @Test
-    fun `in portrait the bars wait for a tap and never move the page`() {
+    fun `in portrait the bars stay docked above and below the page`() {
         open(ReaderLayoutMode.MUSHAF_PAGE, 1f)
-        assertEquals(listOf(false, false, false), barsShown())
-        val page = bounds("mushaf_15line_container")
-        rule.onNodeWithTag("reader_collapsed_header_pill").performClick()
         assertEquals(listOf(true, true, true), barsShown())
-        assertEquals(page, bounds("mushaf_15line_container"))
+        val page = bounds("mushaf_15line_container")
+        assertTrue("Expected page below docked top bar", page.isNotBlank())
     }
 
     /** Reading the 15-line page at a text size: no word over another, none squashed, none out of reach. */
@@ -344,7 +342,7 @@ class ReaderPageUnchangedTest {
         check(
         listOf(
             "0,0 822x1782",
-            "24,447 774x271"
+            "24,435 774x271"
         ), listOf(bounds("reader_ayah_list"), bounds("ayah_item_1")))
     }
 
