@@ -33,6 +33,14 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Cache Robolectric Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-m2-robolectric-
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
@@ -60,6 +68,7 @@ jobs:
           CI_VERSION_CODE: ${{ steps.version.outputs.version_code }}
           CI_VERSION_NAME: ${{ steps.version.outputs.version_name }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           if [ -n "$GEMINI_API_KEY" ]; then
             printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > .env
