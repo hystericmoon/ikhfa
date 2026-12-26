@@ -1062,4 +1062,6 @@
     <string name="display_footnotes_note">Show inline markers and footnote chips under translations</string>
     <string name="cd_expand_reader_bar">Show reader actions</string>
     <string name="cd_expand_player">Expand player</string>
+    <string name="setting_color_title">Color</string>
+    <string name="mushaf_clear_selection">Clear selection</string>
 </resources>

@@ -134,11 +134,11 @@ private const val SheetShare = 0.62f
 private class ArtPlace(val drawing: RoomDrawing, val size: Float, val x: Float, val y: Float)
 
 private fun artPlace(card: HomeCard) = when (card) {
-    HomeCard.TODAY -> ArtPlace(RoomDrawing.NUN, 331f, -3f, 28f)
-    HomeCard.QURAN -> ArtPlace(RoomDrawing.MUSHAF, 331f, -3f, 76f)
-    HomeCard.MEMORIZE -> ArtPlace(RoomDrawing.ROSETTE, 331f, -3f, 72f)
-    HomeCard.PRACTICE -> ArtPlace(RoomDrawing.VOICE, 331f, -3f, 72f)
-    HomeCard.HADITH -> ArtPlace(RoomDrawing.BOOKS, 331f, -3f, 88f)
+    HomeCard.TODAY -> ArtPlace(RoomDrawing.NUN, 270f, 28f, 26f)
+    HomeCard.QURAN -> ArtPlace(RoomDrawing.MUSHAF, 270f, 28f, 92f)
+    HomeCard.MEMORIZE -> ArtPlace(RoomDrawing.ROSETTE, 270f, 28f, 88f)
+    HomeCard.PRACTICE -> ArtPlace(RoomDrawing.VOICE, 270f, 28f, 88f)
+    HomeCard.HADITH -> ArtPlace(RoomDrawing.BOOKS, 270f, 28f, 100f)
 }
 
 /** The drawing's square inside a card of [card] pixels. */

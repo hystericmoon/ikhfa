@@ -71,7 +71,7 @@ internal fun RecitingTab(
     onHandsFreeWhisperChange: (Boolean) -> Unit,
     onRecognitionEngineModeChange: (RecognitionEngineMode) -> Unit
 ) {
-    var expandedSection by rememberSaveable { mutableStateOf<String?>("hide_mode") }
+    var expandedSection by rememberSaveable { mutableStateOf<String?>(null) }
     fun toggleSection(key: String) {
         expandedSection = if (expandedSection == key) null else key
     }

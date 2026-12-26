@@ -10,14 +10,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +79,7 @@ import com.example.ui.room.LocalRoomColors
 import com.example.ui.room.Room
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
+import com.example.ui.room.RoomType
 import com.example.ui.room.rememberRoomTone
 import com.example.ui.room.toneColors
 import com.example.ui.theme.ReadingSurfaceColors
@@ -667,5 +677,126 @@ private fun PopoverCaret(
             close()
         }
         drawPath(path = path, color = color)
+    }
+}
+
+/**
+ * Bottom-docked liquid glass action bar for a selected Mushaf ayah so actions never cover Quran lines.
+ */
+@Composable
+internal fun MushafAyahBottomBar(
+    ayah: Ayah,
+    surfaceColors: ReadingSurfaceColors,
+    glass: ReaderGlassSource,
+    isBookmarked: Boolean,
+    hasNote: Boolean,
+    onDismiss: () -> Unit,
+    onBookmark: () -> Unit,
+    onNote: () -> Unit,
+    onShare: () -> Unit,
+    onTranslate: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    val colors = readerBarRoomColors(surfaceColors)
+    val clearLabel = lString(R.string.mushaf_clear_selection)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(sides)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        ReaderGlassBar(
+            surfaceColors = surfaceColors,
+            radius = 28.dp,
+            backdrop = glass.backdrop,
+            hazeState = glass.hazeState,
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .testTag("mushaf_ayah_floating_bar")
+        ) {
+            CompositionLocalProvider(LocalRoomColors provides colors, LocalContentColor provides colors.ink) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(role = Role.Button, onClick = onDismiss)
+                            .semantics { contentDescription = "${ayah.surah}:${ayah.ayah}, $clearLabel" }
+                            .padding(horizontal = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = colors.accent
+                        ) {
+                            Text(
+                                text = "${ayah.surah}:${ayah.ayah}",
+                                style = RoomType.Action.copy(fontWeight = FontWeight.Bold),
+                                color = colors.onAccent,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RoomIconButton(
+                            icon = if (isBookmarked) RoomIcons.SaveFilled else RoomIcons.Save,
+                            contentDescription = lString(R.string.mushaf_action_bookmark),
+                            onClick = onBookmark,
+                            selected = isBookmarked,
+                            modifier = Modifier.testTag("mushaf_popover_bookmark")
+                        )
+
+                        RoomIconButton(
+                            icon = RoomIcons.Note,
+                            contentDescription = lString(R.string.mushaf_action_note),
+                            onClick = onNote,
+                            selected = hasNote,
+                            modifier = Modifier.testTag("mushaf_popover_note")
+                        )
+
+                        RoomIconButton(
+                            icon = RoomIcons.Share,
+                            contentDescription = lString(R.string.mushaf_action_share),
+                            onClick = onShare,
+                            modifier = Modifier.testTag("mushaf_popover_share")
+                        )
+
+                        RoomIconButton(
+                            icon = RoomIcons.Tafsir,
+                            contentDescription = lString(R.string.mushaf_action_translate),
+                            onClick = onTranslate,
+                            modifier = Modifier.testTag("mushaf_popover_translate")
+                        )
+
+                        RoomIconButton(
+                            icon = RoomIcons.Play,
+                            contentDescription = lString(R.string.mushaf_action_play),
+                            onClick = onPlay,
+                            modifier = Modifier.testTag("mushaf_popover_play")
+                        )
+                    }
+                }
+            }
+        }
     }
 }

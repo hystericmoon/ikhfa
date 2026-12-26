@@ -329,6 +329,7 @@ fun ReaderScreen(
     var activeMoreAyah by remember { mutableStateOf<Ayah?>(null) }
     var showMarkSurahSheet by rememberSaveable { mutableStateOf(false) }
     var activeMushafAyahTranslation by remember { mutableStateOf<Pair<Ayah, Int>?>(null) }
+    var selectedMushafAyah by remember { mutableStateOf<Pair<Ayah, Int>?>(null) }
     var showBookmarksSheet by rememberSaveable { mutableStateOf(false) }
     var jumpSheetRequestId by remember { mutableIntStateOf(0) }
 
@@ -378,6 +379,7 @@ fun ReaderScreen(
     LaunchedEffect(isMushafMode, successState != null) {
         val state = successState ?: return@LaunchedEffect
         if (shownInMushaf == isMushafMode) return@LaunchedEffect
+        selectedMushafAyah = null
         shownInMushaf = isMushafMode
         hasSwitchedLayout = true
         if (isMushafMode) {
@@ -457,10 +459,9 @@ fun ReaderScreen(
         }
     }
 
-    // Portrait Mushaf keeps top and bottom bars docked so all 15 lines fit cleanly without overlap.
-    // Short windows (landscape) still open full-screen with floating controls on demand.
+    // Mushaf mode opens full-screen in both portrait and landscape; tapping the page overlays controls without moving a word.
     val isShortWindow = LocalConfiguration.current.screenHeightDp < ReaderShortWindowDp
-    val barsWaitForTap = isMushafMode && isShortWindow
+    val barsWaitForTap = isMushafMode
     var isHeaderExpanded by rememberSaveable { mutableStateOf(!barsWaitForTap) }
 
     LaunchedEffect(
@@ -497,6 +498,7 @@ fun ReaderScreen(
 
     // Every page turn the reader makes comes through here; pages loaded for a switch do not.
     val turnMushafPage: (Int) -> Unit = { pageNumber ->
+        selectedMushafAyah = null
         hasTurnedMushafPage = true
         viewModel.navigateMushafPage(pageNumber)
     }
@@ -673,7 +675,46 @@ fun ReaderScreen(
                         restingBarPx = if (restingBarPx == 0) it.height else minOf(restingBarPx, it.height)
                     }
                 ) {
-                    if (isAudioActive && successState != null) {
+                    val activeMushafSelection = selectedMushafAyah.takeIf { isMushafMode }
+                    if (activeMushafSelection != null && successState != null) {
+                        val selAyah = activeMushafSelection.first
+                        val selWordIdx = activeMushafSelection.second
+                        val isBookmarked = preferences.isAyahBookmarked(selAyah.surah, selAyah.ayah)
+                        val hasNote = (selAyah.surah to selAyah.ayah) in successState.allAyahNotes.keys
+                        MushafAyahBottomBar(
+                            ayah = selAyah,
+                            surfaceColors = surfaceColors,
+                            glass = glass,
+                            isBookmarked = isBookmarked,
+                            hasNote = hasNote,
+                            onDismiss = { selectedMushafAyah = null },
+                            onBookmark = {
+                                selectedMushafAyah = null
+                                toggleBookmarkWithFeedback(selAyah)
+                            },
+                            onNote = {
+                                selectedMushafAyah = null
+                                activeNoteAyah = selAyah
+                            },
+                            onShare = {
+                                selectedMushafAyah = null
+                                shareAyah(selAyah)
+                            },
+                            onTranslate = {
+                                selectedMushafAyah = null
+                                activeMushafAyahTranslation = selAyah to selWordIdx
+                            },
+                            onPlay = {
+                                selectedMushafAyah = null
+                                val maxAyah = successState.surahMap[selAyah.surah]?.ayahCount ?: selAyah.ayah
+                                audioPlayer.playRange(
+                                    surah = selAyah.surah,
+                                    startAyah = selAyah.ayah,
+                                    endAyah = maxAyah
+                                )
+                            }
+                        )
+                    } else if (isAudioActive && successState != null) {
                         ReaderListenBar(
                             audioPlayer = audioPlayer,
                             surahMap = successState.surahMap,
@@ -822,6 +863,10 @@ fun ReaderScreen(
                                     peekPageLineMap = { viewModel.peekMushafPageLineMap(it, preferences.scriptStyle) },
                                     bookmarkedAyahKeys = bookmarkedKeys,
                                     notedAyahKeys = state.allAyahNotes.keys,
+                                    selectedAyah = selectedMushafAyah,
+                                    onSelectAyah = { ayah, wordIdx ->
+                                        selectedMushafAyah = ayah?.let { it to wordIdx }
+                                    },
                                     onNavigatePage = turnMushafPage,
                                     onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
                                     onTapWord = { ayah, wIdx ->
@@ -2537,9 +2582,14 @@ private fun ReaderActionBar(
                         Row(
                             modifier = Modifier
                                 // Without a page arrow after it, the last label keeps clear of the rounded end.
-                                .padding(start = 4.dp, end = if (mushafPage == null) 14.dp else 4.dp, top = 3.dp, bottom = 3.dp)
+                                .padding(
+                                    start = if (mushafPage == null) 6.dp else 6.dp,
+                                    end = if (mushafPage == null) 14.dp else 6.dp,
+                                    top = 3.dp,
+                                    bottom = 3.dp
+                                )
                                 .heightIn(min = 52.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (mushafPage != null) {
@@ -2562,7 +2612,6 @@ private fun ReaderActionBar(
                                 label = lString(R.string.reader_recite_btn),
                                 onClick = onRecite,
                                 modifier = Modifier
-                                    .weight(1f, fill = false)
                                     .widthIn(min = 64.dp)
                                     .testTag("toolbar_recite_btn")
                             )
@@ -2571,7 +2620,6 @@ private fun ReaderActionBar(
                                 label = lString(R.string.reader_dock_commute),
                                 onClick = onCommute,
                                 modifier = Modifier
-                                    .weight(1f, fill = false)
                                     .widthIn(min = 64.dp)
                                     .testTag("toolbar_commute_btn")
                             )
@@ -2681,7 +2729,7 @@ private fun MushafCompactActionButton(
             .clip(RoundedCornerShape(18.dp))
             .background(colors.button)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {

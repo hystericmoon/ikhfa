@@ -18,6 +18,10 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,9 +65,37 @@ internal fun LookTab(
     onLanguageChange: (AppLanguage) -> Unit,
     onOpenDisplaySettings: (() -> Unit)?
 ) {
+    var expandedSection by rememberSaveable { mutableStateOf<String?>(null) }
+    fun toggleSection(key: String) {
+        expandedSection = if (expandedSection == key) null else key
+    }
+
+    val themeLabel = lString(
+        when (preferences.themeMode) {
+            AppThemeMode.LIGHT -> R.string.theme_light
+            AppThemeMode.DARK -> R.string.theme_dark
+            AppThemeMode.SYSTEM -> R.string.theme_system
+        }
+    )
+    val themeSummary = if (preferences.glassEnabled) {
+        "$themeLabel · ${lString(R.string.setting_glass)}"
+    } else {
+        themeLabel
+    }
+    val paletteSummary = paletteDisplayName(preferences.colorPalette)
+    val languageSummary = lString(
+        if (preferences.language == AppLanguage.ENGLISH) R.string.language_en else R.string.language_id
+    )
+
     SettingsList(visible) {
         item(key = "theme") {
-            SettingsCard(lString(R.string.setting_theme)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_theme),
+                summary = themeSummary,
+                expanded = expandedSection == "theme",
+                onToggle = { toggleSection("theme") },
+                headerTestTag = "settings_accordion_theme"
+            ) {
                 ThemeScenes(preferences.themeMode, preferences.colorPalette, onThemeModeChange)
                 RoomSwitchRow(
                     title = lString(R.string.setting_glass),
@@ -75,12 +107,24 @@ internal fun LookTab(
             }
         }
         item(key = "palette") {
-            SettingsCard(lString(R.string.settings_colour_named, paletteDisplayName(preferences.colorPalette))) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_color_title),
+                summary = paletteSummary,
+                expanded = expandedSection == "palette",
+                onToggle = { toggleSection("palette") },
+                headerTestTag = "settings_accordion_palette"
+            ) {
                 ColorPalettePickerSection(preferences.colorPalette, preferences.themeMode, onColorPaletteChange)
             }
         }
         item(key = "language") {
-            SettingsCard(lString(R.string.setting_language)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_language),
+                summary = languageSummary,
+                expanded = expandedSection == "language",
+                onToggle = { toggleSection("language") },
+                headerTestTag = "settings_accordion_language"
+            ) {
                 val languages = AppLanguage.entries
                 RoomChoice(
                     options = languages.map {

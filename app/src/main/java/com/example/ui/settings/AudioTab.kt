@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -116,12 +119,28 @@ internal fun AudioTab(
         }
     }
 
+    var expandedSection by rememberSaveable { mutableStateOf<String?>(null) }
+    fun toggleSection(key: String) {
+        expandedSection = if (expandedSection == key) null else key
+    }
+
     val totalBytes = remember(downloadState.storageStats) { downloadState.storageStats.values.sumOf { it.totalBytes } }
     val selectedStat = downloadState.storageStats[selectedReciter]
+    val storageSummary = if (preferences.audioDownloadWifiOnly) lString(R.string.audio_mgr_wifi_only) else ""
+    val speedSummary = "${preferences.playbackSpeed}×"
+    val pauseChosen = PAUSE_PRESETS.indexOfFirst { abs(preferences.pauseToRepeatFactor - it) < 0.05f }
+    val pauseNames = listOf(lString(R.string.listen_pause_off), "0.5×", "1.0×", "1.5×")
+    val pauseSummary = pauseNames.getOrElse(pauseChosen) { "${preferences.pauseToRepeatFactor}×" }
 
     SettingsList(visible) {
         item(key = "storage") {
-            SettingsCard(lString(R.string.audio_mgr_total_storage, AudioDownloadManager.formatByteSize(totalBytes))) {
+            AccordionSettingsCard(
+                title = lString(R.string.audio_mgr_total_storage, AudioDownloadManager.formatByteSize(totalBytes)),
+                summary = storageSummary,
+                expanded = expandedSection == "storage",
+                onToggle = { toggleSection("storage") },
+                headerTestTag = "settings_accordion_storage"
+            ) {
                 Note(lString(R.string.audio_mgr_isolated_note))
                 RoomSwitchRow(
                     title = lString(R.string.audio_mgr_wifi_only),
@@ -140,29 +159,41 @@ internal fun AudioTab(
         }
 
         item(key = "downloads") {
-            SettingsCard(lString(R.string.settings_reciter_heading), spacing = 10.dp) {
-                RoomRow(
-                    title = selectedReciter.displayName,
+            AccordionSettingsCard(
+                title = lString(R.string.settings_reciter_heading),
+                summary = selectedReciter.displayName,
+                expanded = expandedSection == "downloads",
+                onToggle = { toggleSection("downloads") },
+                headerTestTag = "settings_accordion_downloads",
+                spacing = 10.dp
+            ) {
+                Box(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .glass(GlassRole.BUTTON, 18.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .testTag("settings_reciter_row"),
-                    supporting = reciterSubtitle(selectedReciter, downloadState),
-                    onClick = { showReciters = true },
-                    trailing = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = lString(R.string.settings_reciter_change_count, ReciterOption.entries.size),
-                                style = RoomType.Small.copy(fontWeight = FontWeight.SemiBold),
-                                color = roomColors().accent
-                            )
-                            Icon(RoomIcons.ChevronEnd, null, Modifier.size(20.dp), tint = roomColors().accent)
+                        .clickable(role = Role.Button) { showReciters = true }
+                        .testTag("settings_reciter_row")
+                        .padding(horizontal = 14.dp, vertical = 2.dp)
+                ) {
+                    RoomRow(
+                        title = selectedReciter.displayName,
+                        supporting = reciterSubtitle(selectedReciter, downloadState),
+                        trailing = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = lString(R.string.settings_reciter_change_count, ReciterOption.entries.size),
+                                    style = RoomType.Small.copy(fontWeight = FontWeight.SemiBold),
+                                    color = roomColors().accent
+                                )
+                                Icon(RoomIcons.ChevronEnd, null, Modifier.size(20.dp), tint = roomColors().accent)
+                            }
                         }
-                    }
-                )
+                    )
+                }
                 CardTitle(lString(R.string.audio_mgr_download_for, selectedReciter.displayName), Modifier.padding(top = 8.dp))
                 RoomButton(
                     text = lString(R.string.audio_mgr_download_whole_quran),
@@ -210,7 +241,13 @@ internal fun AudioTab(
         }
 
         item(key = "speed") {
-            SettingsCard(lString(R.string.setting_playback_speed)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_playback_speed),
+                summary = speedSummary,
+                expanded = expandedSection == "speed",
+                onToggle = { toggleSection("speed") },
+                headerTestTag = "settings_accordion_speed"
+            ) {
                 Note(lString(R.string.setting_playback_speed_desc), Modifier.padding(bottom = 10.dp))
                 ChoiceGrid(
                     options = SPEED_PRESETS.map { "$it×" },
@@ -222,20 +259,24 @@ internal fun AudioTab(
         }
 
         item(key = "gap") {
-            SettingsCard(lString(R.string.setting_pause_to_repeat)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_pause_to_repeat),
+                summary = pauseSummary,
+                expanded = expandedSection == "gap",
+                onToggle = { toggleSection("gap") },
+                headerTestTag = "settings_accordion_gap"
+            ) {
                 Note(lString(R.string.setting_pause_to_repeat_desc), Modifier.padding(bottom = 10.dp))
-                val chosen = PAUSE_PRESETS.indexOfFirst { abs(preferences.pauseToRepeatFactor - it) < 0.05f }
-                val names = listOf(lString(R.string.listen_pause_off), "0.5×", "1.0×", "1.5×")
                 val tags = PAUSE_PRESETS.map { "pause_opt_$it" }
                 val choose: (Int) -> Unit = { onPauseToRepeatFactorChange(PAUSE_PRESETS[it]) }
                 // Four in one row leave no room for "Off" beside its check.
-                ChoiceGrid(names, chosen, choose, tags, columns = 2)
+                ChoiceGrid(pauseNames, pauseChosen, choose, tags, columns = 2)
                 val meaning = listOf(
                     R.string.pause_gap_off_desc,
                     R.string.pause_gap_short_desc,
                     R.string.pause_gap_full_desc,
                     R.string.pause_gap_long_desc
-                ).getOrNull(chosen)
+                ).getOrNull(pauseChosen)
                 if (meaning != null) StatusText(lString(meaning))
             }
         }

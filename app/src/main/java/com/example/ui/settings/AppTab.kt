@@ -81,11 +81,29 @@ internal fun AppTab(
     onOpenAboutApp: () -> Unit
 ) {
     var showTranslations by rememberSaveable { mutableStateOf(false) }
+    var expandedSection by rememberSaveable { mutableStateOf<String?>(null) }
+    fun toggleSection(key: String) {
+        expandedSection = if (expandedSection == key) null else key
+    }
     val activeMeta = availableTranslations.firstOrNull { it.key == preferences.selectedTranslationKey }
+    val translationSummary = activeMeta?.title ?: lString(R.string.translation_off)
+    val reminderSummary = if (preferences.dailyReminderEnabled) {
+        String.format(Locale.US, "%02d:%02d", preferences.dailyReminderHour, preferences.dailyReminderMinute)
+    } else {
+        lString(R.string.listen_pause_off)
+    }
+    val backupSummary = "${lString(R.string.backup_export_btn)} · ${lString(R.string.backup_import_btn)}"
 
     SettingsList(visible) {
         item(key = "translation") {
-            SettingsCard(lString(R.string.translation_section_title), spacing = 8.dp) {
+            AccordionSettingsCard(
+                title = lString(R.string.translation_section_title),
+                summary = translationSummary,
+                expanded = expandedSection == "translation",
+                onToggle = { toggleSection("translation") },
+                headerTestTag = "settings_accordion_translation",
+                spacing = 8.dp
+            ) {
                 if (availableTranslations.size + 1 > INLINE_CHOICES) {
                     RoomRow(
                         title = activeMeta?.title ?: lString(R.string.translation_off),
@@ -134,7 +152,13 @@ internal fun AppTab(
         }
 
         item(key = "reminder") {
-            SettingsCard(lString(R.string.setting_daily_reminder)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_daily_reminder),
+                summary = reminderSummary,
+                expanded = expandedSection == "reminder",
+                onToggle = { toggleSection("reminder") },
+                headerTestTag = "settings_accordion_reminder"
+            ) {
                 RoomSwitchRow(
                     title = lString(R.string.settings_reminder_switch),
                     supporting = lString(
@@ -166,13 +190,23 @@ internal fun AppTab(
 
         item(key = "updates") {
             Updates(
-                preferences, appUpdateState, onAutoUpdateEnabledChange, onAutoUpdateWifiOnlyChange,
+                preferences, appUpdateState,
+                expanded = expandedSection == "updates",
+                onToggle = { toggleSection("updates") },
+                onAutoUpdateEnabledChange, onAutoUpdateWifiOnlyChange,
                 onCheckAppUpdates, onStartAppUpdate, onCompleteAppUpdate, onOpenPlayStore
             )
         }
 
         item(key = "backup") {
-            SettingsCard(lString(R.string.setting_backup_title), spacing = 8.dp) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_backup_title),
+                summary = backupSummary,
+                expanded = expandedSection == "backup",
+                onToggle = { toggleSection("backup") },
+                headerTestTag = "settings_accordion_backup",
+                spacing = 8.dp
+            ) {
                 Note(lString(R.string.setting_backup_desc))
                 RoomButtonRow(Modifier.padding(top = 4.dp)) {
                     RoomButton(
@@ -255,6 +289,8 @@ private fun TranslationChoices(selectedKey: String, translations: List<Translati
 private fun Updates(
     preferences: ReaderPreferences,
     state: AppUpdateUiState,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onAutoUpdateEnabledChange: (Boolean) -> Unit,
     onAutoUpdateWifiOnlyChange: (Boolean) -> Unit,
     onCheck: () -> Unit,
@@ -262,7 +298,14 @@ private fun Updates(
     onComplete: () -> Unit,
     onOpenStore: () -> Unit
 ) {
-    SettingsCard(lString(R.string.setting_auto_update_title), spacing = 8.dp) {
+    AccordionSettingsCard(
+        title = lString(R.string.setting_auto_update_title),
+        summary = "v${BuildConfig.VERSION_NAME}",
+        expanded = expanded,
+        onToggle = onToggle,
+        headerTestTag = "settings_accordion_updates",
+        spacing = 8.dp
+    ) {
         Text(
             lString(R.string.setting_app_version_info, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
             style = RoomType.Button,

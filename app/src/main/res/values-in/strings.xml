@@ -1058,4 +1058,6 @@
     <string name="display_footnotes_note">Tampilkan angka dan tombol catatan kaki di terjemahan</string>
     <string name="cd_expand_reader_bar">Tampilkan aksi baca</string>
     <string name="cd_expand_player">Perluas pemutar</string>
+    <string name="setting_color_title">Warna</string>
+    <string name="mushaf_clear_selection">Batal pilih</string>
 </resources>

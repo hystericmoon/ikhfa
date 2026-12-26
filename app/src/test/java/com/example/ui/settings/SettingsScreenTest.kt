@@ -211,15 +211,21 @@ class SettingsScreenTest {
     @Test
     fun lookControlsCallTheirOwnCallbackWithTheSameValue() {
         show()
+        rule.onNodeWithTag("theme_opt_light").assertDoesNotExist()
+        tap("settings_accordion_theme")
         listOf(
             "theme_opt_light" to "theme LIGHT",
             "theme_opt_dark" to "theme DARK",
             "theme_opt_system" to "theme SYSTEM",
-            "language_opt_in" to "language INDONESIAN",
-            "language_opt_en" to "language ENGLISH",
-            "settings_open_display_sheet_card" to "display",
             "settings_glass_switch" to "glass false"
         ).forEach { (tag, expected) -> assertCall(tag, expected) }
+        tap("settings_accordion_language")
+        listOf(
+            "language_opt_in" to "language INDONESIAN",
+            "language_opt_en" to "language ENGLISH"
+        ).forEach { (tag, expected) -> assertCall(tag, expected) }
+        assertCall("settings_open_display_sheet_card", "display")
+        tap("settings_accordion_palette")
         AppColorPalette.entries.forEach { assertCall("palette_opt_${it.key}", "palette $it") }
         calls.clear()
         rule.onNodeWithContentDescription("Back").performClick()
@@ -229,6 +235,8 @@ class SettingsScreenTest {
     @Test
     fun recitingControlsCallTheirOwnCallbackWithTheSameValue() {
         show(SettingsHubTab.RECITATION)
+        rule.onNodeWithTag("hide_mode_opt_${HideMode.SHOW_ALL.key}").assertDoesNotExist()
+        tap("settings_accordion_hide_mode")
         HideMode.entries.forEach { assertCall("hide_mode_opt_${it.key}", "hideMode $it") }
         tap("settings_accordion_concealment")
         ConcealmentStyle.entries.forEach { assertCall("conceal_opt_${it.key}", "conceal $it") }
@@ -258,11 +266,17 @@ class SettingsScreenTest {
         val reciter = prefs.selectedReciter
         show(SettingsHubTab.OFFLINE_AUDIO)
         assertTrue(calls.contains("refreshStorage"))
+        rule.onNodeWithTag("audio_mgr_wifi_only_switch").assertDoesNotExist()
+        tap("settings_accordion_storage")
         assertCall("audio_mgr_wifi_only_switch", "audioWifi ${!prefs.audioDownloadWifiOnly}")
+        tap("settings_accordion_downloads")
         assertCall("audio_mgr_download_whole_quran_btn", "whole $reciter")
+        tap("settings_accordion_speed")
         listOf(0.75f, 0.9f, 1.0f, 1.25f, 1.5f).forEach { assertCall("speed_opt_$it", "speed $it") }
+        tap("settings_accordion_gap")
         listOf(0f, 0.5f, 1.0f, 1.5f).forEach { assertCall("pause_opt_$it", "gap $it") }
 
+        tap("settings_accordion_downloads")
         // Juz picker
         tap("audio_mgr_download_by_juz_btn")
         calls.clear()
@@ -310,6 +324,7 @@ class SettingsScreenTest {
         val reciter = prefs.selectedReciter
         download = BatchAudioDownloadState(storageStats = mapOf(reciter to ReciterStorageStat(reciter, 12, 4096L)))
         show(SettingsHubTab.OFFLINE_AUDIO)
+        tap("settings_accordion_downloads")
         calls.clear()
 
         tap("clear_reciter_cache_${reciter.id}")
@@ -334,19 +349,20 @@ class SettingsScreenTest {
         Shadows.shadowOf(ctx as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         prefs = ReaderPreferences(selectedTranslationKey = "en_test", dailyReminderEnabled = false)
         show(SettingsHubTab.SYSTEM)
+        rule.onNodeWithTag("translation_opt_off").assertDoesNotExist()
+        tap("settings_accordion_translation")
         assertCall("translation_opt_off", "translation ${com.example.data.TranslationKeys.OFF}")
         assertCall("translation_opt_en_test", "translation en_test")
         assertCall("settings_check_updates_btn", "checkTranslations")
+        assertCall("settings_about_app_btn", "about")
+        tap("settings_accordion_reminder")
         assertCall("daily_reminder_switch", "reminder true ${prefs.dailyReminderHour} ${prefs.dailyReminderMinute}")
+        tap("settings_accordion_updates")
         assertCall("settings_auto_update_switch", "autoUpdate ${!prefs.autoUpdateEnabled}")
         assertCall("settings_check_app_update_btn", "checkApp")
-        assertCall("settings_about_app_btn", "about")
 
         prefs = prefs.copy(dailyReminderEnabled = true, autoUpdateEnabled = true)
         rule.waitForIdle()
-        listOf(5 to 30, 7 to 0, 13 to 0, 19 to 30, 21 to 0).forEach { (h, m) ->
-            assertCall("reminder_opt_${h}_$m", "reminder true $h $m")
-        }
         assertCall("settings_auto_update_wifi_switch", "autoUpdateWifi ${!prefs.autoUpdateWifiOnly}")
 
         listOf(
@@ -359,12 +375,19 @@ class SettingsScreenTest {
             assertCall(action.first, action.second)
         }
 
+        tap("settings_accordion_reminder")
+        listOf(5 to 30, 7 to 0, 13 to 0, 19 to 30, 21 to 0).forEach { (h, m) ->
+            assertCall("reminder_opt_${h}_$m", "reminder true $h $m")
+        }
+
+        tap("settings_accordion_backup")
         launched.clear()
         tap("settings_export_backup_btn")
         tap("settings_import_backup_btn")
         assertEquals("ikhfa_backup.json", launched[0])
         assertEquals(listOf("application/json", "text/*"), (launched[1] as Array<*>).toList())
 
+        tap("settings_accordion_translation")
         tap("settings_about_translation_btn")
         // The button has the same words, so look for the sheet's heading.
         rule.onNode(hasText(ctx.getString(R.string.about_translation_title)) and isHeading()).assertIsDisplayed()
@@ -374,6 +397,7 @@ class SettingsScreenTest {
     fun deniedReminderPermissionSaysWhatToDoAndLeavesItOff() {
         permissionAnswer = false
         show(SettingsHubTab.SYSTEM)
+        tap("settings_accordion_reminder")
         calls.clear()
         tap("daily_reminder_switch")
         assertTrue(calls.isEmpty())
@@ -385,6 +409,7 @@ class SettingsScreenTest {
         translations = (1..7).map { meta("t$it", "Translation $it") }
         prefs = ReaderPreferences(selectedTranslationKey = "t2")
         show(SettingsHubTab.SYSTEM)
+        tap("settings_accordion_translation")
         rule.onNodeWithTag("translation_opt_t2").assertDoesNotExist()
         tap("settings_translation_row")
         rule.onNodeWithTag("translation_opt_t2").assertIsSelected()
@@ -396,6 +421,7 @@ class SettingsScreenTest {
     @Test
     fun updateAndBackupStatusesAreSaidInWords() {
         show(SettingsHubTab.SYSTEM)
+        tap("settings_accordion_updates")
         listOf(
             AppUpdateUiState.Checking to ctx.getString(R.string.update_status_checking),
             AppUpdateUiState.UpToDate("2.0", 2, 0L) to ctx.getString(R.string.update_status_up_to_date, "2.0"),
@@ -408,6 +434,7 @@ class SettingsScreenTest {
             rule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_check_app_update_btn"))
             rule.onNodeWithText(text).assertExists()
         }
+        tap("settings_accordion_backup")
         backup = BackupOperationState.Failed("disk full")
         rule.waitForIdle()
         rule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_export_backup_btn"))
@@ -439,13 +466,16 @@ class SettingsScreenTest {
     fun selectedChoicesAreSpokenAndBigEnough() {
         prefs = ReaderPreferences(themeMode = AppThemeMode.DARK, colorPalette = AppColorPalette.JADE_PEARL, language = AppLanguage.ENGLISH)
         show()
+        rule.onNodeWithText(ctx.getString(R.string.palette_jade_pearl)).assertExists()
+        tap("settings_accordion_theme")
         rule.onNodeWithTag("theme_opt_dark").assertIsSelected()
         rule.onNodeWithTag("theme_opt_light").assertIsNotSelected()
+        tap("settings_accordion_palette")
         scrollTo("palette_opt_jade_pearl")
         rule.onNodeWithTag("palette_opt_jade_pearl").assertIsSelected()
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         rule.onNodeWithContentDescription(ctx.getString(R.string.palette_jade_pearl)).assertExists()
-        rule.onNodeWithText(ctx.getString(R.string.settings_colour_named, "Jade Pearl")).assertExists()
+        tap("settings_accordion_language")
         scrollTo("language_opt_en")
         rule.onNodeWithTag("language_opt_en").assertIsSelected()
     }
@@ -486,13 +516,17 @@ class SettingsScreenTest {
         prefs = ReaderPreferences()
         show()
 
+        tap("settings_accordion_theme")
         tap("theme_opt_dark"); stored("theme_mode", "dark")
-        tap("palette_opt_obsidian_gold"); stored("color_palette", "obsidian_gold")
-        tap("language_opt_in"); stored("app_language", "in")
         tap("settings_glass_switch"); stored("glass_enabled", false)
+        tap("settings_accordion_palette")
+        tap("palette_opt_obsidian_gold"); stored("color_palette", "obsidian_gold")
+        tap("settings_accordion_language")
+        tap("language_opt_in"); stored("app_language", "in")
 
         tab = SettingsHubTab.RECITATION
         rule.waitForIdle()
+        tap("settings_accordion_hide_mode")
         tap("hide_mode_opt_smart_fade"); stored("default_hide_mode", "smart_fade")
         tap("settings_accordion_concealment")
         tap("conceal_opt_ghost"); stored("concealment_style", "ghost")
@@ -509,7 +543,9 @@ class SettingsScreenTest {
 
         tab = SettingsHubTab.OFFLINE_AUDIO
         rule.waitForIdle()
+        tap("settings_accordion_speed")
         tap("speed_opt_1.25"); stored("playback_speed", 1.25f)
+        tap("settings_accordion_gap")
         tap("pause_opt_1.5"); stored("pause_to_repeat_factor", 1.5f)
     }
 }
