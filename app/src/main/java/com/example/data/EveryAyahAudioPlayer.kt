@@ -1530,7 +1530,7 @@ class EveryAyahAudioPlayer(
             return "https://www.mp3quran.net/api/v3/ayat_timing?surah=$surah&read=${reciter.mp3QuranReadId}"
         }
 
-        private val TIMING_OBJ_REGEX = Regex("""\{[^{}]*}""")
+        private val TIMING_OBJ_REGEX = Regex("""\{[^{}]*\}""")
         private val TIMING_AYAH_REGEX = Regex(""""ayah"\s*:\s*(\d+)""")
         private val TIMING_START_REGEX = Regex(""""start_time"\s*:\s*(\d+)""")
         private val TIMING_END_REGEX = Regex(""""end_time"\s*:\s*(\d+)""")
