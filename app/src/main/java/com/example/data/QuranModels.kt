@@ -1,5 +1,8 @@
 package com.example.data
 
+import androidx.annotation.StringRes
+import com.example.R
+
 enum class RevelationType {
     MECCAN,
     MEDINAN
@@ -309,11 +312,21 @@ enum class HideMode(val key: String) {
     }
 }
 
+enum class ReciterGroup {
+    MASJIDIL_HARAM,
+    MASJID_NABAWI,
+    OTHER
+}
+
 enum class ReciterOption(
     val id: String,
     val displayName: String,
     val styleLabel: String,
-    val everyAyahFolder: String
+    val everyAyahFolder: String,
+    val group: ReciterGroup = ReciterGroup.OTHER,
+    @StringRes val imamProfileRes: Int? = null,
+    val mp3QuranReadId: Int? = null,
+    val mp3QuranServerUrl: String? = null
 ) {
     ALAFASY(
         id = "alafasy",
@@ -343,13 +356,45 @@ enum class ReciterOption(
         id = "maher_al_muaiqly",
         displayName = "Maher Al-Muaiqly",
         styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "MaherAlMuaiqly128kbps"
+        everyAyahFolder = "MaherAlMuaiqly128kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_muaiqly
+    ),
+    ABDULLAH_AL_JUHANY(
+        id = "abdullah_al_juhany",
+        displayName = "Abdullah Awad Al-Juhany",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_juhany
     ),
     YASSER_AL_DOSARI(
         id = "yasser_al_dosari",
         displayName = "Yasser Al-Dosari",
         styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Yasser_Ad-Dussary_128kbps"
+        everyAyahFolder = "Yasser_Ad-Dussary_128kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_dosari
+    ),
+    BANDAR_BALEELA(
+        id = "bandar_baleela",
+        displayName = "Bandar Baleela",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_bandar_baleela",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_baleela,
+        mp3QuranReadId = 217,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/bandar-baleela/r1/"
+    ),
+    BADR_AL_TURKI(
+        id = "badr_al_turki",
+        displayName = "Badr Al-Turki",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_badr_turki",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_badr_turki,
+        mp3QuranReadId = 254,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/badr-turki/r1/"
     ),
     SAAD_AL_GHAMDI(
         id = "saad_al_ghamdi",
@@ -361,7 +406,9 @@ enum class ReciterOption(
         id = "saud_al_shuraim",
         displayName = "Saud Al-Shuraim",
         styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Saood_ash-Shuraym_128kbps"
+        everyAyahFolder = "Saood_ash-Shuraym_128kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_shuraim
     ),
     KHALIFA_AL_TUNAIJI(
         id = "khalifa_al_tunaiji",
@@ -373,7 +420,9 @@ enum class ReciterOption(
         id = "sudais",
         displayName = "Abdurrahman As-Sudais",
         styleLabel = "Murattal · 192 kbps",
-        everyAyahFolder = "Abdurrahmaan_As-Sudais_192kbps"
+        everyAyahFolder = "Abdurrahmaan_As-Sudais_192kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_sudais
     ),
     ABDUL_BASIT(
         id = "abdul_basit",
@@ -409,7 +458,57 @@ enum class ReciterOption(
         id = "hudhaify",
         displayName = "Ali Al-Hudhaify",
         styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Hudhaify_128kbps"
+        everyAyahFolder = "Hudhaify_128kbps",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_hudhaify
+    ),
+    SALAH_AL_BUDAIR(
+        id = "salah_al_budair",
+        displayName = "Salah Al-Budair",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Salah_Al_Budair_128kbps",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_budair
+    ),
+    ABDULLAH_AL_BUAYJAAN(
+        id = "abdullah_al_buayjaan",
+        displayName = "Abdullah Al-Bu'ayjaan",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_abdullah_buaijan",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_buayjaan,
+        mp3QuranReadId = 58,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/abdullah-buaijan/r1/"
+    ),
+    AHMAD_TALIB_HAMEED(
+        id = "ahmad_talib_hameed",
+        displayName = "Ahmad Talib Hameed",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_ahmad_humaid",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_talib_hameed,
+        mp3QuranReadId = 137,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/ahmad-humaid/r1/"
+    ),
+    ABDULLAH_AL_QARAFI(
+        id = "abdullah_al_qarafi",
+        displayName = "Dr. Abdullah Al-Qarafi",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_abdullah_qarafi",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_qarafi,
+        mp3QuranReadId = 10914,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/abdullah-qarafi/r1/"
+    ),
+    MUHAMMAD_BARHAJI(
+        id = "muhammad_barhaji",
+        displayName = "Muhammad Barhaji",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_muhammad_burhaji",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_barhaji,
+        mp3QuranReadId = 340,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/muhammad-burhaji/r1/"
     ),
     MUHAMMAD_JIBREEL(
         id = "muhammad_jibreel",
@@ -421,7 +520,9 @@ enum class ReciterOption(
         id = "muhammad_ayyoub",
         displayName = "Muhammad Ayyoub",
         styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Muhammad_Ayyoub_128kbps"
+        everyAyahFolder = "Muhammad_Ayyoub_128kbps",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_ayyoub
     ),
     NASSER_ALQATAMI(
         id = "nasser_alqatami",
@@ -445,7 +546,9 @@ enum class ReciterOption(
         id = "muhsin_al_qasim",
         displayName = "Abdul Muhsin Al-Qasim",
         styleLabel = "Murattal · 192 kbps",
-        everyAyahFolder = "Muhsin_Al_Qasim_192kbps"
+        everyAyahFolder = "Muhsin_Al_Qasim_192kbps",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_qasim
     ),
     AHMED_AL_AJAMY(
         id = "ahmed_al_ajamy",
@@ -457,13 +560,17 @@ enum class ReciterOption(
         id = "ibrahim_akhdar",
         displayName = "Ibrahim Al-Akhdar",
         styleLabel = "Murattal · 32 kbps",
-        everyAyahFolder = "Ibrahim_Akhdar_32kbps"
+        everyAyahFolder = "Ibrahim_Akhdar_32kbps",
+        group = ReciterGroup.MASJID_NABAWI,
+        imamProfileRes = R.string.reciter_profile_akhdar
     ),
     ALI_JABER(
         id = "ali_jaber",
         displayName = "Ali Jaber",
         styleLabel = "Murattal · 64 kbps",
-        everyAyahFolder = "Ali_Jaber_64kbps"
+        everyAyahFolder = "Ali_Jaber_64kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_ali_jaber
     ),
     AYMAN_SOWAID(
         id = "ayman_sowaid",
@@ -471,6 +578,9 @@ enum class ReciterOption(
         styleLabel = "Teaching · 64 kbps",
         everyAyahFolder = "Ayman_Sowaid_64kbps"
     );
+
+    val isMp3QuranSource: Boolean
+        get() = mp3QuranReadId != null && mp3QuranServerUrl != null
 
     companion object {
         fun fromId(id: String?): ReciterOption =
@@ -506,6 +616,7 @@ data class ReaderPreferences(
     val tajweedIkhfaEnabled: Boolean = true,
     val tajweedIdghamEnabled: Boolean = true,
     val mutashabihatAlertsEnabled: Boolean = true,
+    val showFootnotes: Boolean = true,
     val keepScreenOn: Boolean = true,
     val concealmentStyle: ConcealmentStyle = ConcealmentStyle.PILL,
     val alignerStrictness: AlignerStrictness = AlignerStrictness.BALANCED,

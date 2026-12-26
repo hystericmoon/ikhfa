@@ -81,6 +81,7 @@ fun DisplaySettingsSheet(
     onShowLatinTransliterationChange: (Boolean) -> Unit = {},
     onOpenTranslationSettings: (() -> Unit)? = null,
     onMutashabihatAlertsChange: (Boolean) -> Unit,
+    onShowFootnotesChange: (Boolean) -> Unit = {},
     onKeepScreenOnChange: (Boolean) -> Unit,
     previewAyat: List<DisplayPreviewAyah> = emptyList(),
     onDismiss: () -> Unit
@@ -152,6 +153,7 @@ fun DisplaySettingsSheet(
                         onOpenTranslationSettings,
                         onTranslationFontSizeChange,
                         onShowLatinTransliterationChange,
+                        onShowFootnotesChange,
                         onMutashabihatAlertsChange,
                         onKeepScreenOnChange
                     )

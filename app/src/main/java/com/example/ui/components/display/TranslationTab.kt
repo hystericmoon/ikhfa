@@ -24,6 +24,7 @@ internal fun TranslationTab(
     onOpenTranslationSettings: (() -> Unit)?,
     onTranslationFontSizeChange: (Float) -> Unit,
     onShowLatinTransliterationChange: (Boolean) -> Unit,
+    onShowFootnotesChange: (Boolean) -> Unit,
     onMutashabihatAlertsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit
 ) {
@@ -81,6 +82,13 @@ internal fun TranslationTab(
             checked = preferences.showLatinTransliteration,
             onCheckedChange = onShowLatinTransliterationChange,
             modifier = Modifier.testTag("sheet_latin_transliteration_switch")
+        )
+        RoomSwitchRow(
+            title = lString(R.string.display_footnotes),
+            supporting = lString(R.string.display_footnotes_note),
+            checked = preferences.showFootnotes,
+            onCheckedChange = onShowFootnotesChange,
+            modifier = Modifier.testTag("sheet_footnotes_switch")
         )
         RoomSwitchRow(
             title = lString(R.string.display_similar),

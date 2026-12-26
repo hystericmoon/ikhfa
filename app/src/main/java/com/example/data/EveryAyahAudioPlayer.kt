@@ -48,6 +48,12 @@ data class SurahQueueItem(
     val ayahCount: Int
 )
 
+data class AyahTimingWindow(
+    val ayah: Int,
+    val startMs: Long,
+    val endMs: Long
+)
+
 data class NextPlaybackStep(
     val surah: Int,
     val ayah: Int,
@@ -141,6 +147,44 @@ private fun writeAudioFile(call: Call, target: File) {
 }
 
 /**
+ * Cancellable download of a small JSON/text sidecar (such as MP3Quran ayah timing data).
+ */
+internal suspend fun downloadTextFile(client: OkHttpClient, url: String, target: File) {
+    val call = client.newCall(
+        Request.Builder()
+            .url(url)
+            .header("User-Agent", "IkhfaApp/1.0")
+            .build()
+    )
+    suspendCancellableCoroutine<Unit> { continuation ->
+        continuation.invokeOnCancellation { call.cancel() }
+        Dispatchers.IO.asExecutor().execute {
+            continuation.resumeWith(
+                runCatching {
+                    call.execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            throw IllegalStateException("Timing server returned HTTP ${resp.code}")
+                        }
+                        val body = resp.body?.string() ?: throw IllegalStateException("Empty timing response")
+                        if (body.isBlank()) throw IllegalStateException("Blank timing response")
+                        target.parentFile?.mkdirs()
+                        val temp = File.createTempFile("${target.name}.", ".tmp", target.parentFile)
+                        try {
+                            temp.writeText(body, Charsets.UTF_8)
+                            if (!temp.renameTo(target)) {
+                                temp.copyTo(target, overwrite = true)
+                            }
+                        } finally {
+                            runCatching { temp.delete() }
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
  * EveryAyah per-ayah MP3 player with local offline caching, per-ayah repeat N times,
  * range looping, variable playback speed (0.75x-1.5x), shadow-recite "Pause to Repeat" gap,
  * and hands-free whisper cue support.
@@ -164,6 +208,10 @@ class EveryAyahAudioPlayer(
     private var preloadJob: Job? = null
     private var shadowPauseJob: Job? = null
     private var downloadJob: Job? = null
+    private var segmentWatcherJob: Job? = null
+    private var loadedMp3QuranKey: Pair<ReciterOption, Int>? = null
+    private val cachedTimings: MutableMap<Pair<ReciterOption, Int>, Map<Int, AyahTimingWindow>> = mutableMapOf()
+    private var activeTimingWindow: AyahTimingWindow? = null
     private var lastAyahDurationMs: Long = 3_500L
 
     private val audioManager: AudioManager? =
@@ -453,6 +501,7 @@ class EveryAyahAudioPlayer(
 
     fun pausePlayback() {
         shadowPauseJob?.cancel()
+        segmentWatcherJob?.cancel()
         if (_state.value.isLoading) {
             playJob?.cancel()
         }
@@ -500,6 +549,9 @@ class EveryAyahAudioPlayer(
                 runCatching {
                     mp.playbackParams = mp.playbackParams.setSpeed(cur.playbackSpeed)
                     mp.start()
+                }
+                if (cur.reciter.isMp3QuranSource) {
+                    activeTimingWindow?.let { startSegmentWatcher(mp, it) }
                 }
                 _state.update {
                     it.copy(
@@ -755,13 +807,18 @@ class EveryAyahAudioPlayer(
         downloadJob?.cancel()
         downloadJob = scope.launch {
             _state.update { it.copy(downloadProgress = 0 to ayahCount, errorMessage = null) }
-            var completed = 0
             try {
-                for (ayah in 1..ayahCount) {
-                    if (!isActive) break
-                    ensureCachedAudioFile(reciter, surah, ayah)
-                    completed++
-                    _state.update { it.copy(downloadProgress = completed to ayahCount) }
+                if (reciter.isMp3QuranSource) {
+                    ensureCachedMp3QuranSurah(reciter, surah)
+                    _state.update { it.copy(downloadProgress = ayahCount to ayahCount) }
+                } else {
+                    var completed = 0
+                    for (ayah in 1..ayahCount) {
+                        if (!isActive) break
+                        ensureCachedAudioFile(reciter, surah, ayah)
+                        completed++
+                        _state.update { it.copy(downloadProgress = completed to ayahCount) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -777,11 +834,18 @@ class EveryAyahAudioPlayer(
     }
 
     fun isAyahCached(reciter: ReciterOption, surah: Int, ayah: Int): Boolean {
-        val file = cacheFileFor(reciter, surah, ayah)
+        val file = if (reciter.isMp3QuranSource) {
+            surahCacheFileFor(context, reciter, surah)
+        } else {
+            cacheFileFor(reciter, surah, ayah)
+        }
         return file.exists() && file.length() > 1024
     }
 
     fun countCachedAyat(reciter: ReciterOption, surah: Int, ayahCount: Int): Int {
+        if (reciter.isMp3QuranSource) {
+            return if (isAyahCached(reciter, surah, 1)) ayahCount else 0
+        }
         var count = 0
         for (a in 1..ayahCount) {
             if (isAyahCached(reciter, surah, a)) count++
@@ -791,11 +855,16 @@ class EveryAyahAudioPlayer(
 
     private fun startAyahPlayback(surah: Int, ayah: Int) {
         shadowPauseJob?.cancel()
+        segmentWatcherJob?.cancel()
         playJob?.cancel()
-        releasePlayer(keepFocus = true)
 
         val reciter = _state.value.reciter
         val speed = _state.value.playbackSpeed
+        if (reciter.isMp3QuranSource) {
+            startMp3QuranAyahPlayback(reciter, surah, ayah, speed)
+            return
+        }
+        releasePlayer(keepFocus = true)
         _state.update {
             it.copy(
                 isLoading = true,
@@ -928,9 +997,157 @@ class EveryAyahAudioPlayer(
         }
     }
 
+    private fun startMp3QuranAyahPlayback(
+        reciter: ReciterOption,
+        surah: Int,
+        ayah: Int,
+        speed: Float
+    ) {
+        val key = reciter to surah
+        val existingMp = mediaPlayer
+        val canReuse = existingMp != null && loadedMp3QuranKey == key
+
+        _state.update {
+            it.copy(
+                isLoading = !canReuse,
+                isPlaying = false,
+                shadowPauseRemainingMs = 0L,
+                shadowPauseTotalMs = 0L,
+                errorMessage = null
+            )
+        }
+
+        if (!canReuse) {
+            releasePlayer(keepFocus = true)
+        } else {
+            clearNextPreload()
+        }
+
+        if (!requestAudioFocusAndNoisy()) {
+            settleWithoutFocus()
+            return
+        }
+
+        playJob = scope.launch {
+            var preparedMp: MediaPlayer? = existingMp.takeIf { canReuse }
+            var cachedFile: File? = null
+            try {
+                val timings = if (canReuse && cachedTimings.containsKey(key)) {
+                    cachedTimings[key].orEmpty()
+                } else {
+                    val (file, map) = ensureCachedMp3QuranSurah(reciter, surah)
+                    cachedFile = file
+                    map
+                }
+                if (!isActive) return@launch
+
+                val mp = preparedMp ?: createPreparedPlayer(cachedFile!!).also { created ->
+                    if (!isActive) {
+                        runCatching { created.release() }
+                        return@launch
+                    }
+                    preparedMp = created
+                    attachActiveListeners(created)
+                    mediaPlayer = created
+                    loadedMp3QuranKey = key
+                }
+
+                val totalMs = runCatching { mp.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
+                val window = timings[ayah]
+                activeTimingWindow = window
+                val startMs = window?.startMs?.coerceIn(0L, totalMs.coerceAtLeast(1L)) ?: 0L
+                val ayahDurationMs = if (window != null && window.endMs > window.startMs) {
+                    window.endMs - window.startMs
+                } else {
+                    totalMs
+                }
+                lastAyahDurationMs = ayahDurationMs.coerceIn(1_500L, 45_000L)
+
+                runCatching { mp.seekTo(startMs.toInt()) }
+                runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
+                mp.start()
+
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isPlaying = true,
+                        errorMessage = null,
+                        durationMs = ayahDurationMs,
+                        positionMs = 0L,
+                        positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
+                if (window != null && window.endMs > 0L) {
+                    startSegmentWatcher(mp, window)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!canReuse) {
+                    if (preparedMp == null && cachedFile != null) {
+                        runCatching { cachedFile.delete() }
+                    }
+                    releaseUnadopted(preparedMp)
+                }
+                abandonAudioFocusAndNoisy()
+                Log.e(TAG, "Unable to load/play MP3Quran ${reciter.id} $surah:$ayah", e)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isPlaying = false,
+                        errorMessage = e.localizedMessage ?: "Audio unavailable offline"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun startSegmentWatcher(mp: MediaPlayer, window: AyahTimingWindow) {
+        segmentWatcherJob?.cancel()
+        segmentWatcherJob = scope.launch {
+            while (isActive && mp === mediaPlayer) {
+                val playing = runCatching { mp.isPlaying }.getOrDefault(false)
+                if (playing) {
+                    val pos = runCatching { mp.currentPosition.toLong() }.getOrDefault(0L)
+                    if (pos >= window.endMs - 40L) {
+                        runCatching { mp.pause() }
+                        handleAyahCompleted(mp)
+                        return@launch
+                    }
+                }
+                delay(60L)
+            }
+        }
+    }
+
+    private suspend fun ensureCachedMp3QuranSurah(
+        reciter: ReciterOption,
+        surah: Int
+    ): Pair<File, Map<Int, AyahTimingWindow>> = withContext(Dispatchers.IO) {
+        val mp3File = surahCacheFileFor(context, reciter, surah)
+        if (!isValidAudioFile(mp3File)) {
+            downloadAudioFile(okHttpClient, buildMp3QuranSurahUrl(reciter, surah), mp3File)
+        }
+        val timingFile = surahTimingFileFor(context, reciter, surah)
+        if (!timingFile.exists() || timingFile.length() < 10L) {
+            runCatching {
+                downloadTextFile(okHttpClient, buildMp3QuranTimingUrl(reciter, surah), timingFile)
+            }
+        }
+        val parsed = runCatching {
+            if (timingFile.exists()) parseMp3QuranTimingJson(timingFile.readText(Charsets.UTF_8))
+            else emptyMap()
+        }.getOrDefault(emptyMap())
+        if (parsed.isNotEmpty()) {
+            cachedTimings[reciter to surah] = parsed
+        }
+        mp3File to parsed
+    }
+
     private fun scheduleNextAyahPreload() {
         clearNextPreload()
         val cur = _state.value
+        if (cur.reciter.isMp3QuranSource) return
         val surah = cur.surah ?: return
         val currentAyah = cur.currentAyah ?: return
         val nextStep = computeNextStep(cur) ?: return
@@ -1190,6 +1407,10 @@ class EveryAyahAudioPlayer(
     }
 
     private fun releasePlayer(keepFocus: Boolean = false) {
+        segmentWatcherJob?.cancel()
+        segmentWatcherJob = null
+        activeTimingWindow = null
+        loadedMp3QuranKey = null
         clearNextPreload()
         if (!keepFocus) abandonAudioFocusAndNoisy()
         mediaPlayer?.let { mp ->
@@ -1287,6 +1508,48 @@ class EveryAyahAudioPlayer(
         fun buildEveryAyahUrl(reciter: ReciterOption, surah: Int, ayah: Int): String {
             val fileName = String.format(Locale.US, "%03d%03d.mp3", surah, ayah)
             return "https://everyayah.com/data/${reciter.everyAyahFolder}/$fileName"
+        }
+
+        fun surahCacheFileFor(context: Context, reciter: ReciterOption, surah: Int): File {
+            val fileName = String.format(Locale.US, "%03d.mp3", surah)
+            return File(reciterCacheDir(context, reciter), fileName)
+        }
+
+        fun surahTimingFileFor(context: Context, reciter: ReciterOption, surah: Int): File {
+            val fileName = String.format(Locale.US, "%03d.timing.json", surah)
+            return File(reciterCacheDir(context, reciter), fileName)
+        }
+
+        fun buildMp3QuranSurahUrl(reciter: ReciterOption, surah: Int): String {
+            val base = reciter.mp3QuranServerUrl.orEmpty()
+            val fileName = String.format(Locale.US, "%03d.mp3", surah)
+            return "$base$fileName"
+        }
+
+        fun buildMp3QuranTimingUrl(reciter: ReciterOption, surah: Int): String {
+            return "https://www.mp3quran.net/api/v3/ayat_timing?surah=$surah&read=${reciter.mp3QuranReadId}"
+        }
+
+        private val TIMING_OBJ_REGEX = Regex("""\{[^{}]*}""")
+        private val TIMING_AYAH_REGEX = Regex(""""ayah"\s*:\s*(\d+)""")
+        private val TIMING_START_REGEX = Regex(""""start_time"\s*:\s*(\d+)""")
+        private val TIMING_END_REGEX = Regex(""""end_time"\s*:\s*(\d+)""")
+
+        fun parseMp3QuranTimingJson(rawJson: String): Map<Int, AyahTimingWindow> {
+            if (rawJson.isBlank()) return emptyMap()
+            val trimmed = rawJson.trim()
+            if (!trimmed.startsWith("[")) return emptyMap()
+            val map = HashMap<Int, AyahTimingWindow>()
+            for (match in TIMING_OBJ_REGEX.findAll(trimmed)) {
+                val obj = match.value
+                val ayah = TIMING_AYAH_REGEX.find(obj)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+                val startMs = TIMING_START_REGEX.find(obj)?.groupValues?.get(1)?.toLongOrNull() ?: continue
+                val endMs = TIMING_END_REGEX.find(obj)?.groupValues?.get(1)?.toLongOrNull() ?: continue
+                if (ayah > 0 && startMs >= 0L && endMs > startMs) {
+                    map[ayah] = AyahTimingWindow(ayah, startMs, endMs)
+                }
+            }
+            return map
         }
     }
 }

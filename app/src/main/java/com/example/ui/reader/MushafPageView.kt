@@ -1489,61 +1489,99 @@ private fun MushafTopEditorialRibbon(
         }
     }
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Tap "Page 562" to jump to any page (1 to 604)
-        MushafQuietControlButton(
-            label = pageBadgeLabel,
-            selected = false,
-            surfaceColors = surfaceColors,
-            activeFill = activeFill,
-            activeInk = activeInk,
-            contentDescription = lString(R.string.mushaf_jump_page),
-            onClick = onOpenJumpDialog,
-            modifier = Modifier.testTag("mushaf_jump_page_btn")
-        )
-
-        if (hasSajdah) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 34.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(surfaceColors.chromeBackground)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .testTag("mushaf_sajdah_badge"),
-                contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "۩ ${lString(R.string.mushaf_sajdah_badge)}",
-                    style = RoomType.Action,
-                    color = surfaceColors.primaryInk,
-                    maxLines = 1,
-                    softWrap = false
+                // Tap "Page 562" to jump to any page (1 to 604)
+                MushafQuietControlButton(
+                    label = pageBadgeLabel,
+                    selected = false,
+                    surfaceColors = surfaceColors,
+                    activeFill = activeFill,
+                    activeInk = activeInk,
+                    contentDescription = lString(R.string.mushaf_jump_page),
+                    onClick = onOpenJumpDialog,
+                    modifier = Modifier.testTag("mushaf_jump_page_btn")
+                )
+
+                if (hasSajdah) {
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 34.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(surfaceColors.chromeBackground)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("mushaf_sajdah_badge"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "۩ ${lString(R.string.mushaf_sajdah_badge)}",
+                            style = RoomType.Action,
+                            color = surfaceColors.primaryInk,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                if (isFixed15Line) {
+                    MushafQuietToggleButton(
+                        label = lString(R.string.mushaf_recall_toggle),
+                        icon = RoomIcons.Eye,
+                        selected = recall15LineEnabled,
+                        surfaceColors = surfaceColors,
+                        activeFill = activeFill,
+                        activeInk = activeInk,
+                        onClick = onToggleRecall,
+                        modifier = Modifier.testTag("mushaf_recall_toggle_btn")
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MushafQuietTabButton(
+                    label = lString(R.string.mushaf_style_15line_short),
+                    selected = isFixed15Line,
+                    surfaceColors = surfaceColors,
+                    activeFill = activeFill,
+                    activeInk = activeInk,
+                    onClick = { onToggleMushafDisplayStyle(MushafDisplayStyle.FIXED_15_LINE) },
+                    modifier = Modifier.testTag("mushaf_style_15line")
+                )
+                MushafQuietTabButton(
+                    label = lString(R.string.mushaf_style_flow_short),
+                    selected = !isFixed15Line,
+                    surfaceColors = surfaceColors,
+                    activeFill = activeFill,
+                    activeInk = activeInk,
+                    onClick = { onToggleMushafDisplayStyle(MushafDisplayStyle.FLOW) },
+                    modifier = Modifier.testTag("mushaf_style_flow")
                 )
             }
         }
 
-        if (isFixed15Line) {
-            MushafQuietToggleButton(
-                label = lString(R.string.mushaf_recall_toggle),
-                icon = RoomIcons.Eye,
-                selected = recall15LineEnabled,
-                surfaceColors = surfaceColors,
-                activeFill = activeFill,
-                activeInk = activeInk,
-                onClick = onToggleRecall,
-                modifier = Modifier.testTag("mushaf_recall_toggle_btn")
-            )
-        } else {
+        if (!isFixed15Line) {
             Row(
-                modifier = Modifier.selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MushafQuietTabButton(
@@ -1574,31 +1612,6 @@ private fun MushafTopEditorialRibbon(
                     modifier = Modifier.testTag("mushaf_anchor_recall")
                 )
             }
-        }
-
-        Row(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MushafQuietTabButton(
-                label = lString(R.string.mushaf_style_15line_short),
-                selected = isFixed15Line,
-                surfaceColors = surfaceColors,
-                activeFill = activeFill,
-                activeInk = activeInk,
-                onClick = { onToggleMushafDisplayStyle(MushafDisplayStyle.FIXED_15_LINE) },
-                modifier = Modifier.testTag("mushaf_style_15line")
-            )
-            MushafQuietTabButton(
-                label = lString(R.string.mushaf_style_flow_short),
-                selected = !isFixed15Line,
-                surfaceColors = surfaceColors,
-                activeFill = activeFill,
-                activeInk = activeInk,
-                onClick = { onToggleMushafDisplayStyle(MushafDisplayStyle.FLOW) },
-                modifier = Modifier.testTag("mushaf_style_flow")
-            )
         }
     }
 }

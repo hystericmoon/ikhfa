@@ -14,6 +14,10 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,9 +71,50 @@ internal fun RecitingTab(
     onHandsFreeWhisperChange: (Boolean) -> Unit,
     onRecognitionEngineModeChange: (RecognitionEngineMode) -> Unit
 ) {
+    var expandedSection by rememberSaveable { mutableStateOf<String?>("hide_mode") }
+    fun toggleSection(key: String) {
+        expandedSection = if (expandedSection == key) null else key
+    }
+
+    val hideModeSummary = lString(HIDE_MODES.firstOrNull { it.first == preferences.defaultHideMode }?.second ?: R.string.hide_mode_upcoming)
+    val concealSummary = lString(
+        when (preferences.concealmentStyle) {
+            ConcealmentStyle.PILL -> R.string.conceal_pill
+            ConcealmentStyle.UNDERLINE -> R.string.conceal_underline
+            ConcealmentStyle.GHOST -> R.string.conceal_ghost
+        }
+    )
+    val strictnessSummary = lString(
+        when (preferences.alignerStrictness) {
+            AlignerStrictness.LENIENT -> R.string.strictness_lenient
+            AlignerStrictness.BALANCED -> R.string.strictness_balanced
+            AlignerStrictness.STRICT -> R.string.strictness_strict
+        }
+    )
+    val hintSummary = lString(R.string.settings_seconds, preferences.hesitationThresholdSeconds)
+    val feedbackSummary = lString(
+        when (preferences.mistakeFeedbackStyle) {
+            MistakeFeedbackStyle.VIBRATION_ONLY -> R.string.feedback_vibration_only
+            MistakeFeedbackStyle.SOFT_TONE -> R.string.feedback_soft_tone
+            MistakeFeedbackStyle.SILENT_HIGHLIGHT -> R.string.feedback_silent_highlight
+        }
+    )
+    val engineSummary = lString(
+        when (preferences.recognitionEngineMode) {
+            RecognitionEngineMode.GEMINI_CLOUD -> R.string.engine_gemini_title
+            RecognitionEngineMode.ON_DEVICE_OFFLINE -> R.string.engine_offline_title
+        }
+    )
+
     SettingsList(visible) {
         item(key = "hide_mode") {
-            SettingsCard(lString(R.string.setting_default_hide_mode)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_default_hide_mode),
+                summary = hideModeSummary,
+                expanded = expandedSection == "hide_mode",
+                onToggle = { toggleSection("hide_mode") },
+                headerTestTag = "settings_accordion_hide_mode"
+            ) {
                 Note(lString(R.string.setting_default_hide_mode_desc), Modifier.padding(bottom = 8.dp))
                 val arabicFont = resolveArabicFontFamily(preferences.arabicFontOption)
                 RadioColumn {
@@ -90,14 +135,26 @@ internal fun RecitingTab(
         }
 
         item(key = "concealment") {
-            SettingsCard(lString(R.string.setting_concealment_style)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_concealment_style),
+                summary = concealSummary,
+                expanded = expandedSection == "concealment",
+                onToggle = { toggleSection("concealment") },
+                headerTestTag = "settings_accordion_concealment"
+            ) {
                 Note(lString(R.string.setting_concealment_style_desc), Modifier.padding(bottom = 10.dp))
                 ConcealmentChoice(preferences, onConcealmentStyleChange)
             }
         }
 
         item(key = "strictness") {
-            SettingsCard(lString(R.string.setting_aligner_strictness)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_aligner_strictness),
+                summary = strictnessSummary,
+                expanded = expandedSection == "strictness",
+                onToggle = { toggleSection("strictness") },
+                headerTestTag = "settings_accordion_strictness"
+            ) {
                 Note(lString(R.string.setting_aligner_strictness_desc), Modifier.padding(bottom = 8.dp))
                 RadioColumn {
                     listOf(
@@ -118,14 +175,26 @@ internal fun RecitingTab(
         }
 
         item(key = "hint_pause") {
-            SettingsCard(lString(R.string.setting_hesitation_threshold)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_hesitation_threshold),
+                summary = hintSummary,
+                expanded = expandedSection == "hint_pause",
+                onToggle = { toggleSection("hint_pause") },
+                headerTestTag = "settings_accordion_hint_pause"
+            ) {
                 Note(lString(R.string.setting_hesitation_threshold_desc), Modifier.padding(bottom = 8.dp))
                 HintPause(preferences.hesitationThresholdSeconds, onHesitationThresholdChange)
             }
         }
 
         item(key = "feedback") {
-            SettingsCard(lString(R.string.setting_mistake_feedback)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_mistake_feedback),
+                summary = feedbackSummary,
+                expanded = expandedSection == "feedback",
+                onToggle = { toggleSection("feedback") },
+                headerTestTag = "settings_accordion_feedback"
+            ) {
                 Note(lString(R.string.setting_mistake_feedback_desc), Modifier.padding(bottom = 8.dp))
                 RadioColumn {
                     listOf(
@@ -167,7 +236,13 @@ internal fun RecitingTab(
         }
 
         item(key = "engine") {
-            SettingsCard(lString(R.string.setting_recognition_engine)) {
+            AccordionSettingsCard(
+                title = lString(R.string.setting_recognition_engine),
+                summary = engineSummary,
+                expanded = expandedSection == "engine",
+                onToggle = { toggleSection("engine") },
+                headerTestTag = "settings_accordion_engine"
+            ) {
                 RadioColumn {
                     RadioRow(
                         title = lString(R.string.engine_gemini_title),

@@ -12,9 +12,9 @@ import org.junit.Test
 class PersonalizationPackTest {
 
     @Test
-    fun reciterOptions_containsTwentySixVerifiedUniqueReciters() {
+    fun reciterOptions_containsThirtyFourVerifiedUniqueReciters() {
         val entries = ReciterOption.entries
-        assertEquals(26, entries.size)
+        assertEquals(34, entries.size)
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
         assertEquals(entries.size, entries.map { it.everyAyahFolder }.toSet().size)
 
@@ -22,7 +22,35 @@ class PersonalizationPackTest {
             assertTrue(reciter.everyAyahFolder.isNotBlank())
             assertFalse(reciter.everyAyahFolder.contains(" "))
             assertEquals(reciter, ReciterOption.fromId(reciter.id))
+            if (reciter.isMp3QuranSource) {
+                assertTrue(reciter.mp3QuranReadId!! > 0)
+                assertTrue(reciter.mp3QuranServerUrl!!.endsWith("/"))
+            }
         }
+    }
+
+    @Test
+    fun mp3QuranTimingParser_parsesValidWindowsAndBuildsUrls() {
+        val sample = """
+            [{"ayah":1,"start_time":0,"end_time":9238},{"ayah":2,"start_time":9449,"end_time":14427},{"ayah":3,"start_time":500,"end_time":500}]
+        """.trimIndent()
+        val parsed = EveryAyahAudioPlayer.parseMp3QuranTimingJson(sample)
+        assertEquals(2, parsed.size)
+        assertEquals(AyahTimingWindow(1, 0L, 9238L), parsed[1])
+        assertEquals(AyahTimingWindow(2, 9449L, 14427L), parsed[2])
+        assertNull(parsed[3])
+        assertTrue(EveryAyahAudioPlayer.parseMp3QuranTimingJson("").isEmpty())
+        assertTrue(EveryAyahAudioPlayer.parseMp3QuranTimingJson("not json").isEmpty())
+
+        val buayjaan = ReciterOption.ABDULLAH_AL_BUAYJAAN
+        assertEquals(
+            "https://cdn.mp3quran.net/audio/abdullah-buaijan/r1/001.mp3",
+            EveryAyahAudioPlayer.buildMp3QuranSurahUrl(buayjaan, 1)
+        )
+        assertEquals(
+            "https://www.mp3quran.net/api/v3/ayat_timing?surah=1&read=58",
+            EveryAyahAudioPlayer.buildMp3QuranTimingUrl(buayjaan, 1)
+        )
     }
 
     @Test

@@ -17,8 +17,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,7 +79,7 @@ internal const val PLAYER_SELECTED_FILL_ALPHA = 0.14f
 internal fun playerErrorColor(isDarkSurface: Boolean): Color =
     if (isDarkSurface) Color(0xFFFFB4AB) else Color(0xFF93000A)
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListenPlayerBar(
     audioState: AudioPlaybackState,
@@ -98,20 +96,23 @@ fun ListenPlayerBar(
     onApplyRange: (startAyah: Int, endAyah: Int) -> Unit,
     surfaceColors: ReadingSurfaceColors? = null,
     backdrop: OpticalGlassBackdrop? = null,
-    hazeState: HazeState? = null
+    hazeState: HazeState? = null,
+    compact: Boolean = false,
+    onExpandCompact: () -> Unit = {}
 ) {
     var showRangeSheet by rememberSaveable { mutableStateOf(false) }
     var isSettingsExpanded by rememberSaveable { mutableStateOf(false) }
 
     val surface = surfaceColors ?: resolveReadingSurfaceColors(ReadingSurfacePreset.APP_THEME)
     val barColors = readerBarRoomColors(surface)
-    val buttonFill = surface.chromeBackground
     val primaryInk = surface.primaryInk
     val mutedInk = remember(surface) { readerBarSecondaryInk(surface) }
     val accentFill = surface.ornamentAccent
     val onAccentInk = surface.chromeBackground
     val hairline = surface.hairlineBorder
     val errorInk = playerErrorColor(surface.isDark)
+    val chipGlassFill = primaryInk.copy(alpha = if (surface.isDark) 0.10f else 0.06f)
+    val stackedSettings = LocalDensity.current.fontScale >= 1.3f
 
     val nextRepeat = {
         val idx = REPEAT_OPTIONS.indexOf(audioState.repeatPerAyah)
@@ -149,16 +150,95 @@ fun ListenPlayerBar(
     val settingsCd = lString(
         if (isSettingsExpanded) R.string.cd_collapse_player_settings else R.string.cd_expand_player_settings
     )
+    val showCompactBar = compact && !isSettingsExpanded
     val showPause = audioState.isPlaying || audioState.isInShadowPause
 
     CompositionLocalProvider(LocalRoomColors provides barColors) {
     ReaderGlassBar(
         surfaceColors = surface,
+        radius = if (showCompactBar) 26.dp else ReaderDockRadius,
         menu = isSettingsExpanded,
         backdrop = backdrop,
         hazeState = hazeState,
         modifier = Modifier.fillMaxWidth()
     ) {
+    if (showCompactBar) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                .testTag("listen_player_bar"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            RoomPlayButton(
+                playing = showPause,
+                onClick = onTogglePlayPause,
+                contentDescription = lString(if (showPause) R.string.cd_pause_audio else R.string.cd_play_audio),
+                loading = audioState.isLoading,
+                size = 48.dp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .testTag("audio_play_pause_btn")
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = onExpandCompact)
+                    .padding(vertical = 4.dp)
+            ) {
+                Text(
+                    text = lString(
+                        R.string.audio_now_playing,
+                        surahName,
+                        audioState.currentAyah ?: 1
+                    ),
+                    style = RoomType.Button,
+                    color = primaryInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${audioState.reciter.displayName} · ${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                    style = RoomType.Small,
+                    color = mutedInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            PlayerSquareButton(
+                description = lString(R.string.cd_expand_player),
+                fill = Color.Transparent,
+                ink = primaryInk,
+                onClick = onExpandCompact,
+                testTag = "listen_sheet_handle"
+            ) {
+                Icon(
+                    imageVector = RoomIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = primaryInk,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = 180f }
+                )
+            }
+            PlayerSquareButton(
+                description = lString(R.string.cd_stop_audio),
+                fill = Color.Transparent,
+                ink = primaryInk,
+                onClick = onStop,
+                testTag = "audio_stop_btn"
+            ) {
+                Icon(
+                    imageVector = RoomIcons.Close,
+                    contentDescription = null,
+                    tint = primaryInk,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    } else {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -354,49 +434,101 @@ fun ListenPlayerBar(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                PlayerSettingChip(
-                    text = lString(R.string.audio_loop_range),
-                    icon = RoomIcons.Repeat,
-                    selected = audioState.loopRange,
-                    accentFill = accentFill,
-                    onAccentInk = onAccentInk,
-                    buttonFill = buttonFill,
-                    ink = primaryInk,
-                    border = hairline,
-                    onClick = { onToggleLoopRange(!audioState.loopRange) },
-                    testTag = "audio_loop_range_chip"
-                )
-                PlayerSettingChip(
-                    text = "${lString(R.string.audio_pause_gap_label)}: $gapLabel",
-                    icon = RoomIcons.Listen,
-                    selected = audioState.pauseToRepeatFactor > 0f,
-                    accentFill = accentFill,
-                    onAccentInk = onAccentInk,
-                    buttonFill = buttonFill,
-                    ink = primaryInk,
-                    border = hairline,
-                    onClick = { onCyclePauseGap(nextPauseGap()) },
-                    testTag = "audio_pause_gap_chip"
-                )
-                PlayerSettingChip(
-                    text = "${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
-                    icon = RoomIcons.Settings,
-                    selected = false,
-                    accentFill = accentFill,
-                    onAccentInk = onAccentInk,
-                    buttonFill = buttonFill,
-                    ink = primaryInk,
-                    border = hairline,
-                    onClick = { showRangeSheet = true },
-                    testTag = "audio_range_picker_chip"
-                )
+            if (stackedSettings) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PlayerSettingChip(
+                        text = lString(R.string.audio_loop_range),
+                        icon = RoomIcons.Repeat,
+                        selected = audioState.loopRange,
+                        accentFill = accentFill,
+                        onAccentInk = onAccentInk,
+                        buttonFill = chipGlassFill,
+                        ink = primaryInk,
+                        border = hairline,
+                        onClick = { onToggleLoopRange(!audioState.loopRange) },
+                        testTag = "audio_loop_range_chip",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    PlayerSettingChip(
+                        text = "${lString(R.string.audio_pause_gap_label)}: $gapLabel",
+                        icon = RoomIcons.Listen,
+                        selected = audioState.pauseToRepeatFactor > 0f,
+                        accentFill = accentFill,
+                        onAccentInk = onAccentInk,
+                        buttonFill = chipGlassFill,
+                        ink = primaryInk,
+                        border = hairline,
+                        onClick = { onCyclePauseGap(nextPauseGap()) },
+                        testTag = "audio_pause_gap_chip",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    PlayerSettingChip(
+                        text = "${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                        icon = RoomIcons.Settings,
+                        selected = false,
+                        accentFill = accentFill,
+                        onAccentInk = onAccentInk,
+                        buttonFill = chipGlassFill,
+                        ink = primaryInk,
+                        border = hairline,
+                        onClick = { showRangeSheet = true },
+                        testTag = "audio_range_picker_chip",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                // Fixed weighted row keeps all three controls locked on one line when Pause cycles.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PlayerSettingChip(
+                        text = lString(R.string.audio_loop_range),
+                        icon = RoomIcons.Repeat,
+                        selected = audioState.loopRange,
+                        accentFill = accentFill,
+                        onAccentInk = onAccentInk,
+                        buttonFill = chipGlassFill,
+                        ink = primaryInk,
+                        border = hairline,
+                        onClick = { onToggleLoopRange(!audioState.loopRange) },
+                        testTag = "audio_loop_range_chip",
+                        modifier = Modifier.weight(1.08f)
+                    )
+                    PlayerSettingChip(
+                        text = "${lString(R.string.audio_pause_gap_label)}: $gapLabel",
+                        icon = RoomIcons.Listen,
+                        selected = audioState.pauseToRepeatFactor > 0f,
+                        accentFill = accentFill,
+                        onAccentInk = onAccentInk,
+                        buttonFill = chipGlassFill,
+                        ink = primaryInk,
+                        border = hairline,
+                        onClick = { onCyclePauseGap(nextPauseGap()) },
+                        testTag = "audio_pause_gap_chip",
+                        modifier = Modifier.weight(1.18f)
+                    )
+                    PlayerSettingChip(
+                        text = "${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                        icon = RoomIcons.Settings,
+                        selected = false,
+                        accentFill = accentFill,
+                        onAccentInk = onAccentInk,
+                        buttonFill = chipGlassFill,
+                        ink = primaryInk,
+                        border = hairline,
+                        onClick = { showRangeSheet = true },
+                        testTag = "audio_range_picker_chip",
+                        modifier = Modifier.weight(0.74f)
+                    )
+                }
             }
         }
+    }
     }
 
     }
@@ -497,34 +629,37 @@ private fun PlayerSettingChip(
     ink: Color,
     border: Color?,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(17.dp)
     val fill = if (selected) accentFill else buttonFill
     val content = if (selected) onAccentInk else ink
     Row(
-        modifier = Modifier
+        modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(fill)
             .then(if (!selected && border != null) Modifier.border(1.dp, border, shape) else Modifier)
             .selectable(selected = selected, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
     ) {
         Icon(
             imageVector = if (selected) RoomIcons.Check else icon,
             contentDescription = null,
             tint = content,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(16.dp)
         )
         Text(
             text = text,
             style = RoomType.Action,
-            color = content
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

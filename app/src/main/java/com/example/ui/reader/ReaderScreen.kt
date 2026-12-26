@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -232,7 +233,9 @@ private fun ReaderListenBar(
     surfaceColors: ReadingSurfaceColors,
     onPlaybackSpeedChange: (Float) -> Unit,
     onPauseGapChange: (Float) -> Unit,
-    glass: ReaderGlassSource
+    glass: ReaderGlassSource,
+    compact: Boolean = false,
+    onExpandCompact: () -> Unit = {}
 ) {
     val audioState by audioPlayer.state.collectAsStateWithLifecycle()
     val playingSurahInfo = audioState.surah?.let { surahMap[it] } ?: readerSurah
@@ -269,7 +272,9 @@ private fun ReaderListenBar(
                 },
                 surfaceColors = surfaceColors,
                 backdrop = glass.backdrop,
-                hazeState = glass.hazeState
+                hazeState = glass.hazeState,
+                compact = compact,
+                onExpandCompact = onExpandCompact
             )
         }
     }
@@ -452,6 +457,12 @@ fun ReaderScreen(
         }
     }
 
+    // Portrait Mushaf keeps top and bottom bars docked so all 15 lines fit cleanly without overlap.
+    // Short windows (landscape) still open full-screen with floating controls on demand.
+    val isShortWindow = LocalConfiguration.current.screenHeightDp < ReaderShortWindowDp
+    val barsWaitForTap = isMushafMode && isShortWindow
+    var isHeaderExpanded by rememberSaveable { mutableStateOf(!barsWaitForTap) }
+
     LaunchedEffect(
         audioState.surah,
         audioState.currentAyah,
@@ -477,6 +488,9 @@ fun ReaderScreen(
             itemInfo.offset < 0 ||
             (itemInfo.offset > 80 && itemInfo.offset + itemInfo.size > viewportBottom - 24)
         if (needsScroll) {
+            if (targetIndex > 1) {
+                isHeaderExpanded = false
+            }
             listState.animateScrollToItem(index = targetIndex)
         }
     }
@@ -501,10 +515,6 @@ fun ReaderScreen(
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 64
         }
     }
-    // Mushaf opens full-screen with floating controls on demand (tap margin or top/gutter button).
-    val isShortWindow = LocalConfiguration.current.screenHeightDp < ReaderShortWindowDp
-    val barsWaitForTap = isMushafMode
-    var isHeaderExpanded by rememberSaveable { mutableStateOf(!barsWaitForTap) }
 
     LaunchedEffect(isMushafMode, isShortWindow) {
         isHeaderExpanded = !barsWaitForTap
@@ -671,7 +681,9 @@ fun ReaderScreen(
                             surfaceColors = surfaceColors,
                             onPlaybackSpeedChange = onPlaybackSpeedChange,
                             onPauseGapChange = onPauseGapChange,
-                            glass = glass
+                            glass = glass,
+                            compact = !isMushafMode && !isHeaderExpanded,
+                            onExpandCompact = { isHeaderExpanded = true }
                         )
                     } else if (successState != null) {
                         val page = successState.activeMushafPage
@@ -686,6 +698,8 @@ fun ReaderScreen(
                                     mushafPage = mushafPageShown?.pageNumber,
                                     surfaceColors = surfaceColors,
                                     glass = glass,
+                                    collapsed = !isMushafMode && !isHeaderExpanded,
+                                    onExpand = { isHeaderExpanded = true },
                                     onGoToPage = turnMushafPage,
                                     onListen = {
                                         audioPlayer.playRange(
@@ -1569,28 +1583,31 @@ private fun SurahOpeningHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = if (compact) 10.dp else 14.dp),
+            .padding(horizontal = 20.dp, vertical = if (compact) 6.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (compact) {
+            // Surah transliteration is already visible in the top bar directly above.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (showMeaning) {
+                        Text(
+                            text = meaning,
+                            style = RoomType.RowTitle,
+                            color = surfaceColors.primaryInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
-                        text = surah.transliteration,
-                        style = RoomType.Heading,
-                        color = surfaceColors.primaryInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (showMeaning) "$meaning · $metaLine" else metaLine,
+                        text = metaLine,
                         style = RoomType.Small,
                         color = surfaceColors.secondaryInk,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -1659,32 +1676,65 @@ private fun SurahOpeningHeader(
 
         Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OpeningCompactAction(
-                icon = RoomIcons.Check,
-                label = lString(R.string.reader_mark_surah),
-                surfaceColors = surfaceColors,
-                onClick = onOpenMarkSurah,
-                modifier = Modifier.testTag("header_mark_surah_btn")
-            )
+        if (compact) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OpeningCompactAction(
+                    icon = RoomIcons.Check,
+                    label = lString(R.string.reader_mark_surah),
+                    surfaceColors = surfaceColors,
+                    onClick = onOpenMarkSurah,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_mark_surah_btn")
+                )
 
-            OpeningCompactAction(
-                icon = RoomIcons.Download,
-                label = if (downloadProgress != null) {
-                    lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
-                } else {
-                    lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
-                },
-                surfaceColors = surfaceColors,
-                enabled = downloadProgress == null,
-                contentDescription = lString(R.string.cd_download_surah_audio),
-                onClick = onDownloadClick,
-                modifier = Modifier.testTag("header_download_audio_btn")
-            )
+                OpeningCompactAction(
+                    icon = RoomIcons.Download,
+                    label = if (downloadProgress != null) {
+                        lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
+                    } else {
+                        lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
+                    },
+                    surfaceColors = surfaceColors,
+                    enabled = downloadProgress == null,
+                    contentDescription = lString(R.string.cd_download_surah_audio),
+                    onClick = onDownloadClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_download_audio_btn")
+                )
+            }
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OpeningCompactAction(
+                    icon = RoomIcons.Check,
+                    label = lString(R.string.reader_mark_surah),
+                    surfaceColors = surfaceColors,
+                    onClick = onOpenMarkSurah,
+                    modifier = Modifier.testTag("header_mark_surah_btn")
+                )
+
+                OpeningCompactAction(
+                    icon = RoomIcons.Download,
+                    label = if (downloadProgress != null) {
+                        lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
+                    } else {
+                        lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
+                    },
+                    surfaceColors = surfaceColors,
+                    enabled = downloadProgress == null,
+                    contentDescription = lString(R.string.cd_download_surah_audio),
+                    onClick = onDownloadClick,
+                    modifier = Modifier.testTag("header_download_audio_btn")
+                )
+            }
         }
 
         if (!surah.bismillah.isNullOrBlank()) {
@@ -1728,12 +1778,18 @@ private fun OpeningCompactAction(
     enabled: Boolean = true,
     contentDescription: String? = null
 ) {
+    val rimBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (surfaceColors.isDark) 0.28f else 0.75f),
+            surfaceColors.hairlineBorder
+        )
+    )
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
-        color = surfaceColors.chromeBackground,
-        border = BorderStroke(1.dp, surfaceColors.hairlineBorder),
+        color = surfaceColors.primaryInk.copy(alpha = if (surfaceColors.isDark) 0.08f else 0.05f),
+        border = BorderStroke(1.dp, rimBrush),
         modifier = modifier
             .heightIn(min = 48.dp)
             .then(
@@ -1743,9 +1799,9 @@ private fun OpeningCompactAction(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
             Icon(
                 imageVector = icon,
@@ -1756,7 +1812,9 @@ private fun OpeningCompactAction(
             Text(
                 text = label,
                 style = RoomType.Action,
-                color = surfaceColors.primaryInk
+                color = surfaceColors.primaryInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1963,6 +2021,7 @@ private fun AyahReaderItem(
                 onOpenAboutTranslation = onOpenAboutTranslation,
                 showAttribution = false,
                 showFullFooterActions = false,
+                showFootnotes = preferences.showFootnotes,
                 translationFontSizeSp = preferences.translationFontSizeSp
             )
         }
@@ -2387,6 +2446,8 @@ private fun ReaderActionBar(
     mushafPage: Int?,
     surfaceColors: ReadingSurfaceColors,
     glass: ReaderGlassSource,
+    collapsed: Boolean = false,
+    onExpand: () -> Unit = {},
     onGoToPage: (Int) -> Unit,
     onListen: () -> Unit,
     onRecite: () -> Unit,
@@ -2414,8 +2475,52 @@ private fun ReaderActionBar(
                 // The text buttons this pill replaced were 2dp taller outside Mushaf mode.
                 bottom = if (largeFont) 4.dp else if (mushafPage == null) 10.dp else 8.dp
             ),
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = if (collapsed) Alignment.TopEnd else Alignment.TopCenter
     ) {
+        if (collapsed) {
+            ReaderGlassBar(
+                surfaceColors = surfaceColors,
+                radius = 28.dp,
+                backdrop = glass.backdrop,
+                hazeState = glass.hazeState,
+                modifier = Modifier.testTag("reader_floating_toolbar")
+            ) {
+                CompositionLocalProvider(LocalRoomColors provides colors, LocalContentColor provides colors.ink) {
+                    Row(
+                        modifier = Modifier.padding(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        RoomPlayButton(
+                            playing = false,
+                            onClick = onListen,
+                            contentDescription = lString(R.string.reader_listen_btn),
+                            size = 48.dp,
+                            modifier = Modifier.clip(CircleShape).testTag("toolbar_listen_btn")
+                        )
+                        val expandBarCd = lString(R.string.cd_expand_reader_bar)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button, onClick = onExpand)
+                                .semantics { contentDescription = expandBarCd }
+                                .testTag("toolbar_expand_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = RoomIcons.ChevronDown,
+                                contentDescription = null,
+                                tint = colors.ink,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer { rotationZ = 180f }
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
         ReaderGlassBar(
             surfaceColors = surfaceColors,
             radius = if (largeFont) ReaderDockRadius else 26.dp,
@@ -2557,6 +2662,7 @@ private fun ReaderActionBar(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -20,11 +20,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -159,7 +161,29 @@ private fun DrawScope.drawSpecularSweep(
         end = Offset(sx + band, rect.top + rect.height * 0.72f)
     )
     clipRect(rect.left, rect.top, rect.right, rect.bottom) {
-        drawRect(brush = brush, topLeft = rect.topLeft, size = rect.size, blendMode = BlendMode.Screen)
+        drawRect(brush = brush, topLeft = rect.topLeft, size = rect.size, blendMode = BlendMode.SrcAtop)
+    }
+}
+
+private val layerSavePaint = Paint()
+
+/**
+ * Draws the body geometry and specular sweep into a transparent offscreen layer so
+ * [BlendMode.SrcAtop] clips the shimmer strictly to the artwork's opaque pixels with zero
+ * background bleed or rectangular seam.
+ */
+private inline fun DrawScope.withArtworkShimmerLayer(rect: Rect, block: DrawScope.() -> Unit) {
+    val margin = rect.width * 0.16f
+    val bounds = Rect(
+        left = rect.left - margin,
+        top = rect.top - margin,
+        right = rect.right + margin,
+        bottom = rect.bottom + margin
+    )
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(bounds, layerSavePaint)
+        block()
+        canvas.restore()
     }
 }
 
@@ -254,48 +278,53 @@ private fun DrawScope.drawKineticNun(
     val localCenter = Offset(cx, cy)
     val arcCenter = Offset(cx + pBackX, cy)
     val bodyAlpha = (pArc * 1.5f).coerceIn(0f, 1f) * baseAlpha
-    if (sweepFrac > 0.02f) {
-        val anticDeg = (1f - pArc.coerceIn(0f, 1.08f)) * -28f
-        val breatheScale = 1f + breath * 0.008f
-        val drawBody: DrawScope.() -> Unit = {
-            translate(left = pBackX) {
-                scale(breatheScale, breatheScale, localCenter) {
-                    rotate(anticDeg, localCenter) {
-                        drawLayer(body, rect, bodyAlpha)
+    withArtworkShimmerLayer(rect) {
+        if (sweepFrac > 0.02f) {
+            val anticDeg = (1f - pArc.coerceIn(0f, 1.08f)) * -28f
+            val breatheScale = 1f + breath * 0.008f
+            val drawBody: DrawScope.() -> Unit = {
+                translate(left = pBackX) {
+                    scale(breatheScale, breatheScale, localCenter) {
+                        rotate(anticDeg, localCenter) {
+                            drawLayer(body, rect, bodyAlpha)
+                        }
                     }
                 }
             }
-        }
-        if (sweepFrac < 0.995f) {
-            val r = side * 0.72f
-            val sweepDeg = 360f * sweepFrac
-            val wedge = Path().apply {
-                moveTo(arcCenter.x, arcCenter.y)
-                arcTo(
-                    Rect(arcCenter.x - r, arcCenter.y - r, arcCenter.x + r, arcCenter.y + r),
-                    startAngleDegrees = -76f,
-                    sweepAngleDegrees = sweepDeg,
-                    forceMoveTo = false
-                )
-                close()
+            if (sweepFrac < 0.995f) {
+                val r = side * 0.72f
+                val sweepDeg = 360f * sweepFrac
+                val wedge = Path().apply {
+                    moveTo(arcCenter.x, arcCenter.y)
+                    arcTo(
+                        Rect(arcCenter.x - r, arcCenter.y - r, arcCenter.x + r, arcCenter.y + r),
+                        startAngleDegrees = -76f,
+                        sweepAngleDegrees = sweepDeg,
+                        forceMoveTo = false
+                    )
+                    close()
+                }
+                clipPath(wedge) { drawBody() }
+            } else {
+                drawBody()
             }
-            clipPath(wedge) { drawBody() }
-
-            // Bright golden leading-edge spark riding the sweeping tip.
-            val tipRad = (-76f + sweepDeg) * (PI / 180.0)
-            val tipR = side * 0.41f
-            val tip = Offset(
-                arcCenter.x + cos(tipRad).toFloat() * tipR,
-                arcCenter.y + sin(tipRad).toFloat() * tipR
-            )
-            drawGoldBloom(tip, side * 0.16f, layers.goldCore, layers.goldGlow, (1f - sweepFrac * 0.6f) * baseAlpha)
-        } else {
-            drawBody()
         }
+
+        // Specular caustic sweep + lock-in glint clipped strictly to the crescent flutes.
+        drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.36f + lockFlash * 0.85f) * bodyAlpha)
     }
 
-    // Specular caustic sweep + lock-in glint across the crescent flutes.
-    drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.36f + lockFlash * 0.85f) * bodyAlpha)
+    // Bright golden leading-edge spark riding the sweeping tip.
+    if (sweepFrac > 0.02f && sweepFrac < 0.995f) {
+        val sweepDeg = 360f * sweepFrac
+        val tipRad = (-76f + sweepDeg) * (PI / 180.0)
+        val tipR = side * 0.41f
+        val tip = Offset(
+            arcCenter.x + cos(tipRad).toFloat() * tipR,
+            arcCenter.y + sin(tipRad).toFloat() * tipR
+        )
+        drawGoldBloom(tip, side * 0.16f, layers.goldCore, layers.goldGlow, (1f - sweepFrac * 0.6f) * baseAlpha)
+    }
 
     // Expanding golden halo ring when the gem locks in.
     if (lockFlash > 0.01f) {
@@ -351,28 +380,30 @@ private fun DrawScope.drawKineticMushaf(
 
     // Two independent fluted wings unfolding from the spine with staggered elastic spring.
     val wingConfigs = listOf(rightPage to 0.0f, leftPage to 0.08f)
-    wingConfigs.forEachIndexed { idx, (page, delay) ->
-        if (page == null) return@forEachIndexed
-        val dir = if (idx == 0) 1f else -1f
-        val wt = kineticSpring((t - delay) * 1.38f, stiffness = 9.6f, damping = 0.50f)
-        val alpha = (wt * 1.6f).coerceIn(0f, 1f) * baseAlpha
-        if (alpha <= 0.005f) return@forEachIndexed
+    withArtworkShimmerLayer(rect) {
+        wingConfigs.forEachIndexed { idx, (page, delay) ->
+            if (page == null) return@forEachIndexed
+            val dir = if (idx == 0) 1f else -1f
+            val wt = kineticSpring((t - delay) * 1.38f, stiffness = 9.6f, damping = 0.50f)
+            val alpha = (wt * 1.6f).coerceIn(0f, 1f) * baseAlpha
+            if (alpha <= 0.005f) return@forEachIndexed
 
-        val wingScaleX = (0.14f + 0.86f * wt.coerceIn(0f, 1.10f)) * (1f + breath * 0.015f)
-        val wingLift = (1f - wt.coerceIn(0f, 1.08f)) * side * 0.05f
-        val wingRot = dir * ((1f - wt.coerceIn(0f, 1.08f)) * 10f + breath * 1.2f)
+            val wingScaleX = (0.14f + 0.86f * wt.coerceIn(0f, 1.10f)) * (1f + breath * 0.015f)
+            val wingLift = (1f - wt.coerceIn(0f, 1.08f)) * side * 0.05f
+            val wingRot = dir * ((1f - wt.coerceIn(0f, 1.08f)) * 10f + breath * 1.2f)
 
-        translate(left = pBackX, top = wingLift) {
-            rotate(wingRot, spinePivot) {
-                scale(wingScaleX, 1f, spinePivot) {
-                    drawLayer(page, rect, alpha)
+            translate(left = pBackX, top = wingLift) {
+                rotate(wingRot, spinePivot) {
+                    scale(wingScaleX, 1f, spinePivot) {
+                        drawLayer(page, rect, alpha)
+                    }
                 }
             }
         }
-    }
 
-    // Specular caustic glide across the curved ribs.
-    drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.34f + beamFlash * 0.7f) * baseAlpha)
+        // Specular caustic glide clipped strictly to the curved book ribs.
+        drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.34f + beamFlash * 0.7f) * baseAlpha)
+    }
 
     // Luminous vertical golden spine beam flash as the pages snap open.
     if (beamFlash > 0.01f) {
@@ -443,47 +474,51 @@ private fun DrawScope.drawKineticRosette(
     val ringParallax = floatArrayOf(pBackX, (pBackX + pMidX) * 0.5f, pMidX)
     val outerT = kineticSpring((t - ringDelays[0]) * 1.40f, stiffness = 9.4f, damping = 0.50f)
 
-    for (i in layers.parts.indices) {
-        val part = layers.parts[i]
-        val delay = ringDelays.getOrElse(i) { 0f }
-        val rt = kineticSpring((t - delay) * 1.40f, stiffness = 9.4f, damping = 0.50f)
-        val alpha = (rt * 1.6f).coerceIn(0f, 1f) * baseAlpha
-        if (alpha <= 0.005f) continue
+    val waveFlash = flashPulse(t, peakAt = 0.42f, width = 0.16f)
+    withArtworkShimmerLayer(rect) {
+        for (i in layers.parts.indices) {
+            val part = layers.parts[i]
+            val delay = ringDelays.getOrElse(i) { 0f }
+            val rt = kineticSpring((t - delay) * 1.40f, stiffness = 9.4f, damping = 0.50f)
+            val alpha = (rt * 1.6f).coerceIn(0f, 1f) * baseAlpha
+            if (alpha <= 0.005f) continue
 
-        val sc = (0.28f + 0.72f * rt.coerceIn(0f, 1.09f)) * (1f + breath * 0.008f)
-        val rot = (1f - rt.coerceIn(0f, 1.08f)) * startTwist.getOrElse(i) { 0f } + loopRot.getOrElse(i) { 0f }
-        val px = ringParallax.getOrElse(i) { pBackX }
-        val pivot = Offset(cx, cy)
-
-        translate(left = px) {
-            rotate(rot, pivot) {
-                scale(sc, sc, pivot) {
-                    drawLayer(part, rect, alpha)
-                }
-            }
-        }
-    }
-
-    // Memorized juz petals bloom with the outer ring and gently sway with it.
-    layers.accent?.let { petals ->
-        val pt = kineticSpring((t - 0.22f) * 1.55f, stiffness = 9.8f, damping = 0.52f)
-        val pAlpha = (pt * 1.7f).coerceIn(0f, 1f) * baseAlpha
-        if (pAlpha > 0.005f) {
-            val sc = (0.65f + 0.35f * pt.coerceIn(0f, 1.10f)) * (1f + breath * 0.01f)
-            val rot = (1f - outerT.coerceIn(0f, 1.08f)) * startTwist[0] + loopRot[0]
+            val sc = (0.28f + 0.72f * rt.coerceIn(0f, 1.09f)) * (1f + breath * 0.008f)
+            val rot = (1f - rt.coerceIn(0f, 1.08f)) * startTwist.getOrElse(i) { 0f } + loopRot.getOrElse(i) { 0f }
+            val px = ringParallax.getOrElse(i) { pBackX }
             val pivot = Offset(cx, cy)
-            translate(left = pBackX) {
+
+            translate(left = px) {
                 rotate(rot, pivot) {
                     scale(sc, sc, pivot) {
-                        drawLayer(petals, rect, pAlpha)
+                        drawLayer(part, rect, alpha)
                     }
                 }
             }
         }
+
+        // Memorized juz petals bloom with the outer ring and gently sway with it.
+        layers.accent?.let { petals ->
+            val pt = kineticSpring((t - 0.22f) * 1.55f, stiffness = 9.8f, damping = 0.52f)
+            val pAlpha = (pt * 1.7f).coerceIn(0f, 1f) * baseAlpha
+            if (pAlpha > 0.005f) {
+                val sc = (0.65f + 0.35f * pt.coerceIn(0f, 1.10f)) * (1f + breath * 0.01f)
+                val rot = (1f - outerT.coerceIn(0f, 1.08f)) * startTwist[0] + loopRot[0]
+                val pivot = Offset(cx, cy)
+                translate(left = pBackX) {
+                    rotate(rot, pivot) {
+                        scale(sc, sc, pivot) {
+                            drawLayer(petals, rect, pAlpha)
+                        }
+                    }
+                }
+            }
+        }
+
+        drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.30f + waveFlash * 0.72f) * baseAlpha)
     }
 
     // Expanding radial golden shockwave ring when the outer ring locks in.
-    val waveFlash = flashPulse(t, peakAt = 0.42f, width = 0.16f)
     if (waveFlash > 0.01f) {
         val wp = ((t - 0.24f) / 0.48f).coerceIn(0f, 1f)
         drawCircle(
@@ -494,8 +529,6 @@ private fun DrawScope.drawKineticRosette(
             blendMode = BlendMode.Screen
         )
     }
-
-    drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.30f + waveFlash * 0.72f) * baseAlpha)
 
     // Pulsing central gem at foreground parallax depth.
     val pGem = kineticSpring(t * 1.5f, stiffness = 10f, damping = 0.52f)
@@ -535,26 +568,28 @@ private fun DrawScope.drawKineticVoice(
     val colSpan = (90f / 508f) * side
     val peakFlash = flashPulse(t, peakAt = 0.26f, width = 0.12f)
 
-    layers.parts.forEachIndexed { i, bar ->
-        val delay = delays.getOrElse(i) { 0f }
-        val bt = kineticSpring((t - delay) * 1.62f, stiffness = 10.6f, damping = 0.45f)
-        val alpha = (bt * 1.8f).coerceIn(0f, 1f) * baseAlpha
-        if (alpha <= 0.005f) return@forEachIndexed
+    withArtworkShimmerLayer(rect) {
+        layers.parts.forEachIndexed { i, bar ->
+            val delay = delays.getOrElse(i) { 0f }
+            val bt = kineticSpring((t - delay) * 1.62f, stiffness = 10.6f, damping = 0.45f)
+            val alpha = (bt * 1.8f).coerceIn(0f, 1f) * baseAlpha
+            if (alpha <= 0.005f) return@forEachIndexed
 
-        val wave = sin((fastWave - abs(i - 2) * 0.85f).toDouble()).toFloat()
-        val waveScale = 1f + wave * 0.11f
-        val floatY = cos((fastWave - abs(i - 2) * 0.85f).toDouble()).toFloat() * side * 0.006f
-        val sy = (0.18f + 0.82f * bt.coerceIn(0f, 1.16f)) * waveScale
-        val barCx = cx + (i - 2) * colSpan
+            val wave = sin((fastWave - abs(i - 2) * 0.85f).toDouble()).toFloat()
+            val waveScale = 1f + wave * 0.11f
+            val floatY = cos((fastWave - abs(i - 2) * 0.85f).toDouble()).toFloat() * side * 0.006f
+            val sy = (0.18f + 0.82f * bt.coerceIn(0f, 1.16f)) * waveScale
+            val barCx = cx + (i - 2) * colSpan
 
-        translate(left = pBackX, top = floatY) {
-            scale(1f, sy, Offset(barCx, cy)) {
-                drawLayer(bar, rect, alpha)
+            translate(left = pBackX, top = floatY) {
+                scale(1f, sy, Offset(barCx, cy)) {
+                    drawLayer(bar, rect, alpha)
+                }
             }
         }
-    }
 
-    drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.34f + peakFlash * 0.72f) * baseAlpha)
+        drawSpecularSweep(rect, sheenPhase, layers.specShine, (0.34f + peakFlash * 0.72f) * baseAlpha)
+    }
 
     // Acoustic golden halo pulse radiating from the center bar peak.
     if (peakFlash > 0.01f) {
@@ -607,37 +642,45 @@ private fun DrawScope.drawKineticBooks(
     val step = (78f / 508f) * side
     val settleFlash = flashPulse(t, peakAt = 0.48f, width = 0.16f)
 
-    layers.parts.forEachIndexed { i, spine ->
+    val sweepPhase = if (settleFlash > 0.02f) ((t - 0.24f) / 0.48f).coerceIn(0f, 1f) else sheenPhase
+    withArtworkShimmerLayer(rect) {
+        layers.parts.forEachIndexed { i, spine ->
+            val delay = i * 0.065f
+            val st = kineticSpring((t - delay) * 1.52f, stiffness = 10.2f, damping = 0.46f)
+            val alpha = (st * 1.7f).coerceIn(0f, 1f) * baseAlpha
+            if (alpha <= 0.005f) return@forEachIndexed
+
+            val lift = (1f - st.coerceIn(0f, 1.08f)) * side * 0.16f
+            val tilt = (1f - st.coerceIn(0f, 1.06f)) * -11f
+            val localSpineCx = firstLeft + i * step + spineW * 0.5f
+
+            translate(left = pBackX, top = lift) {
+                rotate(tilt, Offset(localSpineCx, footY)) {
+                    drawLayer(spine, rect, alpha)
+                }
+            }
+        }
+
+        // Golden settle sweep clipped strictly to the book spines.
+        drawSpecularSweep(rect, sweepPhase, layers.specShine, (0.34f + settleFlash * 0.75f) * baseAlpha)
+    }
+
+    // Gentle living golden pulse on downloaded books.
+    layers.parts.forEachIndexed { i, _ ->
+        if (i !in layers.litIndices) return@forEachIndexed
         val delay = i * 0.065f
         val st = kineticSpring((t - delay) * 1.52f, stiffness = 10.2f, damping = 0.46f)
         val alpha = (st * 1.7f).coerceIn(0f, 1f) * baseAlpha
         if (alpha <= 0.005f) return@forEachIndexed
-
-        val lift = (1f - st.coerceIn(0f, 1.08f)) * side * 0.16f
-        val tilt = (1f - st.coerceIn(0f, 1.06f)) * -11f
         val localSpineCx = firstLeft + i * step + spineW * 0.5f
-
-        translate(left = pBackX, top = lift) {
-            rotate(tilt, Offset(localSpineCx, footY)) {
-                drawLayer(spine, rect, alpha)
-            }
-        }
-
-        // Gentle living golden pulse on downloaded books.
-        if (i in layers.litIndices) {
-            drawGoldBloom(
-                center = Offset(localSpineCx + pBackX, cy + breath * side * 0.02f),
-                radius = spineW * 1.7f,
-                coreColor = layers.goldCore,
-                glowColor = layers.goldGlow,
-                intensity = (0.16f + 0.12f * breath) * alpha
-            )
-        }
+        drawGoldBloom(
+            center = Offset(localSpineCx + pBackX, cy + breath * side * 0.02f),
+            radius = spineW * 1.7f,
+            coreColor = layers.goldCore,
+            glowColor = layers.goldGlow,
+            intensity = (0.16f + 0.12f * breath) * alpha
+        )
     }
-
-    // Golden settle sweep racing across the shelf.
-    val sweepPhase = if (settleFlash > 0.02f) ((t - 0.24f) / 0.48f).coerceIn(0f, 1f) else sheenPhase
-    drawSpecularSweep(rect, sweepPhase, layers.specShine, (0.34f + settleFlash * 0.75f) * baseAlpha)
 
     // Crowning gem drops with a crisp rotational snap onto its perch.
     val pGem = kineticSpring((t - 0.32f) * 1.55f, stiffness = 10.4f, damping = 0.48f)

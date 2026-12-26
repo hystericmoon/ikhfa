@@ -142,6 +142,7 @@ internal fun AppSheets(shell: AppShell) {
                 onTajweedColorsChange = preferencesViewModel::setTajweedColorsEnabled,
                 onTajweedRuleToggle = preferencesViewModel::setTajweedRuleEnabled,
                 onMutashabihatAlertsChange = preferencesViewModel::setMutashabihatAlertsEnabled,
+                onShowFootnotesChange = preferencesViewModel::setShowFootnotes,
                 onShowLatinTransliterationChange = preferencesViewModel::setShowLatinTransliteration,
                 onOpenTranslationSettings = {
                     showAppearanceSheet = false
