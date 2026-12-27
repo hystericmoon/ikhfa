@@ -236,8 +236,10 @@ private fun MemorizationStatus.toGemState(): GemState = when (this) {
 @Composable
 private fun ReaderListenBar(
     audioPlayer: EveryAyahAudioPlayer,
+    viewModel: ReaderViewModel,
     surahMap: Map<Int, SurahInfo>,
     readerSurah: SurahInfo,
+    readerAyat: List<Ayah>,
     surfaceColors: ReadingSurfaceColors,
     onPlaybackSpeedChange: (Float) -> Unit,
     onPauseGapChange: (Float) -> Unit,
@@ -247,6 +249,32 @@ private fun ReaderListenBar(
 ) {
     val audioState by audioPlayer.state.collectAsStateWithLifecycle()
     val playingSurahInfo = audioState.surah?.let { surahMap[it] } ?: readerSurah
+    val reciterId = audioState.reciter.id
+    val timingsReady by produceState(initialValue = false, viewModel, reciterId) {
+        value = if (viewModel.hasWordTimings(reciterId)) {
+            viewModel.loadWordTimings(reciterId)
+        } else {
+            false
+        }
+    }
+    val activeAyahWords = remember(readerAyat, audioState.surah, audioState.currentAyah) {
+        val s = audioState.surah
+        val a = audioState.currentAyah
+        if (s != null && a != null) {
+            readerAyat.firstOrNull { it.surah == s && it.ayah == a }?.displayWords
+        } else {
+            null
+        }
+    }
+    val activePhrases = remember(timingsReady, reciterId, audioState.surah, audioState.currentAyah, activeAyahWords) {
+        val s = audioState.surah
+        val a = audioState.currentAyah
+        if (timingsReady && s != null && a != null && activeAyahWords != null) {
+            viewModel.getAyahPhraseSpans(reciterId, s, a, activeAyahWords)
+        } else {
+            emptyList()
+        }
+    }
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     Box(
         modifier = Modifier
@@ -262,8 +290,12 @@ private fun ReaderListenBar(
                 surahName = playingSurahInfo.transliteration,
                 maxAyahInSurah = playingSurahInfo.ayahCount,
                 onTogglePlayPause = { audioPlayer.togglePlayPause() },
-                onPrevAyah = { audioPlayer.previousAyah() },
-                onNextAyah = { audioPlayer.nextAyah() },
+                onPrevAyah = {
+                    if (audioState.phraseModeEnabled) audioPlayer.previousPhrase() else audioPlayer.previousAyah()
+                },
+                onNextAyah = {
+                    if (audioState.phraseModeEnabled) audioPlayer.nextPhrase() else audioPlayer.nextAyah()
+                },
                 onStop = { audioPlayer.stop() },
                 onCycleRepeat = { audioPlayer.setRepeatPerAyah(it) },
                 onToggleLoopRange = { audioPlayer.setLoopRange(it) },
@@ -282,7 +314,15 @@ private fun ReaderListenBar(
                 backdrop = glass.backdrop,
                 hazeState = glass.hazeState,
                 compact = compact,
-                onExpandCompact = onExpandCompact
+                onExpandCompact = onExpandCompact,
+                availablePhraseCount = activePhrases.size,
+                onTogglePhraseMode = {
+                    if (audioState.phraseModeEnabled) {
+                        audioPlayer.disablePhraseMode()
+                    } else if (activePhrases.size >= 2) {
+                        audioPlayer.enablePhraseMode(activePhrases)
+                    }
+                }
             )
         }
     }
@@ -756,8 +796,10 @@ fun ReaderScreen(
                     } else if (isAudioActive && successState != null) {
                         ReaderListenBar(
                             audioPlayer = audioPlayer,
+                            viewModel = viewModel,
                             surahMap = successState.surahMap,
                             readerSurah = successState.surah,
+                            readerAyat = successState.ayat,
                             surfaceColors = surfaceColors,
                             onPlaybackSpeedChange = onPlaybackSpeedChange,
                             onPauseGapChange = onPauseGapChange,
@@ -1257,6 +1299,21 @@ fun ReaderScreen(
         val heatmap = ownSurahState?.wordHeatmaps?.get(req.ayah.ayah to req.wordIndex)
         val simCount = ownSurahState?.similarCountsByAyah?.get(req.ayah.ayah) ?: 0
         val surahMap = successState?.surahMap.orEmpty()
+        val reciterId = audioState.reciterId
+        val inspectorTimingsReady by produceState(initialValue = false, viewModel, reciterId, req) {
+            value = if (viewModel.hasWordTimings(reciterId)) {
+                viewModel.loadWordTimings(reciterId)
+            } else {
+                false
+            }
+        }
+        val wordClip = remember(inspectorTimingsReady, reciterId, req) {
+            if (inspectorTimingsReady) {
+                viewModel.getWordAudioClipWindow(reciterId, req.ayah.surah, req.ayah.ayah, req.wordIndex)
+            } else {
+                null
+            }
+        }
         WordInspectorSheet(
             request = req,
             arabicFontOption = preferences.arabicFontOption,
@@ -1269,6 +1326,16 @@ fun ReaderScreen(
             onJumpToAyah = onJumpToSurahAyah,
             onPlayAyahAudio = {
                 audioPlayer.playSingleAyahOnce(req.ayah.surah, req.ayah.ayah)
+            },
+            onPlayWordAudio = wordClip?.let { clip ->
+                {
+                    audioPlayer.playAyahSegmentOnce(
+                        surah = req.ayah.surah,
+                        ayah = req.ayah.ayah,
+                        startMs = clip.startMs,
+                        endMs = clip.endMs
+                    )
+                }
             },
             onOpenMutashabihat = {
                 activeWordInspection = null

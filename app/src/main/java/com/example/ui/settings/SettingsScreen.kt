@@ -91,7 +91,8 @@ fun SettingsScreen(
     activeTab: SettingsHubTab = SettingsHubTab.STYLE_PROFILES,
     onOpenDisplaySettings: (() -> Unit)? = null,
     onNavigateBack: (() -> Unit)? = null,
-    onSelectTab: (SettingsHubTab) -> Unit = {}
+    onSelectTab: (SettingsHubTab) -> Unit = {},
+    hasWordTimings: (String) -> Boolean = { false }
 ) {
     val context = LocalContext.current
     var aboutTranslationMeta by remember { mutableStateOf<TranslationMeta?>(null) }
@@ -220,7 +221,8 @@ fun SettingsScreen(
                 onClearSurahCache = onClearSurahCache,
                 onQuerySurahStorage = onQuerySurahStorage,
                 onPlaybackSpeedChange = onPlaybackSpeedChange,
-                onPauseToRepeatFactorChange = onPauseToRepeatFactorChange
+                onPauseToRepeatFactorChange = onPauseToRepeatFactorChange,
+                hasWordTimings = hasWordTimings
             )
             SettingsHubTab.SYSTEM -> AppTab(
                 visible = visible,

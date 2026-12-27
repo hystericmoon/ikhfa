@@ -178,10 +178,11 @@ fun CommuteMurajaahScreen(
             viewModel.peekWord(target.expected.globalIndex)
             lastPeekedWord = target.expected.displayWord
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            audioPlayer.playSingleAyahOnce(
+            viewModel.whisperWord(
                 surah = target.expected.surah,
                 ayah = target.expected.ayah,
-                maxDurationMs = 2_800L
+                wordIndexInAyah = target.expected.wordIndexInAyah,
+                fallbackMaxDurationMs = 2_800L
             )
         }
     }

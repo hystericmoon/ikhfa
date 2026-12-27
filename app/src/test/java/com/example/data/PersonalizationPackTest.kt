@@ -12,9 +12,11 @@ import org.junit.Test
 class PersonalizationPackTest {
 
     @Test
-    fun reciterOptions_containsThirtyFourVerifiedUniqueReciters() {
+    fun reciterOptions_containsFifteenCuratedUniqueReciters() {
         val entries = ReciterOption.entries
-        assertEquals(34, entries.size)
+        assertEquals(15, entries.size)
+        assertEquals(9, entries.count { !it.isMp3QuranSource })
+        assertEquals(6, entries.count { it.isMp3QuranSource })
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
         assertEquals(entries.size, entries.map { it.everyAyahFolder }.toSet().size)
 
@@ -27,6 +29,11 @@ class PersonalizationPackTest {
                 assertTrue(reciter.mp3QuranServerUrl!!.endsWith("/"))
             }
         }
+
+        // Legacy removed reciter IDs fall back safely to Alafasy
+        assertEquals(ReciterOption.ALAFASY, ReciterOption.fromId("abdul_basit"))
+        assertEquals(ReciterOption.ALAFASY, ReciterOption.fromId("saad_al_ghamdi"))
+        assertEquals(ReciterOption.ALAFASY, ReciterOption.fromId("ali_jaber"))
     }
 
     @Test

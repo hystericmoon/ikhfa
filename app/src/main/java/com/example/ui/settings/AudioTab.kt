@@ -90,7 +90,8 @@ internal fun AudioTab(
     onClearSurahCache: (ReciterOption, Int) -> Unit,
     onQuerySurahStorage: suspend (ReciterOption, Int) -> Pair<Int, Long>,
     onPlaybackSpeedChange: (Float) -> Unit,
-    onPauseToRepeatFactorChange: (Float) -> Unit
+    onPauseToRepeatFactorChange: (Float) -> Unit,
+    hasWordTimings: (String) -> Boolean = { false }
 ) {
     val context = LocalContext.current
     val selectedReciter = preferences.selectedReciter
@@ -178,7 +179,7 @@ internal fun AudioTab(
                 ) {
                     RoomRow(
                         title = selectedReciter.displayName,
-                        supporting = reciterSubtitle(selectedReciter, downloadState),
+                        supporting = reciterSubtitle(selectedReciter, downloadState, hasWordTimings),
                         trailing = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -286,6 +287,7 @@ internal fun AudioTab(
         ReciterSheet(
             selected = selectedReciter,
             downloadState = downloadState,
+            hasWordTimings = hasWordTimings,
             onSelect = {
                 onSelectReciter(it)
                 showReciters = false
@@ -348,10 +350,19 @@ private fun reciterUsage(reciter: ReciterOption, state: BatchAudioDownloadState)
 
 /** Includes the Imam's tenure line when available. */
 @Composable
-private fun reciterSubtitle(reciter: ReciterOption, state: BatchAudioDownloadState): String {
+private fun reciterSubtitle(
+    reciter: ReciterOption,
+    state: BatchAudioDownloadState,
+    hasWordTimings: (String) -> Boolean = { false }
+): String {
     val usage = reciterUsage(reciter, state)
     val profile = reciter.imamProfileRes?.let { lString(it) }
-    return if (profile != null) "$profile · $usage" else usage
+    val base = if (profile != null) "$profile · $usage" else usage
+    return if (hasWordTimings(reciter.id)) {
+        "$base · ${lString(R.string.audio_reciter_word_sync_tag)}"
+    } else {
+        base
+    }
 }
 
 @Composable
@@ -399,6 +410,7 @@ private fun ActiveDownload(
 private fun ReciterSheet(
     selected: ReciterOption,
     downloadState: BatchAudioDownloadState,
+    hasWordTimings: (String) -> Boolean = { false },
     onSelect: (ReciterOption) -> Unit,
     onClear: (ReciterOption) -> Unit,
     onDismiss: () -> Unit
@@ -434,7 +446,7 @@ private fun ReciterSheet(
                     val hasCache = (downloadState.storageStats[reciter]?.totalBytes ?: 0L) > 0L
                     RadioRow(
                         title = reciter.displayName,
-                        supporting = reciterSubtitle(reciter, downloadState),
+                        supporting = reciterSubtitle(reciter, downloadState, hasWordTimings),
                         selected = reciter == selected,
                         onSelect = { onSelect(reciter) },
                         testTag = "reciter_opt_${reciter.id}",

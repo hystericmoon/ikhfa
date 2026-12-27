@@ -98,7 +98,9 @@ fun ListenPlayerBar(
     backdrop: OpticalGlassBackdrop? = null,
     hazeState: HazeState? = null,
     compact: Boolean = false,
-    onExpandCompact: () -> Unit = {}
+    onExpandCompact: () -> Unit = {},
+    availablePhraseCount: Int = 0,
+    onTogglePhraseMode: () -> Unit = {}
 ) {
     var showRangeSheet by rememberSaveable { mutableStateOf(false) }
     var isSettingsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -152,6 +154,26 @@ fun ListenPlayerBar(
     )
     val showCompactBar = compact && !isSettingsExpanded
     val showPause = audioState.isPlaying || audioState.isInShadowPause
+    val phraseProgressLabel = if (
+        audioState.phraseModeEnabled &&
+        audioState.activePhraseIndex != null &&
+        audioState.totalPhrases >= 2
+    ) {
+        lString(R.string.audio_phrase_progress, audioState.activePhraseIndex + 1, audioState.totalPhrases)
+    } else {
+        null
+    }
+    val subtitleLine = buildString {
+        append(audioState.reciter.displayName)
+        append(" · ")
+        append("${audioState.rangeStartAyah}–${audioState.rangeEndAyah}")
+        if (phraseProgressLabel != null) {
+            append(" · ")
+            append(phraseProgressLabel)
+        }
+    }
+    val showPhraseChip = availablePhraseCount >= 2 || audioState.phraseModeEnabled
+    val phraseChipLabel = phraseProgressLabel ?: lString(R.string.audio_phrase_mode_off)
 
     CompositionLocalProvider(LocalRoomColors provides barColors) {
     ReaderGlassBar(
@@ -200,7 +222,7 @@ fun ListenPlayerBar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${audioState.reciter.displayName} · ${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                    text = subtitleLine,
                     style = RoomType.Small,
                     color = mutedInk,
                     maxLines = 1,
@@ -280,7 +302,7 @@ fun ListenPlayerBar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${audioState.reciter.displayName} · ${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                    text = subtitleLine,
                     style = RoomType.Small,
                     color = mutedInk,
                     maxLines = 1,
@@ -478,53 +500,88 @@ fun ListenPlayerBar(
                         testTag = "audio_range_picker_chip",
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (showPhraseChip) {
+                        PlayerSettingChip(
+                            text = phraseChipLabel,
+                            icon = RoomIcons.Repeat,
+                            selected = audioState.phraseModeEnabled,
+                            accentFill = accentFill,
+                            onAccentInk = onAccentInk,
+                            buttonFill = chipGlassFill,
+                            ink = primaryInk,
+                            border = hairline,
+                            onClick = onTogglePhraseMode,
+                            testTag = "audio_phrase_mode_chip",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             } else {
-                // Fixed weighted row keeps all three controls locked on one line when Pause cycles.
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    PlayerSettingChip(
-                        text = lString(R.string.audio_loop_range),
-                        icon = RoomIcons.Repeat,
-                        selected = audioState.loopRange,
-                        accentFill = accentFill,
-                        onAccentInk = onAccentInk,
-                        buttonFill = chipGlassFill,
-                        ink = primaryInk,
-                        border = hairline,
-                        onClick = { onToggleLoopRange(!audioState.loopRange) },
-                        testTag = "audio_loop_range_chip",
-                        modifier = Modifier.weight(1.08f)
-                    )
-                    PlayerSettingChip(
-                        text = "${lString(R.string.audio_pause_gap_label)}: $gapLabel",
-                        icon = RoomIcons.Listen,
-                        selected = audioState.pauseToRepeatFactor > 0f,
-                        accentFill = accentFill,
-                        onAccentInk = onAccentInk,
-                        buttonFill = chipGlassFill,
-                        ink = primaryInk,
-                        border = hairline,
-                        onClick = { onCyclePauseGap(nextPauseGap()) },
-                        testTag = "audio_pause_gap_chip",
-                        modifier = Modifier.weight(1.18f)
-                    )
-                    PlayerSettingChip(
-                        text = "${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
-                        icon = RoomIcons.Settings,
-                        selected = false,
-                        accentFill = accentFill,
-                        onAccentInk = onAccentInk,
-                        buttonFill = chipGlassFill,
-                        ink = primaryInk,
-                        border = hairline,
-                        onClick = { showRangeSheet = true },
-                        testTag = "audio_range_picker_chip",
-                        modifier = Modifier.weight(0.74f)
-                    )
+                    // Fixed weighted row keeps all three controls locked on one line when Pause cycles.
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        PlayerSettingChip(
+                            text = lString(R.string.audio_loop_range),
+                            icon = RoomIcons.Repeat,
+                            selected = audioState.loopRange,
+                            accentFill = accentFill,
+                            onAccentInk = onAccentInk,
+                            buttonFill = chipGlassFill,
+                            ink = primaryInk,
+                            border = hairline,
+                            onClick = { onToggleLoopRange(!audioState.loopRange) },
+                            testTag = "audio_loop_range_chip",
+                            modifier = Modifier.weight(1.08f)
+                        )
+                        PlayerSettingChip(
+                            text = "${lString(R.string.audio_pause_gap_label)}: $gapLabel",
+                            icon = RoomIcons.Listen,
+                            selected = audioState.pauseToRepeatFactor > 0f,
+                            accentFill = accentFill,
+                            onAccentInk = onAccentInk,
+                            buttonFill = chipGlassFill,
+                            ink = primaryInk,
+                            border = hairline,
+                            onClick = { onCyclePauseGap(nextPauseGap()) },
+                            testTag = "audio_pause_gap_chip",
+                            modifier = Modifier.weight(1.18f)
+                        )
+                        PlayerSettingChip(
+                            text = "${audioState.rangeStartAyah}–${audioState.rangeEndAyah}",
+                            icon = RoomIcons.Settings,
+                            selected = false,
+                            accentFill = accentFill,
+                            onAccentInk = onAccentInk,
+                            buttonFill = chipGlassFill,
+                            ink = primaryInk,
+                            border = hairline,
+                            onClick = { showRangeSheet = true },
+                            testTag = "audio_range_picker_chip",
+                            modifier = Modifier.weight(0.74f)
+                        )
+                    }
+                    if (showPhraseChip) {
+                        PlayerSettingChip(
+                            text = phraseChipLabel,
+                            icon = RoomIcons.Repeat,
+                            selected = audioState.phraseModeEnabled,
+                            accentFill = accentFill,
+                            onAccentInk = onAccentInk,
+                            buttonFill = chipGlassFill,
+                            ink = primaryInk,
+                            border = hairline,
+                            onClick = onTogglePhraseMode,
+                            testTag = "audio_phrase_mode_chip",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }

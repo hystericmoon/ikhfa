@@ -352,6 +352,14 @@ enum class ReciterOption(
         styleLabel = "Murattal · 128 kbps",
         everyAyahFolder = "Minshawy_Murattal_128kbps"
     ),
+    SUDAIS(
+        id = "sudais",
+        displayName = "Abdurrahman As-Sudais",
+        styleLabel = "Murattal · 192 kbps",
+        everyAyahFolder = "Abdurrahmaan_As-Sudais_192kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_sudais
+    ),
     MAHER_AL_MUAIQLY(
         id = "maher_al_muaiqly",
         displayName = "Maher Al-Muaiqly",
@@ -359,14 +367,6 @@ enum class ReciterOption(
         everyAyahFolder = "MaherAlMuaiqly128kbps",
         group = ReciterGroup.MASJIDIL_HARAM,
         imamProfileRes = R.string.reciter_profile_muaiqly
-    ),
-    ABDULLAH_AL_JUHANY(
-        id = "abdullah_al_juhany",
-        displayName = "Abdullah Awad Al-Juhany",
-        styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
-        group = ReciterGroup.MASJIDIL_HARAM,
-        imamProfileRes = R.string.reciter_profile_juhany
     ),
     YASSER_AL_DOSARI(
         id = "yasser_al_dosari",
@@ -395,64 +395,6 @@ enum class ReciterOption(
         imamProfileRes = R.string.reciter_profile_badr_turki,
         mp3QuranReadId = 254,
         mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/badr-turki/r1/"
-    ),
-    SAAD_AL_GHAMDI(
-        id = "saad_al_ghamdi",
-        displayName = "Saad Al-Ghamdi",
-        styleLabel = "Murattal · 40 kbps",
-        everyAyahFolder = "Ghamadi_40kbps"
-    ),
-    SAUD_AL_SHURAIM(
-        id = "saud_al_shuraim",
-        displayName = "Saud Al-Shuraim",
-        styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Saood_ash-Shuraym_128kbps",
-        group = ReciterGroup.MASJIDIL_HARAM,
-        imamProfileRes = R.string.reciter_profile_shuraim
-    ),
-    KHALIFA_AL_TUNAIJI(
-        id = "khalifa_al_tunaiji",
-        displayName = "Khalifa Al-Tunaiji",
-        styleLabel = "Murattal · 64 kbps",
-        everyAyahFolder = "khalefa_al_tunaiji_64kbps"
-    ),
-    SUDAIS(
-        id = "sudais",
-        displayName = "Abdurrahman As-Sudais",
-        styleLabel = "Murattal · 192 kbps",
-        everyAyahFolder = "Abdurrahmaan_As-Sudais_192kbps",
-        group = ReciterGroup.MASJIDIL_HARAM,
-        imamProfileRes = R.string.reciter_profile_sudais
-    ),
-    ABDUL_BASIT(
-        id = "abdul_basit",
-        displayName = "Abdul Basit Abdus Samad",
-        styleLabel = "Murattal · 192 kbps",
-        everyAyahFolder = "Abdul_Basit_Murattal_192kbps"
-    ),
-    SHATRI(
-        id = "shatri",
-        displayName = "Abu Bakr Al-Shatri",
-        styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Abu_Bakr_Ash-Shaatree_128kbps"
-    ),
-    ABDUL_BASIT_MUJAWWAD(
-        id = "abdul_basit_mujawwad",
-        displayName = "Abdul Basit (Mujawwad)",
-        styleLabel = "Mujawwad · 128 kbps",
-        everyAyahFolder = "Abdul_Basit_Mujawwad_128kbps"
-    ),
-    MINSHAWI_MUJAWWAD(
-        id = "minshawi_mujawwad",
-        displayName = "Mohamed Siddiq Al-Minshawi (Mujawwad)",
-        styleLabel = "Mujawwad · 192 kbps",
-        everyAyahFolder = "Minshawy_Mujawwad_192kbps"
-    ),
-    HUSARY_MUJAWWAD(
-        id = "husary_mujawwad",
-        displayName = "Mahmoud Khalil Al-Husary (Mujawwad)",
-        styleLabel = "Mujawwad · 128 kbps",
-        everyAyahFolder = "Husary_128kbps_Mujawwad"
     ),
     HUDHAIFY(
         id = "hudhaify",
@@ -509,74 +451,6 @@ enum class ReciterOption(
         imamProfileRes = R.string.reciter_profile_barhaji,
         mp3QuranReadId = 340,
         mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/muhammad-burhaji/r1/"
-    ),
-    MUHAMMAD_JIBREEL(
-        id = "muhammad_jibreel",
-        displayName = "Muhammad Jibreel",
-        styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Muhammad_Jibreel_128kbps"
-    ),
-    MUHAMMAD_AYYOUB(
-        id = "muhammad_ayyoub",
-        displayName = "Muhammad Ayyoub",
-        styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Muhammad_Ayyoub_128kbps",
-        group = ReciterGroup.MASJID_NABAWI,
-        imamProfileRes = R.string.reciter_profile_ayyoub
-    ),
-    NASSER_ALQATAMI(
-        id = "nasser_alqatami",
-        displayName = "Nasser Al-Qatami",
-        styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "Nasser_Alqatami_128kbps"
-    ),
-    HANI_RIFAI(
-        id = "hani_rifai",
-        displayName = "Hani Ar-Rifai",
-        styleLabel = "Murattal · 192 kbps",
-        everyAyahFolder = "Hani_Rifai_192kbps"
-    ),
-    ABDULLAH_BASFAR(
-        id = "abdullah_basfar",
-        displayName = "Abdullah Basfar",
-        styleLabel = "Murattal · 192 kbps",
-        everyAyahFolder = "Abdullah_Basfar_192kbps"
-    ),
-    MUHSIN_AL_QASIM(
-        id = "muhsin_al_qasim",
-        displayName = "Abdul Muhsin Al-Qasim",
-        styleLabel = "Murattal · 192 kbps",
-        everyAyahFolder = "Muhsin_Al_Qasim_192kbps",
-        group = ReciterGroup.MASJID_NABAWI,
-        imamProfileRes = R.string.reciter_profile_qasim
-    ),
-    AHMED_AL_AJAMY(
-        id = "ahmed_al_ajamy",
-        displayName = "Ahmed ibn Ali Al-Ajamy",
-        styleLabel = "Murattal · 128 kbps",
-        everyAyahFolder = "ahmed_ibn_ali_al_ajamy_128kbps"
-    ),
-    IBRAHIM_AKHDAR(
-        id = "ibrahim_akhdar",
-        displayName = "Ibrahim Al-Akhdar",
-        styleLabel = "Murattal · 32 kbps",
-        everyAyahFolder = "Ibrahim_Akhdar_32kbps",
-        group = ReciterGroup.MASJID_NABAWI,
-        imamProfileRes = R.string.reciter_profile_akhdar
-    ),
-    ALI_JABER(
-        id = "ali_jaber",
-        displayName = "Ali Jaber",
-        styleLabel = "Murattal · 64 kbps",
-        everyAyahFolder = "Ali_Jaber_64kbps",
-        group = ReciterGroup.MASJIDIL_HARAM,
-        imamProfileRes = R.string.reciter_profile_ali_jaber
-    ),
-    AYMAN_SOWAID(
-        id = "ayman_sowaid",
-        displayName = "Ayman Rushdi Suwayd",
-        styleLabel = "Teaching · 64 kbps",
-        everyAyahFolder = "Ayman_Sowaid_64kbps"
     );
 
     val isMp3QuranSource: Boolean

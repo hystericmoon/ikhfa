@@ -21,6 +21,27 @@ data class WordTimingSpan(
 )
 
 /**
+ * Playable audio clip window within a single ayah MP3.
+ * A `null` [endMs] means play through the end of the ayah file.
+ */
+data class WordClipWindow(
+    val startMs: Long,
+    val endMs: Long?
+)
+
+/**
+ * Contiguous memorizable phrase span inside a long ayah, derived from v2 breath pauses
+ * (or Quranic waqf marks + balanced subdivision when v1 timings have no pause table).
+ */
+data class AyahPhraseSpan(
+    val index: Int,
+    val startWordIndex: Int,
+    val endWordIndex: Int,
+    val startMs: Long,
+    val endMs: Long?
+)
+
+/**
  * Compact, immutable per-reciter word-timing table.
  * Each ayah key (`surah * 1000 + ayah`) maps to a packed `IntArray` of `[start0, end0, start1, end1, ...]`
  * to keep memory overhead minimal on mobile devices.
@@ -31,7 +52,8 @@ data class ReciterWordTimings(
     val everyAyahFolder: String,
     val ayahCount: Int,
     val meanConfidence: Double,
-    internal val packedByAyahKey: Map<Int, IntArray>
+    internal val packedByAyahKey: Map<Int, IntArray>,
+    internal val pausesByAyahKey: Map<Int, IntArray> = emptyMap()
 ) {
     /**
      * Finds the active word index for `(surah, ayah)` at [positionMs] using binary search.
@@ -76,8 +98,169 @@ data class ReciterWordTimings(
         }
     }
 
+    /** Returns the sorted word indices after which natural breath pauses occur (v2 timings). */
+    fun getAyahPauseIndices(surah: Int, ayah: Int): List<Int> {
+        val arr = pausesByAyahKey[ayahKey(surah, ayah)] ?: return emptyList()
+        return arr.toList()
+    }
+
+    private fun computeWordEndMs(packed: IntArray, wordIndex: Int): Long? {
+        val wordCount = packed.size ushr 1
+        if (wordIndex >= wordCount - 1) return null
+        val spanEnd = packed[(wordIndex shl 1) + 1]
+        val nextStart = packed[(wordIndex + 1) shl 1]
+        return if (version >= 2) {
+            minOf(spanEnd + 45L, nextStart - 10L).coerceAtLeast(spanEnd.toLong())
+        } else {
+            // v1 CTC timings end on the character frame before sustained Madd tails decay.
+            val gap = nextStart - spanEnd
+            if (gap > 900) {
+                minOf(nextStart - 30L, spanEnd + 1_650L)
+            } else {
+                (nextStart - 25L).coerceAtLeast(spanEnd + 40L)
+            }
+        }
+    }
+
+    /** Returns the audio clip window to play a single word cleanly without clipping Madd vowels. */
+    fun getWordAudioClipWindow(surah: Int, ayah: Int, wordIndex: Int): WordClipWindow? {
+        val packed = packedByAyahKey[ayahKey(surah, ayah)] ?: return null
+        val wordCount = packed.size ushr 1
+        if (wordIndex !in 0 until wordCount) return null
+        val spanStart = packed[wordIndex shl 1]
+        val startMs = (spanStart - 40L).coerceAtLeast(0L)
+        val endMs = computeWordEndMs(packed, wordIndex)
+        return WordClipWindow(startMs = startMs, endMs = endMs)
+    }
+
+    /**
+     * Returns the whisper prompt window starting at [wordIndex].
+     * Tiny particles (< 320 ms) coalesce with the following word so the prompt is recognizable.
+     */
+    fun getWhisperWindow(surah: Int, ayah: Int, wordIndex: Int): WordClipWindow? {
+        val packed = packedByAyahKey[ayahKey(surah, ayah)] ?: return null
+        val wordCount = packed.size ushr 1
+        if (wordIndex !in 0 until wordCount) return null
+        val spanStart = packed[wordIndex shl 1]
+        val spanEnd = packed[(wordIndex shl 1) + 1]
+        val startMs = (spanStart - 40L).coerceAtLeast(0L)
+        val endWordIndex = if (spanEnd - spanStart < 320 && wordIndex + 1 < wordCount) {
+            wordIndex + 1
+        } else {
+            wordIndex
+        }
+        val rawEndMs = computeWordEndMs(packed, endWordIndex)
+        val cappedEndMs = rawEndMs?.let { minOf(it, startMs + MAX_WHISPER_MS) }
+        return WordClipWindow(startMs = startMs, endMs = cappedEndMs)
+    }
+
+    /**
+     * Splits a long ayah (>= 8 words) into contiguous memorizable [AyahPhraseSpan]s using v2 breath
+     * pauses when available, or Quranic waqf marks with even subdivision fallback for v1 timings.
+     */
+    fun getAyahPhraseSpans(
+        surah: Int,
+        ayah: Int,
+        displayWords: List<String>
+    ): List<AyahPhraseSpan> {
+        val key = ayahKey(surah, ayah)
+        val packed = packedByAyahKey[key] ?: return emptyList()
+        val wordCount = packed.size ushr 1
+        if (wordCount < 8 || displayWords.size != wordCount) return emptyList()
+
+        val breakIndices = mutableListOf<Int>()
+        val rawPauses = pausesByAyahKey[key]
+        if (rawPauses != null && rawPauses.isNotEmpty()) {
+            val sorted = rawPauses
+                .filter { it in 1 until wordCount - 1 }
+                .distinct()
+                .sorted()
+            var lastBreak = -1
+            for (idx in sorted) {
+                if (idx - lastBreak >= 2 && (wordCount - 1 - idx) >= 2) {
+                    breakIndices.add(idx)
+                    lastBreak = idx
+                }
+            }
+        } else {
+            var lastBreak = -1
+            for (i in 0 until wordCount - 1) {
+                if (hasWaqfMark(displayWords[i]) && (i - lastBreak) >= 3 && (wordCount - 1 - i) >= 3) {
+                    breakIndices.add(i)
+                    lastBreak = i
+                }
+            }
+            // Subdivide any very long chunk (>= 14 words) evenly into ~7-word segments.
+            val boundaries = mutableListOf(-1)
+            boundaries.addAll(breakIndices)
+            boundaries.add(wordCount - 1)
+            val expanded = mutableListOf<Int>()
+            for (b in 0 until boundaries.size - 1) {
+                val segStart = boundaries[b] + 1
+                val segEnd = boundaries[b + 1]
+                val segLen = segEnd - segStart + 1
+                if (segLen >= 14) {
+                    val parts = ((segLen + 6) / 7).coerceAtLeast(2)
+                    for (p in 1 until parts) {
+                        val splitAt = segStart + (segLen * p) / parts - 1
+                        if (splitAt in segStart until segEnd) {
+                            expanded.add(splitAt)
+                        }
+                    }
+                }
+                if (b < boundaries.size - 2) {
+                    expanded.add(segEnd)
+                }
+            }
+            breakIndices.clear()
+            breakIndices.addAll(expanded.distinct().sorted())
+        }
+
+        if (breakIndices.isEmpty()) return emptyList()
+
+        val result = mutableListOf<AyahPhraseSpan>()
+        var startWord = 0
+        for (endWord in breakIndices) {
+            result.add(buildPhraseSpan(result.size, startWord, endWord, wordCount, packed))
+            startWord = endWord + 1
+        }
+        result.add(buildPhraseSpan(result.size, startWord, wordCount - 1, wordCount, packed))
+        return if (result.size >= 2) result else emptyList()
+    }
+
+    private fun buildPhraseSpan(
+        index: Int,
+        startWord: Int,
+        endWord: Int,
+        wordCount: Int,
+        packed: IntArray
+    ): AyahPhraseSpan {
+        val startMs = (packed[startWord shl 1] - 30L).coerceAtLeast(0L)
+        val endMs = if (endWord < wordCount - 1) {
+            val wordEnd = packed[(endWord shl 1) + 1]
+            val nextStart = packed[(endWord + 1) shl 1]
+            (nextStart - 25L).coerceAtLeast(wordEnd + 40L)
+        } else {
+            null
+        }
+        return AyahPhraseSpan(
+            index = index,
+            startWordIndex = startWord,
+            endWordIndex = endWord,
+            startMs = startMs,
+            endMs = endMs
+        )
+    }
+
     companion object {
         internal fun ayahKey(surah: Int, ayah: Int): Int = surah * 1000 + ayah
+        private const val MAX_WHISPER_MS = 2_800L
+        private fun hasWaqfMark(word: String): Boolean {
+            for (ch in word) {
+                if (ch in '\u06D6'..'\u06DB') return true
+            }
+            return false
+        }
     }
 }
 
@@ -96,6 +279,20 @@ interface WordTimingRepository {
 
     /** Returns the word timing spans for `(reciterId, surah, ayah)`, or `null` if unavailable. */
     fun getAyahTimings(reciterId: String, surah: Int, ayah: Int): List<WordTimingSpan>?
+
+    /** Returns a playable clip window for a single word, or `null` if unavailable. */
+    fun getWordAudioClipWindow(reciterId: String, surah: Int, ayah: Int, wordIndex: Int): WordClipWindow? = null
+
+    /** Returns a whisper hint clip window starting at [wordIndex], or `null` if unavailable. */
+    fun getWhisperWindow(reciterId: String, surah: Int, ayah: Int, wordIndex: Int): WordClipWindow? = null
+
+    /** Returns memorizable phrase spans for a long ayah, or empty if short/unavailable. */
+    fun getAyahPhraseSpans(
+        reciterId: String,
+        surah: Int,
+        ayah: Int,
+        displayWords: List<String>
+    ): List<AyahPhraseSpan> = emptyList()
 }
 
 /**
@@ -121,6 +318,7 @@ object WordTimingParser {
         var ayahCount = 0
         var meanConfidence = 0.0
         val packedByAyahKey = HashMap<Int, IntArray>(6300)
+        val pausesByAyahKey = HashMap<Int, IntArray>()
 
         scanner.skipWs()
         scanner.expect('{')
@@ -141,6 +339,7 @@ object WordTimingParser {
                 "ayahCount" -> ayahCount = scanner.readInt()
                 "meanConfidence" -> meanConfidence = scanner.readDouble()
                 "ayahs" -> scanner.readAyahsObject(packedByAyahKey)
+                "pauses" -> scanner.readPausesObject(pausesByAyahKey)
                 else -> scanner.skipValue()
             }
             scanner.skipWs()
@@ -160,7 +359,8 @@ object WordTimingParser {
             everyAyahFolder = everyAyahFolder,
             ayahCount = if (ayahCount > 0) ayahCount else packedByAyahKey.size,
             meanConfidence = meanConfidence,
-            packedByAyahKey = packedByAyahKey
+            packedByAyahKey = packedByAyahKey,
+            pausesByAyahKey = pausesByAyahKey
         )
     }
 
@@ -312,6 +512,67 @@ object WordTimingParser {
                         return
                     }
                     else -> throw IllegalArgumentException("Expected ',' or '}' in ayahs at index $pos")
+                }
+            }
+        }
+
+        fun readPausesObject(out: MutableMap<Int, IntArray>) {
+            expect('{')
+            val scratch = IntArray(64)
+            while (true) {
+                skipWs()
+                if (peek() == '}') {
+                    pos++
+                    return
+                }
+                val key = readString()
+                skipWs()
+                expect(':')
+                skipWs()
+                val indices = readIntArray(scratch)
+                val colonIdx = key.indexOf(':')
+                if (colonIdx > 0 && colonIdx < key.length - 1) {
+                    val surah = key.substring(0, colonIdx).toIntOrNull()
+                    val ayah = key.substring(colonIdx + 1).toIntOrNull()
+                    if (surah != null && ayah != null && surah > 0 && ayah > 0 && indices.isNotEmpty()) {
+                        out[ReciterWordTimings.ayahKey(surah, ayah)] = indices
+                    }
+                }
+                skipWs()
+                when (peek()) {
+                    ',' -> pos++
+                    '}' -> {
+                        pos++
+                        return
+                    }
+                    else -> throw IllegalArgumentException("Expected ',' or '}' in pauses at index $pos")
+                }
+            }
+        }
+
+        private fun readIntArray(initialBuffer: IntArray): IntArray {
+            expect('[')
+            var buf = initialBuffer
+            var count = 0
+            while (true) {
+                skipWs()
+                if (peek() == ']') {
+                    pos++
+                    return buf.copyOf(count)
+                }
+                val value = readInt()
+                if (count >= buf.size) {
+                    buf = buf.copyOf(buf.size * 2)
+                }
+                buf[count++] = value
+                skipWs()
+                when (peek()) {
+                    ',' -> pos++
+                    ']' -> {
+                        pos++
+                        return buf.copyOf(count)
+                    }
+                    else -> throw IllegalArgumentException("Expected ',' or ']' in int array at index $pos")
                 }
             }
         }
@@ -478,6 +739,36 @@ class AssetWordTimingRepository(
     ): List<WordTimingSpan>? {
         val entry = cache[reciterId] as? CacheEntry.Loaded ?: return null
         return entry.timings.getAyahTimings(surah, ayah)
+    }
+
+    override fun getWordAudioClipWindow(
+        reciterId: String,
+        surah: Int,
+        ayah: Int,
+        wordIndex: Int
+    ): WordClipWindow? {
+        val entry = cache[reciterId] as? CacheEntry.Loaded ?: return null
+        return entry.timings.getWordAudioClipWindow(surah, ayah, wordIndex)
+    }
+
+    override fun getWhisperWindow(
+        reciterId: String,
+        surah: Int,
+        ayah: Int,
+        wordIndex: Int
+    ): WordClipWindow? {
+        val entry = cache[reciterId] as? CacheEntry.Loaded ?: return null
+        return entry.timings.getWhisperWindow(surah, ayah, wordIndex)
+    }
+
+    override fun getAyahPhraseSpans(
+        reciterId: String,
+        surah: Int,
+        ayah: Int,
+        displayWords: List<String>
+    ): List<AyahPhraseSpan> {
+        val entry = cache[reciterId] as? CacheEntry.Loaded ?: return emptyList()
+        return entry.timings.getAyahPhraseSpans(surah, ayah, displayWords)
     }
 
     private companion object {

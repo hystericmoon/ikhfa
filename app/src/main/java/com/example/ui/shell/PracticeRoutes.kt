@@ -112,7 +112,8 @@ internal fun NavGraphBuilder.practiceRoutes(shell: AppShell) {
                     preferences.hesitationThresholdSeconds,
                     preferences.handsFreeWhisperEnabled,
                     preferences.selectedTranslationKey,
-                    preferences.recognitionEngineMode
+                    preferences.recognitionEngineMode,
+                    wordTimingRepository
                 ) {
                     ReciteViewModel.Factory(
                         surahNumber = surahNumber,
@@ -127,7 +128,8 @@ internal fun NavGraphBuilder.practiceRoutes(shell: AppShell) {
                         translationRepository = translationRepository,
                         memorizationRepository = memorizationRepository,
                         audioPlayer = audioPlayer,
-                        recognitionEngine = recognitionEngineFactory(preferences.recognitionEngineMode)
+                        recognitionEngine = recognitionEngineFactory(preferences.recognitionEngineMode),
+                        wordTimingRepository = wordTimingRepository
                     )
                 }
             )
@@ -187,7 +189,8 @@ internal fun NavGraphBuilder.practiceRoutes(shell: AppShell) {
                     preferences.alignerStrictness,
                     preferences.hesitationThresholdSeconds,
                     preferences.selectedTranslationKey,
-                    preferences.recognitionEngineMode
+                    preferences.recognitionEngineMode,
+                    wordTimingRepository
                 ) {
                     ReciteViewModel.Factory(
                         surahNumber = surahNumber,
@@ -202,7 +205,8 @@ internal fun NavGraphBuilder.practiceRoutes(shell: AppShell) {
                         translationRepository = translationRepository,
                         memorizationRepository = memorizationRepository,
                         audioPlayer = audioPlayer,
-                        recognitionEngine = recognitionEngineFactory(preferences.recognitionEngineMode)
+                        recognitionEngine = recognitionEngineFactory(preferences.recognitionEngineMode),
+                        wordTimingRepository = wordTimingRepository
                     )
                 }
             )

@@ -160,4 +160,113 @@ class WordTimingRepositoryTest {
             )
         }
     }
+
+    @Test
+    fun parseV2PausesAndPhraseSpans_usesPauseTable() {
+        val json = """
+            {
+              "version": 2,
+              "reciterId": "husary",
+              "everyAyahFolder": "Husary_128kbps",
+              "ayahCount": 1,
+              "meanConfidence": 0.94,
+              "ayahs": {
+                "2:1": [
+                  [100, 500], [600, 1000], [1100, 1500], [1600, 2000],
+                  [2400, 2800], [2900, 3300], [3400, 3800], [3900, 4300],
+                  [4800, 5200], [5300, 5700]
+                ]
+              },
+              "pauses": {
+                "2:1": [3, 7]
+              }
+            }
+        """.trimIndent()
+
+        val parsed = WordTimingParser.parseJson(json)
+        assertEquals(2, parsed.version)
+        assertEquals(listOf(3, 7), parsed.getAyahPauseIndices(2, 1))
+
+        val words = List(10) { "w$it" }
+        val phrases = parsed.getAyahPhraseSpans(2, 1, words)
+        assertEquals(3, phrases.size)
+        assertEquals(0, phrases[0].startWordIndex)
+        assertEquals(3, phrases[0].endWordIndex)
+        assertEquals(70L, phrases[0].startMs)
+        assertEquals(2375L, phrases[0].endMs)
+        assertEquals(4, phrases[1].startWordIndex)
+        assertEquals(7, phrases[1].endWordIndex)
+        assertEquals(8, phrases[2].startWordIndex)
+        assertEquals(9, phrases[2].endWordIndex)
+        assertNull(phrases[2].endMs)
+    }
+
+    @Test
+    fun wordAudioClipWindow_v1MaddSafeAndV2Refined() {
+        val v1Json = """
+            {"version":1,"reciterId":"alafasy","everyAyahFolder":"Alafasy_128kbps","ayahCount":1,"meanConfidence":0.92,"ayahs":{"2:255":[[100,500],[1041,1201],[2762,3322]]}}
+        """.trimIndent()
+        val v1 = WordTimingParser.parseJson(v1Json)
+        val v1MaddClip = v1.getWordAudioClipWindow(2, 255, 1)
+        assertNotNull(v1MaddClip)
+        assertEquals(1001L, v1MaddClip!!.startMs)
+        assertTrue("v1 Madd clip must not clip at 1201ms", v1MaddClip.endMs!! > 2200L)
+        assertNull(v1.getWordAudioClipWindow(2, 255, 2)!!.endMs)
+
+        val v2Json = """
+            {"version":2,"reciterId":"husary","everyAyahFolder":"Husary_128kbps","ayahCount":1,"meanConfidence":0.94,"ayahs":{"2:255":[[100,500],[1041,2500],[2762,3322]]}}
+        """.trimIndent()
+        val v2 = WordTimingParser.parseJson(v2Json)
+        val v2Clip = v2.getWordAudioClipWindow(2, 255, 1)
+        assertNotNull(v2Clip)
+        assertEquals(2545L, v2Clip!!.endMs)
+    }
+
+    @Test
+    fun whisperWindow_coalescesShortParticlesAndCapsDuration() {
+        val json = """
+            {"version":2,"reciterId":"husary","everyAyahFolder":"Husary_128kbps","ayahCount":1,"meanConfidence":0.94,"ayahs":{"1:1":[[100,280],[350,900],[1000,5500],[5600,6200]]}}
+        """.trimIndent()
+        val timings = WordTimingParser.parseJson(json)
+
+        // Short particle (180ms) coalesces with word 1
+        val particle = timings.getWhisperWindow(1, 1, 0)
+        assertNotNull(particle)
+        assertEquals(60L, particle!!.startMs)
+        assertEquals(945L, particle.endMs)
+
+        // Long word is capped at startMs + 2800ms
+        val capped = timings.getWhisperWindow(1, 1, 2)
+        assertNotNull(capped)
+        assertEquals(960L, capped!!.startMs)
+        assertEquals(3760L, capped.endMs)
+    }
+
+    @Test
+    fun bundledAlafasy_ayatAlKursiMaddAndPhraseSpans() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = AssetWordTimingRepository(context)
+        val quran = AssetQuranRepository(context)
+        assertTrue(repo.loadReciter("alafasy"))
+
+        val allAyat = quran.getAllAyat()
+        val alFatihah1 = allAyat.first { it.surah == 1 && it.ayah == 1 }
+        assertTrue(repo.getAyahPhraseSpans("alafasy", 1, 1, alFatihah1.displayWords).isEmpty())
+
+        val kursi = allAyat.first { it.surah == 2 && it.ayah == 255 }
+        val maddClip = repo.getWordAudioClipWindow("alafasy", 2, 255, 1)
+        assertNotNull(maddClip)
+        val duration = maddClip!!.endMs!! - maddClip.startMs
+        assertTrue("Expected Ayat al-Kursi word 1 (لَآ) duration > 1000ms, got $duration", duration > 1000L)
+
+        val phrases = repo.getAyahPhraseSpans("alafasy", 2, 255, kursi.displayWords)
+        assertTrue("Expected >= 2 phrase spans for Ayat al-Kursi", phrases.size >= 2)
+        assertEquals(0, phrases.first().startWordIndex)
+        assertEquals(kursi.displayWords.lastIndex, phrases.last().endWordIndex)
+        assertNull(phrases.last().endMs)
+        for (i in 1 until phrases.size) {
+            assertEquals(phrases[i - 1].endWordIndex + 1, phrases[i].startWordIndex)
+            assertTrue(phrases[i].startMs >= phrases[i - 1].startMs)
+        }
+    }
 }

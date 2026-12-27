@@ -17,6 +17,7 @@ import com.example.data.QuranRepository
 import com.example.data.SurahInfo
 import com.example.data.TranslationMeta
 import com.example.data.TranslationRepository
+import com.example.data.WordTimingRepository
 import com.example.memorization.MemorizationRepository
 import com.example.recognition.FallbackAwareRecognitionEngine
 import com.example.recognition.RecognitionEngine
@@ -74,7 +75,8 @@ class ReciteViewModel(
     private val translationRepository: TranslationRepository,
     private val memorizationRepository: MemorizationRepository,
     private val audioPlayer: EveryAyahAudioPlayer,
-    private val recognitionEngine: RecognitionEngine
+    private val recognitionEngine: RecognitionEngine,
+    private val wordTimingRepository: WordTimingRepository? = null
 ) : ViewModel() {
 
     private var lastSyncedHideMode: HideMode = initialHideMode
@@ -108,6 +110,11 @@ class ReciteViewModel(
     init {
         observeEngine()
         loadSurah(initialStartAyah, initialEndAyah)
+        wordTimingRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.loadReciter(audioPlayer.state.value.reciter.id)
+            }
+        }
     }
 
     private fun observeEngine() {
@@ -572,13 +579,37 @@ class ReciteViewModel(
         }
     }
 
+    fun whisperWord(
+        surah: Int,
+        ayah: Int,
+        wordIndexInAyah: Int,
+        fallbackMaxDurationMs: Long = 2_600L
+    ) {
+        val reciterId = audioPlayer.state.value.reciter.id
+        val clip = wordTimingRepository?.getWhisperWindow(reciterId, surah, ayah, wordIndexInAyah)
+        if (clip != null) {
+            audioPlayer.playAyahSegmentOnce(
+                surah = surah,
+                ayah = ayah,
+                startMs = clip.startMs,
+                endMs = clip.endMs,
+                fallbackMaxDurationMs = 3_200L
+            )
+        } else {
+            audioPlayer.playSingleAyahOnce(
+                surah = surah,
+                ayah = ayah,
+                maxDurationMs = fallbackMaxDurationMs
+            )
+        }
+    }
+
     private fun triggerWhisperForCurrentCursor(snap: AlignmentSnapshot) {
         val targetWord = snap.words.getOrNull(snap.cursor)?.expected ?: return
-        // Play a brief 2.5s reciter audio nudge for the current ayah
-        audioPlayer.playSingleAyahOnce(
+        whisperWord(
             surah = targetWord.surah,
             ayah = targetWord.ayah,
-            maxDurationMs = 2_600L
+            wordIndexInAyah = targetWord.wordIndexInAyah
         )
     }
 
@@ -602,7 +633,8 @@ class ReciteViewModel(
         private val translationRepository: TranslationRepository,
         private val memorizationRepository: MemorizationRepository,
         private val audioPlayer: EveryAyahAudioPlayer,
-        private val recognitionEngine: RecognitionEngine
+        private val recognitionEngine: RecognitionEngine,
+        private val wordTimingRepository: WordTimingRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -619,7 +651,8 @@ class ReciteViewModel(
                 translationRepository = translationRepository,
                 memorizationRepository = memorizationRepository,
                 audioPlayer = audioPlayer,
-                recognitionEngine = recognitionEngine
+                recognitionEngine = recognitionEngine,
+                wordTimingRepository = wordTimingRepository
             ) as T
         }
     }

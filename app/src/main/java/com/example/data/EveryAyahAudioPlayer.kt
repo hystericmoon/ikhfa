@@ -85,7 +85,10 @@ data class AudioPlaybackState(
     val downloadProgress: Pair<Int, Int>? = null,
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
-    val positionUpdatedAtMs: Long = 0L
+    val positionUpdatedAtMs: Long = 0L,
+    val phraseModeEnabled: Boolean = false,
+    val activePhraseIndex: Int? = null,
+    val totalPhrases: Int = 0
 ) {
     val isInShadowPause: Boolean
         get() = shadowPauseTotalMs > 0L && shadowPauseRemainingMs > 0L
@@ -212,6 +215,8 @@ class EveryAyahAudioPlayer(
     private var loadedMp3QuranKey: Pair<ReciterOption, Int>? = null
     private val cachedTimings: MutableMap<Pair<ReciterOption, Int>, Map<Int, AyahTimingWindow>> = mutableMapOf()
     private var activeTimingWindow: AyahTimingWindow? = null
+    private var activeAyahPhrases: List<AyahPhraseSpan> = emptyList()
+    private var loadedEveryAyahKey: Triple<ReciterOption, Int, Int>? = null
     private var lastAyahDurationMs: Long = 3_500L
 
     private val audioManager: AudioManager? =
@@ -255,7 +260,17 @@ class EveryAyahAudioPlayer(
         val ayah = cur.currentAyah
         val start = cur.rangeStartAyah
         val end = cur.rangeEndAyah
-        _state.update { it.copy(reciter = reciter, errorMessage = null) }
+        _state.update {
+            it.copy(
+                reciter = reciter,
+                errorMessage = null,
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0
+            )
+        }
+        activeAyahPhrases = emptyList()
+        loadedEveryAyahKey = null
         if (wasPlaying && surah != null && ayah != null) {
             if (cur.surahQueue.isNotEmpty()) {
                 startAyahPlayback(surah, ayah)
@@ -345,8 +360,21 @@ class EveryAyahAudioPlayer(
      * and Word Inspector pronunciation preview) without looping.
      */
     fun playSingleAyahOnce(surah: Int, ayah: Int, maxDurationMs: Long? = null) {
+        if (_state.value.reciter.isMp3QuranSource) {
+            playAyahSegmentOnce(
+                surah = surah,
+                ayah = ayah,
+                startMs = 0L,
+                endMs = null,
+                fallbackMaxDurationMs = maxDurationMs
+            )
+            return
+        }
         shadowPauseJob?.cancel()
         playJob?.cancel()
+        segmentWatcherJob?.cancel()
+        activeAyahPhrases = emptyList()
+        loadedEveryAyahKey = null
         releasePlayer(keepFocus = true)
 
         val reciter = _state.value.reciter
@@ -364,6 +392,9 @@ class EveryAyahAudioPlayer(
                 isPlaying = false,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0,
                 errorMessage = null
             )
         }
@@ -394,6 +425,7 @@ class EveryAyahAudioPlayer(
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
+                loadedEveryAyahKey = Triple(reciter, surah, ayah)
                 _state.update { it.copy(isLoading = false, isPlaying = true) }
 
                 if (maxDurationMs != null && maxDurationMs > 0L) {
@@ -424,6 +456,553 @@ class EveryAyahAudioPlayer(
         }
     }
 
+    /**
+     * Plays a single word or whisper segment within either an EveryAyah ayah clip or an
+     * MP3Quran surah stream without looping.
+     */
+    fun playAyahSegmentOnce(
+        surah: Int,
+        ayah: Int,
+        startMs: Long,
+        endMs: Long?,
+        fallbackMaxDurationMs: Long? = null
+    ) {
+        val reciter = _state.value.reciter
+        if (startMs < 0L) {
+            playSingleAyahOnce(surah, ayah, maxDurationMs = fallbackMaxDurationMs)
+            return
+        }
+
+        shadowPauseJob?.cancel()
+        segmentWatcherJob?.cancel()
+        playJob?.cancel()
+        activeAyahPhrases = emptyList()
+        loadedEveryAyahKey = null
+        val isMp3Quran = reciter.isMp3QuranSource
+        val mp3Key = reciter to surah
+        val canReuseMp3 = isMp3Quran && mediaPlayer != null && loadedMp3QuranKey == mp3Key
+        if (!canReuseMp3) {
+            releasePlayer(keepFocus = true)
+        } else {
+            clearNextPreload()
+        }
+
+        val speed = _state.value.playbackSpeed
+        _state.update {
+            it.copy(
+                surah = surah,
+                currentAyah = ayah,
+                rangeStartAyah = ayah,
+                rangeEndAyah = ayah,
+                surahQueue = emptyList(),
+                surahQueueIndex = 0,
+                currentRepeatIteration = 1,
+                isLoading = !canReuseMp3,
+                isPlaying = false,
+                shadowPauseRemainingMs = 0L,
+                shadowPauseTotalMs = 0L,
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0,
+                errorMessage = null
+            )
+        }
+
+        if (!requestAudioFocusAndNoisy()) {
+            settleWithoutFocus()
+            return
+        }
+
+        playJob = scope.launch {
+            var preparedMp: MediaPlayer? = mediaPlayer.takeIf { canReuseMp3 }
+            var cachedFile: File? = null
+            try {
+                val window: AyahTimingWindow?
+                val mp: MediaPlayer
+                if (isMp3Quran) {
+                    val timingMap = if (canReuseMp3 && cachedTimings.containsKey(mp3Key)) {
+                        cachedTimings[mp3Key].orEmpty()
+                    } else {
+                        val (file, map) = ensureCachedMp3QuranSurah(reciter, surah)
+                        cachedFile = file
+                        map
+                    }
+                    if (!isActive) return@launch
+                    mp = preparedMp ?: createPreparedPlayer(cachedFile!!).also { created ->
+                        if (!isActive) {
+                            runCatching { created.release() }
+                            return@launch
+                        }
+                        preparedMp = created
+                        loadedMp3QuranKey = mp3Key
+                    }
+                    window = timingMap[ayah]
+                    activeTimingWindow = window
+                } else {
+                    val file = ensureCachedAudioFile(reciter, surah, ayah)
+                    cachedFile = file
+                    if (!isActive) return@launch
+                    mp = createPreparedPlayer(file)
+                    if (!isActive) {
+                        runCatching { mp.release() }
+                        return@launch
+                    }
+                    preparedMp = mp
+                    window = null
+                }
+
+                val rawDuration = runCatching { mp.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
+                val baseOffsetMs = if (isMp3Quran) window?.startMs ?: 0L else 0L
+                val ayahEndCapMs = if (isMp3Quran) window?.endMs?.takeIf { it > baseOffsetMs } else null
+                val targetStartMs = baseOffsetMs + startMs.coerceAtLeast(0L)
+                val targetEndMs = when {
+                    endMs != null && ayahEndCapMs != null -> minOf(baseOffsetMs + endMs, ayahEndCapMs)
+                    endMs != null -> baseOffsetMs + endMs
+                    else -> ayahEndCapMs
+                }
+                val safeSeek = if (rawDuration > 0L) {
+                    targetStartMs.coerceIn(0L, (rawDuration - 50L).coerceAtLeast(0L))
+                } else {
+                    targetStartMs.coerceAtLeast(0L)
+                }
+                val stateDurationMs = if (isMp3Quran && ayahEndCapMs != null) {
+                    (ayahEndCapMs - baseOffsetMs).coerceAtLeast(0L)
+                } else {
+                    rawDuration
+                }
+
+                runCatching { mp.seekTo(safeSeek.toInt()) }
+                mp.setOnCompletionListener {
+                    releasePlayer()
+                    _state.update { it.copy(isPlaying = false, isLoading = false) }
+                }
+                runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
+                mp.start()
+                mediaPlayer = mp
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isPlaying = true,
+                        durationMs = stateDurationMs,
+                        positionMs = startMs.coerceAtLeast(0L),
+                        positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
+
+                if (targetEndMs != null) {
+                    val startedWallMs = SystemClock.elapsedRealtime()
+                    segmentWatcherJob = scope.launch {
+                        while (isActive && mp === mediaPlayer) {
+                            val pos = runCatching { mp.currentPosition.toLong() }.getOrDefault(0L)
+                            val elapsedWall = SystemClock.elapsedRealtime() - startedWallMs
+                            val timedOut = fallbackMaxDurationMs != null && elapsedWall >= fallbackMaxDurationMs
+                            if (pos >= targetEndMs - 25L || timedOut) {
+                                if (isMp3Quran) {
+                                    runCatching { mp.pause() }
+                                } else {
+                                    releasePlayer()
+                                }
+                                _state.update { it.copy(isPlaying = false, isLoading = false) }
+                                return@launch
+                            }
+                            delay(35L)
+                        }
+                    }
+                } else if (fallbackMaxDurationMs != null && fallbackMaxDurationMs > 0L) {
+                    delay(fallbackMaxDurationMs)
+                    if (isActive && mp === mediaPlayer) {
+                        if (isMp3Quran) {
+                            runCatching { mp.pause() }
+                        } else {
+                            releasePlayer()
+                        }
+                        _state.update { it.copy(isPlaying = false, isLoading = false) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!canReuseMp3) {
+                    if (preparedMp == null && cachedFile != null) {
+                        runCatching { cachedFile.delete() }
+                    }
+                    releaseUnadopted(preparedMp)
+                }
+                abandonAudioFocusAndNoisy()
+                Log.e(TAG, "Unable to play segment $surah:$ayah@$startMs", e)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isPlaying = false,
+                        errorMessage = e.localizedMessage ?: "Audio unavailable offline"
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Enables phrase-by-phrase looping within the active EveryAyah or MP3Quran ayah.
+     */
+    fun enablePhraseMode(phrases: List<AyahPhraseSpan>, startPhraseIndex: Int = 0) {
+        val cur = _state.value
+        val surah = cur.surah ?: return
+        val ayah = cur.currentAyah ?: return
+        if (phrases.size < 2) return
+
+        val idx = startPhraseIndex.coerceIn(0, phrases.lastIndex)
+        activeAyahPhrases = phrases
+        clearNextPreload()
+        _state.update {
+            it.copy(
+                phraseModeEnabled = true,
+                activePhraseIndex = idx,
+                totalPhrases = phrases.size,
+                currentRepeatIteration = 1,
+                shadowPauseRemainingMs = 0L,
+                shadowPauseTotalMs = 0L,
+                errorMessage = null
+            )
+        }
+        startPhrasePlayback(surah, ayah, idx)
+    }
+
+    /** Disables phrase mode and lets the active ayah play through naturally. */
+    fun disablePhraseMode() {
+        segmentWatcherJob?.cancel()
+        activeAyahPhrases = emptyList()
+        val cur = _state.value
+        _state.update {
+            it.copy(
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0
+            )
+        }
+        val mp = mediaPlayer
+        if (cur.isPlaying && mp != null) {
+            attachActiveListeners(mp)
+            if (cur.reciter.isMp3QuranSource) {
+                activeTimingWindow?.let { startSegmentWatcher(mp, it) }
+            } else {
+                scheduleNextAyahPreload()
+            }
+        }
+    }
+
+    fun nextPhrase() {
+        val cur = _state.value
+        if (!cur.phraseModeEnabled || activeAyahPhrases.size < 2) {
+            nextAyah()
+            return
+        }
+        val surah = cur.surah ?: return
+        val ayah = cur.currentAyah ?: return
+        val idx = cur.activePhraseIndex ?: 0
+        if (idx < activeAyahPhrases.lastIndex) {
+            val nextIdx = idx + 1
+            _state.update {
+                it.copy(
+                    activePhraseIndex = nextIdx,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null
+                )
+            }
+            startPhrasePlayback(surah, ayah, nextIdx)
+        } else {
+            nextAyah()
+        }
+    }
+
+    fun previousPhrase() {
+        val cur = _state.value
+        if (!cur.phraseModeEnabled || activeAyahPhrases.size < 2) {
+            previousAyah()
+            return
+        }
+        val surah = cur.surah ?: return
+        val ayah = cur.currentAyah ?: return
+        val idx = cur.activePhraseIndex ?: 0
+        if (idx > 0) {
+            val prevIdx = idx - 1
+            _state.update {
+                it.copy(
+                    activePhraseIndex = prevIdx,
+                    currentRepeatIteration = 1,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null
+                )
+            }
+            startPhrasePlayback(surah, ayah, prevIdx)
+        } else {
+            previousAyah()
+        }
+    }
+
+    private fun startPhrasePlayback(surah: Int, ayah: Int, phraseIdx: Int) {
+        val phrase = activeAyahPhrases.getOrNull(phraseIdx) ?: return
+        shadowPauseJob?.cancel()
+        segmentWatcherJob?.cancel()
+        playJob?.cancel()
+
+        val reciter = _state.value.reciter
+        val speed = _state.value.playbackSpeed
+        val isMp3Quran = reciter.isMp3QuranSource
+        val key = Triple(reciter, surah, ayah)
+        val mp3Key = reciter to surah
+        val existingMp = mediaPlayer
+        val canReuse = if (isMp3Quran) {
+            existingMp != null && loadedMp3QuranKey == mp3Key
+        } else {
+            existingMp != null && loadedEveryAyahKey == key
+        }
+
+        if (!canReuse) {
+            releasePlayer(keepFocus = true)
+            _state.update {
+                it.copy(
+                    isLoading = true,
+                    isPlaying = false,
+                    shadowPauseRemainingMs = 0L,
+                    shadowPauseTotalMs = 0L,
+                    errorMessage = null
+                )
+            }
+        }
+
+        if (!requestAudioFocusAndNoisy()) {
+            settleWithoutFocus()
+            return
+        }
+
+        playJob = scope.launch {
+            var preparedMp: MediaPlayer? = existingMp.takeIf { canReuse }
+            var cachedFile: File? = null
+            try {
+                val window: AyahTimingWindow?
+                val mp: MediaPlayer
+                if (isMp3Quran) {
+                    val timingMap = if (canReuse && cachedTimings.containsKey(mp3Key)) {
+                        cachedTimings[mp3Key].orEmpty()
+                    } else {
+                        val (file, map) = ensureCachedMp3QuranSurah(reciter, surah)
+                        cachedFile = file
+                        map
+                    }
+                    if (!isActive) return@launch
+                    mp = preparedMp ?: createPreparedPlayer(cachedFile!!).also { created ->
+                        if (!isActive) {
+                            runCatching { created.release() }
+                            return@launch
+                        }
+                        preparedMp = created
+                        loadedMp3QuranKey = mp3Key
+                    }
+                    window = timingMap[ayah] ?: activeTimingWindow
+                    activeTimingWindow = window
+                } else {
+                    mp = if (canReuse && existingMp != null) {
+                        existingMp
+                    } else {
+                        val file = ensureCachedAudioFile(reciter, surah, ayah)
+                        cachedFile = file
+                        if (!isActive) return@launch
+                        val created = createPreparedPlayer(file)
+                        if (!isActive) {
+                            runCatching { created.release() }
+                            return@launch
+                        }
+                        preparedMp = created
+                        created
+                    }
+                    window = null
+                }
+
+                val rawDuration = runCatching { mp.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
+                val baseOffset = if (isMp3Quran) window?.startMs ?: 0L else 0L
+                val ayahEndCap = if (isMp3Quran) window?.endMs?.takeIf { it > baseOffset } else null
+                val targetSeek = (baseOffset + phrase.startMs).let { raw ->
+                    if (rawDuration > 0L) raw.coerceIn(0L, (rawDuration - 50L).coerceAtLeast(0L)) else raw.coerceAtLeast(0L)
+                }
+                val targetEnd = when {
+                    phrase.endMs != null && ayahEndCap != null -> minOf(baseOffset + phrase.endMs, ayahEndCap)
+                    phrase.endMs != null -> baseOffset + phrase.endMs
+                    ayahEndCap != null -> ayahEndCap
+                    else -> null
+                }
+                val effectiveEnd = targetEnd ?: rawDuration.takeIf { it > 0L } ?: (targetSeek + 3_500L)
+                lastAyahDurationMs = (effectiveEnd - targetSeek).coerceIn(1_000L, 30_000L)
+                val stateDurationMs = if (isMp3Quran && ayahEndCap != null) {
+                    (ayahEndCap - baseOffset).coerceAtLeast(0L)
+                } else {
+                    rawDuration
+                }
+
+                mp.setOnCompletionListener { completed -> handlePhraseCompleted(completed) }
+                mp.setOnErrorListener { failed, what, extra ->
+                    if (failed === mediaPlayer) {
+                        Log.e(TAG, "MediaPlayer phrase error ($what, $extra)")
+                        releasePlayer()
+                        _state.update {
+                            it.copy(isPlaying = false, isLoading = false, errorMessage = "Audio playback error")
+                        }
+                    }
+                    true
+                }
+                runCatching { mp.seekTo(targetSeek.toInt()) }
+                runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
+                mp.start()
+                mediaPlayer = mp
+                if (isMp3Quran) {
+                    loadedMp3QuranKey = mp3Key
+                } else {
+                    loadedEveryAyahKey = key
+                }
+
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isPlaying = true,
+                        errorMessage = null,
+                        durationMs = stateDurationMs,
+                        positionMs = phrase.startMs,
+                        positionUpdatedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
+
+                if (targetEnd != null) {
+                    segmentWatcherJob = scope.launch {
+                        while (isActive && mp === mediaPlayer) {
+                            val playing = runCatching { mp.isPlaying }.getOrDefault(false)
+                            if (playing) {
+                                val pos = runCatching { mp.currentPosition.toLong() }.getOrDefault(0L)
+                                if (pos >= targetEnd - 25L) {
+                                    runCatching { mp.pause() }
+                                    handlePhraseCompleted(mp)
+                                    return@launch
+                                }
+                            }
+                            delay(35L)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!canReuse) {
+                    if (preparedMp == null && cachedFile != null) {
+                        runCatching { cachedFile.delete() }
+                    }
+                    releaseUnadopted(preparedMp)
+                }
+                abandonAudioFocusAndNoisy()
+                Log.e(TAG, "Unable to play phrase $phraseIdx of $surah:$ayah", e)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isPlaying = false,
+                        errorMessage = e.localizedMessage ?: "Audio unavailable offline"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun handlePhraseCompleted(completedMp: MediaPlayer) {
+        if (completedMp !== mediaPlayer) return
+        val cur = _state.value
+        val pauseFactor = cur.pauseToRepeatFactor
+        if (pauseFactor > 0f) {
+            val pauseMs = ((lastAyahDurationMs / cur.playbackSpeed) * pauseFactor)
+                .toLong()
+                .coerceIn(1_500L, 25_000L)
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    shadowPauseTotalMs = pauseMs,
+                    shadowPauseRemainingMs = pauseMs
+                )
+            }
+            shadowPauseJob?.cancel()
+            shadowPauseJob = scope.launch {
+                var remaining = pauseMs
+                while (remaining > 0L && isActive) {
+                    val step = minOf(SHADOW_PAUSE_TICK_MS, remaining)
+                    delay(step)
+                    remaining -= step
+                    _state.update { it.copy(shadowPauseRemainingMs = remaining) }
+                }
+                if (isActive) {
+                    _state.update { it.copy(shadowPauseRemainingMs = 0L, shadowPauseTotalMs = 0L) }
+                    advanceAfterPhraseCompletion(completedMp)
+                }
+            }
+        } else {
+            advanceAfterPhraseCompletion(completedMp)
+        }
+    }
+
+    private fun advanceAfterPhraseCompletion(completedMp: MediaPlayer) {
+        val cur = _state.value
+        val surah = cur.surah ?: return
+        val ayah = cur.currentAyah ?: return
+        val phrases = activeAyahPhrases
+        val idx = cur.activePhraseIndex ?: 0
+
+        if (phrases.size < 2 || !cur.phraseModeEnabled) {
+            advanceAfterCompletion(completedMp)
+            return
+        }
+
+        // Repeat current phrase if configured (0 = infinite)
+        if (cur.repeatPerAyah == 0 || cur.currentRepeatIteration < cur.repeatPerAyah) {
+            _state.update {
+                it.copy(currentRepeatIteration = it.currentRepeatIteration + 1)
+            }
+            startPhrasePlayback(surah, ayah, idx)
+            return
+        }
+
+        // Advance to next phrase inside the same ayah
+        if (idx < phrases.lastIndex) {
+            val nextIdx = idx + 1
+            _state.update {
+                it.copy(
+                    activePhraseIndex = nextIdx,
+                    currentRepeatIteration = 1
+                )
+            }
+            startPhrasePlayback(surah, ayah, nextIdx)
+            return
+        }
+
+        // Final phrase finished: loop phrase 0 if looping a single ayah, else exit phrase mode and advance
+        if (cur.loopRange && cur.rangeStartAyah == cur.rangeEndAyah) {
+            _state.update {
+                it.copy(
+                    activePhraseIndex = 0,
+                    currentRepeatIteration = 1
+                )
+            }
+            startPhrasePlayback(surah, ayah, 0)
+            return
+        }
+
+        activeAyahPhrases = emptyList()
+        _state.update {
+            it.copy(
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0,
+                currentRepeatIteration = 1
+            )
+        }
+        advanceAfterCompletion(completedMp)
+    }
+
     fun playRange(
         surah: Int,
         startAyah: Int,
@@ -431,6 +1010,7 @@ class EveryAyahAudioPlayer(
         startFromAyah: Int = startAyah
     ) {
         shadowPauseJob?.cancel()
+        activeAyahPhrases = emptyList()
         val safeStart = minOf(startAyah, endAyah).coerceAtLeast(1)
         val safeEnd = maxOf(startAyah, endAyah).coerceAtLeast(safeStart)
         val safeCurrent = startFromAyah.coerceIn(safeStart, safeEnd)
@@ -453,6 +1033,9 @@ class EveryAyahAudioPlayer(
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0,
                 errorMessage = null
             )
         }
@@ -468,6 +1051,7 @@ class EveryAyahAudioPlayer(
         val validQueue = queue.filter { it.surah in 1..114 && it.ayahCount > 0 }
         if (validQueue.isEmpty()) return
         shadowPauseJob?.cancel()
+        activeAyahPhrases = emptyList()
         val safeIndex = startIndex.coerceIn(0, validQueue.lastIndex)
         val first = validQueue[safeIndex]
         val effectiveLoopMode = if (validQueue.size == 1 && loopMode == AudioLoopMode.LOOP_ALL_QUEUE) {
@@ -489,6 +1073,9 @@ class EveryAyahAudioPlayer(
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0,
                 errorMessage = null,
                 durationMs = 0L,
                 positionMs = 0L,
@@ -606,6 +1193,7 @@ class EveryAyahAudioPlayer(
 
     fun nextAyah() {
         shadowPauseJob?.cancel()
+        activeAyahPhrases = emptyList()
         val cur = _state.value
         val surah = cur.surah ?: return
         val currentAyah = cur.currentAyah ?: return
@@ -617,6 +1205,9 @@ class EveryAyahAudioPlayer(
                     currentRepeatIteration = 1,
                     shadowPauseRemainingMs = 0L,
                     shadowPauseTotalMs = 0L,
+                    phraseModeEnabled = false,
+                    activePhraseIndex = null,
+                    totalPhrases = 0,
                     errorMessage = null,
                     positionMs = 0L,
                     positionUpdatedAtMs = SystemClock.elapsedRealtime()
@@ -664,6 +1255,7 @@ class EveryAyahAudioPlayer(
 
     fun previousAyah() {
         shadowPauseJob?.cancel()
+        activeAyahPhrases = emptyList()
         val cur = _state.value
         val surah = cur.surah ?: return
         val currentAyah = cur.currentAyah ?: return
@@ -675,6 +1267,9 @@ class EveryAyahAudioPlayer(
                     currentRepeatIteration = 1,
                     shadowPauseRemainingMs = 0L,
                     shadowPauseTotalMs = 0L,
+                    phraseModeEnabled = false,
+                    activePhraseIndex = null,
+                    totalPhrases = 0,
                     errorMessage = null,
                     positionMs = 0L,
                     positionUpdatedAtMs = SystemClock.elapsedRealtime()
@@ -805,6 +1400,8 @@ class EveryAyahAudioPlayer(
         shadowPauseJob = null
         playJob?.cancel()
         playJob = null
+        activeAyahPhrases = emptyList()
+        loadedEveryAyahKey = null
         releasePlayer()
         _state.update {
             it.copy(
@@ -817,6 +1414,9 @@ class EveryAyahAudioPlayer(
                 currentRepeatIteration = 1,
                 shadowPauseRemainingMs = 0L,
                 shadowPauseTotalMs = 0L,
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0,
                 errorMessage = null,
                 durationMs = 0L,
                 positionMs = 0L,
@@ -925,6 +1525,7 @@ class EveryAyahAudioPlayer(
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
                 mp.start()
                 mediaPlayer = mp
+                loadedEveryAyahKey = Triple(reciter, surah, ayah)
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -1172,6 +1773,7 @@ class EveryAyahAudioPlayer(
         clearNextPreload()
         val cur = _state.value
         if (cur.reciter.isMp3QuranSource) return
+        if (cur.phraseModeEnabled) return
         val surah = cur.surah ?: return
         val currentAyah = cur.currentAyah ?: return
         val nextStep = computeNextStep(cur) ?: return

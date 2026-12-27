@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +75,7 @@ fun WordInspectorSheet(
     surahNameLookup: (Int) -> String = { "Surah $it" },
     onJumpToAyah: (surah: Int, ayah: Int) -> Unit = { _, _ -> },
     onPlayAyahAudio: () -> Unit,
+    onPlayWordAudio: (() -> Unit)? = null,
     onOpenMutashabihat: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -152,6 +154,17 @@ fun WordInspectorSheet(
                     style = RoomType.Small,
                     color = colors.muted
                 )
+                if (onPlayWordAudio != null) {
+                    RoomButton(
+                        text = lString(R.string.word_inspector_listen_word),
+                        onClick = onPlayWordAudio,
+                        style = RoomButtonStyle.SECONDARY,
+                        icon = RoomIcons.Play,
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .testTag("word_inspector_play_word_btn")
+                    )
+                }
             }
 
             // Detected Tajweed rules in this word

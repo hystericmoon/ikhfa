@@ -1039,15 +1039,9 @@
     <string name="reciter_group_other">Qari lainnya</string>
     <string name="reciter_profile_sudais">Imam sejak 1984 (aktif)</string>
     <string name="reciter_profile_muaiqly">Imam sejak 2007 (aktif)</string>
-    <string name="reciter_profile_juhany">Imam sejak 2007 (aktif)</string>
     <string name="reciter_profile_dosari">Imam sejak 2019 (aktif)</string>
-    <string name="reciter_profile_shuraim">Imam 1991–2023</string>
-    <string name="reciter_profile_ali_jaber">Imam 1981–1989</string>
     <string name="reciter_profile_hudhaify">Imam sejak 1979 (aktif)</string>
-    <string name="reciter_profile_qasim">Imam sejak 1997 (aktif)</string>
     <string name="reciter_profile_budair">Imam sejak 1998 (aktif)</string>
-    <string name="reciter_profile_ayyoub">Imam 1990–1997</string>
-    <string name="reciter_profile_akhdar">Imam 1986–1995</string>
     <string name="reciter_profile_buayjaan">Imam sejak 2013 (aktif)</string>
     <string name="reciter_profile_talib_hameed">Imam sejak 2013 (aktif)</string>
     <string name="reciter_profile_qarafi">Imam sejak 2024 (aktif)</string>
@@ -1060,4 +1054,8 @@
     <string name="cd_expand_player">Perluas pemutar</string>
     <string name="setting_color_title">Warna</string>
     <string name="mushaf_clear_selection">Batal pilih</string>
+    <string name="word_inspector_listen_word">Dengar kata ini</string>
+    <string name="audio_phrase_mode_off">Per penggal</string>
+    <string name="audio_phrase_progress">Penggal %1$d/%2$d</string>
+    <string name="audio_reciter_word_sync_tag">Sinkron kata</string>
 </resources>

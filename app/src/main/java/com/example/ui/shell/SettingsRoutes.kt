@@ -90,7 +90,8 @@ internal fun NavGraphBuilder.settingsRoutes(shell: AppShell) {
                 activeTab = tab,
                 onSelectTab = { settingsTab = it },
                 onOpenDisplaySettings = { showAppearanceSheet = true },
-                onNavigateBack = onBack
+                onNavigateBack = onBack,
+                hasWordTimings = { id -> wordTimingRepository?.hasTimings(id) == true }
             )
         }
 

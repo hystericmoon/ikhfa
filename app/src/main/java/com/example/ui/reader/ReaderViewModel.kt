@@ -22,7 +22,9 @@ import com.example.data.ScriptStyle
 import com.example.data.SurahInfo
 import com.example.data.TranslationMeta
 import com.example.data.TranslationRepository
+import com.example.data.AyahPhraseSpan
 import com.example.data.UserPreferencesRepository
+import com.example.data.WordClipWindow
 import com.example.data.WordTimingRepository
 import com.example.memorization.AyahNoteEntity
 import com.example.memorization.MemorizationRepository
@@ -503,6 +505,20 @@ class ReaderViewModel(
         ayah: Int,
         positionMs: Long
     ): Int? = wordTimingRepository?.findActiveWordIndex(reciterId, surah, ayah, positionMs)
+
+    fun getWordAudioClipWindow(
+        reciterId: String,
+        surah: Int,
+        ayah: Int,
+        wordIndex: Int
+    ): WordClipWindow? = wordTimingRepository?.getWordAudioClipWindow(reciterId, surah, ayah, wordIndex)
+
+    fun getAyahPhraseSpans(
+        reciterId: String,
+        surah: Int,
+        ayah: Int,
+        displayWords: List<String>
+    ): List<AyahPhraseSpan> = wordTimingRepository?.getAyahPhraseSpans(reciterId, surah, ayah, displayWords).orEmpty()
 
     private companion object {
         const val SIMILAR_COUNTS_DELAY_MS = 600L

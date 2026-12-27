@@ -1043,15 +1043,9 @@
     <string name="reciter_group_other">Other reciters</string>
     <string name="reciter_profile_sudais">Imam since 1984 (present)</string>
     <string name="reciter_profile_muaiqly">Imam since 2007 (present)</string>
-    <string name="reciter_profile_juhany">Imam since 2007 (present)</string>
     <string name="reciter_profile_dosari">Imam since 2019 (present)</string>
-    <string name="reciter_profile_shuraim">Imam 1991–2023</string>
-    <string name="reciter_profile_ali_jaber">Imam 1981–1989</string>
     <string name="reciter_profile_hudhaify">Imam since 1979 (present)</string>
-    <string name="reciter_profile_qasim">Imam since 1997 (present)</string>
     <string name="reciter_profile_budair">Imam since 1998 (present)</string>
-    <string name="reciter_profile_ayyoub">Imam 1990–1997</string>
-    <string name="reciter_profile_akhdar">Imam 1986–1995</string>
     <string name="reciter_profile_buayjaan">Imam since 2013 (present)</string>
     <string name="reciter_profile_talib_hameed">Imam since 2013 (present)</string>
     <string name="reciter_profile_qarafi">Imam since 2024 (present)</string>
@@ -1064,4 +1058,8 @@
     <string name="cd_expand_player">Expand player</string>
     <string name="setting_color_title">Color</string>
     <string name="mushaf_clear_selection">Clear selection</string>
+    <string name="word_inspector_listen_word">Hear this word</string>
+    <string name="audio_phrase_mode_off">By phrase</string>
+    <string name="audio_phrase_progress">Phrase %1$d/%2$d</string>
+    <string name="audio_reciter_word_sync_tag">Word sync</string>
 </resources>
