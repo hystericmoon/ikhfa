@@ -162,6 +162,61 @@ class WordTimingRepositoryTest {
     }
 
     @Test
+    fun bundledAll15RecitersMatchQuranAyatOneToOne() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val quran = AssetQuranRepository(context)
+        val allAyat = quran.getAllAyat()
+        assertEquals(6236, allAyat.size)
+        assertEquals(15, ReciterOption.entries.size)
+
+        val kursi = allAyat.first { it.surah == 2 && it.ayah == 255 }
+        val failures = mutableListOf<String>()
+
+        for (reciter in ReciterOption.entries) {
+            // Fresh repository per reciter so only one timing table lives in heap at a time.
+            val repo = AssetWordTimingRepository(context)
+            if (!repo.hasTimings(reciter.id)) {
+                failures.add("${reciter.id}: missing timing asset")
+                continue
+            }
+            if (!repo.loadReciter(reciter.id)) {
+                failures.add("${reciter.id}: failed to load")
+                continue
+            }
+            var mismatched = 0
+            var nonMonotonic = 0
+            for (ayah in allAyat) {
+                val spans = repo.getAyahTimings(reciter.id, ayah.surah, ayah.ayah)
+                if (spans == null || spans.size != ayah.displayWords.size) {
+                    mismatched++
+                    continue
+                }
+                var prevEnd = 0
+                for (span in spans) {
+                    if (span.startMs < 0 || span.endMs < span.startMs || span.startMs < prevEnd) {
+                        nonMonotonic++
+                        break
+                    }
+                    prevEnd = span.endMs
+                }
+            }
+            if (mismatched > 0) failures.add("${reciter.id}: $mismatched word-count mismatches")
+            if (nonMonotonic > 0) failures.add("${reciter.id}: $nonMonotonic non-monotonic ayahs")
+
+            val firstSpan = repo.getAyahTimings(reciter.id, 1, 1)?.firstOrNull()
+            if (firstSpan == null || repo.findActiveWordIndex(reciter.id, 1, 1, firstSpan.startMs.toLong()) != 0) {
+                failures.add("${reciter.id}: failed active-word lookup on 1:1")
+            }
+            val phrases = repo.getAyahPhraseSpans(reciter.id, 2, 255, kursi.displayWords)
+            if (phrases.size < 2) {
+                failures.add("${reciter.id}: expected >= 2 phrase spans for 2:255, got ${phrases.size}")
+            }
+        }
+
+        assertTrue("Timing asset validation failures:\n${failures.joinToString("\n")}", failures.isEmpty())
+    }
+
+    @Test
     fun parseV2PausesAndPhraseSpans_usesPauseTable() {
         val json = """
             {
