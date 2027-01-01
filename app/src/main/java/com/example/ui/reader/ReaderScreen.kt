@@ -149,6 +149,9 @@ import com.example.ui.components.FootnoteBottomSheet
 import com.example.ui.components.MutashabihatComparisonSheet
 import com.example.ui.components.SavedBookmarksSheet
 import com.example.ui.components.SurahTranslationFooterCard
+import com.example.IkhfaAppGraph
+import com.example.data.SurahSection
+import com.example.ui.components.SurahSectionsSheet
 import com.example.ui.components.TafsirBottomSheet
 import com.example.ui.components.VoiceCompareSheet
 import com.example.ui.components.WordInspectionRequest
@@ -350,7 +353,8 @@ fun ReaderScreen(
     /** This entry replaced another one because of a layout switch, so opening it is not reading. */
     openedByLayoutSwitch: Boolean = false,
     /** The mushaf page starts in another surah than this entry's: the list there needs a new entry. */
-    onSwitchToListAt: (surahNumber: Int, ayahNumber: Int) -> Unit = onJumpToSurahAyah
+    onSwitchToListAt: (surahNumber: Int, ayahNumber: Int) -> Unit = onJumpToSurahAyah,
+    onOpenBookHadith: ((String) -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selectedAyah by viewModel.selectedAyah.collectAsStateWithLifecycle()
@@ -402,6 +406,16 @@ fun ReaderScreen(
     var activeAboutTranslation by remember { mutableStateOf<TranslationMeta?>(null) }
     var activeWordInspection by remember { mutableStateOf<WordInspectionRequest?>(null) }
     var activeTafsirAyah by remember { mutableStateOf<Ayah?>(null) }
+    var showSurahSectionsSheet by remember { mutableStateOf(false) }
+    var surahSections by remember { mutableStateOf<List<SurahSection>>(emptyList()) }
+    val readerContext = LocalContext.current
+    val readerAppGraph = remember(readerContext) { IkhfaAppGraph.get(readerContext.applicationContext) }
+    val loadedSurahNumber = (uiState as? ReaderUiState.Success)?.surah?.number
+    LaunchedEffect(loadedSurahNumber) {
+        surahSections = if (loadedSurahNumber != null) {
+            runCatching { readerAppGraph.surahSectionRepository.getSections(loadedSurahNumber) }.getOrDefault(emptyList())
+        } else emptyList()
+    }
     var activeVoiceCompareAyah by remember { mutableStateOf<Ayah?>(null) }
     var activeNoteAyah by remember { mutableStateOf<Ayah?>(null) }
     var activeMarkAyah by remember { mutableStateOf<Ayah?>(null) }
@@ -1016,7 +1030,9 @@ fun ReaderScreen(
                                                     reciter = preferences.selectedReciter
                                                 )
                                             },
-                                            onOpenMarkSurah = { showMarkSurahSheet = true }
+                                            onOpenMarkSurah = { showMarkSurahSheet = true },
+                                            hasSections = surahSections.size >= 2,
+                                            onOpenSections = { showSurahSectionsSheet = true }
                                         )
                                     }
 
@@ -1373,7 +1389,22 @@ fun ReaderScreen(
             surahLabel = sName,
             tafsirRepository = tafsirRepository,
             preferences = preferences,
+            onOpenBookHadith = onOpenBookHadith,
             onDismiss = { activeTafsirAyah = null }
+        )
+    }
+
+    if (showSurahSectionsSheet && successState != null) {
+        SurahSectionsSheet(
+            surahLabel = successState.surah.transliteration,
+            sections = surahSections,
+            onReadSection = { startAyah ->
+                onJumpToSurahAyah(successState.surah.number, startAyah)
+            },
+            onReciteSection = { startAyah, endAyah ->
+                onOpenRecite(successState.surah.number, startAyah, endAyah)
+            },
+            onDismiss = { showSurahSectionsSheet = false }
         )
     }
 
@@ -1715,7 +1746,9 @@ private fun SurahOpeningHeader(
     cachedAudioCount: Int,
     downloadProgress: Pair<Int, Int>?,
     onDownloadClick: () -> Unit,
-    onOpenMarkSurah: () -> Unit
+    onOpenMarkSurah: () -> Unit,
+    hasSections: Boolean = false,
+    onOpenSections: () -> Unit = {}
 ) {
     val language = LocalAppLanguage.current
     val revelationLabel = when (surah.revelationType) {
@@ -1887,6 +1920,16 @@ private fun SurahOpeningHeader(
                     onClick = onDownloadClick,
                     modifier = Modifier.testTag("header_download_audio_btn")
                 )
+
+                if (hasSections) {
+                    OpeningCompactAction(
+                        icon = RoomIcons.Queue,
+                        label = lString(R.string.surah_sections_btn),
+                        surfaceColors = surfaceColors,
+                        onClick = onOpenSections,
+                        modifier = Modifier.testTag("header_surah_sections_btn")
+                    )
+                }
             }
         }
 

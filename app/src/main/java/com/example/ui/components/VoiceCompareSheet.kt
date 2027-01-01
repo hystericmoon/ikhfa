@@ -47,14 +47,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.IkhfaAppGraph
 import com.example.R
+import com.example.audio.AcousticMirrorAnalyzer
+import com.example.audio.VoiceContourAnalysis
 import com.example.data.AppLanguage
 import com.example.data.Ayah
 import com.example.data.EveryAyahAudioPlayer
+import com.example.data.QariAcousticContour
 import com.example.data.QuranScriptFormatter
 import com.example.data.ReaderPreferences
 import com.example.data.VoiceCompareRecorder
 import com.example.data.VoicePlaybackTarget
+import com.example.data.WordTimingSpan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.recognition.TajweedCoachEngine
 import com.example.recognition.TajweedCoachFeedback
 import com.example.recognition.TajweedCoachResult
@@ -94,12 +101,44 @@ fun VoiceCompareSheet(
     var isCoaching by remember { mutableStateOf(false) }
     var coachFeedback by remember { mutableStateOf<TajweedCoachFeedback?>(null) }
     var coachError by remember { mutableStateOf<String?>(null) }
+    var mirrorAnalysis by remember { mutableStateOf<VoiceContourAnalysis?>(null) }
+    var qariTimings by remember { mutableStateOf<List<WordTimingSpan>?>(null) }
+    var qariContour by remember { mutableStateOf<QariAcousticContour?>(null) }
 
-    LaunchedEffect(ayah.surah, ayah.ayah) {
+    val appGraph = remember(context) { IkhfaAppGraph.get(context.applicationContext) }
+    val reciterId = preferences.selectedReciter.id
+
+    LaunchedEffect(ayah.surah, ayah.ayah, reciterId) {
         recorder.bindAyah(ayah.surah, ayah.ayah)
         coachFeedback = null
         coachError = null
         isCoaching = false
+        mirrorAnalysis = null
+        val loadedTimings = runCatching {
+            if (appGraph.wordTimingRepository.loadReciter(reciterId)) {
+                appGraph.wordTimingRepository.getAyahTimings(reciterId, ayah.surah, ayah.ayah)
+            } else null
+        }.getOrNull()
+        val loadedContour = runCatching {
+            appGraph.acousticContourRepository.getContour(reciterId, ayah.surah, ayah.ayah)
+        }.getOrNull()
+        qariTimings = loadedTimings
+        qariContour = loadedContour
+    }
+
+    LaunchedEffect(state.isRecording, state.hasRecording, state.recordingDurationMs, qariTimings, qariContour) {
+        if (!state.isRecording && state.hasRecording) {
+            val wav = recorder.getCurrentRecordingFile()
+            if (wav != null) {
+                mirrorAnalysis = withContext(Dispatchers.Default) {
+                    AcousticMirrorAnalyzer.analyzeWavFile(
+                        wavFile = wav,
+                        qariWordTimings = qariTimings,
+                        qariContour = qariContour
+                    )
+                }
+            }
+        }
     }
 
     DisposableEffect(recorder) {
@@ -242,6 +281,15 @@ fun VoiceCompareSheet(
                     text = statusLabel,
                     style = RoomType.Small,
                     color = colors.muted
+                )
+            }
+
+            // Offline Visual Tajweed Mirror (user voice contour vs Qari timings / Colab pitch contour)
+            mirrorAnalysis?.let { analysis ->
+                VisualTajweedMirrorPanel(
+                    analysis = analysis,
+                    qariTimings = qariTimings,
+                    qariContour = qariContour
                 )
             }
 

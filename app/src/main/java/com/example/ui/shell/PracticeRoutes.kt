@@ -78,6 +78,9 @@ internal fun NavGraphBuilder.practiceRoutes(shell: AppShell) {
                         IkhfaRoutes.commuteRoute(surah, start, end)
                     )
                 },
+                onOpenReader = { surah, ayah ->
+                    navController.navigate(IkhfaRoutes.readerRoute(surah, ayah))
+                },
                 onNavigateBack = navigateBackToHome
             )
         }

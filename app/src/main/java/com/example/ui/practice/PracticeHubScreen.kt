@@ -36,7 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.example.IkhfaAppGraph
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -136,8 +138,11 @@ fun PracticeHubScreen(
     onNavigateBack: () -> Unit,
     onSelectTab: (PracticeHubTab) -> Unit = {},
     onChangeHideMode: (HideMode) -> Unit = {},
-    onToggleWhisperHints: (Boolean) -> Unit = {}
+    onToggleWhisperHints: (Boolean) -> Unit = {},
+    onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit = { _, _ -> }
 ) {
+    val context = LocalContext.current
+    val appGraph = remember(context) { IkhfaAppGraph.get(context.applicationContext) }
     val memState by memorizationViewModel.uiState.collectAsStateWithLifecycle()
     val surahMap = remember(surahs) { surahs.associateBy { it.number } }
     val defaultSurah = preferences.bookmark?.surahNumber ?: 67
@@ -150,6 +155,7 @@ fun PracticeHubScreen(
     var showRangePicker by rememberSaveable { mutableStateOf(false) }
     var showHideModePicker by rememberSaveable { mutableStateOf(false) }
     var showCreateSalahDialog by rememberSaveable { mutableStateOf(false) }
+    var showTrapQuizSheet by rememberSaveable { mutableStateOf(false) }
 
     val selectedSurah = surahMap[selectedSurahNumber] ?: surahs.firstOrNull()
     val maxAyah = selectedSurah?.ayahCount ?: 30
@@ -253,7 +259,8 @@ fun PracticeHubScreen(
                         } else {
                             onStartRecite(selectedSurahNumber, resolvedStart, resolvedEnd)
                         }
-                    }
+                    },
+                    onOpenTrapQuiz = { showTrapQuizSheet = true }
                 )
             }
 
@@ -320,6 +327,20 @@ fun PracticeHubScreen(
             onDismiss = { showCreateSalahDialog = false }
         )
     }
+
+    if (showTrapQuizSheet) {
+        MutashabihatQuizSheet(
+            trapsRepository = appGraph.mutashabihatTrapsRepository,
+            quranRepository = appGraph.quranRepository,
+            surahMap = surahMap,
+            onReadAyah = onOpenReader,
+            onReciteAyah = { s, a ->
+                val maxA = surahMap[s]?.ayahCount ?: a
+                onStartRecite(s, a, maxA.coerceAtMost(a + 2))
+            },
+            onDismiss = { showTrapQuizSheet = false }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -338,7 +359,8 @@ private fun PracticeSentencePage(
     onPickRange: () -> Unit,
     onPickHideMode: () -> Unit,
     onRepeatClick: (() -> Unit)?,
-    onStart: () -> Unit
+    onStart: () -> Unit,
+    onOpenTrapQuiz: () -> Unit = {}
 ) {
     val sentenceStyle = RoomType.Title.copy(
         fontSize = 31.sp,
@@ -482,6 +504,34 @@ private fun PracticeSentencePage(
                     .padding(top = 14.dp)
                     .testTag(if (isCommute) "practice_start_commute_btn" else "practice_start_recite_btn")
             )
+        }
+
+        if (!isCommute) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                val colors = roomColors()
+                Text(
+                    text = lString(R.string.trap_card_title),
+                    style = RoomType.Heading,
+                    color = colors.ink,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = lString(R.string.trap_card_body),
+                    style = RoomType.Small,
+                    color = colors.muted,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                RoomButton(
+                    text = lString(R.string.trap_card_btn),
+                    onClick = onOpenTrapQuiz,
+                    style = RoomButtonStyle.SECONDARY,
+                    icon = RoomIcons.Tafsir,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .testTag("practice_open_trap_quiz_btn")
+                )
+            }
         }
     }
 }

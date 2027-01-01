@@ -36,8 +36,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import com.example.memorization.StarterJourney
+import com.example.memorization.StarterJourneys
+import com.example.ui.share.MilestoneCardData
+import com.example.ui.share.MilestoneShareCard
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -259,9 +264,20 @@ fun MemorizationScreen(
             }
 
             MemorizationHubTab.PLANS -> {
+                val context = LocalContext.current
                 MemorizePlansTab(
                     plans = state.planProgressList,
                     onAddPlan = { showCreatePlanDialog = true },
+                    onStartJourney = { journey ->
+                        val title = context.getString(journey.titleRes)
+                        if (journey.isJuz) {
+                            viewModel.createJuzPlan(journey.targetNumber, journey.targetDays, title)
+                        } else {
+                            viewModel.createSurahPlan(journey.targetNumber, journey.targetDays, title)
+                        }
+                        onUpdateDailyGoal(DailyGoalType.AYAT, journey.dailyAyatGoal)
+                        onStartReviewRecite(journey.firstSurah, journey.firstStartAyah, journey.firstEndAyah)
+                    },
                     onDeletePlan = viewModel::deletePlan,
                     onPracticePlan = { planId ->
                         state.planPracticeRanges[planId]?.let {
@@ -542,7 +558,13 @@ private fun MemorizeTodayTab(
                     modifier = Modifier.testTag("daily_goal_gems")
                 )
 
-                // 3. This week: 7 real-activity gems + streak + rest-day shield
+                // 3. This week: 7 real-activity gems + streak + share milestone card + rest-day shield
+                val context = LocalContext.current
+                val paper = roomColors()
+                val eyebrowText = lString(R.string.share_milestone_eyebrow)
+                val streakHeadline = lString(R.string.share_streak_headline)
+                val streakValue = lPlural(R.plurals.streak_days_value, effectiveStreakDays)
+                val streakSub = lString(R.string.memorize_juz_status, state.completedJuzCount)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -555,11 +577,40 @@ private fun MemorizeTodayTab(
                         style = RoomType.Heading,
                         color = colors.ink
                     )
-                    Text(
-                        text = lPlural(R.plurals.streak_days_value, effectiveStreakDays),
-                        style = RoomType.Button,
-                        color = colors.accent
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = streakValue,
+                            style = RoomType.Button,
+                            color = colors.accent
+                        )
+                        if (effectiveStreakDays > 0) {
+                            RoomIconButton(
+                                icon = RoomIcons.Share,
+                                contentDescription = lString(R.string.share_card_btn),
+                                onClick = {
+                                    MilestoneShareCard.shareCard(
+                                        context = context,
+                                        data = MilestoneCardData(
+                                            eyebrow = eyebrowText,
+                                            headline = streakHeadline,
+                                            value = streakValue,
+                                            subtitle = streakSub,
+                                            groundColor = paper.ground,
+                                            cardColor = paper.lifted,
+                                            accentColor = paper.accent,
+                                            inkColor = paper.ink,
+                                            mutedColor = paper.muted,
+                                            goldColor = paper.gold
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.testTag("memorize_share_milestone_btn")
+                            )
+                        }
+                    }
                 }
 
                 WeekActivityGems(
@@ -794,62 +845,99 @@ private fun SettlingTierMark(stage: Int) {
 private fun MemorizePlansTab(
     plans: List<AdaptivePlanProgress>,
     onAddPlan: () -> Unit,
+    onStartJourney: (StarterJourney) -> Unit = {},
     onDeletePlan: (Long) -> Unit,
     onPracticePlan: (Long) -> Unit
 ) {
-    if (plans.isEmpty()) {
-        RoomEmpty(
-            title = lString(R.string.memorize_plans_heading),
-            message = lString(R.string.memorize_plans_empty),
-            actionLabel = lString(R.string.pace_planner_add_btn),
-            onAction = onAddPlan,
-            modifier = Modifier.testTag("memorization_screen_list")
-        )
-        return
-    }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .testTag("memorization_screen_list"),
         contentPadding = listPadding()
     ) {
-        item(key = "plans_heading") {
-            SheetHeading(
-                text = lString(R.string.memorize_plans_heading),
-                actionLabel = lString(R.string.pace_planner_add_btn),
-                onAction = onAddPlan
-            )
-        }
-        itemsIndexed(items = plans, key = { _, it -> "plan_${it.plan.id}" }) { index, progress ->
-            RoomRow(
-                title = progress.plan.title,
-                supporting = lString(
-                    R.string.pace_planner_quota_summary,
-                    progress.todayQuotaAyat,
-                    progress.remainingDays,
-                    progress.completedAyat,
-                    progress.plan.totalAyat
-                ),
-                trailing = {
-                    RoomIconButton(
-                        icon = RoomIcons.Delete,
-                        contentDescription = lString(R.string.action_delete),
-                        onClick = { onDeletePlan(progress.plan.id) }
+        if (plans.isEmpty()) {
+            item(key = "plans_empty") {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    val colors = roomColors()
+                    Text(
+                        text = lString(R.string.memorize_plans_heading),
+                        style = RoomType.Heading,
+                        color = colors.ink,
+                        modifier = Modifier.semantics { heading() }
                     )
-                },
-                below = {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    RoomProgress(progress.progressFraction.coerceIn(0f, 1f))
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = lString(R.string.memorize_plans_empty),
+                        style = RoomType.Body,
+                        color = colors.muted,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                     RoomButton(
-                        text = lString(R.string.pace_planner_recite_quota, progress.todayQuotaAyat),
-                        onClick = { onPracticePlan(progress.plan.id) },
-                        icon = RoomIcons.Mic,
-                        modifier = Modifier.fillMaxWidth()
+                        text = lString(R.string.pace_planner_add_btn),
+                        onClick = onAddPlan,
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(CardGap))
+            }
+        } else {
+            item(key = "plans_heading") {
+                SheetHeading(
+                    text = lString(R.string.memorize_plans_heading),
+                    actionLabel = lString(R.string.pace_planner_add_btn),
+                    onAction = onAddPlan
+                )
+            }
+            itemsIndexed(items = plans, key = { _, it -> "plan_${it.plan.id}" }) { index, progress ->
+                RoomRow(
+                    title = progress.plan.title,
+                    supporting = lString(
+                        R.string.pace_planner_quota_summary,
+                        progress.todayQuotaAyat,
+                        progress.remainingDays,
+                        progress.completedAyat,
+                        progress.plan.totalAyat
+                    ),
+                    trailing = {
+                        RoomIconButton(
+                            icon = RoomIcons.Delete,
+                            contentDescription = lString(R.string.action_delete),
+                            onClick = { onDeletePlan(progress.plan.id) }
+                        )
+                    },
+                    below = {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        RoomProgress(progress.progressFraction.coerceIn(0f, 1f))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        RoomButton(
+                            text = lString(R.string.pace_planner_recite_quota, progress.todayQuotaAyat),
+                            onClick = { onPracticePlan(progress.plan.id) },
+                            icon = RoomIcons.Mic,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
+                    place = groupPlace(index + 1, plans.size + 1)
+                )
+            }
+            item(key = "journeys_gap") { Spacer(modifier = Modifier.height(CardGap)) }
+        }
+
+        item(key = "starter_journeys_heading") {
+            SheetHeading(text = lString(R.string.journeys_heading))
+        }
+        itemsIndexed(items = StarterJourneys.all, key = { _, j -> "journey_${j.id}" }) { idx, journey ->
+            RoomRow(
+                title = lString(journey.titleRes),
+                supporting = lString(journey.subtitleRes),
+                onClick = { onStartJourney(journey) },
+                trailing = {
+                    RoomButton(
+                        text = lString(R.string.journeys_start_btn),
+                        onClick = { onStartJourney(journey) },
+                        style = RoomButtonStyle.TEXT
                     )
                 },
-                place = groupPlace(index + 1, plans.size + 1)
+                modifier = Modifier.testTag("starter_journey_${journey.id}"),
+                place = groupPlace(idx + 1, StarterJourneys.all.size + 1)
             )
         }
     }

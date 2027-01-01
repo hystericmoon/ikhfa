@@ -105,6 +105,9 @@ internal fun NavGraphBuilder.readerRoutes(shell: AppShell) {
                 onOpenSettings = {
                     settingsTab = SettingsHubTab.STYLE_PROFILES
                     navController.navigate(IkhfaRoutes.ROUTE_READER_SETTINGS)
+                },
+                onOpenBookHadith = { ref ->
+                    navController.navigate(IkhfaRoutes.bookHadithRoute(ref))
                 }
             )
         }

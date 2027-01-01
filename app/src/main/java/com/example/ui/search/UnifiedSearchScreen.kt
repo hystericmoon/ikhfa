@@ -57,6 +57,13 @@ import com.example.ui.room.RoomEmpty
 import com.example.ui.room.RoomIconButton
 import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomLoading
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalContext
+import com.example.IkhfaAppGraph
+import com.example.data.AppLanguage
+import com.example.data.SearchConcept
+import com.example.ui.room.RoomRow
 import com.example.ui.room.RoomScaffold
 import com.example.ui.room.RoomTab
 import com.example.ui.room.RoomTextField
@@ -243,12 +250,30 @@ private fun SearchResults(
     noBooksDownloaded: Boolean
 ) {
     val language = LocalAppLanguage.current
+    val context = LocalContext.current
+    val appGraph = remember(context) { IkhfaAppGraph.get(context.applicationContext) }
     val filters = state.activeFilters
     val topics = state.showsTopics
     val hasChips = filters.hasAnyFilter
     val needsBooks = noBooksDownloaded && state.scope == SearchScope.HADITH
     // Under "All", only beside an actual search.
     val needsBooksInAll = noBooksDownloaded && state.scope == SearchScope.ALL && !topics && state.query.isNotBlank()
+
+    var conceptMatches by remember { mutableStateOf<List<SearchConcept>>(emptyList()) }
+    var featuredConcepts by remember { mutableStateOf<List<SearchConcept>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        featuredConcepts = runCatching {
+            appGraph.conceptSearchRepository.getAllConcepts().take(6)
+        }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(state.query, state.scope) {
+        conceptMatches = if (state.query.length >= 2 && (state.scope == SearchScope.ALL || state.scope == SearchScope.QURAN)) {
+            runCatching { appGraph.conceptSearchRepository.matchQuery(state.query, maxConcepts = 2) }
+                .getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+    }
 
     val listState = rememberLazyListState()
     // New results start at the top; coming back to the same ones keeps the place.
@@ -264,7 +289,7 @@ private fun SearchResults(
     val empty = when {
         state.isIndexing -> false
         topics -> state.topics.isEmpty()
-        else -> state.totalHits == 0
+        else -> state.totalHits == 0 && conceptMatches.isEmpty()
     }
 
     Box(Modifier.fillMaxSize().testTag("unified_search_results")) {
@@ -327,6 +352,51 @@ private fun SearchResults(
                     item(key = "facet_browse_banner") {
                         GlassCard(Modifier.fillMaxWidth().padding(start = SearchInset, end = SearchInset, top = 12.dp)) {
                             QuietLine(lString(R.string.search_facet_browse_hint))
+                        }
+                    }
+                }
+
+                if (state.query.isBlank() && !hasChips && (state.scope == SearchScope.ALL || state.scope == SearchScope.QURAN) && featuredConcepts.isNotEmpty()) {
+                    item(key = "hdr_feelings") { SearchHeading(lString(R.string.concept_search_browse_heading)) }
+                    item(key = "feelings_chips") {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = SearchInset, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            featuredConcepts.forEach { concept ->
+                                RoomButton(
+                                    text = concept.localizedTitle(language),
+                                    onClick = {
+                                        val q = if (language == AppLanguage.INDONESIAN) {
+                                            concept.titleId.split(" ").first()
+                                        } else {
+                                            concept.titleEn.split(" ").first()
+                                        }
+                                        viewModel.onQueryChange(q)
+                                    },
+                                    style = RoomButtonStyle.SECONDARY
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (conceptMatches.isNotEmpty()) {
+                    item(key = "hdr_concepts") { SearchHeading(lString(R.string.concept_search_heading)) }
+                    conceptMatches.forEach { concept ->
+                        itemsIndexed(
+                            items = concept.ayat.take(4),
+                            key = { _, ref -> "cm_${concept.key}_${ref.surah}_${ref.ayah}" }
+                        ) { idx, ref ->
+                            RoomRow(
+                                title = concept.localizedTitle(language),
+                                supporting = lString(R.string.concept_search_open_ayah, ref.surah, ref.ayah),
+                                onClick = { actions.onOpenReader(ref.surah, ref.ayah) },
+                                place = groupPlace(idx, concept.ayat.take(4).size),
+                                modifier = Modifier.padding(horizontal = SearchInset).testTag("concept_hit_${concept.key}_${ref.surah}_${ref.ayah}")
+                            )
                         }
                     }
                 }

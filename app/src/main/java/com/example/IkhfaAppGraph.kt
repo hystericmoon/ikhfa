@@ -1,10 +1,22 @@
 package com.example
 
 import android.content.Context
+import com.example.data.AcousticContourRepository
+import com.example.data.AssetAcousticContourRepository
+import com.example.data.AssetConceptSearchRepository
 import com.example.data.AssetLatinTransliterationRepository
+import com.example.data.AssetMutashabihatTrapsRepository
+import com.example.data.AssetQuranHadithLinkRepository
 import com.example.data.AssetQuranRepository
+import com.example.data.AssetSurahSectionRepository
+import com.example.data.AssetWordMeaningRepository
 import com.example.data.AssetWordTimingRepository
 import com.example.data.AudioDownloadManager
+import com.example.data.ConceptSearchRepository
+import com.example.data.MutashabihatTrapsRepository
+import com.example.data.QuranHadithLinkRepository
+import com.example.data.SurahSectionRepository
+import com.example.data.WordMeaningRepository
 import com.example.data.WordTimingRepository
 import com.example.data.AudioServiceBridge
 import com.example.data.DataStoreUserPreferencesRepository
@@ -74,6 +86,24 @@ class IkhfaAppGraph private constructor(private val appContext: Context) {
     }
     val wordTimingRepository: WordTimingRepository by lazy {
         AssetWordTimingRepository(appContext)
+    }
+    val acousticContourRepository: AcousticContourRepository by lazy {
+        AssetAcousticContourRepository(appContext)
+    }
+    val mutashabihatTrapsRepository: MutashabihatTrapsRepository by lazy {
+        AssetMutashabihatTrapsRepository(appContext)
+    }
+    val conceptSearchRepository: ConceptSearchRepository by lazy {
+        AssetConceptSearchRepository(appContext)
+    }
+    val wordMeaningRepository: WordMeaningRepository by lazy {
+        AssetWordMeaningRepository(appContext)
+    }
+    val quranHadithLinkRepository: QuranHadithLinkRepository by lazy {
+        AssetQuranHadithLinkRepository(appContext)
+    }
+    val surahSectionRepository: SurahSectionRepository by lazy {
+        AssetSurahSectionRepository(appContext)
     }
     val audioDownloadManager by lazy { AudioDownloadManager(appContext, quranRepository, httpClient) }
     val tajweedCoachEngine: TajweedCoachEngine by lazy { GeminiTajweedCoachEngine(appContext, httpClient) }

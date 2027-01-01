@@ -19,7 +19,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.IkhfaAppGraph
+import com.example.data.RootFamilyHit
+import com.example.data.WordMeaningEntry
+import com.example.ui.localization.LocalAppLanguage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,11 +89,28 @@ fun WordInspectorSheet(
     onDismiss: () -> Unit
 ) {
     val tColors = tajweedColors
+    val context = LocalContext.current
+    val language = LocalAppLanguage.current
+    val appGraph = remember(context) { IkhfaAppGraph.get(context.applicationContext) }
     val displayWord = request.ayah.displayWords.getOrElse(request.wordIndex) { "" }
     val matchWord = request.ayah.matchWords.getOrElse(request.wordIndex) { "" }
     val tajweedRules = remember(displayWord) { TajweedAnalyzer.detectRulesInWord(displayWord) }
     val styledWord = remember(displayWord, tColors, arabicFontOption) {
         buildTajweedAnnotatedString(displayWord, enabled = true, colors = tColors, font = arabicFontOption)
+    }
+    var wordMeaning by remember { mutableStateOf<WordMeaningEntry?>(null) }
+    var rootFamily by remember { mutableStateOf<List<RootFamilyHit>>(emptyList()) }
+    LaunchedEffect(request.ayah.surah, request.ayah.ayah, request.wordIndex) {
+        val entry = runCatching {
+            appGraph.wordMeaningRepository.getWordMeaning(request.ayah.surah, request.ayah.ayah, request.wordIndex)
+        }.getOrNull()
+        wordMeaning = entry
+        rootFamily = if (!entry?.root.isNullOrBlank()) {
+            runCatching {
+                appGraph.wordMeaningRepository.getRootFamily(entry.root, maxHits = 12)
+                    .filterNot { it.surah == request.ayah.surah && it.ayah == request.ayah.ayah }
+            }.getOrDefault(emptyList())
+        } else emptyList()
     }
 
     RoomSheet(
@@ -154,6 +180,23 @@ fun WordInspectorSheet(
                     style = RoomType.Small,
                     color = colors.muted
                 )
+                wordMeaning?.localizedMeaning(language)?.takeIf { it.isNotBlank() }?.let { gloss ->
+                    Text(
+                        text = gloss,
+                        style = RoomType.RowTitle,
+                        color = colors.accent,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp).testTag("word_inspector_meaning_text")
+                    )
+                }
+                wordMeaning?.root?.takeIf { it.isNotBlank() }?.let { root ->
+                    Text(
+                        text = lString(R.string.word_inspector_root_label, root),
+                        style = RoomType.Small,
+                        color = colors.muted,
+                        modifier = Modifier.testTag("word_inspector_root_text")
+                    )
+                }
                 if (onPlayWordAudio != null) {
                     RoomButton(
                         text = lString(R.string.word_inspector_listen_word),
@@ -234,6 +277,33 @@ fun WordInspectorSheet(
                         style = RoomType.Small,
                         color = colors.muted
                     )
+                }
+            }
+
+            // Root-family related verses (lit up when word_meanings_roots.json.gz is bundled)
+            if (rootFamily.isNotEmpty() && !wordMeaning?.root.isNullOrBlank()) {
+                HorizontalDivider(color = colors.hairline)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = lString(R.string.word_inspector_root_family_heading, wordMeaning!!.root!!),
+                        style = RoomType.RowTitle,
+                        color = colors.ink
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rootFamily.take(8).forEach { hit ->
+                            RoomButton(
+                                text = "${surahNameLookup(hit.surah)} ${hit.surah}:${hit.ayah}",
+                                onClick = {
+                                    onDismiss()
+                                    onJumpToAyah(hit.surah, hit.ayah)
+                                },
+                                style = RoomButtonStyle.SECONDARY
+                            )
+                        }
+                    }
                 }
             }
 

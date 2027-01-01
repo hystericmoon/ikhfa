@@ -69,6 +69,8 @@ import com.example.ui.room.RoomIcons
 import com.example.ui.room.RoomType
 import com.example.ui.room.drawGem
 import com.example.ui.room.roomColors
+import com.example.ui.share.MilestoneCardData
+import com.example.ui.share.MilestoneShareCard
 import java.util.Locale
 
 /** Plain-text session report for the share sheet, in the language of [res]. */
@@ -222,21 +224,48 @@ fun SessionSummaryView(
                     )
                 }
 
-                RoomIconButton(
-                    icon = RoomIcons.Share,
-                    contentDescription = lString(R.string.tasmi_share_btn),
-                    onClick = {
-                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, localizedResources.getString(R.string.share_session_report_subject))
-                            putExtra(Intent.EXTRA_TEXT, buildTasmiReport())
-                        }
-                        runCatching {
-                            context.startActivity(Intent.createChooser(sendIntent, shareTitle))
-                        }
-                    },
-                    modifier = Modifier.testTag("summary_share_tasmi_btn")
-                )
+                val cardEyebrow = lString(R.string.share_session_eyebrow)
+                val cardSubtitle = "${lString(R.string.summary_duration)} $formattedDuration · ${lString(R.string.summary_hints)} ${snapshot.hintsUsed}"
+                val cardHeadline = "${surah.transliteration} · ${lString(R.string.recite_range_label, startAyah, endAyah)}"
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RoomIconButton(
+                        icon = RoomIcons.Tafsir,
+                        contentDescription = lString(R.string.share_card_btn),
+                        onClick = {
+                            MilestoneShareCard.shareCard(
+                                context = context,
+                                data = MilestoneCardData(
+                                    eyebrow = cardEyebrow,
+                                    headline = cardHeadline,
+                                    value = "${snapshot.accuracyPercent}%",
+                                    subtitle = cardSubtitle,
+                                    groundColor = colors.ground,
+                                    cardColor = colors.lifted,
+                                    accentColor = colors.accent,
+                                    inkColor = colors.ink,
+                                    mutedColor = colors.muted,
+                                    goldColor = colors.gold
+                                )
+                            )
+                        },
+                        modifier = Modifier.testTag("summary_share_card_btn")
+                    )
+                    RoomIconButton(
+                        icon = RoomIcons.Share,
+                        contentDescription = lString(R.string.tasmi_share_btn),
+                        onClick = {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, localizedResources.getString(R.string.share_session_report_subject))
+                                putExtra(Intent.EXTRA_TEXT, buildTasmiReport())
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(sendIntent, shareTitle))
+                            }
+                        },
+                        modifier = Modifier.testTag("summary_share_tasmi_btn")
+                    )
+                }
             }
             }
         }
