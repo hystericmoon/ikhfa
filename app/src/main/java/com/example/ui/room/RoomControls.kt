@@ -649,7 +649,8 @@ class RoomMenuItem(
     val label: String,
     val icon: ImageVector? = null,
     val testTag: String? = null,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    val enabled: Boolean = true
 )
 
 /** A "More" button with its menu. Meant for a header's actions. */
@@ -675,9 +676,11 @@ fun RoomMenu(
             // Its own window: nothing of the room lies behind it.
             CompositionLocalProvider(LocalRoomColors provides paper, LocalGlassScene provides null, LocalGlassOn provides GlassOn()) {
                 items.forEach { item ->
+                    val ink = paper.ink.copy(alpha = if (item.enabled) 1f else 0.5f)
                     DropdownMenuItem(
-                        text = { Text(item.label, style = RoomType.Button.copy(fontWeight = FontWeight.SemiBold), color = paper.ink) },
-                        leadingIcon = item.icon?.let { glyph -> { Icon(glyph, null, Modifier.size(22.dp), tint = paper.ink) } },
+                        text = { Text(item.label, style = RoomType.Button.copy(fontWeight = FontWeight.SemiBold), color = ink) },
+                        leadingIcon = item.icon?.let { glyph -> { Icon(glyph, null, Modifier.size(22.dp), tint = ink) } },
+                        enabled = item.enabled,
                         onClick = { open = false; item.onClick() },
                         modifier = item.testTag?.let { Modifier.testTag(it) } ?: Modifier
                     )

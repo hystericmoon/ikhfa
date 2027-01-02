@@ -14,7 +14,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -241,8 +243,6 @@ class ReaderScreenTest {
     @Test
     fun `mushaf quiet control row supports jump sheet and flow anchor controls`() {
         open(surah = 67, initialAyah = 1, layout = ReaderLayoutMode.MUSHAF_PAGE)
-        waitForTag("reader_collapsed_header_pill")
-        rule.onNodeWithTag("reader_collapsed_header_pill").performClick()
         waitForTag("mushaf_jump_page_btn")
 
         rule.onNodeWithTag("mushaf_recall_toggle_btn").assertIsDisplayed()
@@ -261,5 +261,84 @@ class ReaderScreenTest {
         rule.onNodeWithTag("mushaf_anchor_highlight").assertIsDisplayed()
         rule.onNodeWithTag("mushaf_anchor_recall").assertIsDisplayed()
         assertEquals(MushafDisplayStyle.FLOW, preferences.mushafDisplayStyle)
+    }
+
+    @Test
+    fun `mark surah and offline audio live in the unified more menu instead of header pills`() {
+        open(surah = 67, initialAyah = 1)
+        waitForTag("reader_more_menu_btn")
+
+        // Inline header pills are gone.
+        rule.onAllNodesWithTag("header_mark_surah_btn").assertCountEquals(0)
+        rule.onAllNodesWithTag("header_download_audio_btn").assertCountEquals(0)
+
+        // Opening the top-right unified menu reveals both actions.
+        rule.onNodeWithTag("reader_more_menu_btn").performClick()
+        waitForTag("header_mark_surah_btn")
+        rule.onNodeWithTag("header_mark_surah_btn").assertIsDisplayed()
+        rule.onNodeWithTag("header_download_audio_btn").assertIsDisplayed()
+
+        rule.onNodeWithTag("header_mark_surah_btn").performClick()
+        waitForTag("reader_mark_sheet")
+        rule.onNodeWithTag("reader_mark_sheet").assertIsDisplayed()
+    }
+
+    @Test
+    fun `bottom action bar wraps tightly in expanded and collapsed states and aligns right when collapsed`() {
+        open(surah = 67, initialAyah = 1)
+        waitForTag("reader_floating_toolbar")
+        rule.waitForIdle()
+
+        val rootWidth = rule.onRoot().fetchSemanticsNode().size.width.toFloat()
+        val expandedBounds = rule.onNodeWithTag("reader_floating_toolbar").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expanded bar should wrap content tightly, got ${expandedBounds.width} of $rootWidth",
+            expandedBounds.width < rootWidth * 0.75f
+        )
+
+        // Scroll down to collapse the bottom bar into the compact play + expand pill.
+        rule.onNodeWithTag("reader_ayah_list").performScrollToIndex(6)
+        rule.onNodeWithTag("reader_ayah_list").performTouchInput {
+            click(Offset(centerX, centerY))
+            down(Offset(centerX, centerY))
+            moveBy(Offset(0f, -120f))
+            up()
+        }
+        waitForTag("toolbar_expand_btn")
+        rule.waitForIdle()
+
+        val collapsedBounds = rule.onNodeWithTag("reader_floating_toolbar").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Collapsed bar should wrap tightly, got ${collapsedBounds.width} of $rootWidth",
+            collapsedBounds.width < rootWidth * 0.40f
+        )
+        assertTrue(
+            "Collapsed bar should align to the right edge, got right=${collapsedBounds.right} vs $rootWidth",
+            collapsedBounds.right >= rootWidth - 48f
+        )
+    }
+
+    @Test
+    fun `switching to another ayah syncs a paused player from a different surah`() {
+        open(surah = 67, initialAyah = 1)
+        waitForTag("ayah_item_2")
+
+        // Simulate paused player left behind on An-Naba 78:4.
+        setPlayerState(
+            AudioPlaybackState(
+                surah = 78,
+                currentAyah = 4,
+                rangeStartAyah = 1,
+                rangeEndAyah = 40,
+                isPlaying = false
+            )
+        )
+        rule.waitForIdle()
+
+        // Tapping ayah 2 in surah 67 switches the paused player target to 67:2.
+        rule.onNodeWithTag("ayah_item_2").performClick()
+        rule.waitForIdle()
+        assertEquals(67, player.state.value.surah)
+        assertEquals(2, player.state.value.currentAyah)
     }
 }

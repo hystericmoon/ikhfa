@@ -7,6 +7,7 @@ import com.example.data.AppColorPalette
 import com.example.data.ReadingSurfacePreset
 import com.example.ui.components.GlassLookPreset
 import com.example.ui.components.GlassTunerState
+import com.example.ui.components.READER_COLLAPSED_BUTTON_TINT_ALPHA
 import com.example.ui.components.READER_FROSTED_TINT_ALPHA
 import com.example.ui.components.READER_GLASS_TINT_ALPHA
 import com.example.ui.components.READER_MENU_TINT_ALPHA
@@ -107,6 +108,30 @@ class ReaderGlassContrastTest {
         surfaces.filter { it.first != exempt }.forEach { (name, s) ->
             assertEquals(name, s.secondaryInk, readerBarSecondaryInk(s))
         }
+    }
+
+    /** Collapsed floating chevron button is more translucent yet keeps its icon >= 3:1 over page and ink. */
+    @Test
+    fun collapsedButtonAlphaIsMoreTranslucentAndKeepsIconLegible() {
+        assertTrue(READER_COLLAPSED_BUTTON_TINT_ALPHA < READER_GLASS_TINT_ALPHA)
+        surfaces.forEach { (name, s) ->
+            listOf(s.pageBackground, s.primaryInk).forEach { behind ->
+                val bar = s.chromeBackground.copy(alpha = READER_COLLAPSED_BUTTON_TINT_ALPHA).compositeOver(behind)
+                val r = ratio(s.primaryInk, bar)
+                assertTrue("$name icon ratio $r at $READER_COLLAPSED_BUTTON_TINT_ALPHA", r >= 3f)
+            }
+        }
+        val state = GlassTunerState()
+        assertEquals(
+            READER_COLLAPSED_BUTTON_TINT_ALPHA,
+            state.toReaderChromeSpec(false, Color.White, translucent = true).tintAlpha,
+            0f
+        )
+        assertEquals(
+            1f,
+            state.toReaderChromeSpec(false, Color.White, opaque = true, translucent = true).tintAlpha,
+            0f
+        )
     }
 
     /** Open settings make the bar solid; its chips carry a wash when switched on. */

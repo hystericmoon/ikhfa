@@ -124,7 +124,8 @@ class GlassTunerState {
         isDarkSurface: Boolean,
         chromeColor: Color,
         opaque: Boolean = false,
-        menu: Boolean = false
+        menu: Boolean = false,
+        translucent: Boolean = false
     ): OpticalGlassSpec = OpticalGlassSpec(
         refractionDp = 4.dp,
         // Below 0.35 the shader magnifies its centre; the real blur is [blurDp].
@@ -133,11 +134,12 @@ class GlassTunerState {
         bevelDp = 10.dp,
         tintAlpha = when {
             opaque -> 1f
+            translucent -> READER_COLLAPSED_BUTTON_TINT_ALPHA
             activeLookPreset == GlassLookPreset.FROSTED_GLASS -> READER_FROSTED_TINT_ALPHA
             menu -> READER_MENU_TINT_ALPHA
             else -> READER_GLASS_TINT_ALPHA
         },
-        elevationDp = 6.dp,
+        elevationDp = if (translucent && !opaque) 3.dp else 6.dp,
         borderWidthDp = 0.dp,
         borderAlpha = 0f,
         rimLight = 0f,
@@ -145,10 +147,15 @@ class GlassTunerState {
         isDarkGlass = isDarkSurface,
         tintColorOverride = chromeColor,
         fallbackKeepsTintAlpha = true,
-        blurDp = if (menu) 14.dp else 13.dp
+        blurDp = when {
+            translucent && !opaque -> 4.dp
+            menu -> 14.dp
+            else -> 13.dp
+        }
     )
 }
 
+internal const val READER_COLLAPSED_BUTTON_TINT_ALPHA = 0.56f
 internal const val READER_GLASS_TINT_ALPHA = 0.85f
 internal const val READER_MENU_TINT_ALPHA = 0.89f
 internal const val READER_FROSTED_TINT_ALPHA = 0.95f

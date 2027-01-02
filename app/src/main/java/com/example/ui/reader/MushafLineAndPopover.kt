@@ -310,7 +310,7 @@ internal fun MushafJustifiedTextLine(
         }
     }
 
-    val lineHeightSp = (effectiveFontSizeSp * 1.56f).sp
+    val lineHeightSp = (effectiveFontSizeSp * 1.38f).sp
     val naturalGapPx = with(density) { (preferences.wordSpacingDp * 0.65f).dp.roundToPx().coerceAtLeast(4) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

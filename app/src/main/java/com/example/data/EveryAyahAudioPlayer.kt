@@ -356,6 +356,61 @@ class EveryAyahAudioPlayer(
     }
 
     /**
+     * Points a paused or idle player at a newly selected surah/ayah without starting playback,
+     * so pressing Play next recites the ayah the reader switched to.
+     */
+    fun syncTargetAyah(
+        surah: Int,
+        ayah: Int,
+        rangeStartAyah: Int = 1,
+        rangeEndAyah: Int = ayah
+    ) {
+        val safeStart = minOf(rangeStartAyah, rangeEndAyah).coerceAtLeast(1)
+        val safeEnd = maxOf(rangeStartAyah, rangeEndAyah).coerceAtLeast(safeStart)
+        val safeAyah = ayah.coerceIn(safeStart, safeEnd)
+        val cur = _state.value
+        if (cur.surah == surah &&
+            cur.currentAyah == safeAyah &&
+            cur.rangeStartAyah == safeStart &&
+            cur.rangeEndAyah == safeEnd &&
+            !cur.isPlaying &&
+            !cur.isLoading &&
+            !cur.isInShadowPause
+        ) {
+            return
+        }
+        shadowPauseJob?.cancel()
+        playJob?.cancel()
+        segmentWatcherJob?.cancel()
+        activeAyahPhrases = emptyList()
+        loadedEveryAyahKey = null
+        clearNextPreload()
+        releasePlayer()
+        _state.update {
+            it.copy(
+                surah = surah,
+                currentAyah = safeAyah,
+                rangeStartAyah = safeStart,
+                rangeEndAyah = safeEnd,
+                surahQueue = emptyList(),
+                surahQueueIndex = 0,
+                currentRepeatIteration = 1,
+                isPlaying = false,
+                isLoading = false,
+                shadowPauseRemainingMs = 0L,
+                shadowPauseTotalMs = 0L,
+                phraseModeEnabled = false,
+                activePhraseIndex = null,
+                totalPhrases = 0,
+                errorMessage = null,
+                durationMs = 0L,
+                positionMs = 0L,
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
+            )
+        }
+    }
+
+    /**
      * Plays a brief reciter whisper cue for a single ayah (used in Hands-Free Commute / Prayer-Prep mode
      * and Word Inspector pronunciation preview) without looping.
      */
@@ -1151,6 +1206,7 @@ class EveryAyahAudioPlayer(
             }
         } else if (cur.surah != null && cur.currentAyah != null) {
             startAyahPlayback(cur.surah, cur.currentAyah)
+            startMediaService()
         }
     }
 

@@ -1084,7 +1084,7 @@ private fun MushafPrintedPagePanel(
                         val perLineFactor = when {
                             isCeremonialOpeningPage -> 1.82f
                             isTwoPageSpread -> 1.78f
-                            else -> 1.60f
+                            else -> 1.88f
                         }
 
                         // Responsive font size that honors user preference yet guarantees every line fits inside the page
@@ -1104,6 +1104,12 @@ private fun MushafPrintedPagePanel(
                             else -> minOf(userPreferredSp, with(density) { userPreferredSp.dp.toSp().value })
                         }
 
+                        val estimatedContentDp = (bannerCount * bannerHeightDp * fontScale) +
+                            (textLineSlots * baseLineFontSizeSp * perLineFactor * fontScale)
+                        val slackDp = (availableHeightDp - estimatedContentDp).coerceAtLeast(0f)
+                        val gapSlots = (madinahLines.size - 1).coerceAtLeast(1)
+                        val compactLineGapDp = (slackDp / gapSlots).coerceIn(0.5f, 3.5f)
+
                         val scrollState = rememberScrollState()
                         Column(
                             modifier = if (scrolls) {
@@ -1117,7 +1123,8 @@ private fun MushafPrintedPagePanel(
                             verticalArrangement = when {
                                 scrolls -> Arrangement.spacedBy(gapDp.dp)
                                 isCeremonialOpeningPage -> Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
-                                else -> Arrangement.SpaceBetween
+                                isTwoPageSpread -> Arrangement.SpaceBetween
+                                else -> Arrangement.spacedBy(compactLineGapDp.dp, Alignment.CenterVertically)
                             },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -1140,7 +1147,7 @@ private fun MushafPrintedPagePanel(
                                                 text = rememberQuranDrawText(lineItem.text, preferences.arabicFontOption),
                                                 fontFamily = fontFamily,
                                                 fontSize = (baseLineFontSizeSp * 0.94f).sp,
-                                                lineHeight = (baseLineFontSizeSp * 1.48f).sp,
+                                                lineHeight = (baseLineFontSizeSp * 1.36f).sp,
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 style = MaterialTheme.typography.bodyLarge.copy(

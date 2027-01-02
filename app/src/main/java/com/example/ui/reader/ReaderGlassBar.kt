@@ -14,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -119,13 +121,18 @@ internal fun readerBarRoomColors(colors: ReadingSurfaceColors, wash: Boolean = f
 
 /** The calm glass of the reader's floating chrome under the current look preset. */
 @Composable
-internal fun readerChromeSpec(surfaceColors: ReadingSurfaceColors, menu: Boolean = false): OpticalGlassSpec {
+internal fun readerChromeSpec(
+    surfaceColors: ReadingSurfaceColors,
+    menu: Boolean = false,
+    translucent: Boolean = false
+): OpticalGlassSpec {
     val tuner = LocalGlassTunerState.current ?: remember { GlassTunerState() }
     return tuner.toReaderChromeSpec(
         isDarkSurface = surfaceColors.isDark,
         chromeColor = surfaceColors.chromeBackground,
         opaque = rememberGlassTier() == GlassTier.SOLID,
-        menu = menu
+        menu = menu,
+        translucent = translucent
     )
 }
 
@@ -163,6 +170,7 @@ internal fun ReaderGlassBar(
     modifier: Modifier = Modifier,
     radius: Dp = ReaderDockRadius,
     menu: Boolean = false,
+    translucent: Boolean = false,
     backdrop: OpticalGlassBackdrop? = null,
     hazeState: HazeState? = null,
     content: @Composable BoxScope.() -> Unit
@@ -177,7 +185,7 @@ internal fun ReaderGlassBar(
         preset = OpticalGlassPreset.CRYSTAL,
         backdrop = backdrop.takeIf { live },
         hazeState = hazeState.takeIf { live },
-        specOverride = readerChromeSpec(surfaceColors, menu),
+        specOverride = readerChromeSpec(surfaceColors, menu, translucent),
         modifier = modifier
             // Content scrolls behind the bar; taps on its empty parts must not reach it.
             .pointerInput(Unit) { detectTapGestures { } }
@@ -185,35 +193,44 @@ internal fun ReaderGlassBar(
         content()
         if (live) {
             val isDark = surfaceColors.isDark
-            // Top inner liquid-glass catchlight sheen matching GlassPainter.lit().
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(shape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (isDark) 0.14f else 0.30f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            // Specular rim: bright top edge, soft sides, subtle bottom bounce.
+            val sheenAlpha = if (translucent) 0.10f else 0.14f
+            val lightSheenAlpha = if (translucent) 0.22f else 0.30f
+            val rimColors = if (translucent) {
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.28f else 0.78f),
+                    Color.White.copy(alpha = if (isDark) 0.12f else 0.36f),
+                    Color.White.copy(alpha = if (isDark) 0.18f else 0.48f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.42f else 0.95f),
+                    Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+                    Color.White.copy(alpha = if (isDark) 0.24f else 0.60f)
+                )
+            }
+            // Specular rim and top inner liquid-glass catchlight sheen matching GlassPainter.lit(),
+            // drawn on matchParentSize() so wrap-content bars never stretch to fill their parent.
             Box(
                 Modifier
                     .matchParentSize()
+                    .clip(shape)
+                    .drawBehind {
+                        val sheenH = 8.dp.toPx().coerceAtMost(size.height)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (isDark) sheenAlpha else lightSheenAlpha),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = sheenH
+                            ),
+                            size = Size(size.width, sheenH)
+                        )
+                    }
                     .border(
                         width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (isDark) 0.42f else 0.95f),
-                                Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
-                                Color.White.copy(alpha = if (isDark) 0.24f else 0.60f)
-                            )
-                        ),
+                        brush = Brush.verticalGradient(colors = rimColors),
                         shape = shape
                     )
             )

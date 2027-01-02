@@ -552,10 +552,34 @@ fun ReaderScreen(
         }
     }
 
-    // Mushaf mode opens full-screen in both portrait and landscape; tapping the page overlays controls without moving a word.
+    // Mushaf mode opens with non-overlapping bars in portrait and waits for a tap in short landscape windows.
     val isShortWindow = LocalConfiguration.current.screenHeightDp < ReaderShortWindowDp
-    val barsWaitForTap = isMushafMode
+    val barsWaitForTap = isMushafMode && isShortWindow
     var isHeaderExpanded by rememberSaveable { mutableStateOf(!barsWaitForTap) }
+
+    // Keep a paused/active player aligned when the reader switches to another surah in Ayah-by-Ayah mode.
+    LaunchedEffect(successState?.surah?.number, isMushafMode) {
+        val state = successState ?: return@LaunchedEffect
+        if (isMushafMode) return@LaunchedEffect
+        val live = audioPlayer.state.value
+        if (live.surah != null && live.surah != state.surah.number) {
+            val targetAyah = (selectedAyah ?: state.initialAyah).coerceIn(1, state.surah.ayahCount)
+            if (live.isPlaying || live.isLoading || live.isInShadowPause) {
+                audioPlayer.playRange(
+                    surah = state.surah.number,
+                    startAyah = targetAyah,
+                    endAyah = state.surah.ayahCount
+                )
+            } else {
+                audioPlayer.syncTargetAyah(
+                    surah = state.surah.number,
+                    ayah = targetAyah,
+                    rangeStartAyah = 1,
+                    rangeEndAyah = state.surah.ayahCount
+                )
+            }
+        }
+    }
 
     LaunchedEffect(
         audioState.surah,
@@ -655,8 +679,11 @@ fun ReaderScreen(
     val isSpread = LocalConfiguration.current.screenWidthDp.dp -
         pageSides.calculateLeftPadding(LayoutDirection.Ltr) -
         pageSides.calculateRightPadding(LayoutDirection.Ltr) >= MushafSpreadMinWidth
+    val mushafPageReady = successState?.activeMushafPage != null
+    // Without a page to tap (loading, error) the way back must stay on screen.
+    val areBarsShown = isHeaderExpanded || (barsWaitForTap && !mushafPageReady)
     var bottomBarPx by remember { mutableIntStateOf(0) }
-    var restingBarPx by remember(isAudioActive, LocalConfiguration.current) { mutableIntStateOf(0) }
+    var restingBarPx by remember(isAudioActive, selectedMushafAyah != null, areBarsShown, LocalConfiguration.current) { mutableIntStateOf(0) }
     var headerPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val listPadding = remember(density, statusBarTop) {
@@ -668,10 +695,6 @@ fun ReaderScreen(
             override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
         }
     }
-
-    val mushafPageReady = successState?.activeMushafPage != null
-    // Without a page to tap (loading, error) the way back must stay on screen.
-    val areBarsShown = isHeaderExpanded || (barsWaitForTap && !mushafPageReady)
 
     val copyAyahToClipboard: (Ayah) -> Unit = { ayah ->
         val surahName = successState?.surahMap?.get(ayah.surah)?.transliteration
@@ -829,7 +852,7 @@ fun ReaderScreen(
                             val range = mushafPageShown?.let { resolveMushafPagePrimaryRange(it) }
                                 ?: Triple(surahNumber, 1, successState.surah.ayahCount)
                             val (targetSurah, targetStart, targetEnd) = range
-                            ReaderBarVisibility(visible = !barsWaitForTap || areBarsShown) {
+                            ReaderBarVisibility(visible = !isMushafMode || areBarsShown) {
                                 ReaderActionBar(
                                     mushafPage = mushafPageShown?.pageNumber,
                                     surfaceColors = surfaceColors,
@@ -838,11 +861,22 @@ fun ReaderScreen(
                                     onExpand = { isHeaderExpanded = true },
                                     onGoToPage = turnMushafPage,
                                     onListen = {
-                                        audioPlayer.playRange(
-                                            surah = targetSurah,
-                                            startAyah = targetStart,
-                                            endAyah = targetEnd
-                                        )
+                                        if (mushafPageShown == null) {
+                                            val startAyah = (selectedAyah ?: currentVisibleAyah?.ayah ?: 1)
+                                                .coerceIn(1, successState.surah.ayahCount)
+                                            audioPlayer.playRange(
+                                                surah = surahNumber,
+                                                startAyah = 1,
+                                                endAyah = successState.surah.ayahCount,
+                                                startFromAyah = startAyah
+                                            )
+                                        } else {
+                                            audioPlayer.playRange(
+                                                surah = targetSurah,
+                                                startAyah = targetStart,
+                                                endAyah = targetEnd
+                                            )
+                                        }
                                     },
                                     onRecite = {
                                         audioPlayer.stop()
@@ -920,7 +954,10 @@ fun ReaderScreen(
                         ) {
                             if (isMushafMode && state.activeMushafPage != null) {
                                 MushafPageView(
-                                    modifier = if (barsWaitForTap && !isAudioActive) {
+                                    modifier = if (
+                                        (barsWaitForTap && !isAudioActive) ||
+                                        (!barsWaitForTap && !areBarsShown && !isAudioActive && selectedMushafAyah == null)
+                                    ) {
                                         Modifier.windowInsetsPadding(pageInsets)
                                     } else {
                                         Modifier.layout { measurable, constraints ->
@@ -943,9 +980,9 @@ fun ReaderScreen(
                                     playingAyah = audioState.currentAyah,
                                     playingWordIndex = playingWordIndex,
                                     topHeaderClearanceDp = if (headerPx > 0) {
-                                        with(density) { headerPx.toDp() } - statusBarTop + 4.dp
+                                        (with(density) { headerPx.toDp() } - statusBarTop).coerceAtLeast(0.dp)
                                     } else {
-                                        72.dp
+                                        68.dp
                                     },
                                     bottomPaddingDp = 4.dp,
                                     isHeaderExpanded = isHeaderExpanded,
@@ -962,6 +999,26 @@ fun ReaderScreen(
                                     selectedAyah = selectedMushafAyah,
                                     onSelectAyah = { ayah, wordIdx ->
                                         selectedMushafAyah = ayah?.let { it to wordIdx }
+                                        if (ayah != null) {
+                                            val live = audioPlayer.state.value
+                                            if (live.surah != null && (live.surah != ayah.surah || live.currentAyah != ayah.ayah)) {
+                                                val maxAyah = state.surahMap[ayah.surah]?.ayahCount ?: ayah.ayah
+                                                if (live.isPlaying || live.isLoading || live.isInShadowPause) {
+                                                    audioPlayer.playRange(
+                                                        surah = ayah.surah,
+                                                        startAyah = ayah.ayah,
+                                                        endAyah = maxAyah
+                                                    )
+                                                } else {
+                                                    audioPlayer.syncTargetAyah(
+                                                        surah = ayah.surah,
+                                                        ayah = ayah.ayah,
+                                                        rangeStartAyah = 1,
+                                                        rangeEndAyah = maxAyah
+                                                    )
+                                                }
+                                            }
+                                        }
                                     },
                                     onNavigatePage = turnMushafPage,
                                     onToggleMushafDisplayStyle = onToggleMushafDisplayStyle,
@@ -985,22 +1042,6 @@ fun ReaderScreen(
                                     }
                                 )
                             } else {
-                                // One file check per ayah, so off the main thread.
-                                val cachedCount by produceState(
-                                    0,
-                                    state.surah.number,
-                                    preferences.selectedReciter,
-                                    audioState.downloadProgress
-                                ) {
-                                    value = withContext(Dispatchers.IO) {
-                                        audioPlayer.countCachedAyat(
-                                            preferences.selectedReciter,
-                                            state.surah.number,
-                                            state.surah.ayahCount
-                                        )
-                                    }
-                                }
-
                                 val liftedBg = if (useAppThemePaper) {
                                     paperColors.lifted
                                 } else {
@@ -1020,19 +1061,7 @@ fun ReaderScreen(
                                         SurahOpeningHeader(
                                             surah = state.surah,
                                             preferences = contentPreferences,
-                                            surfaceColors = surfaceColors,
-                                            cachedAudioCount = cachedCount,
-                                            downloadProgress = audioState.downloadProgress,
-                                            onDownloadClick = {
-                                                audioPlayer.downloadSurahForOffline(
-                                                    surah = state.surah.number,
-                                                    ayahCount = state.surah.ayahCount,
-                                                    reciter = preferences.selectedReciter
-                                                )
-                                            },
-                                            onOpenMarkSurah = { showMarkSurahSheet = true },
-                                            hasSections = surahSections.size >= 2,
-                                            onOpenSections = { showSurahSectionsSheet = true }
+                                            surfaceColors = surfaceColors
                                         )
                                     }
 
@@ -1068,7 +1097,29 @@ fun ReaderScreen(
                                             latinTransliteration = state.latinTransliterations[ayah.ayah],
                                             translation = state.translations[ayah.ayah],
                                             translationMeta = state.translationMeta,
-                                            onToggleSelect = { viewModel.toggleSelectedAyah(ayah.ayah) },
+                                            onToggleSelect = {
+                                                val switchingToNewAyah = selectedAyah != ayah.ayah
+                                                viewModel.toggleSelectedAyah(ayah.ayah)
+                                                if (switchingToNewAyah) {
+                                                    val live = audioPlayer.state.value
+                                                    if (live.surah != null && (live.surah != ayah.surah || live.currentAyah != ayah.ayah)) {
+                                                        if (live.isPlaying || live.isLoading || live.isInShadowPause) {
+                                                            audioPlayer.playRange(
+                                                                surah = ayah.surah,
+                                                                startAyah = ayah.ayah,
+                                                                endAyah = state.surah.ayahCount
+                                                            )
+                                                        } else {
+                                                            audioPlayer.syncTargetAyah(
+                                                                surah = ayah.surah,
+                                                                ayah = ayah.ayah,
+                                                                rangeStartAyah = 1,
+                                                                rangeEndAyah = state.surah.ayahCount
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            },
                                             onInspectWord = { wordIdx ->
                                                 activeWordInspection = WordInspectionRequest(ayah, wordIdx)
                                                 viewModel.inspectWordOccurrences(ayah, wordIdx)
@@ -1133,6 +1184,80 @@ fun ReaderScreen(
                     activePage?.let { resolveMushafPagePrimaryRange(it)?.first }
                         ?.let { surahMap?.get(it) }
                 }
+                val activeMenuSurah = (if (isMushafMode) activePageSurah else null) ?: successState?.surah
+                // One file check per ayah, so off the main thread.
+                val cachedCount by produceState(
+                    0,
+                    activeMenuSurah?.number,
+                    activeMenuSurah?.ayahCount,
+                    preferences.selectedReciter,
+                    audioState.downloadProgress
+                ) {
+                    val target = activeMenuSurah
+                    value = if (target != null) {
+                        withContext(Dispatchers.IO) {
+                            audioPlayer.countCachedAyat(
+                                preferences.selectedReciter,
+                                target.number,
+                                target.ayahCount
+                            )
+                        }
+                    } else {
+                        0
+                    }
+                }
+                val downloadProgress = audioState.downloadProgress
+                val surahMenuItems = if (activeMenuSurah != null) {
+                    buildList {
+                        add(
+                            RoomMenuItem(
+                                label = lString(R.string.reader_mark_surah),
+                                icon = RoomIcons.Check,
+                                testTag = "header_mark_surah_btn",
+                                onClick = { showMarkSurahSheet = true }
+                            )
+                        )
+                        add(
+                            RoomMenuItem(
+                                label = if (downloadProgress != null) {
+                                    lString(
+                                        R.string.reader_downloading_audio,
+                                        downloadProgress.first,
+                                        downloadProgress.second
+                                    )
+                                } else {
+                                    lString(
+                                        R.string.reader_cached_count,
+                                        cachedCount,
+                                        activeMenuSurah.ayahCount
+                                    )
+                                },
+                                icon = RoomIcons.Download,
+                                testTag = "header_download_audio_btn",
+                                enabled = downloadProgress == null,
+                                onClick = {
+                                    audioPlayer.downloadSurahForOffline(
+                                        surah = activeMenuSurah.number,
+                                        ayahCount = activeMenuSurah.ayahCount,
+                                        reciter = preferences.selectedReciter
+                                    )
+                                }
+                            )
+                        )
+                        if (surahSections.size >= 2 && !isMushafMode) {
+                            add(
+                                RoomMenuItem(
+                                    label = lString(R.string.surah_sections_btn),
+                                    icon = RoomIcons.Queue,
+                                    testTag = "header_surah_sections_btn",
+                                    onClick = { showSurahSectionsSheet = true }
+                                )
+                            )
+                        }
+                    }
+                } else {
+                    emptyList()
+                }
                 val headerTitle = when {
                     successState == null -> ""
                     isMushafMode && activePage != null -> activePageSurah?.transliteration ?: successState.surah.transliteration
@@ -1163,6 +1288,7 @@ fun ReaderScreen(
                     status = headerStatus,
                     isMushafMode = isMushafMode,
                     hasSavedBookmarks = preferences.savedBookmarks.isNotEmpty(),
+                    surahMenuItems = surahMenuItems,
                     onStatusClick = if (isMushafMode) {
                         { jumpSheetRequestId += 1 }
                     } else null,
@@ -1502,6 +1628,7 @@ private fun ReaderRoomHeader(
     status: String,
     isMushafMode: Boolean,
     hasSavedBookmarks: Boolean,
+    surahMenuItems: List<RoomMenuItem> = emptyList(),
     onStatusClick: (() -> Unit)?,
     onNavigateBack: () -> Unit,
     onToggleMushaf: () -> Unit,
@@ -1609,7 +1736,7 @@ private fun ReaderRoomHeader(
                                         .testTag("appearance_button")
                                 )
                                 RoomMenu(
-                                    items = listOf(
+                                    items = surahMenuItems + listOf(
                                         RoomMenuItem(
                                             label = lString(R.string.reader_menu_saved_ayat),
                                             icon = if (hasSavedBookmarks) RoomIcons.SaveFilled else RoomIcons.Save,
@@ -1661,6 +1788,7 @@ private fun ReaderShowBarsButton(
             ReaderGlassBar(
                 surfaceColors = surfaceColors,
                 radius = circle / 2,
+                translucent = true,
                 backdrop = glass.backdrop,
                 hazeState = glass.hazeState,
                 modifier = Modifier.size(circle)
@@ -1737,18 +1865,11 @@ private fun ReaderHeaderBarRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SurahOpeningHeader(
     surah: SurahInfo,
     preferences: ReaderPreferences,
-    surfaceColors: ReadingSurfaceColors,
-    cachedAudioCount: Int,
-    downloadProgress: Pair<Int, Int>?,
-    onDownloadClick: () -> Unit,
-    onOpenMarkSurah: () -> Unit,
-    hasSections: Boolean = false,
-    onOpenSections: () -> Unit = {}
+    surfaceColors: ReadingSurfaceColors
 ) {
     val language = LocalAppLanguage.current
     val revelationLabel = when (surah.revelationType) {
@@ -1769,204 +1890,110 @@ private fun SurahOpeningHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = if (compact) 6.dp else 14.dp),
+            .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (compact) {
-            // Surah transliteration is already visible in the top bar directly above.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (showMeaning) {
+        // Top surah metadata block (clearly separated from Bismillah & ayahs below)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (compact) 6.dp else 12.dp, bottom = if (compact) 10.dp else 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (compact) {
+                // Surah transliteration is already visible in the top bar directly above.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (showMeaning) {
+                            Text(
+                                text = meaning,
+                                style = RoomType.RowTitle,
+                                color = surfaceColors.primaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Text(
-                            text = meaning,
-                            style = RoomType.RowTitle,
-                            color = surfaceColors.primaryInk,
+                            text = metaLine,
+                            style = RoomType.Small,
+                            color = surfaceColors.secondaryInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = metaLine,
-                        style = RoomType.Small,
-                        color = surfaceColors.secondaryInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Text(
+                            text = surah.arabicName,
+                            fontFamily = AmiriFontFamily,
+                            fontSize = 28.sp,
+                            lineHeight = 36.sp,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontWeight = FontWeight.Normal,
+                                letterSpacing = 0.sp,
+                                localeList = LocaleList("ar")
+                            ),
+                            color = surfaceColors.primaryInk,
+                            textAlign = TextAlign.End
+                        )
+                    }
                 }
+            } else {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
                         text = surah.arabicName,
                         fontFamily = AmiriFontFamily,
-                        fontSize = 28.sp,
-                        lineHeight = 36.sp,
+                        fontSize = 32.sp,
+                        lineHeight = 44.sp,
                         style = MaterialTheme.typography.displaySmall.copy(
                             fontWeight = FontWeight.Normal,
                             letterSpacing = 0.sp,
                             localeList = LocaleList("ar")
                         ),
                         color = surfaceColors.primaryInk,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-            }
-        } else {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+
+                Spacer(modifier = Modifier.height(4.dp))
+
                 Text(
-                    text = surah.arabicName,
-                    fontFamily = AmiriFontFamily,
-                    fontSize = 32.sp,
-                    lineHeight = 44.sp,
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.sp,
-                        localeList = LocaleList("ar")
-                    ),
+                    text = surah.transliteration,
+                    style = RoomType.Heading,
                     color = surfaceColors.primaryInk,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    textAlign = TextAlign.Center
                 )
-            }
 
-            Spacer(modifier = Modifier.height(4.dp))
+                if (showMeaning) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = meaning,
+                        style = RoomType.Body,
+                        color = surfaceColors.secondaryInk,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
-            Text(
-                text = surah.transliteration,
-                style = RoomType.Heading,
-                color = surfaceColors.primaryInk,
-                textAlign = TextAlign.Center
-            )
+                Spacer(modifier = Modifier.height(4.dp))
 
-            if (showMeaning) {
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = meaning,
-                    style = RoomType.Body,
+                    text = metaLine,
+                    style = RoomType.Small,
                     color = surfaceColors.secondaryInk,
                     textAlign = TextAlign.Center
                 )
             }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = metaLine,
-                style = RoomType.Small,
-                color = surfaceColors.secondaryInk,
-                textAlign = TextAlign.Center
-            )
         }
 
-        Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
-
-        if (compact) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OpeningCompactAction(
-                    icon = RoomIcons.Check,
-                    label = lString(R.string.reader_mark_surah),
-                    surfaceColors = surfaceColors,
-                    onClick = onOpenMarkSurah,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("header_mark_surah_btn")
-                )
-
-                OpeningCompactAction(
-                    icon = RoomIcons.Download,
-                    label = if (downloadProgress != null) {
-                        lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
-                    } else {
-                        lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
-                    },
-                    surfaceColors = surfaceColors,
-                    enabled = downloadProgress == null,
-                    contentDescription = lString(R.string.cd_download_surah_audio),
-                    onClick = onDownloadClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("header_download_audio_btn")
-                )
-
-                if (hasSections) {
-                    val sectionsCd = lString(R.string.surah_sections_btn)
-                    val rimBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (surfaceColors.isDark) 0.28f else 0.75f),
-                            surfaceColors.hairlineBorder
-                        )
-                    )
-                    Surface(
-                        onClick = onOpenSections,
-                        shape = RoundedCornerShape(16.dp),
-                        color = surfaceColors.primaryInk.copy(alpha = if (surfaceColors.isDark) 0.08f else 0.05f),
-                        border = BorderStroke(1.dp, rimBrush),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("header_surah_sections_btn")
-                            .semantics {
-                                this.contentDescription = sectionsCd
-                            }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = RoomIcons.Queue,
-                                contentDescription = null,
-                                tint = surfaceColors.primaryInk,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OpeningCompactAction(
-                    icon = RoomIcons.Check,
-                    label = lString(R.string.reader_mark_surah),
-                    surfaceColors = surfaceColors,
-                    onClick = onOpenMarkSurah,
-                    modifier = Modifier.testTag("header_mark_surah_btn")
-                )
-
-                OpeningCompactAction(
-                    icon = RoomIcons.Download,
-                    label = if (downloadProgress != null) {
-                        lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
-                    } else {
-                        lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
-                    },
-                    surfaceColors = surfaceColors,
-                    enabled = downloadProgress == null,
-                    contentDescription = lString(R.string.cd_download_surah_audio),
-                    onClick = onDownloadClick,
-                    modifier = Modifier.testTag("header_download_audio_btn")
-                )
-
-                if (hasSections) {
-                    OpeningCompactAction(
-                        icon = RoomIcons.Queue,
-                        label = lString(R.string.surah_sections_btn),
-                        surfaceColors = surfaceColors,
-                        onClick = onOpenSections,
-                        modifier = Modifier.testTag("header_surah_sections_btn")
-                    )
-                }
-            }
-        }
+        // Divider strictly between surah info header and Bismillah / surah content
+        HorizontalDivider(thickness = 1.dp, color = surfaceColors.hairlineBorder)
 
         if (!surah.bismillah.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
+            Spacer(modifier = Modifier.height(if (compact) 12.dp else 16.dp))
             val bismillahSize = (preferences.arabicFontSizeSp * 0.92f).coerceIn(22f, 40f)
             val formattedBismillah = remember(surah.bismillah, preferences.scriptStyle) {
                 surah.bismillah.split(" ").joinToString(" ") {
@@ -1989,61 +2016,7 @@ private fun SurahOpeningHeader(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
-        HorizontalDivider(thickness = 1.dp, color = surfaceColors.hairlineBorder)
-    }
-}
-
-@Composable
-private fun OpeningCompactAction(
-    icon: ImageVector,
-    label: String,
-    surfaceColors: ReadingSurfaceColors,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    contentDescription: String? = null
-) {
-    val rimBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (surfaceColors.isDark) 0.28f else 0.75f),
-            surfaceColors.hairlineBorder
-        )
-    )
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        color = surfaceColors.primaryInk.copy(alpha = if (surfaceColors.isDark) 0.08f else 0.05f),
-        border = BorderStroke(1.dp, rimBrush),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .then(
-                if (contentDescription != null) {
-                    Modifier.semantics { this.contentDescription = "$contentDescription: $label" }
-                } else Modifier
-            )
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = surfaceColors.primaryInk,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = label,
-                style = RoomType.Action,
-                color = surfaceColors.primaryInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(modifier = Modifier.height(if (compact) 4.dp else 8.dp))
         }
     }
 }
