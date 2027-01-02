@@ -39,13 +39,40 @@ class ColabTenXSuiteTest {
     @Test
     fun bundledMutashabihatTraps_parseCleanlyAndCoverAllKinds() {
         val traps = MutashabihatTrapsParser.parseJson(openPackText("mutashabihat_traps.json.gz"))
-        assertTrue("Expected >= 400 traps, got ${traps.size}", traps.size >= 400)
+        assertTrue("Expected >= 900 fused traps, got ${traps.size}", traps.size >= 900)
         val kinds = traps.map { it.kind }.toSet()
         assertTrue(MutashabihTrapKind.OPENING in kinds)
         assertTrue(MutashabihTrapKind.ENDING in kinds)
         assertTrue(MutashabihTrapKind.INTERIOR in kinds)
         assertTrue(traps.all { it.surah1 in 1..114 && it.surah2 in 1..114 && it.ayah1 >= 1 && it.ayah2 >= 1 })
         assertTrue(traps.all { it.diffIndices1.isNotEmpty() || it.diffIndices2.isNotEmpty() })
+    }
+
+    @Test
+    fun bundledColabAcousticContours_coverHusaryAlafasyAndMinshawi() {
+        listOf("husary", "alafasy", "minshawi").forEach { reciter ->
+            val map = AcousticContourParser.parseJson(openPackText("acoustic_contours/$reciter.json.gz"))
+            assertTrue("Expected >= 6220 ayahs for $reciter, got ${map.size}", map.size >= 6220)
+            val fatihah = map[1001]
+            assertNotNull("Missing 1:1 for $reciter", fatihah)
+            assertEquals(32, fatihah!!.pitchBins.size)
+            assertEquals(32, fatihah.energyBins.size)
+            assertTrue(fatihah.pitchBins.any { it > 0f })
+            assertEquals(4, fatihah.wordDurationsMs.size)
+        }
+    }
+
+    @Test
+    fun bundledQuranHadithLinks_containVerifiedPointersWithoutHadithText() {
+        val raw = openPackText("quran_hadith_links.json.gz")
+        val links = QuranHadithLinkParser.parseJson(raw)
+        assertTrue("Expected >= 700 linked ayahs, got ${links.size}", links.size >= 700)
+        val totalPointers = links.values.sumOf { it.size }
+        assertTrue("Expected >= 2000 pointers, got $totalPointers", totalPointers >= 2000)
+        val ayatKursi = links[2255].orEmpty()
+        assertTrue("Expected Bukhari 2311 linked to 2:255", ayatKursi.any { it.ref == "bukhari:2311" })
+        val validBooks = setOf("bukhari", "muslim", "abudawud", "tirmidhi", "nasai", "ibnmajah")
+        assertTrue(links.values.flatten().all { it.bookKey in validBooks && it.hadithNumber > 0 })
     }
 
     @Test
