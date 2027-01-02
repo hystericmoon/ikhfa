@@ -54,7 +54,7 @@
     <string name="reader_recite_btn">Recite</string>
     <string name="reader_listen_btn">Listen</string>
     <string name="reader_mark_surah">Mark surah</string>
-    <string name="reader_cached_count">%1$d/%2$d cached offline</string>
+    <string name="reader_cached_count">%1$d/%2$d offline</string>
     <string name="reader_downloading_audio">Downloading %1$d/%2$d…</string>
 
     <!-- Listen Bar (Phase 5) -->
@@ -378,7 +378,7 @@
     <string name="mushaf_anchor_recall">Recall</string>
 
     <!-- AI Tajweed & Pronunciation Coach -->
-    <string name="tajweed_coach_check_btn">Check tajweed with AI coach</string>
+    <string name="tajweed_coach_check_btn">Tajweed coach</string>
     <string name="tajweed_coach_analyzing">Listening to your tajweed…</string>
     <string name="tajweed_coach_title">AI tajweed coach</string>
     <string name="tajweed_coach_strengths">What you did well</string>

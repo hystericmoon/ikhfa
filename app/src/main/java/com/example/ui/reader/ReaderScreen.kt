@@ -1863,35 +1863,51 @@ private fun SurahOpeningHeader(
         Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
         if (compact) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                OpeningCompactAction(
-                    icon = RoomIcons.Check,
-                    label = lString(R.string.reader_mark_surah),
-                    surfaceColors = surfaceColors,
-                    onClick = onOpenMarkSurah,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("header_mark_surah_btn")
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OpeningCompactAction(
+                        icon = RoomIcons.Check,
+                        label = lString(R.string.reader_mark_surah),
+                        surfaceColors = surfaceColors,
+                        onClick = onOpenMarkSurah,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("header_mark_surah_btn")
+                    )
 
-                OpeningCompactAction(
-                    icon = RoomIcons.Download,
-                    label = if (downloadProgress != null) {
-                        lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
-                    } else {
-                        lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
-                    },
-                    surfaceColors = surfaceColors,
-                    enabled = downloadProgress == null,
-                    contentDescription = lString(R.string.cd_download_surah_audio),
-                    onClick = onDownloadClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("header_download_audio_btn")
-                )
+                    OpeningCompactAction(
+                        icon = RoomIcons.Download,
+                        label = if (downloadProgress != null) {
+                            lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
+                        } else {
+                            lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
+                        },
+                        surfaceColors = surfaceColors,
+                        enabled = downloadProgress == null,
+                        contentDescription = lString(R.string.cd_download_surah_audio),
+                        onClick = onDownloadClick,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("header_download_audio_btn")
+                    )
+                }
+                if (hasSections) {
+                    OpeningCompactAction(
+                        icon = RoomIcons.Queue,
+                        label = lString(R.string.surah_sections_btn),
+                        surfaceColors = surfaceColors,
+                        onClick = onOpenSections,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("header_surah_sections_btn")
+                    )
+                }
             }
         } else {
             FlowRow(

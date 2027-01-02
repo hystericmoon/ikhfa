@@ -261,17 +261,41 @@ private fun SearchResults(
 
     var conceptMatches by remember { mutableStateOf<List<SearchConcept>>(emptyList()) }
     var featuredConcepts by remember { mutableStateOf<List<SearchConcept>>(emptyList()) }
+    var conceptSurahNames by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var conceptSnippets by remember { mutableStateOf<Map<Pair<Int, Int>, String>>(emptyMap()) }
     LaunchedEffect(Unit) {
         featuredConcepts = runCatching {
             appGraph.conceptSearchRepository.getAllConcepts().take(6)
         }.getOrDefault(emptyList())
+        conceptSurahNames = runCatching {
+            appGraph.quranRepository.getSurahs().associate { it.number to it.transliteration }
+        }.getOrDefault(emptyMap())
     }
-    LaunchedEffect(state.query, state.scope) {
-        conceptMatches = if (state.query.length >= 2 && (state.scope == SearchScope.ALL || state.scope == SearchScope.QURAN)) {
+    LaunchedEffect(state.query, state.scope, preferences.selectedTranslationKey, language) {
+        val matched = if (state.query.length >= 2 && (state.scope == SearchScope.ALL || state.scope == SearchScope.QURAN)) {
             runCatching { appGraph.conceptSearchRepository.matchQuery(state.query, maxConcepts = 2) }
                 .getOrDefault(emptyList())
         } else {
             emptyList()
+        }
+        conceptMatches = matched
+        if (matched.isNotEmpty()) {
+            val transKey = preferences.selectedTranslationKey.ifBlank { language.defaultTranslationKey() }
+            val bySurah = matched.flatMap { it.ayat.take(4) }.groupBy { it.surah }
+            val snippets = HashMap<Pair<Int, Int>, String>()
+            for ((surahNum, refs) in bySurah) {
+                val surahTrans = runCatching {
+                    appGraph.translationRepository.getSurahTranslations(transKey, surahNum)
+                }.getOrDefault(emptyMap())
+                for (ref in refs) {
+                    surahTrans[ref.ayah]?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { txt ->
+                        snippets[ref.surah to ref.ayah] = if (txt.length > 92) txt.take(91).trimEnd() + "…" else txt
+                    }
+                }
+            }
+            conceptSnippets = snippets
+        } else {
+            conceptSnippets = emptyMap()
         }
     }
 
@@ -332,6 +356,32 @@ private fun SearchResults(
                     }
                 }
                 if (topics) {
+                    if (state.query.isBlank() && !hasChips && (state.scope == SearchScope.ALL || state.scope == SearchScope.TOPICS) && featuredConcepts.isNotEmpty()) {
+                        item(key = "hdr_feelings_topics") { SearchHeading(lString(R.string.concept_search_browse_heading)) }
+                        item(key = "feelings_chips_topics") {
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = SearchInset, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                featuredConcepts.forEach { concept ->
+                                    RoomButton(
+                                        text = concept.localizedTitle(language),
+                                        onClick = {
+                                            val q = if (language == AppLanguage.INDONESIAN) {
+                                                concept.titleId.split(" ").first()
+                                            } else {
+                                                concept.titleEn.split(" ").first()
+                                            }
+                                            viewModel.onQueryChange(q)
+                                        },
+                                        style = RoomButtonStyle.SECONDARY
+                                    )
+                                }
+                            }
+                        }
+                    }
                     item(key = "topics_header") { SearchHeading(lString(R.string.topics_heading)) }
                     itemsIndexed(items = state.topics, key = { _, it -> "topic_${it.id}" }) { index, topic ->
                         TopicRow(
@@ -384,17 +434,23 @@ private fun SearchResults(
                 }
 
                 if (conceptMatches.isNotEmpty()) {
-                    item(key = "hdr_concepts") { SearchHeading(lString(R.string.concept_search_heading)) }
                     conceptMatches.forEach { concept ->
+                        val refs = concept.ayat.take(4)
+                        item(key = "hdr_concept_${concept.key}") {
+                            SearchHeading(concept.localizedTitle(language))
+                        }
                         itemsIndexed(
-                            items = concept.ayat.take(4),
+                            items = refs,
                             key = { _, ref -> "cm_${concept.key}_${ref.surah}_${ref.ayah}" }
                         ) { idx, ref ->
+                            val surahName = conceptSurahNames[ref.surah]
+                                ?: lString(R.string.surah_fallback_name, ref.surah)
+                            val snippet = conceptSnippets[ref.surah to ref.ayah]
                             RoomRow(
-                                title = concept.localizedTitle(language),
-                                supporting = lString(R.string.concept_search_open_ayah, ref.surah, ref.ayah),
+                                title = "$surahName ${ref.surah}:${ref.ayah}",
+                                supporting = snippet ?: lString(R.string.concept_search_open_ayah, ref.surah, ref.ayah),
                                 onClick = { actions.onOpenReader(ref.surah, ref.ayah) },
-                                place = groupPlace(idx, concept.ayat.take(4).size),
+                                place = groupPlace(idx, refs.size),
                                 modifier = Modifier.padding(horizontal = SearchInset).testTag("concept_hit_${concept.key}_${ref.surah}_${ref.ayah}")
                             )
                         }

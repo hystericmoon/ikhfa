@@ -54,7 +54,7 @@
     <string name="reader_recite_btn">Setor</string>
     <string name="reader_listen_btn">Dengar</string>
     <string name="reader_mark_surah">Tandai surah</string>
-    <string name="reader_cached_count">%1$d/%2$d tersimpan offline</string>
+    <string name="reader_cached_count">%1$d/%2$d offline</string>
     <string name="reader_downloading_audio">Mengunduh %1$d/%2$d…</string>
 
     <!-- Listen Bar (Phase 5) -->
@@ -376,7 +376,7 @@
     <string name="mushaf_anchor_recall">Uji</string>
 
     <!-- Pelatih Tajwid & Makharij AI -->
-    <string name="tajweed_coach_check_btn">Periksa tajwid dengan pelatih AI</string>
+    <string name="tajweed_coach_check_btn">Pelatih tajwid</string>
     <string name="tajweed_coach_analyzing">Menyimak tajwid Anda…</string>
     <string name="tajweed_coach_title">Pelatih tajwid AI</string>
     <string name="tajweed_coach_strengths">Yang sudah baik</string>
