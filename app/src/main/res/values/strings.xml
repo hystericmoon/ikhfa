@@ -1052,6 +1052,8 @@
     <string name="reciter_profile_barhaji">Imam since 2024 (present)</string>
     <string name="reciter_profile_baleela">Imam since 2013 (present)</string>
     <string name="reciter_profile_badr_turki">Imam since 2024 (present)</string>
+    <string name="reciter_profile_juhany">Imam since 2005 (present)</string>
+    <string name="reciter_profile_ali_jaber">Imam (1981–1989)</string>
     <string name="display_footnotes">Footnotes</string>
     <string name="display_footnotes_note">Show inline markers and footnote chips under translations</string>
     <string name="cd_expand_reader_bar">Show reader actions</string>

@@ -22,6 +22,6 @@ Two toggleable Colab notebooks power Ikhfa's offline packs with **zero new Andro
 
 | Group | Source | Reciters |
 | :--- | :--- | :--- |
-| **Hifz & Classic (7)** | EveryAyah (5) + MP3Quran (2) | `alafasy`, `husary`, `husary_muallim`, `minshawi`, `abdullah_al_matrood` *(pending Colab)*, `saad_al_ghamdi` *(pending Colab)*, `raad_al_kurdi` *(pending Colab)* |
-| **Masjidil Haram (7)** | EveryAyah (4) + MP3Quran (3) | `sudais`, `maher_al_muaiqly`, `yasser_al_dosari`, `bandar_baleela`, `badr_al_turki`, `abdullah_al_juhany` *(pending Colab)*, `ali_jaber` *(pending Colab)* |
+| **Hifz & Classic (7)** | EveryAyah (5) + MP3Quran (2) | `alafasy`, `husary`, `husary_muallim`, `minshawi`, `abdullah_al_matrood`, `saad_al_ghamdi`, `raad_al_kurdi` |
+| **Masjidil Haram (7)** | EveryAyah (4) + MP3Quran (3) | `sudais`, `maher_al_muaiqly`, `yasser_al_dosari`, `bandar_baleela`, `badr_al_turki`, `abdullah_al_juhany`, `ali_jaber` |
 | **Masjid Nabawi (6)** | EveryAyah (2) + MP3Quran (4) | `hudhaify`, `salah_al_budair`, `abdullah_al_buayjaan`, `ahmad_talib_hameed`, `abdullah_al_qarafi`, `muhammad_barhaji` |

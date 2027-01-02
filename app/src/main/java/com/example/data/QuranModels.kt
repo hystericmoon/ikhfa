@@ -396,6 +396,46 @@ enum class ReciterOption(
         mp3QuranReadId = 254,
         mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/badr-turki/r1/"
     ),
+    ABDULLAH_AL_JUHANY(
+        id = "abdullah_al_juhany",
+        displayName = "Abdullah Awad Al-Juhany",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_juhany
+    ),
+    ALI_JABER(
+        id = "ali_jaber",
+        displayName = "Ali Jaber",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_ali_jaber",
+        group = ReciterGroup.MASJIDIL_HARAM,
+        imamProfileRes = R.string.reciter_profile_ali_jaber,
+        mp3QuranReadId = 76,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/ali-jaber/r1/"
+    ),
+    ABDULLAH_AL_MATROOD(
+        id = "abdullah_al_matrood",
+        displayName = "Abdullah Al-Matrood",
+        styleLabel = "Murattal · 128 kbps",
+        everyAyahFolder = "Abdullah_Matroud_128kbps"
+    ),
+    SAAD_AL_GHAMDI(
+        id = "saad_al_ghamdi",
+        displayName = "Saad Al-Ghamidi",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_saad_ghamdi",
+        mp3QuranReadId = 30,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/"
+    ),
+    RAAD_AL_KURDI(
+        id = "raad_al_kurdi",
+        displayName = "Raad Muhammad Al-Kurdi",
+        styleLabel = "Murattal · MP3Quran",
+        everyAyahFolder = "mp3quran_raad_kurdi",
+        mp3QuranReadId = 221,
+        mp3QuranServerUrl = "https://cdn.mp3quran.net/audio/raad-kurdi/r1/"
+    ),
     HUDHAIFY(
         id = "hudhaify",
         displayName = "Ali Al-Hudhaify",

@@ -1048,6 +1048,8 @@
     <string name="reciter_profile_barhaji">Imam sejak 2024 (aktif)</string>
     <string name="reciter_profile_baleela">Imam sejak 2013 (aktif)</string>
     <string name="reciter_profile_badr_turki">Imam sejak 2024 (aktif)</string>
+    <string name="reciter_profile_juhany">Imam sejak 2005 (aktif)</string>
+    <string name="reciter_profile_ali_jaber">Imam (1981–1989)</string>
     <string name="display_footnotes">Catatan kaki</string>
     <string name="display_footnotes_note">Tampilkan angka dan tombol catatan kaki di terjemahan</string>
     <string name="cd_expand_reader_bar">Tampilkan aksi baca</string>

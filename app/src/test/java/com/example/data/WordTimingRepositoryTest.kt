@@ -167,7 +167,7 @@ class WordTimingRepositoryTest {
         val quran = AssetQuranRepository(context)
         val allAyat = quran.getAllAyat()
         assertEquals(6236, allAyat.size)
-        assertEquals(15, ReciterOption.entries.size)
+        assertEquals(20, ReciterOption.entries.size)
 
         val kursi = allAyat.first { it.surah == 2 && it.ayah == 255 }
         val failures = mutableListOf<String>()

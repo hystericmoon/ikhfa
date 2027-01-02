@@ -12,11 +12,11 @@ import org.junit.Test
 class PersonalizationPackTest {
 
     @Test
-    fun reciterOptions_containsFifteenCuratedUniqueReciters() {
+    fun reciterOptions_containsTwentyCuratedUniqueReciters() {
         val entries = ReciterOption.entries
-        assertEquals(15, entries.size)
-        assertEquals(9, entries.count { !it.isMp3QuranSource })
-        assertEquals(6, entries.count { it.isMp3QuranSource })
+        assertEquals(20, entries.size)
+        assertEquals(11, entries.count { !it.isMp3QuranSource })
+        assertEquals(9, entries.count { it.isMp3QuranSource })
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
         assertEquals(entries.size, entries.map { it.everyAyahFolder }.toSet().size)
 
@@ -30,10 +30,10 @@ class PersonalizationPackTest {
             }
         }
 
-        // Legacy removed reciter IDs fall back safely to Alafasy
+        // Legacy removed reciter IDs fall back safely to Alafasy; re-added reciters resolve to themselves
         assertEquals(ReciterOption.ALAFASY, ReciterOption.fromId("abdul_basit"))
-        assertEquals(ReciterOption.ALAFASY, ReciterOption.fromId("saad_al_ghamdi"))
-        assertEquals(ReciterOption.ALAFASY, ReciterOption.fromId("ali_jaber"))
+        assertEquals(ReciterOption.SAAD_AL_GHAMDI, ReciterOption.fromId("saad_al_ghamdi"))
+        assertEquals(ReciterOption.ALI_JABER, ReciterOption.fromId("ali_jaber"))
     }
 
     @Test
