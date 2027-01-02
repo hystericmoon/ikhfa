@@ -1863,50 +1863,66 @@ private fun SurahOpeningHeader(
         Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
         if (compact) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OpeningCompactAction(
-                        icon = RoomIcons.Check,
-                        label = lString(R.string.reader_mark_surah),
-                        surfaceColors = surfaceColors,
-                        onClick = onOpenMarkSurah,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("header_mark_surah_btn")
-                    )
+                OpeningCompactAction(
+                    icon = RoomIcons.Check,
+                    label = lString(R.string.reader_mark_surah),
+                    surfaceColors = surfaceColors,
+                    onClick = onOpenMarkSurah,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_mark_surah_btn")
+                )
 
-                    OpeningCompactAction(
-                        icon = RoomIcons.Download,
-                        label = if (downloadProgress != null) {
-                            lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
-                        } else {
-                            lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
-                        },
-                        surfaceColors = surfaceColors,
-                        enabled = downloadProgress == null,
-                        contentDescription = lString(R.string.cd_download_surah_audio),
-                        onClick = onDownloadClick,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("header_download_audio_btn")
-                    )
-                }
+                OpeningCompactAction(
+                    icon = RoomIcons.Download,
+                    label = if (downloadProgress != null) {
+                        lString(R.string.reader_downloading_audio, downloadProgress.first, downloadProgress.second)
+                    } else {
+                        lString(R.string.reader_cached_count, cachedAudioCount, surah.ayahCount)
+                    },
+                    surfaceColors = surfaceColors,
+                    enabled = downloadProgress == null,
+                    contentDescription = lString(R.string.cd_download_surah_audio),
+                    onClick = onDownloadClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_download_audio_btn")
+                )
+
                 if (hasSections) {
-                    OpeningCompactAction(
-                        icon = RoomIcons.Queue,
-                        label = lString(R.string.surah_sections_btn),
-                        surfaceColors = surfaceColors,
-                        onClick = onOpenSections,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("header_surah_sections_btn")
+                    val sectionsCd = lString(R.string.surah_sections_btn)
+                    val rimBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (surfaceColors.isDark) 0.28f else 0.75f),
+                            surfaceColors.hairlineBorder
+                        )
                     )
+                    Surface(
+                        onClick = onOpenSections,
+                        shape = RoundedCornerShape(16.dp),
+                        color = surfaceColors.primaryInk.copy(alpha = if (surfaceColors.isDark) 0.08f else 0.05f),
+                        border = BorderStroke(1.dp, rimBrush),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("header_surah_sections_btn")
+                            .semantics {
+                                this.contentDescription = sectionsCd
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = RoomIcons.Queue,
+                                contentDescription = null,
+                                tint = surfaceColors.primaryInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
             }
         } else {
